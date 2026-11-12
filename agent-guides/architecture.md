@@ -6,18 +6,19 @@
 |---|---|---|
 | Public configuration | `config.go`, `config_*.go` | `Config` coordinates section files that own their types, options, defaults, and validation; cross-section checks stay in `config_validate.go` |
 | Construction and wiring | `auth.go`, `wire_*.go` | Build repositories, services, middleware, handlers, and adapters |
-| Public facade | `facade_services.go`, `facade_http.go`, `facade_org.go`, `facade_app_permissions.go` | Direct-use methods, app-permission initialization, and middleware helpers on `*Auth` |
+| Public facade and capabilities | `facade_*.go`, `services.go`, `services_account.go`, `services_trusted.go` | Authentication flows, actor-bound self-service, authorized management, trusted primitives, and HTTP helpers |
 | Public operation types | `api/` | Transport-neutral inputs, results, and sort types; imports `domain` |
-| Public service capabilities | `services.go` | Interfaces returned by `Auth.Services()`, backed by private concrete service references |
 | Route registration | `internal/routes/`, `internal/httproutes/`, `mount.go` | Canonical patterns, wrapped route entries, public lookup, and `http.ServeMux` registration |
 | HTTP handlers | `internal/handler/` | Decode/encode HTTP, cookies, and thin service calls |
-| Business logic | `internal/service/` | Authentication, sessions, passwords, verification, invites, admin, OAuth, organizations, 2FA, and app permissions |
+| Business logic | `internal/service/` | Authentication, sessions, passwords, verification, invites, admin, OAuth, organizations, 2FA, app/org permissions, and catalog sync |
 | Interfaces | `port/` | Narrow dependencies for repositories and adapters |
 | SQL repositories | `internal/sqlstore/` | PostgreSQL, MySQL, and SQLite persistence behind `port` interfaces |
 | Schema | `internal/schema/` | Embedded schemas for all three SQL dialects |
-| Middleware | `middleware/` | Authentication, CSRF, CORS, rate limiting, cookies, organization checks, and live app-permission checks |
+| Migrations | `migrations.go`, `internal/migrations/`, `internal/migrationtool/`, `tools/migrations/` | Public schema operations, immutable dialect histories, verification/recovery, and maintainer authoring tools |
+| Permission declarations | `permission/`, `internal/permissioncatalog/` | Distinct public app/org types and the validated merged catalog, built-ins, defaults, and fingerprint |
+| Middleware | `middleware/` | Authentication, CSRF, CORS, rate limiting, cookies, organization checks, and live app/org permission checks |
 | Adapters and support | `audit/`, `domain/`, `emailtemplate/`, `hasher/`, `mailer/`, `provider/`, `ratelimit/`, `token/`, `internal/{crypto,keyring,otp,httperr}` | Domain types and built-in implementations |
-| CLI | `cmd/goauth/` | Schema migration, generation, initial-admin seeding, and `permissions catalog/seed/update` (part of the root module) |
+| CLI | `cmd/goauth/` | Schema operations/exports, initial-admin seeding, and read-only `permissions catalog` (part of the root module) |
 
 ## Request flow
 
@@ -48,21 +49,88 @@ adding an operation; a cached user role is insufficient in this mode.
 ## Public use
 
 Core operations have facade methods such as `Auth.Register` and `Auth.Login`.
-The programmatic service surface is exposed through `Auth.Services()`, which
-returns a value of root-owned capability interfaces. Disabled optional
-capabilities are nil. HTTP integration uses `Auth.Mount`; custom
-routers can call `Auth.Handler(pattern)` for an enabled wrapped route and must
+`Auth.Services()` exposes authentication flows and authorized management through
+root-owned capability interfaces. `Auth.Account(actor)` binds self-service to
+an authenticated user/session and rechecks access on every call.
+`Auth.Trusted()` exposes deliberately privileged backend primitives, including
+session issuance without password authentication. Do not widen ordinary
+capabilities to expose those primitives. Optional capabilities are nil when
+their features are disabled.
+
+`api.Actor` is attribution from trusted authentication, not an authorization
+proof. `GetActor` validates a raw session; `Actor.ForOrg` only selects the org
+for a subsequent check. `AuthorizeOrg` performs a live permission check and
+returns `OrgScope`; application repositories must still constrain queries by
+`scope.OrgID`.
+
+HTTP integration uses `Auth.Mount`; custom routers can call
+`Auth.Handler(pattern)` for an enabled wrapped route and must
 populate `PathValue` for parameterized routes. The handler lookup sets
 `Request.Pattern` for route-aware rate limiting. Applications can also use the
 public middleware and service methods for their own routes.
 
+`WithTransport(TransportBrowser)` is the default. `TransportServices` constructs
+Go services without browser HTTP wiring; it does not relax authentication,
+verification, MFA or authorization policy. Application-owned transports supply
+their own transport protections and trusted actor attribution.
+
+## Permission catalogs and role grants
+
+Declare business permissions through the existing
+`WithAppPermissions(AppPermissionsConfig{Permissions: ...})` and
+`WithOrgPermissions(OrgPermissionsConfig{Permissions: ...})` sections. Their
+slices accept `permission.AppPermission` and `permission.OrgPermission`,
+respectively. Keep scope placement enforced by the Go type system; do not add a
+parallel registration option. Validation and internal built-in merging use the
+same per-scope paths in `internal/permissioncatalog`.
+
+Permission definitions are code-owned and synchronized automatically. All
+built-ins are installed; application declarations cannot use the reserved
+`goauth.app.*` or `goauth.org.*` prefixes. Org definitions are shared across orgs;
+org roles and their grants remain tenant-scoped. Definition HTTP/service writers
+and the CLI `permissions seed/update` commands have been removed. List/read and
+role-grant management remain.
+
 `Auth.InitializeAppPermissions` initializes protected app roles and the first
 app-admin assignment for a trusted installation flow; it has no HTTP route.
-Permission records are managed through the permissions CLI. Custom application
-routes can use `Auth.RequireAppPermission` with a catalog permission key; the
-permission middleware must run after `Auth.RequireAuth`. It checks the current
-assignment and grant in the database and fails closed when app permissions are
-disabled.
+It is separate from catalog synchronization. Checks and public middleware take
+typed declarations, resolve the running catalog, and read installed definitions
+and current authority in SQL. The deprecated raw `PermissionKey` input still
+passes through the same registry check. Unknown keys fail closed even for full
+access roles; there is no permission-decision cache.
+
+`DefaultFor` grants a permission to existing built-in role identities, not a
+signup role or a role template. Valid targets are app `AppUser` and org
+`OrgAdmin`/`OrgMember` in package `permission`. Existing roles receive defaults
+only when the definition is first inserted. New orgs and first app-role
+initialization read current code declarations; subsequent signup assignments do
+not seed the global user role again. The SQL default tables retain insertion
+receipts for diagnostics. Later syncs never restore revoked grants or bump role
+revisions. See `security.md` for role boundaries and the permission guides for
+the public API.
+
+## Construction and synchronization
+
+`New` clones/defaults/validates configuration before database work, checks the
+already-migrated schema, constructs Redis/repositories/services, then synchronizes
+permissions before HTTP wiring and the remaining workers start. Audit workers
+can start during `buildServices`; sync failure must stop them and close owned
+resources. Preserve borrowed SQL/Redis ownership.
+
+`WithStartupTimeout(time.Duration)` lives in `config_app.go` and defaults to ten
+seconds for SQL/schema/Redis construction and sync. `New` never runs migrations.
+`goauth.SyncPermissions(ctx, cfg)` provisions the compiled catalog against an
+already-migrated schema without starting workers; `auth.SyncPermissions(ctx)`
+reconciles an existing instance. Explicit sync always reconciles, even when the
+fingerprint matches.
+
+Startup alone skips mutation locks/writes when the fingerprint matches. The
+fingerprint includes the library release and the merged built-in/developer
+catalog, metadata and defaults. A changed catalog takes the users-first guard,
+then the catalog lock, rechecks the fingerprint and performs sorted additive
+upserts in one transaction. Preserve IDs, grants and `is_enabled`; code updates
+name/description. Retained undeclared keys are inert in that binary. Missing or
+disabled declared rows and late defaults produce warnings even on the fast path.
 
 ## Transactions
 
@@ -70,3 +138,7 @@ Use `port.TxManager` for multi-statement atomic behavior. Keep transaction
 boundaries in the service layer and persistence mechanics in repositories.
 Credential and token operations may require guarded compare-and-swap or atomic
 claim semantics; read `security.md` before changing them.
+
+SQL mechanics must handle all three dialects explicitly: placeholder rebinding
+does not translate `ON CONFLICT` into MySQL `ON DUPLICATE KEY UPDATE`. Follow the
+existing email-change and permission-catalog repositories.

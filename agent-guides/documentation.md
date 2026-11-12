@@ -14,13 +14,42 @@ failure behavior, and opt-in/opt-out status are not interchangeable.
 | Change | Update |
 |---|---|
 | Public setup or first-use experience | `README.md`, `docs/installation.mdx` |
-| `With*` option, default, or validation | `docs/configuration.mdx` |
+| `With*` option, default, validation, or descriptions | `docs/configuration.mdx` and relevant config examples/tests |
+| Service/actor capability boundaries | `docs/guides/service-capabilities.mdx`, `docs/guides/service-only.mdx`, `docs/guides/integration.mdx` |
+| Permission declarations, defaults, or grants | Both app/org permission guides and both client permission guides |
 | Route, method, authentication level, body, or cookie | `docs/routes/` and the relevant guide |
 | Public error code | `docs/error-handling.mdx` |
 | Table, column, index, or driver difference | `docs/schemas.mdx` |
+| Schema rollout, preconditions, repair, or sync | `docs/migrations.mdx` and the relevant release changelog |
 | Security guarantee or operator responsibility | `docs/security.mdx` |
 | Package/layer/transaction design | `docs/architecture.mdx` |
 | User workflow | the relevant file under `docs/guides/` |
+| Test runner, fixtures, or backend requirements | `TESTING.md` and `agent-guides/testing.md` |
+
+## Permission and migration accuracy
+
+- Show declarations through the existing `WithAppPermissions` and
+  `WithOrgPermissions` sections, with their distinct scoped permission slices.
+  Built-ins are internal and automatically installed. Do not describe runtime
+  definition creation or the removed CLI seed/update commands as supported.
+- Explain `DefaultFor` as permission grants to existing built-in roles. It does
+  not create a role or choose the signup role. Distinguish first-insertion grants
+  for existing roles, current-code defaults for new orgs, and `DefaultRoleSlug`
+  for app assignment; custom roles need explicit operational creation.
+- Separate startup's fingerprint fast path from explicit `SyncPermissions`,
+  which always reconciles. State that sync preserves enabled state and existing
+  revocations, warns about disabled/missing definitions and late defaults, and
+  never applies schema migrations.
+- Verify role protection/allow-lists against `internal/permissioncatalog` and
+  service tests. Do not describe all system roles as immutable grant sets or
+  claim administrator access bypasses undeclared/disabled definitions.
+- Verify release labels against `internal/release/version.go`, all three
+  migration catalog headers, and `docs/changelog/`. Migration revision numbers
+  and historical release filenames are not the current library version. Never
+  rename published migrations to make historical labels look consistent.
+- Explain automatic migration preconditions and MySQL dirty-state recovery from
+  the executor/tests. Avoid adding a manual prerequisite for an automatic check,
+  or claiming that structural verification proves a one-time backfill finished.
 
 ## README role
 

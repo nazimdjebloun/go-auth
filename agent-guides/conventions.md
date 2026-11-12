@@ -8,12 +8,22 @@
   middleware uses the same two-field shape for `session_expired` and
   `unauthorized`.
 - Functional options use `With*`. `NewConfig(opts...)` applies options, then
-  defaults, then validation.
+  defaults, then validation. Add section settings to the existing section's
+  option/struct rather than inventing a parallel configuration path.
+- Copy mutable configuration inputs, including nested slices. Update
+  `Config.clone`, section validation/defaults and `Config.Describe` together.
+  Descriptions are detached/redacted diagnostics, not an importable config or
+  connectivity check.
+- Static validation uses `ConfigError` / `ConfigIssue` with public field paths
+  and stable issue codes. Connection, schema and integration failures remain
+  separate errors; never include credentials in diagnostics.
 - Zero means unset unless a field explicitly documents zero as meaningful. Use
   pointer intent fields where the configuration must distinguish unset from an
   explicit zero or false value.
 - Public service methods use specific input structs rather than growing long
   positional parameter lists.
+- Derive actor user/session IDs from authenticated backend context. JSON cannot
+  populate `api.Actor` identity fields; never accept client IDs as authentication.
 
 ## Domain invariants
 
@@ -29,6 +39,13 @@
   `invite_revoked`.
 - The module path is `github.com/nazimdjebloun/go-auth`; implementation-only
   packages belong under `internal/`.
+- Permission declarations use the public scoped types in `permission/` and the
+  existing app/org permission configuration. Name is required. Identity is
+  `(scope, key)`; the same business key may exist in both scopes. Changing a key
+  creates a new identity, not a rename/alias of an existing row.
+- `DefaultFor` selects built-in grant recipients, not role creation or signup
+  assignment. App `DefaultRoleSlug` is a separate assignment setting; custom
+  roles must already exist before they can be assigned.
 
 ## Naming and structure
 

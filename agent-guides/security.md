@@ -18,6 +18,52 @@ rate limits, or account-enumeration behavior.
 - Rate limiting protects only routes that are actually wrapped by the
   rate-limit middleware.
 
+## Actors, capabilities and transports
+
+- Obtain `api.Actor` from `GetActor` or authenticated middleware context, never
+  from client-supplied user/session IDs. An actor, `Actor.ForOrg`, access response
+  or saved scope is not proof of continuing authority.
+- Keep self-service bound through `Account(actor)` and revalidate session
+  ownership/liveness and action policy on each call. `Trusted()` includes
+  primitives such as session creation that do not authenticate credentials;
+  never expose those through an ordinary service capability or HTTP body.
+- `AuthorizeOrg` requires session-bound attribution and a live permission check.
+  Tenant-owned repository queries still need the authorized org ID. A check and
+  a subsequent application write do not form an atomic transaction by themselves.
+- `TransportServices` removes browser adapters, not security policy. Custom
+  transports own their request protections and attribution. For browser business
+  routes, prefer the complete `Protect`/`ProtectOrgScope` chains; `RequireAuth`
+  alone does not provide CSRF or rate limiting.
+
+## Permission and role boundaries
+
+- Check the running catalog before trusting stored grants. Undeclared keys deny
+  and log an error, including for owner/platform administrator. Declared keys
+  also require installed, enabled definitions. Disabled definitions warn and
+  deny; sync preserves operational `is_enabled`.
+- `SystemKey` identifies full-access `platform_admin` and org `owner`, not slug,
+  display name or an enumerated grant set. Their metadata, grants and deletion
+  remain protected. Built-in app `user` and org `admin`/`member` have editable
+  grants but protected metadata/deletion.
+- Baseline roles use an allow-list. App `user` can hold business permissions and
+  no `goauth.*` permissions. Org `member` can additionally hold exactly
+  `goauth.org.organization.read` and `goauth.org.members.read`. Enforce these
+  boundaries in grant writes, live checks, effective access and delegation,
+  including retained/direct-SQL grants and future library keys.
+- `goauth.org.organization.delete` remains owner-only and cannot be delegated
+  to any other role. Ownership transfer uses its existing identity checks.
+  Preserve last-admin/last-owner, MFA, self-edit/self-assignment restrictions and
+  delegation ceilings across grant editing, role assignments and invites.
+- Defaults apply once when a definition is inserted and from current code at new
+  org creation. Existing revocations survive sync and restarts. Do not bump role
+  revisions while applying sync/migration defaults: pending invites capture them.
+  Explicit operational grant edits retain their revision/conflict checks.
+- Never delete retained definitions/grants at boot. An undeclared key is inert;
+  re-declaring the same key restores surviving valid grants, subject to current
+  role boundaries. Use a new key if the capability's meaning changes.
+- Catalog sync preserves users-first ordering before the catalog lock; retain
+  the established user-before-membership order in authorization mutations.
+
 ## Password pipeline
 
 - bcrypt at cost 12 is the zero-configuration default. Argon2id and custom
@@ -45,14 +91,33 @@ rate limits, or account-enumeration behavior.
   otherwise reuse a token.
 - Password reset/change and associated session revocation must preserve their
   current transaction boundary.
-- Audit delivery is durable, not asynchronous-best-effort. The record and its `audit_outbox` delivery obligation are written inside the credential transaction; the dispatcher claims and delivers them with retries and dead-lettering. `FailureMode` controls fan-out across sinks within one dispatch batch; `EnqueueFailureMode` (a per-event resolver, nil = fail-open) decides whether a failed durable write blocks the triggering operation. Do not claim fail-closed semantics at a non-transactional site — there is nothing to roll back, so fail-closed degrades to fail-open there by design.
+- Audit delivery uses a durable outbox. The record and its `audit_outbox`
+  obligation are written inside credential transactions; the dispatcher claims
+  and delivers them with retries and dead-lettering. `FailureMode` controls sink
+  fan-out; `EnqueueFailureMode` decides whether a failed durable write blocks the
+  operation (nil means fail-open). A nontransactional site cannot roll back an
+  already completed mutation; do not claim fail-closed semantics there.
+
+## Redis and SQL authority
+
+- Redis caches encrypted/authenticated session/token snapshots only after live
+  SQL version checks. Current user and permission state is not cached; locking
+  and transactional reads bypass the snapshot cache.
+- Preserve atomic `cache_version` changes with session/token mutations and keep
+  those columns in migrations/rebuilds. Legacy records bypass caching. SQL
+  failure must not authorize from a warm Redis snapshot.
+- Preserve the distinct failure policies: snapshot caching can fall back to SQL,
+  Redis rate limits fail closed, and 2FA notification counters are best-effort.
+  The authoritative challenge attempt cap remains in SQL.
 
 ## Timing and enumeration
 
 - Unknown-email and OAuth-only password login paths must use the shared real-KDF
   dummy verification mechanism.
-- Forgot-password responses must remain account-independent. The missing-user
-  path mirrors token generation, template rendering, and a realistic database
-  write that is deliberately rolled back.
+- Public forgot-password and verification-resend requests use durable,
+  account-independent enqueueing. Success is queue acceptance, not account
+  existence or SMTP delivery. Do not add an account lookup or inline delivery
+  fallback to the public enqueue path. The worker's missing-user reset path
+  retains its dummy token/render/rolled-back-write work separately.
 - Test which collaborators and branches execute; avoid brittle wall-clock timing
   assertions in ordinary CI.

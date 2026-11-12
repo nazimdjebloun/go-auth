@@ -11,10 +11,27 @@ from PowerShell may use `rg`.
 ## One Go module
 
 - The repository root is a single module containing the library and the
-  `cmd/goauth` CLI.
+  `cmd/goauth` CLI, plus the maintainer tool in `tools/migrations`.
 
 `go build ./...` and `go test ./...` build and test both together; a successful
 root-module run covers the CLI too.
+
+Use the Go version in `go.mod` and the tool pins in CI rather than versions
+remembered from an earlier release. Migration tooling tests require readable
+Git history; an exported source-only copy needs that history made available to
+run the same checks.
+
+## Database and Redis fixtures
+
+Use dedicated test services and the DSNs documented in [TESTING.md](../TESTING.md).
+Fixtures create/drop isolated databases; their credentials require those
+privileges. Do not point them at a production server. Plain tests use SQLite for
+shared fixtures; PostgreSQL/MySQL and live Redis verification require their
+explicit environment settings.
+
+Keep logs, coverage and comparison results under the ignored `.test-results/`
+directory. `testdata/` is committed test input, including intentionally invalid
+permission-scope Go programs; it is not a seed directory.
 
 ## Worktree safety
 
