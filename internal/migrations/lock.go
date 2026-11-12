@@ -31,7 +31,7 @@ func acquire(ctx context.Context, db *sql.DB, catalog Catalog, options Options) 
 	defer cancel()
 	conn, err := db.Conn(lockCtx)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrLockTimeout, err)
+		return nil, acquisitionError(lockCtx, err)
 	}
 	l := &lease{conn: conn, dialect: catalog.Dialect, settings: map[string]string{}}
 	success := false
@@ -43,7 +43,7 @@ func acquire(ctx context.Context, db *sql.DB, catalog Catalog, options Options) 
 	if catalog.Dialect == "mysql" {
 		var name sql.NullString
 		if err := conn.QueryRowContext(lockCtx, "SELECT DATABASE()").Scan(&name); err != nil {
-			return nil, err
+			return nil, acquisitionError(lockCtx, err)
 		}
 		if !name.Valid || name.String == "" {
 			return nil, fmt.Errorf("goauth: select a MySQL database before migrating")
@@ -55,7 +55,7 @@ func acquire(ctx context.Context, db *sql.DB, catalog Catalog, options Options) 
 		for _, setting := range []string{"foreign_keys", "busy_timeout"} {
 			var value int
 			if err := conn.QueryRowContext(lockCtx, "PRAGMA "+setting).Scan(&value); err != nil {
-				return nil, err
+				return nil, acquisitionError(lockCtx, err)
 			}
 			l.settings[setting] = strconv.Itoa(value)
 		}
@@ -66,19 +66,16 @@ func acquire(ctx context.Context, db *sql.DB, catalog Catalog, options Options) 
 			}
 		}
 		if _, err := conn.ExecContext(lockCtx, "PRAGMA foreign_keys = "+foreignKeys); err != nil {
-			return nil, err
+			return nil, acquisitionError(lockCtx, err)
 		}
 		if _, err := conn.ExecContext(lockCtx, "PRAGMA busy_timeout = 0"); err != nil {
-			return nil, err
+			return nil, acquisitionError(lockCtx, err)
 		}
 	}
 	for {
 		acquired, err := l.try(lockCtx)
 		if err != nil {
-			if lockCtx.Err() != nil {
-				return nil, fmt.Errorf("%w: %w", ErrLockTimeout, lockCtx.Err())
-			}
-			return nil, err
+			return nil, acquisitionError(lockCtx, err)
 		}
 		if acquired {
 			l.acquired = true
@@ -88,7 +85,7 @@ func acquire(ctx context.Context, db *sql.DB, catalog Catalog, options Options) 
 		select {
 		case <-lockCtx.Done():
 			timer.Stop()
-			return nil, fmt.Errorf("%w: %w", ErrLockTimeout, lockCtx.Err())
+			return nil, acquisitionError(lockCtx, lockCtx.Err())
 		case <-timer.C:
 		}
 	}
@@ -97,6 +94,16 @@ func acquire(ctx context.Context, db *sql.DB, catalog Catalog, options Options) 
 	}
 	success = true
 	return l, nil
+}
+
+// Preparation queries share the acquisition budget. Drivers may return only an
+// interruption error, so retain both their cause and the context's identity.
+func acquisitionError(ctx context.Context, err error) error {
+	cause := errors.Join(err, ctx.Err())
+	if errors.Is(cause, context.DeadlineExceeded) {
+		return fmt.Errorf("%w: %w", ErrLockTimeout, cause)
+	}
+	return cause
 }
 
 func (l *lease) try(ctx context.Context) (bool, error) {
