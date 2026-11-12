@@ -7,9 +7,11 @@ icon: "ShieldUser"
 # Admin
 
 This guide's fixed `admin`/`user` role examples apply when app permissions are disabled.
-With `WithAppPermissions` enabled, app administrative operations can be
-delegated individually to custom roles through installed library keys;
-organization oversight and catalog provisioning remain protected-admin-only.
+With `WithAppPermissions` enabled, custom roles can receive individual app
+administrative permissions, subject to delegation limits. Built-in permissions
+synchronize automatically, and application code declares business permissions.
+Administrators manage role grants. Platform-wide organization oversight remains
+restricted to the protected administrator.
 See the [app permission guide](./app-permissions.mdx) for bootstrap, enabled-mode
 role payloads/filters, direct service calls and current MFA enforcement.
 

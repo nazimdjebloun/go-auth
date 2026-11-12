@@ -40,12 +40,11 @@ var appServicePolicies = map[string]map[string]string{
 		"AdminDeleteOrg": "protected", "AdminAddMember": "protected", "AdminRemoveMember": "protected", "AdminUpdateMemberRole": "protected",
 	},
 	"AppPermissions": {
-		"CreatePermission": "permissions.create", "UpdatePermission": "permissions.update",
-		"DeletePermission": "permissions.delete", "ListPermissions": "permissions.read",
-		"CreateRole": "roles.create", "UpdateRole": "roles.update", "SetRolePermissions": "roles.update",
+		"ListPermissions": "permissions.read",
+		"CreateRole":      "roles.create", "UpdateRole": "roles.update", "SetRolePermissions": "roles.update",
 		"DeleteRole": "roles.delete", "ListRoles": "roles.read", "GetUserRole": "roles.read",
 		"SetUserRole": "roles.assign", "ListEffectivePermissions": "roles.read",
-		"UpdateLibraryPermissions": "protected", "RequireProtectedAdmin": "protected",
+		"RequireProtectedAdmin": "protected",
 	},
 }
 
@@ -89,7 +88,7 @@ func TestAppAuthorizationServiceInventory(t *testing.T) {
 					t.Errorf("%s.%s needs exactly one explicit policy or documented exemption", group, name)
 				}
 				if covered && key != "protected" {
-					if _, known := appLibraryDefinition("goauth.app." + key); !known {
+					if !slices.ContainsFunc(AppLibraryPermissionCatalog(), func(p domain.AppLibraryPermissionDefinition) bool { return p.Key == "goauth.app."+key }) {
 						t.Errorf("%s.%s maps to unknown catalog key %s", group, name, key)
 					}
 					used["goauth.app."+key] = true

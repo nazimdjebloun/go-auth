@@ -324,7 +324,6 @@ CREATE TABLE IF NOT EXISTS org_roles (
 
 CREATE TABLE IF NOT EXISTS org_permissions (
     id TEXT PRIMARY KEY,
-    org_id TEXT NOT NULL,
     permission_key VARCHAR(160) NOT NULL,
     name VARCHAR(120) NOT NULL,
     description TEXT NOT NULL,
@@ -333,9 +332,7 @@ CREATE TABLE IF NOT EXISTS org_permissions (
     revision BIGINT NOT NULL DEFAULT 1 CHECK (revision > 0),
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL,
-    UNIQUE (org_id, id),
-    UNIQUE (org_id, permission_key),
-    FOREIGN KEY (org_id) REFERENCES organizations(id) ON DELETE CASCADE,
+    UNIQUE (permission_key),
     CHECK (NOT is_system OR is_enabled),
     CONSTRAINT org_permissions_namespace_owner CHECK (is_system = (substr(permission_key, 1, 11) = 'goauth.org.'))
 );
@@ -348,7 +345,7 @@ CREATE TABLE IF NOT EXISTS org_role_permissions (
     created_at DATETIME NOT NULL,
     PRIMARY KEY (org_id, role_id, permission_id),
     FOREIGN KEY (org_id, role_id) REFERENCES org_roles(org_id, id) ON DELETE CASCADE,
-    FOREIGN KEY (org_id, permission_id) REFERENCES org_permissions(org_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (permission_id) REFERENCES org_permissions(id) ON DELETE RESTRICT,
     FOREIGN KEY (granted_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
@@ -379,3 +376,24 @@ CREATE TABLE IF NOT EXISTS org_invite_roles (
 );
 
 CREATE INDEX IF NOT EXISTS idx_org_invite_roles_role ON org_invite_roles(org_id, role_id);
+
+CREATE TABLE IF NOT EXISTS app_permission_defaults (
+    permission_id TEXT NOT NULL,
+    system_key VARCHAR(40) NOT NULL,
+    PRIMARY KEY (permission_id, system_key),
+    FOREIGN KEY (permission_id) REFERENCES app_permissions(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS org_permission_defaults (
+    permission_id TEXT NOT NULL,
+    system_key VARCHAR(40) NOT NULL,
+    PRIMARY KEY (permission_id, system_key),
+    FOREIGN KEY (permission_id) REFERENCES org_permissions(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS permission_catalog_lock (
+    id SMALLINT PRIMARY KEY CHECK (id = 1),
+    fingerprint VARCHAR(64) NOT NULL DEFAULT ''
+);
+
+INSERT INTO permission_catalog_lock(id) VALUES (1) ON CONFLICT(id) DO NOTHING;

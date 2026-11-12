@@ -506,10 +506,8 @@ func NewOrgEvent(typ EventType, actorID, orgID string, targetID *string) Event {
 	case EventOrgCreated, EventOrgDeleted, EventOrgMemberInvited, EventOrgMemberRemoved,
 		EventOrgMemberRoleChanged, EventAdminOrgDeleted, EventAdminOrgMemberAdded,
 		EventAdminOrgMemberRemoved, EventAdminOrgMemberRoleChanged, EventAdminOrgViewed,
-		EventOrgAuthorizationInitialized, EventOrgPermissionCreated, EventOrgPermissionUpdated,
-		EventOrgPermissionDeleted, EventOrgRoleCreated, EventOrgRoleUpdated,
-		EventOrgRoleGrantsChanged, EventOrgRoleDeleted, EventOrgLibraryPermissionsChanged,
-		EventOrgInviteCreated, EventOrgInviteResent, EventOrgInviteDeleted, EventOrgInviteAccepted:
+		EventOrgAuthorizationInitialized, EventOrgRoleCreated, EventOrgRoleUpdated,
+		EventOrgRoleGrantsChanged, EventOrgRoleDeleted, EventOrgInviteCreated, EventOrgInviteResent, EventOrgInviteDeleted, EventOrgInviteAccepted:
 	default:
 		return Event{
 			ID:        generateID(),

@@ -13,8 +13,9 @@ each call. See [service capabilities](./service-capabilities.mdx).
 
 The role rules on this page describe the default fixed-role mode. Opt into
 [org permissions](./org-permissions.mdx) for custom roles, custom business definitions and exact
-operation grants. In that mode built-in roles retain their preset powers, while
-custom roles receive explicit grants and use the separate authorization API.
+operation grants. In that mode the owner retains full access; admin/member begin with once-only
+preset grants that the owner can edit. Custom roles receive explicit grants
+through the separate authorization API.
 Membership JSON exposes `orgRoleId` and `orgRoleAssignmentRevision`; `role` remains
 the fixed classification. Invites accept `orgRoleId` plus `expectedRoleRevision`
 in place of `role`. Use permission middleware to enforce custom-role access.

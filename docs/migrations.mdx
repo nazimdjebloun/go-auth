@@ -154,7 +154,7 @@ incomplete drop or rename. Starting-schema checks also reject partial additions
 from pending steps. Unrelated application objects remain outside these checks.
 
 `New` always checks connectivity and history before constructing services or
-starting workers, using the shared ten-second startup database timeout. This
+starting workers, using the shared configurable startup timeout (default ten seconds). This
 also applies to borrowed databases and pools. The compatibility check accepts only
 the library's completed target revision with recognized history/checksums. It
 rejects older, newer/unknown, missing and dirty state. It does not certify absence
@@ -342,3 +342,81 @@ tested execution protocol; do not infer them from the first baseline runner.
 ## Redis integration upgrade
 
 Revision 5 adds internal `cache_version` columns to sessions and workflow tokens on all dialects. Existing rows keep their credentials and start at `legacy`; they use SQL until changed normally. Deploy version-aware code to every writer before enabling Redis, and disable caches before rolling back to older writers. See [Redis rollout](./guides/redis.mdx#deployment-and-rollback).
+
+## Revision 6: permissions as code
+
+Deploy migration `000006_v0.5.6_001.sql` before starting the new binary. Stop auth traffic and workers for the schema change. PostgreSQL/SQLite execute this upgrade transactionally; SQLite uses the runner's rebuild mode and checks all foreign keys before commit. MySQL DDL is not transactional: if a DDL failure leaves a dirty step, keep traffic stopped, inspect the migration and backup-copy tables, restore the pre-upgrade backup or reconcile the partial structure, then use verified repair only after the complete target and data have been restored. Do not blindly replay partially executed MySQL DDL.
+
+The org definition catalog becomes shared. The upgrade retains the lexicographically smallest original UUID per key, metadata from that retained row, and the common operational enabled state. Every explicit grant retains its organization, role, actor and timestamp while referencing the retained ID. App user starts with its former empty grant set. Former org admin/member presets are materialized once for existing built-in roles, without changing role/invitation revisions. The new binary subsequently owns name/description metadata and preserves enabled state. Migration 6 also preserves Redis cache-version columns.
+
+### Reject conflicting operational states
+
+Before the migration's journal entry or any DDL, a precondition rejects any org permission key with differing `is_enabled` values. Its error lists **every** conflicting `(key, org_id, is_enabled)` and copy-pasteable reconciliation SQL for each key. On this failure the migration leaves definitions, grants, schema and recorded history unchanged. The same diagnostic applies on PostgreSQL, MySQL and SQLite.
+
+The migration runner automatically performs this check on every upgrade attempt;
+no manual SQL step is required. This applies to `goauth.Migrate` and the CLI schema
+apply command. If it finds conflicts, it stops before the step journal/DDL and
+prints the affected rows plus reconciliation SQL. An operator must choose the
+intended enabled state; the library cannot make that authorization decision.
+
+Choose one enabled state for each conflicting key with the affected owners. For example, run **one** of these statements, then rerun the migration:
+
+```sql
+UPDATE org_permissions SET is_enabled = false WHERE permission_key = 'org.projects.read';
+-- Alternative, if enabling is intended:
+-- UPDATE org_permissions SET is_enabled = true WHERE permission_key = 'org.projects.read';
+```
+
+The error supplies the actual escaped key literals. Do not run both alternatives. The library never chooses an enabled state on your behalf.
+
+### Application rollout
+
+Replace definition-writing calls and HTTP forms with `permission.App`/`permission.Org` declarations in `AppPermissionsConfig.Permissions` (`[]permission.AppPermission`) or `OrgPermissionsConfig.Permissions` (`[]permission.OrgPermission`), using the existing `WithAppPermissions`/`WithOrgPermissions` options. Wrong-scope placement now fails compilation. Replace raw-string HTTP guards with typed values; direct check inputs accept `Permission` and retain only a deprecated registry-checked `PermissionKey` path. Remove use of `permissions seed/update`; the stock CLI cannot see compiled application declarations. Startup synchronizes all built-ins and app declarations automatically, before accepting requests.
+
+Stored keys absent from one binary remain inert there with their grants intact; reappearance preserves IDs/grants. New declarations with `DefaultFor` apply once to existing built-in roles and record insertion receipts for diagnostics. New orgs read current code defaults: adding/removing `DefaultFor` affects future orgs but never reconciles existing grants. Startup warns when defaults added after insertion cannot reach existing roles. Use explicit grant management for subsequent changes. A large installation can run its own provisioner with `goauth.SyncPermissions(ctx, cfg)` and a longer deadline before `New(cfg)`; startup sync shares the configurable construction deadline (default ten seconds) and rolls back on failure.
+
+For initial provisioning that exceeds the configured constructor budget, use the package function `goauth.SyncPermissions(ctx, cfg)` with a longer context **before** `New(cfg)`. It validates the same declarations, checks the already-migrated schema, opens/closes only owned SQL resources, and starts no workers or HTTP. `auth.SyncPermissions(ctx)` remains available on an existing instance. Access-response management revisions do not cover catalog sync or direct operational SQL changes and must not be used as a complete cache cursor.
+
+### Revision 6 naming and verified recovery
+
+The upcoming v0.5.6 release adds `000006_v0.5.6_001.sql`: schema revision 6,
+first migration step for this release. Historical
+`000004_v0.6.0_001.sql` is already included in the v0.5.5 tag and keeps that original
+identity. Its older filename does not change the upcoming release version.
+Published migration names, SQL and checksums are immutable.
+
+If a development database already applied the previous, unreleased revision-6
+filename, it will not match the renamed catalog identity. Recreate disposable
+development databases or restore the pre-upgrade backup before applying the final
+migration; do not delete history or blindly rerun the same DDL. Regenerate any
+unpublished exported migration bundles with the v0.5.6 catalog.
+
+Revision 6 has permanent checks that reject leftover
+`goauth_org_permission_backup` / `goauth_org_grant_backup` tables, including name
+collisions before any DDL. Separate `completionChecks` verify its one-time
+catalog singleton, frozen preset definitions, insertion receipts and grants during
+execution and `RepairComplete`. A structure-only MySQL repair cannot mark a
+partially seeded step complete. Restore/reconcile every missing one-time effect
+and inspect backup tables before verified repair. These checks do not run during
+ordinary `Verify`, startup schema checks or repeated `Apply`: later owner
+revocations remain valid and are never restored. PostgreSQL/SQLite roll failed
+steps back; MySQL requires the documented operator recovery procedure.
+
+### Rolling deployments after revision 6
+
+The revision-5 to revision-6 schema change requires the maintenance window above;
+old per-org-definition binaries cannot run against the shared-definition schema.
+For later binaries that share a compatible schema but declare different catalogs,
+the persisted fingerprint is a last-synchronized value. Alternating versions at
+restart or explicit sync overwrite it and can each take the users-first/catalog
+locks again. Expect lock contention during that rollout; this is not a no-write
+fast path across versions. Definitions/grants are never deleted and existing
+default grants are not reapplied, but code-owned names/descriptions follow the
+last synchronizing binary. Each binary still checks its own catalog.
+
+Pre-provision with the new compiled application's `goauth.SyncPermissions(ctx, cfg)`
+and a suitable context, roll out in bounded batches, and avoid repeated restarts
+of old instances. The constructor's `WithStartupTimeout` budget (default 10s)
+includes lock waits; tune it for the rollout. Once all instances use the same
+catalog/version, unchanged startup uses the read-only fingerprint fast path again.
+Explicit sync always reconciles, even when that fingerprint matches.

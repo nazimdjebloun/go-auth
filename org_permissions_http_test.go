@@ -9,6 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+
+	perm "github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -30,13 +34,12 @@ func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
 	if err = f.a.Services().Org.AddMember(t.Context(), api.AddMemberInput{OrgID: org.ID, ActorID: f.admin.UserID, ActorSessionID: f.admin.SessionID, UserID: reg.User.ID, Role: domain.OrgRoleMember}); err != nil {
 		t.Fatal(err)
 	}
-	f.request(t, "PATCH", base+"/authorization/library-permissions", `{"create":["goauth.org.organization.update"]}`, f.token, 200)
-	w := f.request(t, "POST", base+"/authorization/permissions", `{"key":"org.projects.read","name":"Read projects"}`, f.token, 201)
-	var permission domain.OrgPermission
-	if err = json.Unmarshal(w.Body.Bytes(), &permission); err != nil {
-		t.Fatal(err)
+	f.request(t, "PATCH", base+"/authorization/library-permissions", `{"create":["goauth.org.organization.update"]}`, f.token, 405)
+	permission, err := sqlstore.NewOrgPermissionsRepository(f.db).PermissionByKey(t.Context(), org.ID, "org.projects.read")
+	if err != nil || permission == nil {
+		t.Fatalf("missing declared permission: %+v %v", permission, err)
 	}
-	w = f.request(t, "POST", base+"/authorization/roles", `{"slug":"editor","name":"Editor","permissionKeys":["org.projects.read","goauth.org.organization.update"]}`, f.token, 201)
+	w := f.request(t, "POST", base+"/authorization/roles", `{"slug":"editor","name":"Editor","permissionKeys":["org.projects.read","goauth.org.organization.update"]}`, f.token, 201)
 	var role domain.OrgPermissionRole
 	if err = json.Unmarshal(w.Body.Bytes(), &role); err != nil {
 		t.Fatal(err)
@@ -55,7 +58,7 @@ func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
 	if strings.Contains(w.Body.String(), "assignment_revision") {
 		t.Fatal("snake_case leaked into public JSON")
 	}
-	f.mux.Handle("GET /projects/{orgID}", f.a.RequireOrgPermissionScope("org.projects.read", func(w http.ResponseWriter, _ *http.Request, scope OrgScope) {
+	f.mux.Handle("GET /projects/{orgID}", f.a.RequireOrgPermissionScope(perm.Org("org.projects.read", "", ""), func(w http.ResponseWriter, _ *http.Request, scope OrgScope) {
 		if scope.OrgID != org.ID {
 			t.Error("wrong tenant scope")
 		}
@@ -70,7 +73,7 @@ func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
 	if err = f.a.Trusted().Org.SetActiveOrg(t.Context(), api.SetActiveOrgInput{SessionID: reg.Session.ID, UserID: reg.User.ID, OrgID: org.ID}); err != nil {
 		t.Fatal(err)
 	}
-	f.mux.Handle("GET /active-projects", f.a.RequireActiveOrgPermissionScope("org.projects.read", func(w http.ResponseWriter, _ *http.Request, scope OrgScope) {
+	f.mux.Handle("GET /active-projects", f.a.RequireActiveOrgPermissionScope(perm.Org("org.projects.read", "", ""), func(w http.ResponseWriter, _ *http.Request, scope OrgScope) {
 		if scope.OrgID != org.ID {
 			t.Error("wrong active tenant")
 		}
@@ -78,7 +81,7 @@ func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
 	}))
 	f.request(t, "GET", "/active-projects", "", reg.SessionToken, 204)
 	disabled := false
-	if _, err = f.a.Services().OrgPermissions.UpdatePermission(t.Context(), api.UpdateOrgPermissionInput{Actor: actor, PermissionID: permission.ID, ExpectedRevision: 1, IsEnabled: &disabled}); err != nil {
+	if _, err = testSetOrgPermission(t, f, t.Context(), testOrgPermissionChange{Actor: actor, PermissionID: permission.ID, ExpectedRevision: 1, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	f.request(t, "GET", "/projects/"+org.ID, "", reg.SessionToken, 403)
@@ -105,7 +108,7 @@ func TestOrgPermissionsOptionalManagementAndDisabledMiddleware(t *testing.T) {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/", nil)
 	r = r.WithContext(middleware.ContextWithUser(r.Context(), &domain.User{ID: uuid.NewString()}))
-	disabled.RequireOrgPermission("org.projects.read")(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("disabled middleware allowed access") })).ServeHTTP(w, r)
+	disabled.RequireOrgPermission(perm.Org("org.projects.read", "", ""))(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("disabled middleware allowed access") })).ServeHTTP(w, r)
 	if w.Code != 503 {
 		t.Fatalf("disabled permission middleware status=%d", w.Code)
 	}
@@ -133,7 +136,7 @@ func TestOrgPermissionsWithoutAppPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = a.Services().OrgPermissions.CreatePermission(t.Context(), api.CreateOrgPermissionInput{Actor: api.OrgPermissionActor{OrgID: org.ID, UserID: f.admin.UserID, SessionID: f.admin.SessionID}, Key: "org.independent.read", Name: "Independent"})
+	_, err = a.Services().OrgPermissions.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: api.OrgPermissionActor{OrgID: org.ID, UserID: f.admin.UserID, SessionID: f.admin.SessionID}, Permission: perm.Org("org.independent.read", "", "")})
 	if err != nil {
 		t.Fatal(err)
 	}

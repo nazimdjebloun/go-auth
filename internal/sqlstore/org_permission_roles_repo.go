@@ -114,7 +114,7 @@ func (r *OrgPermissionsRepository) ReplaceRoleGrants(ctx context.Context, orgID,
 
 // BumpRoleRevision invalidates pending grant/assignment writes after bulk deletion.
 func (r *OrgPermissionsRepository) BumpRoleRevision(ctx context.Context, orgID, id string, now time.Time) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE org_roles SET revision=revision+1,updated_at=$1 WHERE org_id=$2 AND id=$3 AND system_key IS NULL`, now, orgID, id)
+	_, err := r.db.ExecContext(ctx, `UPDATE org_roles SET revision=revision+1,updated_at=$1 WHERE org_id=$2 AND id=$3 AND (system_key IS NULL OR system_key IN ('admin','member'))`, now, orgID, id)
 	return err
 }
 

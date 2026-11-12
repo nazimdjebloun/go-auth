@@ -10,6 +10,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
+	"github.com/nazimdjebloun/go-auth/permission"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
@@ -48,6 +50,7 @@ func (s *AppPermissionsService) delegation(ctx context.Context, actor api.AppPer
 	if err != nil {
 		return err
 	}
+	held = s.roleKeys(role, held)
 	for _, key := range keys {
 		if !slices.Contains(held, key) {
 			return domain.ErrForbidden
@@ -56,7 +59,7 @@ func (s *AppPermissionsService) delegation(ctx context.Context, actor api.AppPer
 	return nil
 }
 
-func (s *AppPermissionsService) grantIDs(ctx context.Context, keys []string) ([]string, error) {
+func (s *AppPermissionsService) grantIDs(ctx context.Context, keys []string, retained ...[]string) ([]string, error) {
 	if len(keys) > 256 {
 		return nil, appInvalid("Maximum 256 permission keys per role")
 	}
@@ -70,17 +73,25 @@ func (s *AppPermissionsService) grantIDs(ctx context.Context, keys []string) ([]
 			return nil, appInvalid("Duplicate permission keys")
 		}
 		seen[key] = true
+		if _, declared := s.config.Catalog.Lookup(permission.AppScope, key); !declared {
+			keep := false
+			for _, old := range retained {
+				keep = keep || slices.Contains(old, key)
+			}
+			if !keep {
+				return nil, domain.ErrAppPermissionNotFound
+			}
+		}
 		p, err := s.permissions.PermissionByKey(ctx, key)
 		if err != nil {
 			return nil, err
 		}
-		if p == nil || !p.IsEnabled {
-			return nil, domain.ErrAppPermissionNotFound
+		keep := false
+		for _, old := range retained {
+			keep = keep || slices.Contains(old, key)
 		}
-		if p.IsSystem {
-			if _, known := appLibraryDefinition(p.Key); !known {
-				return nil, domain.ErrUnknownLibraryPermission
-			}
+		if p == nil || (!p.IsEnabled && !keep) {
+			return nil, domain.ErrAppPermissionNotFound
 		}
 		ids = append(ids, p.ID)
 	}
@@ -172,11 +183,11 @@ func (s *AppPermissionsService) UpdateRole(ctx context.Context, input api.Update
 	return result, err
 }
 
-// SetRolePermissions replaces one custom grant set with optimistic concurrency.
+// SetRolePermissions replaces one custom or baseline grant set with optimistic concurrency.
 func (s *AppPermissionsService) SetRolePermissions(ctx context.Context, input api.SetAppRolePermissionsInput) (*domain.AppRole, error) {
 	var result *domain.AppRole
 	err := s.withMutation(ctx, input.Actor, "goauth.app.roles.update", func(ctx context.Context) error {
-		role, err := s.customRole(ctx, input.RoleID, input.ExpectedRevision)
+		role, err := s.grantRole(ctx, input.RoleID, input.ExpectedRevision)
 		if err != nil {
 			return err
 		}
@@ -187,9 +198,17 @@ func (s *AppPermissionsService) SetRolePermissions(ctx context.Context, input ap
 		if err := s.delegation(ctx, input.Actor, role.ID, append(slices.Clone(old), input.PermissionKeys...)); err != nil {
 			return err
 		}
-		ids, err := s.grantIDs(ctx, input.PermissionKeys)
+		ids, err := s.grantIDs(ctx, input.PermissionKeys, old)
 		if err != nil {
 			return err
+		}
+		if role.SystemKey != nil {
+			roleType := permission.AppUser
+			for _, key := range input.PermissionKeys {
+				if !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.AppScope, Key: key}, roleType) {
+					return domain.ErrForbidden
+				}
+			}
 		}
 		now := time.Now().UTC()
 		if err := s.roles.ReplaceRoleGrants(ctx, role.ID, ids, input.Actor.UserID, now); err != nil {
@@ -385,4 +404,24 @@ func (s *AppPermissionsService) GetUserRole(ctx context.Context, input api.GetAp
 	}
 	role.PermissionKeys, err = s.permissions.RoleGrantKeys(ctx, role.ID)
 	return &api.AppUserRoleResult{Role: *role, AssignmentRevision: user.AppRoleAssignmentRevision}, err
+}
+
+func (s *AppPermissionsService) grantRole(ctx context.Context, id string, expected uint64) (*domain.AppRole, error) {
+	if err := validateAppID(id); err != nil {
+		return nil, err
+	}
+	role, err := s.roles.RoleByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if role == nil {
+		return nil, domain.ErrAppRoleNotFound
+	}
+	if role.SystemKey != nil && *role.SystemKey != "user" {
+		return nil, domain.ErrProtectedAppRole
+	}
+	if role.Revision != expected {
+		return nil, domain.ErrAppAuthorizationConflict
+	}
+	return role, nil
 }

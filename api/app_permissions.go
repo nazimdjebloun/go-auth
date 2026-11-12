@@ -1,6 +1,9 @@
 package api
 
-import "github.com/nazimdjebloun/go-auth/domain"
+import (
+	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/permission"
+)
 
 // AppPermissionActor is the common authenticated actor used by app permissions.
 // Identity fields are excluded from JSON.
@@ -11,35 +14,15 @@ type InitializeAppPermissionsInput struct{ AdministratorUserID string }
 
 // CheckAppPermissionInput checks one exact key for the current account role.
 type CheckAppPermissionInput struct {
-	Actor         AppPermissionActor
+	Actor      AppPermissionActor
+	Permission permission.AppPermission
+	// Deprecated: use Permission. This path still checks the binary catalog.
 	PermissionKey string
 }
 
 // AppPermissionDecision separates denial from infrastructure errors.
 type AppPermissionDecision struct {
 	Allowed bool `json:"allowed"`
-}
-
-// CreateAppPermissionInput defines an application-owned business action.
-type CreateAppPermissionInput struct {
-	Actor                  AppPermissionActor
-	Key, Name, Description string
-}
-
-// UpdateAppPermissionInput distinguishes unchanged fields from explicit empty values.
-type UpdateAppPermissionInput struct {
-	Actor             AppPermissionActor
-	PermissionID      string
-	ExpectedRevision  uint64
-	Name, Description *string
-	IsEnabled         *bool
-}
-
-// DeleteAppPermissionInput guards business-definition deletion against stale callers.
-type DeleteAppPermissionInput struct {
-	Actor            AppPermissionActor
-	PermissionID     string
-	ExpectedRevision uint64
 }
 
 // ListAppPermissionsInput paginates installed definitions, including library rows.
@@ -116,18 +99,6 @@ type AppAccess struct {
 	IsFullAccess       bool           `json:"isFullAccess"`
 	PermissionKeys     []string       `json:"permissionKeys"`
 	AssignmentRevision uint64         `json:"assignmentRevision"`
-	Revision           uint64         `json:"revision"`
-}
-
-// UpdateAppLibraryPermissionsInput installs/removes fixed definitions in one batch.
-type UpdateAppLibraryPermissionsInput struct {
-	Actor          AppPermissionActor
-	Create, Delete []string
-}
-
-// UpdateAppLibraryPermissionsResult reports actual changes and harmless retry no-ops.
-type UpdateAppLibraryPermissionsResult struct {
-	Created   []string `json:"created"`
-	Deleted   []string `json:"deleted"`
-	Unchanged []string `json:"unchanged"`
+	// Revision is a management revision, not a cache cursor for catalog sync or operational SQL changes.
+	Revision uint64 `json:"revision"`
 }

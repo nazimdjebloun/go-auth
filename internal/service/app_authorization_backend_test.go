@@ -70,16 +70,16 @@ func TestMySQL_AppAuthorizationRejectsRevokedSessionFromOldSnapshot(t *testing.T
 				if _, err := other.db.ExecContext(ctx, query, session.Session.ID); err != nil {
 					return err
 				}
-				_, err := f.s.CreatePermission(txCtx, api.CreateAppPermissionInput{
+				_, err := f.s.CreateRole(txCtx, api.CreateAppRoleInput{
 					Actor: api.AppPermissionActor{UserID: f.admin.UserID, SessionID: session.Session.ID},
-					Key:   "app.snapshot.write", Name: "Must not be created",
+					Slug:  "snapshot-write", Name: "Must not be created",
 				})
 				return err
 			})
 			if !errors.Is(err, want) {
 				t.Fatalf("old session snapshot authorized management: got %v, want %v", err, want)
 			}
-			permission, err := f.repo.PermissionByKey(ctx, "app.snapshot.write")
+			permission, err := f.repo.RoleBySlug(ctx, "snapshot-write")
 			if err != nil || permission != nil {
 				t.Fatalf("denied operation left permission: %+v, %v", permission, err)
 			}
@@ -150,7 +150,7 @@ func testAppAuthorizationDeadlockRollsBackAcrossPools(t *testing.T) {
 				ID: uuid.NewString(), Key: permissionKeys[index],
 				Name: "Transaction marker", IsEnabled: true, Revision: 1, CreatedAt: now, UpdatedAt: now,
 			}
-			if err := repositories[index].InsertAppPermission(txCtx, permission); err != nil {
+			if _, err := pools[index].ExecContext(txCtx, `INSERT INTO app_permissions(id,permission_key,name,description,is_enabled,is_system,revision,created_at,updated_at) VALUES ($1,$2,$3,'',true,false,1,$4,$5)`, permission.ID, permission.Key, permission.Name, permission.CreatedAt, permission.UpdatedAt); err != nil {
 				return err
 			}
 			if err := sqlstore.NewRecordRepository(pools[index]).Insert(txCtx, events[index]); err != nil {

@@ -163,7 +163,12 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 	if s.config.AppPermissions != nil {
 		original := create
 		create = func(ctx context.Context) error {
-			return s.config.AppPermissions.withMutation(ctx, appActor(input.AdminID, input.ActorSessionID), "goauth.app.invites.create", original)
+			return s.config.AppPermissions.withMutation(ctx, appActor(input.AdminID, input.ActorSessionID), "goauth.app.invites.create", func(ctx context.Context) error {
+				if err := s.config.AppPermissions.requireInvitationBaseline(ctx, input.AdminID); err != nil {
+					return err
+				}
+				return original(ctx)
+			})
 		}
 	}
 	if err := create(ctx); err != nil {
@@ -268,10 +273,9 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 		}
 		return nil
 	}
-	// Enabled mode inserts before locking the invite or role, matching the user
-	// order of administrative mutations. Any failed claim/assignment rolls back
-	// the provisional account. Disabled mode retains the existing claim order.
-	err = s.txManager.WithTx(ctx, func(txCtx context.Context) error {
+	// Invitation redemption rechecks the issuer before inserting the account or
+	// claiming the invite. Public signup and OAuth retain their independent path.
+	register := func(txCtx context.Context) error {
 		if s.config.AppPermissions != nil {
 			if err := createAccount(txCtx); err != nil {
 				return err
@@ -303,7 +307,21 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 			}
 		}
 		return nil
-	})
+	}
+	if s.config.AppPermissions != nil {
+		err = s.config.AppPermissions.users.WithAdminGuard(ctx, func(ctx context.Context) error {
+			if err := s.config.AppPermissions.state.LockAppState(ctx); err != nil {
+				return err
+			}
+			ctx = context.WithValue(ctx, appManagementContextKey{}, true)
+			if err := s.config.AppPermissions.requireInvitationBaseline(ctx, invite.CreatedBy); err != nil {
+				return err
+			}
+			return register(ctx)
+		})
+	} else {
+		err = s.txManager.WithTx(ctx, register)
+	}
 	if err != nil {
 		if s.config.AppPermissions != nil && errors.Is(err, domain.ErrEmailAlreadyExists) {
 			// Another redemption may win the email insert before this transaction
@@ -549,7 +567,23 @@ func (s *InviteService) ResendInviteEmail(ctx context.Context, input api.ResendI
 	if s.config.AppPermissions != nil {
 		original := rotate
 		rotate = func(ctx context.Context) error {
-			return s.config.AppPermissions.withMutation(ctx, appActor(input.ActorID, input.ActorSessionID), "goauth.app.invites.resend", original)
+			return s.config.AppPermissions.withMutation(ctx, appActor(input.ActorID, input.ActorSessionID), "goauth.app.invites.resend", func(ctx context.Context) error {
+				if err := s.config.AppPermissions.requireInvitationBaseline(ctx, invite.CreatedBy); err != nil {
+					return err
+				}
+				baseline, err := s.config.AppPermissions.baselineRole(ctx)
+				if err != nil {
+					return err
+				}
+				keys, err := s.config.AppPermissions.permissions.RoleGrantKeys(ctx, baseline.ID)
+				if err != nil {
+					return err
+				}
+				if err := s.config.AppPermissions.delegation(ctx, appActor(input.ActorID, input.ActorSessionID), "", keys); err != nil {
+					return err
+				}
+				return original(ctx)
+			})
 		}
 	}
 	err = rotate(ctx)

@@ -1,363 +1,187 @@
 ---
 title: "App roles and permissions"
-description: "Opt-in application authorization, one role per account, explicit delegation, and backend checks."
-icon: "KeyRound"
+description: "Code declarations, typed checks, synchronized catalogs and explicit role grants."
 ---
 
-# App roles and permissions
+Each account has one app role. App roles are independent of organization membership.
 
-Application authorization is optional and independent of organization membership.
-Each account has one app role. A custom role has an explicit set of permission
-keys; there is no role hierarchy, wildcard matching, or direct user grant.
-
-When app permissions are disabled (the default), accounts continue to use the
-supported fixed `admin` and `user` roles through the user `role` field. Enabling
-the feature selects app roles as the account authorization source.
-
-For browser integration, see the [app roles and permissions client](./client/app-permissions.mdx):
-typed request helpers and individual React/shadcn examples for every access,
-definition, role, grant, provisioning, and assignment action.
-
-## Enable and initialize
-
-Add this option to your existing `NewConfig` setup:
+## Declare and enable
 
 ```go
+import "github.com/nazimdjebloun/go-auth/permission"
+
+var ReadProjects = permission.App("app.projects.read", "Read projects", "View project records").DefaultFor(permission.AppUser)
+
+// Include in your NewConfig options:
 goauth.WithAppPermissions(goauth.AppPermissionsConfig{
-    Enable:               true,
-    EnableManagementHTTP: true, // optional built-in management API
-    DefaultRoleSlug:      "user",
+    Enable: true, EnableManagementHTTP: true, DefaultRoleSlug: "user",
+    Permissions: []permission.AppPermission{ReadProjects},
+}),
+```
+
+The optional default applies only to the existing built-in role named above. It is not a role template. Application declarations cannot use `goauth.app.*` or `goauth.org.*`. Scope comes from the existing app configuration and its distinct `permission.AppPermission` type. Wrong-scope placement is a compile error; there is no writable scope field. Keys are lowercase dot-separated identifiers up to 160 bytes, each segment starting with a letter and containing letters, digits or underscores. Names are required, at most 120 Unicode characters; descriptions are at most 4096 bytes. Duplicate identities, reserved keys, invalid metadata and unknown/cross-scope default roles fail configuration before database access.
+
+## A larger catalog: the `With...` pattern and defaults
+
+`permission.App(...)` declares one permission. `DefaultFor(...)` optionally grants
+that permission to an existing built-in role; it does not create or select a role.
+`WithAppPermissions(...)` packages the whole app section as one `NewConfig` option.
+Group declarations by feature and concatenate the slices once:
+
+```go
+var (
+    ReadProjects   = permission.App("projects.read", "Read projects", "List and view projects").DefaultFor(permission.AppUser)
+    CreateProjects = permission.App("projects.create", "Create projects", "Create projects").DefaultFor(permission.AppUser)
+    DeleteProjects = permission.App("projects.delete", "Delete projects", "Delete projects")
+    ReadInvoices   = permission.App("billing.invoices.read", "Read invoices", "View invoices")
+    PayInvoices    = permission.App("billing.invoices.pay", "Pay invoices", "Pay invoices")
+    ExportReports  = permission.App("reports.export", "Export reports", "Download business reports")
+)
+
+func projectPermissions() []permission.AppPermission {
+    return []permission.AppPermission{ReadProjects, CreateProjects, DeleteProjects}
+}
+func billingPermissions() []permission.AppPermission {
+    return []permission.AppPermission{ReadInvoices, PayInvoices}
+}
+func appPermissions() []permission.AppPermission {
+    all := projectPermissions()
+    all = append(all, billingPermissions()...)
+    return append(all, ExportReports)
+}
+
+// Add this option to your existing NewConfig call, alongside database, security,
+// and application options. Do not call WithAppPermissions once per feature:
+// each call replaces the section rather than appending to it.
+goauth.WithAppPermissions(goauth.AppPermissionsConfig{
+    Enable: true,
+    EnableManagementHTTP: true,
+    DefaultRoleSlug: "user",
+    Permissions: appPermissions(),
+}),
+goauth.WithStartupTimeout(30 * time.Second), // optional; default is 10s
+```
+
+Here new accounts receive the global built-in `user` role because of
+`DefaultRoleSlug: "user"`. At first permission insertion (or first app-role
+initialization), `DefaultFor(permission.AppUser)` gives that role `projects.read`
+and `projects.create`. It receives none of the other four business permissions
+automatically. The protected platform administrator can check all six.
+
+The `user` role is shared by all its accounts: granting or revoking one of its
+permissions affects those accounts together. Changing `DefaultFor` later never
+edits that already-installed role. An administrator changes its grants through
+the role-grant API. Custom roles such as `billing-manager` must be created and
+granted permissions operationally; `DefaultFor("billing-manager")` is invalid.
+There is no custom-role seeding/template feature.
+
+Reuse the exact declared value for checks:
+
+```go
+auth.Protect("GET /projects", auth.RequireAppPermission(ReadProjects)(handler))
+auth.Protect("DELETE /projects/{id}", auth.RequireAppPermission(DeleteProjects)(deleteHandler))
+```
+
+For tenant-specific access, declare separate org values and pass them through the
+existing org option. They cannot be mixed with the app slice:
+
+```go
+var (
+    ViewOrgProjects = permission.Org("projects.read", "View projects", "View this organization's projects").DefaultFor(permission.OrgAdmin, permission.OrgMember)
+    EditOrgProjects = permission.Org("projects.update", "Edit projects", "Edit this organization's projects").DefaultFor(permission.OrgAdmin)
+    ExportOrgData   = permission.Org("projects.export", "Export projects", "Export this organization's data")
+)
+
+// Include both options in NewConfig:
+goauth.WithOrganizations(goauth.OrganizationConfig{Enable: true}),
+goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
+    Enable: true, EnableManagementHTTP: true,
+    Permissions: []permission.OrgPermission{ViewOrgProjects, EditOrgProjects, ExportOrgData},
+}),
+```
+
+Each newly created organization gets `projects.read` for admin/member and
+`projects.update` for admin. `projects.export` is assigned manually; owner already
+has full access. Adding a default to an installed key affects future orgs only;
+removing it stops grants to future orgs. Existing orgs, owner revocations, and role
+revisions are untouched. On a permission row's **first insertion**, its declared
+defaults also reach already-existing built-in roles once. These creation/insertion
+rules never restore grants during later syncs.
+
+## Bootstrap
+
+Apply migration revision 6 with the standalone migration runner before `New`. Startup synchronizes definitions but does not initialize privileged identities.
+
+Create the first protected administrator using `seed-admin --app-permissions`, or call `InitializeAppPermissions(ctx, api.InitializeAppPermissionsInput{AdministratorUserID:id})` for an eligible existing setup account. This remains a trusted operation without an HTTP endpoint. New accounts receive the configured enabled `DefaultRoleSlug` within their registration/invite/OAuth transaction. Missing initialization/default role fails account creation. Existing accounts are not reassigned by sync.
+
+## Catalog lifecycle and defaults
+
+Permissions are declared by the application and synchronized by `New`. There is no definition create, update, delete, install, or remove API. Both built-in catalogs are always installed. Code owns names and descriptions; SQL retains IDs, enabled state and grants.
+
+A missing declaration denies access in that binary, including protected administrator/owner checks, and emits an error-level diagnostic. Retained SQL rows remain visible with `isDeclared:false`. Existing grants remain intact; they may be retained or removed, but undeclared keys cannot be added to a grant set. Reintroducing the same scope/key restores its identity and surviving grants. Keys are immutable: a rename is a new permission and leaves the old row inert. No automatic pruning or aliasing is provided.
+
+`DefaultFor` is read from the current binary when a new organization creates its built-in roles (and at first app-role initialization). Adding it to an installed key affects new organizations only; removing it stops grants to future organizations. Existing roles receive defaults only when the permission row is first inserted. Later syncs never reconcile those roles or undo revocations. First-insertion receipt tables support a boot warning when a declaration adds defaults that cannot reach existing roles. Receipts never supply new-org defaults. Default application never bumps role revisions; explicit role-grant edits do.
+
+Startup sync first compares a persisted catalog fingerprint covering the library release version and the merged built-in/developer catalog, including scope, key, name, description and `DefaultFor`. An unchanged catalog takes no mutation locks and writes nothing. A changed catalog runs in one transaction, in sorted scope/key order, under the existing users-first guard and a dedicated catalog lock, then rechecks the fingerprint so concurrent identical boots apply it once. It works before authorization initialization. It never deletes rows, marks orphans, or changes `is_enabled`. Mixed-version processes may update metadata but cannot remove another version's definitions or grants. Each process checks its own registry.
+
+Startup sync shares the configurable construction deadline with database/schema/service setup (`WithStartupTimeout`, default 10 seconds). Existing-org defaults use set-based SQL inserts, with cost proportional to matching roles. Timeout rolls the whole sync back and fails startup; audit workers and owned stores are stopped. For a large installation, run the application's own provisioner with `goauth.SyncPermissions(ctx, cfg)` and a longer context before `New(cfg)`. The stock CLI cannot discover application declarations.
+
+## Built-in role policy
+
+
+`admin` has `systemKey:platform_admin`, full access to declared, enabled definitions, and fully protected metadata/grants. Its identity cannot be inferred from a name. `user` retains protected metadata and deletion protection but its grant set is editable. Its initial built-in grants remain empty unless an application declaration supplies `DefaultFor(permission.AppUser)`.
+
+The built-in `user` may receive developer business permissions only. Its library read allow-list is empty: no `goauth.*` key is grantable to it. Use a custom delegated operator role for those capabilities. The boundary is enforced on grant replacement and declarations. Protected-administrator transitions, organization oversight and `RequireAdmin` remain protected-admin-only; last-usable-admin and MFA rules remain enforced.
+
+## Check access
+
+```go
+err := auth.Services().AppPermissions.RequirePermission(ctx, api.CheckAppPermissionInput{
+    Actor: actor, // trusted authenticated backend identity/session
+    Permission: ReadProjects,
 })
 ```
 
-Apply the fresh-install schema and seed the initial protected administrator
-before accepting signups:
-
-```bash
-go run ./cmd/goauth migrate --driver sqlite --dsn "file:goauth.db"
-ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD='StrongPassw0rd!' \
-go run ./cmd/goauth seed-admin --driver sqlite --dsn "file:goauth.db" \
-  --env dev --non-interactive --app-permissions
-```
-
-Use your actual driver, DSN and mailer settings in production. The existing
-seed-admin mailer check runs before database writes. `--force --app-permissions`
-creates another protected administrator in an initialized installation.
-
-Trusted programmatic setup can call
-`auth.InitializeAppPermissions(ctx, api.InitializeAppPermissionsInput{AdministratorUserID: id})`
-for an existing eligible setup account. This operation has no HTTP endpoint.
-It creates the protected roles and singleton state, assigns that account to
-admin, and returns `app_permissions_already_initialized` on repeat initialization.
-It does not assign existing accounts or install any permission definitions.
-
-`New` never initializes or seeds records. With app permissions enabled,
-registration before initialization fails without creating an account. Use the
-canonical schema and initialize the feature before accepting accounts.
-
-## Protected roles and ordinary actions
-
-| Role | Behavior |
-|---|---|
-| Built-in `admin` (`systemKey: platform_admin`) | All known library actions, including actions whose optional definition is absent. All existing enabled business definitions. |
-| Built-in `user` (`systemKey: user`) | Empty grants; normal authenticated actions still work under their existing ownership and business rules. |
-| Custom role | Only its explicit installed, enabled permission grants. Names containing `admin` confer no access. |
-
-Both built-in roles have protected metadata, state and grant sets. Create a
-custom role to tailor access. Built-in admin cannot be renamed, disabled or
-given a restricted grant set. Assignment to or from protected admin requires
-a protected admin actor. Demotion, banning and deletion cannot remove the last
-usable protected administrator.
-
-In enabled mode, `users.app_role_id` is authoritative. Returned users have an
-empty Go `User.Role`, and the account `role` field is omitted from JSON,
-including nested organization member users. Organization membership `role`
-remains present. New account inserts leave `users.role` at its unused schema
-default; existing values are ignored. Use `appRoleId` and `/auth/access` in your
-UI. In disabled mode the existing hardcoded
-`admin`/`user` behavior remains authoritative, and
-`auth.Services().AppPermissions` is nil.
-
-Public routes remain public. `RequireAuth` alone requires authentication and
-does not acquire a permission requirement. A custom role or baseline user can
-use actions you deliberately leave without a permission guard. Disabling a
-custom role denies permission checks; it does not ban the account or remove
-ordinary authenticated account operations.
-
-## Library definitions: enable delegation selectively
-
-The library owns a fixed code catalog under `goauth.app.*`. Its definitions
-cannot be edited, renamed or disabled. Installing a catalog key creates an
-optional SQL definition that can be linked to custom roles. Creation grants
-nobody access by itself.
-
-`GET /admin/authorization/library-permissions` returns the fixed catalog with
-`key`, `name` and `description`, without querying the permission table or adding
-installation status. Use `GET /admin/authorization/permissions` to inspect
-installed definitions separately.
-
-Both catalog routes require the current protected administrator and required
-session assurance. They have no delegable permission check. A role holding
-every `goauth.app.permissions.*` key still cannot install or remove library
-definitions.
-
-```http
-PATCH /admin/authorization/library-permissions
-Content-Type: application/json
-
-{
-  "create": ["goauth.app.sessions.revoke", "goauth.app.users.read"],
-  "delete": ["goauth.app.roles.create", "goauth.app.roles.delete"]
-}
-```
-
-The batch is atomic and accepts 1–100 total keys. Unknown keys, duplicates and
-create/delete overlap reject the entire request. Installing an installed key
-or removing an absent key returns it in `unchanged` without changing revisions
-or grants. The result contains `created`, `deleted` and `unchanged` arrays.
-
-Removing a definition also deletes all its role links in that transaction,
-increments each affected custom role's revision once and advances the app
-revision once. A protected admin can still execute that known library action.
-Custom roles lose it on subsequent checks. Reinstalling creates a new definition
-ID with no grants; deleted links never reappear automatically.
-
-The CLI reuses the same transactional writer and records local CLI attribution:
-
-```bash
-go run ./cmd/goauth permissions catalog
-go run ./cmd/goauth permissions seed --driver sqlite --dsn "file:goauth.db" \
-  --actor-id "$ADMIN_ID" --keys goauth.app.sessions.revoke,goauth.app.users.read
-go run ./cmd/goauth permissions seed --driver sqlite --dsn "file:goauth.db" \
-  --actor-id "$ADMIN_ID" --all
-go run ./cmd/goauth permissions update --driver sqlite --dsn "file:goauth.db" \
-  --actor-id "$ADMIN_ID" --yes --create goauth.app.users.read \
-  --delete goauth.app.roles.create,goauth.app.roles.delete
-```
-
-`permissions update` requires `--yes` before any `--delete` key, because removal
-deletes the affected definitions together with every custom-role grant that
-references them.
-
-Catalog needs no database. CLI writes require an initialized installation and
-an existing, non-banned protected admin for attribution. Local access to the
-database is the CLI trust boundary, so it does not require a browser session
-or email challenge. Its audit records are database-only and fail closed. The
-runtime service API has no public flag that bypasses session assurance.
-
-## Business permissions, roles and assignments
-
-The app owns keys such as `app.posts.create` and `app.posts.delete`. Keys are
-immutable lowercase dot-separated identifiers, at most 160 bytes, with at
-least a resource and action segment after `app.`. Each segment starts with a
-letter and contains letters, digits or underscores.
-
-Create a definition, create a custom role with its keys, then assign the role:
-
-```http
-POST /admin/authorization/permissions
-{"key":"app.posts.delete","name":"Delete posts","description":"Remove a post"}
-
-POST /admin/authorization/roles
-{"slug":"moderator","name":"Moderator","permissionKeys":["app.posts.delete"]}
-
-PUT /admin/authorization/users/ACCOUNT_ID/role
-{"roleId":"ROLE_ID","expectedRoleRevision":1,"expectedAssignmentRevision":1}
-```
-
-Use IDs and revisions returned by your actual responses. Account, role and
-permission IDs must be lowercase, hyphenated UUIDs; alternate UUID formats
-return `invalid_input` before storage access. Role slugs are
-immutable lowercase identifiers, at most 80 characters, starting with a letter,
-then letters, digits or hyphens. `admin` and `user` are reserved. Names are
-required, at most 120 characters; descriptions are at most 4096 bytes.
-
-Grant replacement uses
-`PUT /admin/authorization/roles/ROLE_ID/permissions` with
-`{"permissionKeys":[...]}` with `If-Match: "1"`. An empty array clears grants.
-At most 256 distinct installed, enabled keys can be supplied. Read the latest
-role revision before editing or assigning; stale updates return
-`authorization_conflict`. A changed assignment replaces the sole previous role
-and increments the account's `appRoleAssignmentRevision` and global app revision.
-Assigning the current role with valid expected revisions is a no-op: it preserves
-both revisions, account timestamps and role grants, and records no role-change
-audit event. Authorization, required assurance and delegation checks still run.
-This also applies to the enabled-mode `Admin.UpdateUserRole` API and its route.
-
-Business definitions support metadata updates and `isEnabled`. Disabled or
-missing business keys deny everyone, including protected admin. Deleting a
-business definition requires removing all grants first. Library definitions
-must instead use the protected bulk catalog endpoint. Deleting a role requires
-it to be custom, unassigned, and different from the configured default.
-
-The default role is assigned inside registration, invitation redemption and
-OAuth account creation transactions. To use a custom default, initialize with
-`user`, create the custom role, then configure its slug. An absent or disabled
-configured default fails account creation; the library does not silently fall
-back. Administrative creation also defaults to this role. Passing an explicit
-`appRoleId` additionally requires `goauth.app.roles.assign` and the observed
-`expectedRoleRevision`.
-
-Ordinary registration, invitation redemption and OAuth creation use their own
-account transactions without the all-user administration guard or an exclusive
-app-state lock. They insert a provisional unassigned account first, then read
-the initialized state and share-lock the configured role until assignment and
-commit. PostgreSQL/MySQL signups can share that role concurrently; role
-disable/delete writers must wait. SQLite retains its native single-writer
-behavior. Failed initialization, role validation or invite/provider operations
-roll back the account and its related writes. Signup does not advance the global
-authorization revision.
-
-A delegated role manager can grant or assign only keys it currently holds.
-Editing, clearing or deleting another role also requires holding its existing
-keys. A delegated actor cannot edit its own role or assign itself a role.
-Protected-admin transitions remain protected-admin-only. A delegated business
-permission updater must hold the key it updates; it cannot re-enable a disabled
-key to regain its own access.
-
-Business-permission deletion also enforces the held-key bound before checking
-references. An unused definition therefore needs a protected administrator to
-delete it: a delegate holding that key has a role grant that prevents deletion,
-and removing that grant removes its held-key authority. See the
-[client security guide](./client/security-basics.mdx#delegation-has-more-than-one-requirement).
-
-## Check access on the backend
-
-The optional service capability is exposed through
-`auth.Services().AppPermissions`. Its methods use the input structs in `api`.
-Actor IDs and session IDs come from trusted backend authentication, never the
-JSON body. A caller with no session ID is accepted only where required assurance
-does not demand one; privileged direct calls obey the same MFA policy as HTTP.
+`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `forbidden`. Infrastructure/assurance errors remain errors. The deprecated `PermissionKey` input field still goes through the same registry check. Public HTTP helpers take `permission.AppPermission`:
 
 ```go
-permissions := auth.Services().AppPermissions
-if permissions == nil {
-    return domain.ErrAppPermissionsDisabled
-}
-err := permissions.RequirePermission(ctx, api.CheckAppPermissionInput{
-    Actor: api.AppPermissionActor{UserID: authenticatedUser.ID, SessionID: session.ID},
-    PermissionKey: "app.posts.delete",
-})
-if err != nil {
-    return err
-}
-// Apply your resource ownership and tenant constraints, then perform the action.
+auth.Protect("GET /projects", auth.RequireAppPermission(ReadProjects)(handler))
 ```
 
-`CheckPermission` returns `{allowed:false}` for denial and an error for invalid
-keys, assurance failures or infrastructure errors. `RequirePermission` turns
-denial into `forbidden`. Unknown reserved library keys deny even admin; a typo
-never grants access.
+Checks reload roles/grants from SQL. Redis caches session snapshots only after a live version lookup; it does not cache permission decisions. Resource ownership and tenant filtering remain application responsibilities. A check does not make a later business write atomic or cancel work already authorized.
 
-For your own HTTP routes, compose authentication and permission middleware:
+## Management
 
-```go
-mux.Handle("DELETE /posts/{id}", auth.RequireAuth(
-    auth.RequireAppPermission("app.posts.delete")(http.HandlerFunc(deletePost)),
-))
-```
+List definitions and edit role grants through the retained [route reference](../routes/authorization.mdx). Lists include stale SQL rows for review. Role grant replacement sends `If-Match: "<revision>"`; assignments keep their role and assignment revisions in JSON. Protected identities and delegation bounds are checked again in the service transaction. Client access responses are informational and preserve `isFullAccess`, `permissionKeys`, `assignmentRevision` and `revision`; they never authorize backend work.
 
-Apply your CSRF and rate-limit policy to these consumer routes as appropriate.
-An app permission does not check organization membership or resource ownership.
+For initial provisioning that exceeds the configured constructor budget, use the package function `goauth.SyncPermissions(ctx, cfg)` with a longer context **before** `New(cfg)`. It validates the same declarations, checks the already-migrated schema, opens/closes only owned SQL resources, and starts no workers or HTTP. `auth.SyncPermissions(ctx)` remains available on an existing instance. Access-response management revisions do not cover catalog sync or direct operational SQL changes and must not be used as a complete cache cursor.
 
-`GET /auth/access` returns the current role, `isFullAccess`, effective
-`permissionKeys`, `assignmentRevision` and app `revision`. It is available when
-app permissions are enabled, even if management HTTP is off. Use it to render
-buttons; browser flags never authorize backend actions.
+Startup always warns with the keys of declared, installed definitions whose operational `is_enabled` is false, including on the fingerprint fast path. Permission lists expose the state, and checks deny and warn if such a row is encountered. Sync never enables it automatically.
 
-Keep self-service clients on `/auth/access`, alongside `/auth/me` and
-`/auth/sessions`. This response describes application access. Organization
-membership and roles have their own endpoints and authorization rules.
+Administrative account creation checks the configured baseline role against the actor's held grants. Signup invitations check that ceiling at creation and resend; redemption rechecks the original issuer's current identity, invitation authority and baseline ceiling under users-first authorization locks. Invalid authority leaves the account uncreated and invitation unconsumed. Public signup/OAuth remain explicit baseline enrollment and do not require an inviter.
 
-With `EnableManagementHTTP:true`, an operator can inspect another account using
-`GET /admin/authorization/users/{id}/access`. It returns the same shape for the
-target's current enabled role and effective grants. Inspection requires
-`goauth.app.roles.read` or protected-admin access, plus the operator's required
-MFA. The management route enforces this even when inspecting the operator's own
-account. A missing, banned, unassigned, or disabled-role target returns 403.
-Use the existing service method for direct backend inspection:
+Declaring a key already present in SQL intentionally adopts that definition:
+code owns its name/description; IDs, grants and operational enabled state remain.
+Business definitions correctly retain `is_system=false`. An adopted disabled row
+warns and denies access, including administrator checks. Adding `DefaultFor` to
+an existing row warns and does not seed existing roles retroactively.
 
-```go
-access, err := permissions.ListEffectivePermissions(ctx, api.ListAppEffectivePermissionsInput{
-    Actor: api.AppPermissionActor{UserID: authenticatedUser.ID, SessionID: session.ID},
-    UserID: targetUserID,
-})
-```
+## Manual SQL deletion and explicit repair
 
-Omitting `UserID` selects the actor's own access. Supplying another user's ID
-requires the same inspection permission and assurance as the management route.
-Explicit target IDs must be UUIDs. Disabling or removing a grant changes
-subsequent access responses in existing sessions.
+An unchanged fingerprint deliberately does not repair a manually deleted definition
+at boot. Every boot warns with missing declared keys and checks deny them. Run your
+compiled application's `goauth.SyncPermissions(ctx, cfg)` or `auth.SyncPermissions(ctx)`
+to reconcile explicitly: both always take the guarded reconciliation path, even
+when the fingerprint matches. Do not clear the fingerprint or change code to force
+repair. Existing definitions keep IDs, enabled state and grants, and existing
+defaults are never reapplied. Missing definitions are inserted as new rows with
+new IDs and their insertion-time defaults; sync cannot reconstruct deleted grants
+or destroyed insertion receipts. Keep a backup when preserving that history matters.
 
-Checks reload primary-database state rather than caching grants in sessions.
-Changes affect subsequent checks, including existing sessions. A check does not
-cancel an action already authorized or automatically make a consumer's later
-business write part of the authorization transaction.
-
-## Existing library operations and MFA
-
-| Operations | Delegable key |
-|---|---|
-| User list/count/detail | `goauth.app.users.read` |
-| User creation | `goauth.app.users.create` |
-| Ban / unban / delete (including corresponding bulk action) | `goauth.app.users.ban` / `unban` / `delete` |
-| Session list/count, including per-account sessions | `goauth.app.sessions.read` |
-| Session revocation, including bulk | `goauth.app.sessions.revoke` |
-| Audit list/count | `goauth.app.audit.read` |
-| Stats, registrations, login activity | `goauth.app.stats.read` |
-| Signup invite list/count | `goauth.app.invites.read` |
-| Signup invite create/resend/revoke/delete and corresponding bulk action | `goauth.app.invites.create` / `resend` / `revoke` / `delete` |
-| Business permission list/create/update/delete | `goauth.app.permissions.read` / `create` / `update` / `delete` |
-| Role list/create/update/delete | `goauth.app.roles.read` / `create` / `update` / `delete` |
-| Target role and effective-access inspection | `goauth.app.roles.read` |
-| Role assignment and the admin user role-update route in enabled mode | `goauth.app.roles.assign` |
-
-Every enabled-mode administrative service method checks its action key.
-Supply `ActorSessionID` along with the existing actor/admin ID in direct
-administrative inputs. For statistics, use
-`Admin.GetStats(ctx, api.GetAdminStatsInput{ActorID: id, ActorSessionID: sessionID})`.
-This is the single stats method in both modes. Omitting the session ID fails
-when second-factor assurance is required.
-An absent definition leaves the action protected-admin-only, rather than
-unprotected. `Auth.RequireAdmin` always requires the protected admin identity.
-Platform organization oversight also remains protected-admin-only; organization
-owner/admin/member roles and their existing powers remain separate.
-
-Enabled-mode invite creation and resend commit the authorization check, invite
-change and configured audit record before sending email. Delivery happens
-outside database locks. An email delivery failure leaves the committed invite
-or rotated code in place; use resend to retry delivery.
-
-Only the protected admin role requires email 2FA by default, including OAuth
-login. Every other role follows the non-admin policy, for installed library
-grants and business permissions alike: password login and permission checks
-require MFA when `RequireEmail2FA` or the account's `TwoFactorEnabled` is on.
-Admin MFA settings
-do not affect these roles. Non-admin OAuth follows the same global and account-level MFA
-policy described in [Security](../security.mdx#authentication-policy-matrix).
-
-Promotion to the protected admin role does not add assurance to a live session:
-administrative operations return `two_factor_required` until a new challenged
-login succeeds. `DisableAdminTwoFactor` removes the admin default; global and
-per-account requirements still apply. Custom operators sign in through ordinary
-login; the admin login endpoint is reserved for protected administrators.
-
-Existing `/admin/users` filters should use `appRoleId` in enabled mode; the
-`role` filter is rejected. The existing role PATCH body uses
-`appRoleId`, `expectedRoleRevision` and `expectedAssignmentRevision` when enabled;
-its disabled-mode `role: admin|user` behavior is unchanged.
-
-See the [authorization route reference](../routes/authorization.mdx) for methods,
-request bodies and the [error reference](../error-handling.mdx#app-authorization)
-for failure codes.
-
-## HTTP revision preconditions
-
-Permission/role metadata updates, grant replacement and deletion all send the
-observed resource revision through `If-Match: "<revision>"`. This replaces both
-`expectedRevision` JSON fields and DELETE query parameters. Missing/malformed
-headers return 400; stale tags return `412 authorization_conflict`. Reload and
-review the current record before resubmitting. Assignment operations retain
-`expectedRoleRevision` and `expectedAssignmentRevision` in JSON and use 409 for
-stale assignments. Direct Go service inputs retain `ExpectedRevision`. See the
-[route reference](../routes/authorization.mdx) and [client wrappers](./client/app-permissions.mdx).
+Foreign keys use `ON DELETE RESTRICT` for referenced definitions. Direct SQL
+deletion is not a supported grant-management operation: edit role grants instead.
+Keys intentionally removed from code remain inert with grants intact. Re-declaring
+the same key intentionally makes surviving grants effective again, subject to
+current baseline allow-lists, owner-only restrictions and operational enabled state.
+To prevent that restoration, explicitly revoke stale grants while the key is absent,
+or use a new key when introducing a different capability. There is no rename alias.

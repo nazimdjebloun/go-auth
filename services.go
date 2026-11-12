@@ -42,9 +42,6 @@ var _ EmailOperations = (*service.EmailService)(nil)
 // AppPermissionsOperations is available only with WithAppPermissions enabled.
 // Actor identity must come from trusted backend authentication.
 type AppPermissionsOperations interface {
-	CreatePermission(context.Context, api.CreateAppPermissionInput) (*domain.AppPermission, error)
-	UpdatePermission(context.Context, api.UpdateAppPermissionInput) (*domain.AppPermission, error)
-	DeletePermission(context.Context, api.DeleteAppPermissionInput) error
 	ListPermissions(context.Context, api.ListAppPermissionsInput) ([]domain.AppPermission, error)
 	CreateRole(context.Context, api.CreateAppRoleInput) (*domain.AppRole, error)
 	UpdateRole(context.Context, api.UpdateAppRoleInput) (*domain.AppRole, error)
@@ -57,7 +54,6 @@ type AppPermissionsOperations interface {
 	RequirePermission(context.Context, api.CheckAppPermissionInput) error
 	ListEffectivePermissions(context.Context, api.ListAppEffectivePermissionsInput) (*api.AppAccess, error)
 	LibraryPermissionCatalog() []domain.AppLibraryPermissionDefinition
-	UpdateLibraryPermissions(context.Context, api.UpdateAppLibraryPermissionsInput) (*api.UpdateAppLibraryPermissionsResult, error)
 }
 
 var _ AppPermissionsOperations = (*service.AppPermissionsService)(nil)
@@ -66,9 +62,6 @@ var _ AppPermissionsOperations = (*service.AppPermissionsService)(nil)
 // Actor identity must come from trusted backend authentication.
 type OrgPermissionsOperations interface {
 	Initialize(context.Context, api.InitializeOrgPermissionsInput) error
-	CreatePermission(context.Context, api.CreateOrgPermissionInput) (*domain.OrgPermission, error)
-	UpdatePermission(context.Context, api.UpdateOrgPermissionInput) (*domain.OrgPermission, error)
-	DeletePermission(context.Context, api.DeleteOrgPermissionInput) error
 	ListPermissions(context.Context, api.ListOrgPermissionsInput) ([]domain.OrgPermission, error)
 	CreateRole(context.Context, api.CreateOrgRoleInput) (*domain.OrgPermissionRole, error)
 	UpdateRole(context.Context, api.UpdateOrgRoleInput) (*domain.OrgPermissionRole, error)
@@ -81,7 +74,6 @@ type OrgPermissionsOperations interface {
 	RequirePermission(context.Context, api.CheckOrgPermissionInput) error
 	ListEffectivePermissions(context.Context, api.ListOrgEffectivePermissionsInput) (*api.OrgAccess, error)
 	LibraryPermissionCatalog() []domain.OrgLibraryPermissionDefinition
-	UpdateLibraryPermissions(context.Context, api.UpdateOrgLibraryPermissionsInput) (*api.UpdateOrgLibraryPermissionsResult, error)
 }
 
 var _ OrgPermissionsOperations = (*service.OrgPermissionsService)(nil)

@@ -73,23 +73,6 @@ func (h *Handler) AppLibraryPermissions(w http.ResponseWriter, r *http.Request) 
 	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": h.services.AppPermissions.LibraryPermissionCatalog()})
 }
 
-// UpdateAppLibraryPermissions atomically installs/removes a selected catalog batch.
-func (h *Handler) UpdateAppLibraryPermissions(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Create []string `json:"create"`
-		Delete []string `json:"delete"`
-	}
-	if !h.decodeAppJSON(w, r, &body) {
-		return
-	}
-	result, err := h.services.AppPermissions.UpdateLibraryPermissions(r.Context(), api.UpdateAppLibraryPermissionsInput{Actor: appRequestActor(r), Create: body.Create, Delete: body.Delete})
-	if err != nil {
-		h.writeError(w, err)
-		return
-	}
-	h.writeJSON(w, http.StatusOK, result)
-}
-
 // ListAppPermissions lists installed definitions, independently of the catalog.
 func (h *Handler) ListAppPermissions(w http.ResponseWriter, r *http.Request) {
 	limit, offset, ok := h.appPage(w, r)
@@ -102,60 +85,6 @@ func (h *Handler) ListAppPermissions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": result})
-}
-
-// CreateAppPermission defines a business permission without granting it.
-func (h *Handler) CreateAppPermission(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Key         string `json:"key"`
-		Name        string `json:"name"`
-		Description string `json:"description"`
-	}
-	if !h.decodeAppJSON(w, r, &body) {
-		return
-	}
-	result, err := h.services.AppPermissions.CreatePermission(r.Context(), api.CreateAppPermissionInput{Actor: appRequestActor(r), Key: body.Key, Name: body.Name, Description: body.Description})
-	if err != nil {
-		h.writeError(w, err)
-		return
-	}
-	h.writeJSON(w, http.StatusCreated, result)
-}
-
-// UpdateAppPermission changes business metadata or enabled state using a revision.
-func (h *Handler) UpdateAppPermission(w http.ResponseWriter, r *http.Request) {
-	revision, ok := h.expectedRevision(w, r)
-	if !ok {
-		return
-	}
-
-	var body struct {
-		Name        *string `json:"name"`
-		Description *string `json:"description"`
-		IsEnabled   *bool   `json:"isEnabled"`
-	}
-	if !h.decodeAppJSON(w, r, &body) {
-		return
-	}
-	result, err := h.services.AppPermissions.UpdatePermission(r.Context(), api.UpdateAppPermissionInput{Actor: appRequestActor(r), PermissionID: r.PathValue("permissionID"), ExpectedRevision: revision, Name: body.Name, Description: body.Description, IsEnabled: body.IsEnabled})
-	if err != nil {
-		h.writeRevisionError(w, err)
-		return
-	}
-	h.writeJSON(w, http.StatusOK, result)
-}
-
-// DeleteAppPermission refuses referenced and library definitions.
-func (h *Handler) DeleteAppPermission(w http.ResponseWriter, r *http.Request) {
-	revision, ok := h.expectedRevision(w, r)
-	if !ok {
-		return
-	}
-	if err := h.services.AppPermissions.DeletePermission(r.Context(), api.DeleteAppPermissionInput{Actor: appRequestActor(r), PermissionID: r.PathValue("permissionID"), ExpectedRevision: revision}); err != nil {
-		h.writeRevisionError(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
 }
 
 // ListAppRoles includes the explicit grant keys for each role.

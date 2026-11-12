@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -100,7 +102,7 @@ func TestActorScopeAcrossHTTPAndBackendServices(t *testing.T) {
 			t.Fatal(err)
 		}
 		owner := f.admin.ForOrg(org.ID)
-		if _, err := f.a.Services().OrgPermissions.CreatePermission(t.Context(), api.CreateOrgPermissionInput{Actor: owner, Key: "org.records.read", Name: "Read records"}); err != nil {
+		if _, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{Actor: owner, Key: "org.records.read", Name: "Read records"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.a.Services().Org.AddMember(t.Context(), api.AddMemberInput{OrgID: org.ID, UserID: member.User.ID, Role: domain.OrgRoleMember, ActorID: owner.UserID, ActorSessionID: owner.SessionID}); err != nil {
@@ -138,9 +140,9 @@ func TestActorScopeAcrossHTTPAndBackendServices(t *testing.T) {
 		}
 	}
 	pattern := "GET /actor-records/{orgID}/{recordID}"
-	f.mux.Handle(pattern, f.a.ProtectOrgScope(pattern, "org.records.read", handler))
+	f.mux.Handle(pattern, f.a.ProtectOrgScope(pattern, permission.Org("org.records.read", "", ""), handler))
 	activePattern := "GET /actor-active/{recordID}"
-	f.mux.Handle(activePattern, f.a.ProtectActiveOrgScope(activePattern, "org.records.read", handler))
+	f.mux.Handle(activePattern, f.a.ProtectActiveOrgScope(activePattern, permission.Org("org.records.read", "", ""), handler))
 	f.request(t, "GET", "/actor-records/"+orgA+"/shared-id", "", "", 401)
 	actor, err := f.a.GetActor(t.Context(), member.SessionToken)
 	if err != nil {

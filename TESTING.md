@@ -157,3 +157,25 @@ Redis CI job runs both the race suite and topology runner and retains their
 logs for 14 days, including failed runs. SQL backend jobs
 exclude only unselected external Redis fixtures; Redis schema-upgrade tests
 remain required.
+
+### SQLite lock-timeout comparison
+
+To compare the same timeout assertion under parallel process load, create a
+separate detached worktree at the base commit (never stash the current work),
+compile each tree's `internal/migrations` test binary with
+`go test -buildvcs=false -race -c`, then run:
+
+```sh
+python3 .github/scripts/compare_sqlite_lock_timeout.py \
+  --base /tmp/base-migrations.test --current /tmp/current-migrations.test \
+  --count 200 --workers 8 \
+  --output .test-results/permission-hardening/lock-comparison.json
+```
+
+The harness randomizes 200 runs per tree with seed 42 across eight workers,
+sets GOMAXPROCS=4 and excludes four warmups per tree. It records every measured
+failure, its output and runtime. It disables the race detector's exit sleep for
+both binaries; race instrumentation remains enabled. Run outside other test
+workloads for a comparable sample. Zero observed failures is not proof of no flake.
+`testdata/permission_scope` separately holds intentionally invalid Go programs
+used to prove scoped permission placement fails at compilation, not seed data.

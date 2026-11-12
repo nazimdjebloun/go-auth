@@ -136,11 +136,7 @@ func Build(features Features, h *handler.Handler, oauthHandlers *handler.OAuthHa
 		}
 		entries = append(entries,
 			Entry{routes.AppLibraryPermissions, corsMW(rateLimitMW(authMW(adminMW(http.HandlerFunc(h.AppLibraryPermissions)))))},
-			Entry{routes.UpdateAppLibraryPermissions, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(adminMW(http.HandlerFunc(h.UpdateAppLibraryPermissions)))))))},
 			Entry{routes.ListAppPermissions, read(h.ListAppPermissions, "goauth.app.permissions.read")},
-			Entry{routes.CreateAppPermission, write(h.CreateAppPermission, "goauth.app.permissions.create")},
-			Entry{routes.UpdateAppPermission, write(h.UpdateAppPermission, "goauth.app.permissions.update")},
-			Entry{routes.DeleteAppPermission, write(h.DeleteAppPermission, "goauth.app.permissions.delete")},
 			Entry{routes.ListAppRoles, read(h.ListAppRoles, "goauth.app.roles.read")},
 			Entry{routes.CreateAppRole, write(h.CreateAppRole, "goauth.app.roles.create")},
 			Entry{routes.UpdateAppRole, write(h.UpdateAppRole, "goauth.app.roles.update")},
@@ -165,11 +161,7 @@ func Build(features Features, h *handler.Handler, oauthHandlers *handler.OAuthHa
 		}
 		entries = append(entries,
 			Entry{routes.OrgLibraryPermissions, corsMW(rateLimitMW(authMW(orgMemberMW(http.HandlerFunc(h.OrgLibraryPermissions)))))},
-			Entry{routes.UpdateOrgLibraryPermissions, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(orgMemberMW(http.HandlerFunc(h.UpdateOrgLibraryPermissions)))))))},
 			Entry{routes.ListOrgPermissions, read(h.ListOrgPermissions, "goauth.org.permissions.read")},
-			Entry{routes.CreateOrgPermission, write(h.CreateOrgPermission, "goauth.org.permissions.create")},
-			Entry{routes.UpdateOrgPermission, write(h.UpdateOrgPermission, "goauth.org.permissions.update")},
-			Entry{routes.DeleteOrgPermission, write(h.DeleteOrgPermission, "goauth.org.permissions.delete")},
 			Entry{routes.ListOrgRoles, read(h.ListOrgRoles, "goauth.org.roles.read")},
 			Entry{routes.CreateOrgRole, write(h.CreateOrgRole, "goauth.org.roles.create")},
 			Entry{routes.UpdateOrgRole, write(h.UpdateOrgRole, "goauth.org.roles.update")},

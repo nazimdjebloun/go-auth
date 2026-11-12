@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/middleware"
@@ -19,7 +21,7 @@ func (a *Auth) InitializeAppPermissions(ctx context.Context, input api.Initializ
 }
 
 // RequireAppPermission checks current SQL access after RequireAuth middleware.
-func (a *Auth) RequireAppPermission(key string) func(http.Handler) http.Handler {
+func (a *Auth) RequireAppPermission(key permission.AppPermission) func(http.Handler) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTPMiddleware
 	}

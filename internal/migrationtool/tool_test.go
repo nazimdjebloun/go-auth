@@ -546,6 +546,7 @@ func TestSealPreservesReviewedPreconditionsAndRetryPolicy(t *testing.T) {
 	}
 	draft.Transactional = false
 	draft.Preconditions = []string{"SELECT TRUE"}
+	draft.CompletionChecks = []string{"SELECT 1=1"}
 	draft.Retry = &migrations.RetryPolicy{Checks: []string{"SELECT TRUE"}, Instructions: "Inspect and verify the unchanged starting data before replay."}
 	metadata, err := jsonBytes(draft)
 	if err != nil {
@@ -565,7 +566,7 @@ func TestSealPreservesReviewedPreconditionsAndRetryPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	step := catalog.Migrations[1]
-	if len(step.Preconditions) != 1 || step.Preconditions[0] != "SELECT TRUE" || step.Retry == nil ||
+	if len(step.CompletionChecks) != 1 || step.CompletionChecks[0] != "SELECT 1=1" || len(step.Preconditions) != 1 || step.Preconditions[0] != "SELECT TRUE" || step.Retry == nil ||
 		len(step.Retry.Checks) != 1 || step.Retry.Instructions != draft.Retry.Instructions {
 		t.Fatal("sealing dropped reviewed execution conditions")
 	}

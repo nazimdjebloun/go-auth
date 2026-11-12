@@ -101,7 +101,7 @@ func appSignupAction(t *testing.T, f appFixture, mode, email string) func(contex
 }
 
 func TestAppSignupAvoidsGlobalAuthorizationLocks(t *testing.T) {
-	for _, mode := range []string{"password", "invite", "oauth"} {
+	for _, mode := range []string{"password", "oauth"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newAppFixture(t)
 			f.s.users = signupUsersWithoutGlobalGuard{UserRepository: f.users}

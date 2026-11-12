@@ -1,6 +1,9 @@
 package api
 
-import "github.com/nazimdjebloun/go-auth/domain"
+import (
+	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/permission"
+)
 
 // OrgPermissionActor is supplied by trusted backend authentication, never JSON.
 type OrgPermissionActor struct {
@@ -16,7 +19,9 @@ type InitializeOrgPermissionsInput struct {
 
 // CheckOrgPermissionInput checks one exact key for the current membership role.
 type CheckOrgPermissionInput struct {
-	Actor         OrgPermissionActor `json:"-"`
+	Actor      OrgPermissionActor `json:"-"`
+	Permission permission.OrgPermission
+	// Deprecated: use Permission. This path still checks the binary catalog.
 	PermissionKey string
 }
 
@@ -26,28 +31,6 @@ type OrgPermissionDecision struct {
 	// MembershipRole is the fixed owner/admin/member classification resolved
 	// by an allowed check, including when a custom permission role is assigned.
 	MembershipRole domain.OrgRole `json:"-"`
-}
-
-// CreateOrgPermissionInput defines an application-owned business action.
-type CreateOrgPermissionInput struct {
-	Actor                  OrgPermissionActor `json:"-"`
-	Key, Name, Description string
-}
-
-// UpdateOrgPermissionInput distinguishes unchanged fields from explicit empty values.
-type UpdateOrgPermissionInput struct {
-	Actor             OrgPermissionActor `json:"-"`
-	PermissionID      string
-	ExpectedRevision  uint64
-	Name, Description *string
-	IsEnabled         *bool
-}
-
-// DeleteOrgPermissionInput guards business-definition deletion against stale callers.
-type DeleteOrgPermissionInput struct {
-	Actor            OrgPermissionActor `json:"-"`
-	PermissionID     string
-	ExpectedRevision uint64
 }
 
 // ListOrgPermissionsInput paginates installed definitions, including library rows.
@@ -127,17 +110,4 @@ type OrgAccess struct {
 	// Revision describes guarded authorization management, not every membership,
 	// account or session change. It must not be used as a cursor for cached access.
 	Revision uint64 `json:"revision"`
-}
-
-// UpdateOrgLibraryPermissionsInput installs/removes fixed definitions in one batch.
-type UpdateOrgLibraryPermissionsInput struct {
-	Actor          OrgPermissionActor `json:"-"`
-	Create, Delete []string
-}
-
-// UpdateOrgLibraryPermissionsResult reports actual changes and harmless retry no-ops.
-type UpdateOrgLibraryPermissionsResult struct {
-	Created   []string `json:"created"`
-	Deleted   []string `json:"deleted"`
-	Unchanged []string `json:"unchanged"`
 }

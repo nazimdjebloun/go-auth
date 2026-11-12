@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -257,6 +256,9 @@ func newAppFixture(t *testing.T) appFixture {
 	sessions := sqlstore.NewSessionRepository(db)
 	sessionSvc := NewSessionService(db, sessions, token.New(), DefaultSessionConfig())
 	s := NewAppPermissionsService(db, users, sessions, sessionSvc, repo, repo, repo, repo, AppPermissionsServiceConfig{})
+	if err := NewPermissionSyncService(users, sqlstore.NewPermissionCatalogRepository(db), s.config.Catalog).SyncPermissions(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	now := time.Now().UTC()
 	id := uuid.NewString()
 	if err := users.Create(t.Context(), &domain.User{ID: id, Email: id + "@example.com", Role: domain.RoleAdmin, CreatedAt: now, UpdatedAt: now}); err != nil {
@@ -286,7 +288,7 @@ func (f appFixture) account(t *testing.T) api.AppPermissionActor {
 
 func (f appFixture) install(t *testing.T, keys ...string) {
 	t.Helper()
-	if _, err := f.s.UpdateLibraryPermissions(t.Context(), api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Create: keys}); err != nil {
+	if err := NewPermissionSyncService(f.s.users, sqlstore.NewPermissionCatalogRepository(f.db), f.s.config.Catalog).SyncPermissions(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -322,93 +324,10 @@ func (f appFixture) allowed(t *testing.T, actor api.AppPermissionActor, key stri
 	}
 }
 
-func TestAppLibraryInstallationRevocationAndRetry(t *testing.T) {
-	f := newAppFixture(t)
-	ctx := t.Context()
-	actor := f.account(t)
-	key := "goauth.app.sessions.revoke"
-	installed, err := f.repo.ListAppPermissions(ctx, 100, 0)
-	if err != nil || len(installed) != 0 {
-		t.Fatalf("implicit seeding: %v %v", installed, err)
-	}
-	f.allowed(t, f.admin, key, true)
-	f.allowed(t, actor, key, false)
-	f.allowed(t, f.admin, "goauth.app.sessions.unknown", false)
-	f.install(t, key)
-	role := f.role(t, "revoker", key)
-	f.assign(t, actor, role)
-	f.allowed(t, actor, key, true)
-	before, err := f.repo.AppStateRevision(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := f.s.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Create: []string{key}})
-	if err != nil || !slices.Equal(result.Unchanged, []string{key}) {
-		t.Fatalf("retry: %+v %v", result, err)
-	}
-	after, _ := f.repo.AppStateRevision(ctx)
-	if before != after {
-		t.Fatal("no-op seed changed revision")
-	}
-	f.allowed(t, actor, key, true)
-	if _, err := f.s.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Delete: []string{key}, Create: []string{"goauth.app.sessions.read"}}); err != nil {
-		t.Fatal(err)
-	}
-	f.allowed(t, actor, key, false)
-	f.allowed(t, f.admin, key, true)
-	updated, err := f.repo.RoleByID(ctx, role.ID)
-	if err != nil || updated.Revision != role.Revision+1 {
-		t.Fatalf("cleanup revision: %+v %v", updated, err)
-	}
-	f.install(t, key)
-	f.allowed(t, actor, key, false)
-	if err := f.s.Initialize(ctx, api.InitializeAppPermissionsInput{AdministratorUserID: f.admin.UserID}); !errors.Is(err, domain.ErrAppPermissionsInitialized) {
-		t.Fatalf("repeat initialization: %v", err)
-	}
-}
-
 type appBlockingAudit struct{}
 
 func (appBlockingAudit) Record(context.Context, audit.Event) error {
 	return errors.New("durable record blocked")
-}
-
-func TestAppLibraryBatchRollbackAndOwnership(t *testing.T) {
-	f := newAppFixture(t)
-	ctx := t.Context()
-	old := "goauth.app.sessions.revoke"
-	newKey := "goauth.app.sessions.read"
-	f.install(t, old)
-	role := f.role(t, "revoker", old)
-	f.s.config.Audit = appBlockingAudit{}
-	if _, err := f.s.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Create: []string{newKey}, Delete: []string{old}}); err == nil {
-		t.Fatal("audit failure did not abort batch")
-	}
-	f.s.config.Audit = nil
-	p, err := f.repo.PermissionByKey(ctx, newKey)
-	if err != nil || p != nil {
-		t.Fatalf("partial create survived: %+v %v", p, err)
-	}
-	p, err = f.repo.PermissionByKey(ctx, old)
-	if err != nil || p == nil {
-		t.Fatal("partial deletion survived")
-	}
-	keys, err := f.repo.RoleGrantKeys(ctx, role.ID)
-	if err != nil || !slices.Equal(keys, []string{old}) {
-		t.Fatalf("cleanup survived rollback: %v %v", keys, err)
-	}
-	for _, input := range []api.UpdateAppLibraryPermissionsInput{
-		{Actor: f.admin, Create: []string{newKey, "goauth.app.unknown.action"}},
-		{Actor: f.admin, Create: []string{newKey}, Delete: []string{newKey}},
-		{Actor: f.admin, Create: []string{"app.posts.delete"}},
-	} {
-		if _, err := f.s.UpdateLibraryPermissions(ctx, input); err == nil {
-			t.Fatal("invalid batch accepted")
-		}
-	}
-	if _, err := f.s.UpdatePermission(ctx, api.UpdateAppPermissionInput{Actor: f.admin, PermissionID: p.ID, ExpectedRevision: p.Revision, Name: new(string)}); !errors.Is(err, domain.ErrProtectedAppPermission) {
-		t.Fatalf("system metadata edit: %v", err)
-	}
 }
 
 func TestAppRoleDelegationAndSingleAssignment(t *testing.T) {
@@ -423,9 +342,6 @@ func TestAppRoleDelegationAndSingleAssignment(t *testing.T) {
 	}
 	if _, err := f.s.SetRolePermissions(ctx, api.SetAppRolePermissionsInput{Actor: manager, RoleID: role.ID, ExpectedRevision: role.Revision}); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("self edit accepted: %v", err)
-	}
-	if _, err := f.s.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: manager, Delete: []string{"goauth.app.roles.create"}}); !errors.Is(err, domain.ErrForbidden) {
-		t.Fatalf("delegated provisioning accepted: %v", err)
 	}
 	actor := f.account(t)
 	revoker := f.role(t, "revoker", "goauth.app.sessions.revoke")
@@ -444,27 +360,6 @@ func TestAppRoleDelegationAndSingleAssignment(t *testing.T) {
 	if _, err := f.s.SetUserRole(ctx, api.SetAppUserRoleInput{Actor: f.admin, UserID: root.ID, RoleID: base.ID, ExpectedRoleRevision: base.Revision, ExpectedAssignmentRevision: root.AppRoleAssignmentRevision}); !errors.Is(err, domain.ErrCannotDeleteLastAdmin) {
 		t.Fatalf("last admin demoted: %v", err)
 	}
-}
-
-func TestAppBusinessDeletionDeniesAndGrantCleanupRestricts(t *testing.T) {
-	f := newAppFixture(t)
-	ctx := t.Context()
-	p, err := f.s.CreatePermission(ctx, api.CreateAppPermissionInput{Actor: f.admin, Key: "app.posts.delete", Name: "Delete posts"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.allowed(t, f.admin, p.Key, true)
-	role := f.role(t, "editor", p.Key)
-	if err := f.s.DeletePermission(ctx, api.DeleteAppPermissionInput{Actor: f.admin, PermissionID: p.ID, ExpectedRevision: p.Revision}); !errors.Is(err, domain.ErrAppPermissionInUse) {
-		t.Fatalf("referenced definition deleted: %v", err)
-	}
-	if _, err := f.s.SetRolePermissions(ctx, api.SetAppRolePermissionsInput{Actor: f.admin, RoleID: role.ID, ExpectedRevision: role.Revision}); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.s.DeletePermission(ctx, api.DeleteAppPermissionInput{Actor: f.admin, PermissionID: p.ID, ExpectedRevision: p.Revision}); err != nil {
-		t.Fatal(err)
-	}
-	f.allowed(t, f.admin, p.Key, false)
 }
 
 func TestAppConcurrentRoleReplacementHasOneWinner(t *testing.T) {
@@ -497,34 +392,6 @@ func TestAppConcurrentRoleReplacementHasOneWinner(t *testing.T) {
 	}
 }
 
-func TestAppBusinessDisableCannotBeReenabledByDelegate(t *testing.T) {
-	f := newAppFixture(t)
-	ctx := t.Context()
-	f.install(t, "goauth.app.permissions.update")
-	p, err := f.s.CreatePermission(ctx, api.CreateAppPermissionInput{Actor: f.admin, Key: "app.posts.delete", Name: "Delete posts"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := f.role(t, "editor", p.Key, "goauth.app.permissions.update")
-	actor := f.account(t)
-	f.assign(t, actor, r)
-	disabled := false
-	p, err = f.s.UpdatePermission(ctx, api.UpdateAppPermissionInput{Actor: f.admin, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &disabled})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.allowed(t, actor, p.Key, false)
-	f.allowed(t, f.admin, p.Key, false)
-	enabled := true
-	if _, err := f.s.UpdatePermission(ctx, api.UpdateAppPermissionInput{Actor: actor, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &enabled}); !errors.Is(err, domain.ErrForbidden) {
-		t.Fatalf("delegate regained disabled access: %v", err)
-	}
-	if _, err := f.s.UpdatePermission(ctx, api.UpdateAppPermissionInput{Actor: f.admin, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &enabled}); err != nil {
-		t.Fatal(err)
-	}
-	f.allowed(t, actor, p.Key, true)
-}
-
 func TestAppProtectedRolesAndDefaultCannotBeChanged(t *testing.T) {
 	f := newAppFixture(t)
 	ctx := t.Context()
@@ -538,7 +405,7 @@ func TestAppProtectedRolesAndDefaultCannotBeChanged(t *testing.T) {
 			if _, err := f.s.UpdateRole(ctx, api.UpdateAppRoleInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision, IsEnabled: &disabled}); !errors.Is(err, domain.ErrProtectedAppRole) {
 				t.Fatalf("protected role updated: %v", err)
 			}
-			if _, err := f.s.SetRolePermissions(ctx, api.SetAppRolePermissionsInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision}); !errors.Is(err, domain.ErrProtectedAppRole) {
+			if _, err := f.s.SetRolePermissions(ctx, api.SetAppRolePermissionsInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision}); (slug == "admin" && !errors.Is(err, domain.ErrProtectedAppRole)) || (slug == "user" && err != nil) {
 				t.Fatalf("protected grants updated: %v", err)
 			}
 			if err := f.s.DeleteRole(ctx, api.DeleteAppRoleInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision}); !errors.Is(err, domain.ErrProtectedAppRole) {
@@ -553,45 +420,5 @@ func TestAppProtectedRolesAndDefaultCannotBeChanged(t *testing.T) {
 	}
 	if err := f.s.DeleteRole(ctx, api.DeleteAppRoleInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision}); !errors.Is(err, domain.ErrAppRoleInUse) {
 		t.Fatalf("default deleted: %v", err)
-	}
-}
-
-func TestAppConcurrentGrantReplacementAndDeletionCannotRestoreAccess(t *testing.T) {
-	f := newAppFixture(t)
-	other := appSecondPool(t, f)
-	ctx := t.Context()
-	key := "goauth.app.sessions.revoke"
-	f.install(t, key)
-	r := f.role(t, "operator", key)
-	actor := f.account(t)
-	f.assign(t, actor, r)
-	start := make(chan struct{})
-	results := make(chan error, 2)
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		<-start
-		_, err := f.s.SetRolePermissions(ctx, api.SetAppRolePermissionsInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision, PermissionKeys: []string{key}})
-		results <- err
-	}()
-	go func() {
-		defer wg.Done()
-		<-start
-		_, err := other.s.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Delete: []string{key}})
-		results <- err
-	}()
-	close(start)
-	wg.Wait()
-	close(results)
-	for err := range results {
-		if err != nil && !errors.Is(err, domain.ErrAppAuthorizationConflict) && !errors.Is(err, domain.ErrAppPermissionNotFound) {
-			t.Fatal(err)
-		}
-	}
-	f.allowed(t, actor, key, false)
-	keys, err := f.repo.RoleGrantKeys(ctx, r.ID)
-	if err != nil || len(keys) != 0 {
-		t.Fatalf("stale grants survived: %v %v", keys, err)
 	}
 }

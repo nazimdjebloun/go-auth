@@ -14,16 +14,7 @@ type AppPermissionReader interface {
 	ListAppPermissions(context.Context, int, int) ([]domain.AppPermission, error)
 	RolePermissionKeys(context.Context, string) ([]string, error)
 	RoleGrantKeys(context.Context, string) ([]string, error)
-	EnabledBusinessPermissionKeys(context.Context) ([]string, error)
-}
-
-// AppPermissionWriter changes installed definitions; services own authorization.
-type AppPermissionWriter interface {
-	InsertAppPermission(context.Context, *domain.AppPermission) error
-	UpdateAppPermission(context.Context, *domain.AppPermission, uint64) (bool, error)
-	DeleteAppPermission(context.Context, string) error
-	PermissionGrantRoles(context.Context, string) ([]string, error)
-	RemovePermissionGrants(context.Context, string) error
+	EnabledPermissionKeys(context.Context) ([]string, error)
 }
 
 // AppRoleStore persists roles and grants with optimistic revisions.

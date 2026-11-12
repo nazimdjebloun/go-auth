@@ -40,20 +40,23 @@ type Catalog struct {
 
 // Step describes a reviewed, immutable migration. SQL is exported separately.
 type Step struct {
-	ID             int64        `json:"id"`
-	File           string       `json:"file"`
-	Checksum       string       `json:"checksum"`
-	Kind           string       `json:"kind"`
-	Transactional  bool         `json:"transactional"`
-	Schema         string       `json:"schema,omitempty"` // Internal verification fixture; omitted from exported manifests.
-	SchemaChecksum string       `json:"schemaChecksum"`
-	Checks         []string     `json:"checks"`
-	Preconditions  []string     `json:"preconditions,omitempty"`
-	Retry          *RetryPolicy `json:"retry,omitempty"`
-	SQLiteRebuild  bool         `json:"sqliteRebuild,omitempty"`
-	SQL            string       `json:"-"`
-	schemaSQL      string
-	statements     []string
+	ID             int64    `json:"id"`
+	File           string   `json:"file"`
+	Checksum       string   `json:"checksum"`
+	Kind           string   `json:"kind"`
+	Transactional  bool     `json:"transactional"`
+	Schema         string   `json:"schema,omitempty"` // Internal verification fixture; omitted from exported manifests.
+	SchemaChecksum string   `json:"schemaChecksum"`
+	Checks         []string `json:"checks"`
+	// CompletionChecks validate one-time data transitions before journal completion,
+	// including operator repair. Ordinary verification never reasserts these policies.
+	CompletionChecks []string     `json:"completionChecks,omitempty"`
+	Preconditions    []string     `json:"preconditions,omitempty"`
+	Retry            *RetryPolicy `json:"retry,omitempty"`
+	SQLiteRebuild    bool         `json:"sqliteRebuild,omitempty"`
+	SQL              string       `json:"-"`
+	schemaSQL        string
+	statements       []string
 }
 
 // RetryPolicy permits full replay only after the previous schema and these
@@ -178,6 +181,7 @@ func ReadCatalog(source fs.FS, driver string) (Catalog, error) {
 			return Catalog{}, fmt.Errorf("goauth: SQLite rebuild metadata on %s migration %d", dialect, id)
 		}
 		queries := append([]string(nil), step.Checks...)
+		queries = append(queries, step.CompletionChecks...)
 		queries = append(queries, step.Preconditions...)
 		if step.Retry != nil {
 			if step.Kind != "upgrade" || step.Transactional || len(step.Retry.Checks) == 0 || strings.TrimSpace(step.Retry.Instructions) == "" {

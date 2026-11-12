@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -59,7 +61,29 @@ func newAppHTTPFixture(t *testing.T, management, requireMFA bool, options ...Opt
 		WithTwoFactor(TwoFactorConfig{DisableAdminTwoFactor: !requireMFA}),
 		WithAppPermissions(AppPermissionsConfig{Enable: true, EnableManagementHTTP: management}),
 	}
-	cfg, err := NewConfig(append(baseOptions, options...)...)
+	// Fixtures augment the chosen scope configs with their shared test catalog.
+	allOptions := append(baseOptions, options...)
+	allOptions = append(allOptions, func(c *Config) {
+		for _, p := range testAppPermissionDeclarations() {
+			found := false
+			for _, existing := range c.appPermissions.Permissions {
+				found = found || existing.Key == p.Key
+			}
+			if !found {
+				c.appPermissions.Permissions = append(c.appPermissions.Permissions, p)
+			}
+		}
+		for _, p := range testOrgPermissionDeclarations() {
+			found := false
+			for _, existing := range c.orgPermissions.Permissions {
+				found = found || existing.Key == p.Key
+			}
+			if !found {
+				c.orgPermissions.Permissions = append(c.orgPermissions.Permissions, p)
+			}
+		}
+	})
+	cfg, err := NewConfig(allOptions...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +247,7 @@ func TestAppPermissionsHTTPDelegationAndRevocation(t *testing.T) {
 	f.request(t, "GET", "/auth/access", "", result.SessionToken, 200)
 	f.request(t, "GET", "/admin/users", "", result.SessionToken, 403)
 	keys := `["goauth.app.users.read","goauth.app.sessions.revoke"]`
-	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":`+keys+`}`, f.token, 200)
+	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":`+keys+`}`, f.token, 405)
 	w := f.request(t, "POST", "/admin/authorization/roles", `{"slug":"support","name":"Support","permissionKeys":`+keys+`}`, f.token, 201)
 	var role domain.AppRole
 	if err := json.Unmarshal(w.Body.Bytes(), &role); err != nil {
@@ -235,18 +259,21 @@ func TestAppPermissionsHTTPDelegationAndRevocation(t *testing.T) {
 	f.request(t, "GET", "/admin/users/count", "", result.SessionToken, 200)
 	f.request(t, "GET", "/admin/stats", "", result.SessionToken, 403)
 	f.request(t, "GET", "/admin/authorization/library-permissions", "", result.SessionToken, 403)
-	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":["goauth.app.roles.create"]}`, result.SessionToken, 403)
+	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":["goauth.app.roles.create"]}`, result.SessionToken, 405)
 	if _, err := f.a.Services().Admin.ListUsers(t.Context(), api.AdminListUsersInput{ActorID: result.User.ID, ActorSessionID: result.Session.ID}); err != nil {
 		t.Fatal("direct call denied", err)
 	}
-	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"delete":["goauth.app.users.read"]}`, f.token, 200)
+	if _, err := testRevokeAppGrants(t, f, t.Context(), []string{"goauth.app.users.read"}); err != nil {
+		t.Fatal(err)
+	}
+	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"delete":["goauth.app.users.read"]}`, f.token, 405)
 	f.request(t, "GET", "/admin/users", "", result.SessionToken, 403)
 	f.request(t, "GET", "/admin/users", "", f.token, 200)
-	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":["goauth.app.users.read"]}`, f.token, 200)
+	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":["goauth.app.users.read"]}`, f.token, 405)
 	f.request(t, "GET", "/admin/users", "", result.SessionToken, 403)
 	// Actor context cannot be supplied through browser JSON.
-	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":["goauth.app.stats.read"],"actor":{"userId":"x"}}`, f.token, 400)
-	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":["goauth.app.stats.read"]} {}`, f.token, 400)
+	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":["goauth.app.stats.read"],"actor":{"userId":"x"}}`, f.token, 405)
+	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":["goauth.app.stats.read"]} {}`, f.token, 405)
 	// Last-admin checks use app identity even if users.role disagrees with it.
 	if _, err := f.db.ExecContext(t.Context(), "UPDATE users SET role='user' WHERE id=$1", f.admin.UserID); err != nil {
 		t.Fatal(err)
@@ -256,27 +283,13 @@ func TestAppPermissionsHTTPDelegationAndRevocation(t *testing.T) {
 	}
 }
 
-func TestAppPermissionsHTTPCatalogWithoutDefinitionTable(t *testing.T) {
-	f := newAppHTTPFixture(t, true, false)
-	if _, err := f.db.ExecContext(t.Context(), "DROP TABLE app_role_permissions"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.db.ExecContext(t.Context(), "DROP TABLE app_permissions"); err != nil {
-		t.Fatal(err)
-	}
-	w := f.request(t, "GET", "/admin/authorization/library-permissions", "", f.token, 200)
-	if strings.Contains(w.Body.String(), "isInstalled") {
-		t.Fatal("catalog includes database state")
-	}
-}
-
 func TestAppPermissionsHTTPAccountCreationAndSessionDelegation(t *testing.T) {
 	f := newAppHTTPFixture(t, true, false)
 	operator, err := f.a.Register(t.Context(), api.RegisterInput{Email: "creator@example.com", Name: "Creator", Password: "Passw0rd!"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":["goauth.app.users.create","goauth.app.sessions.revoke"]}`, f.token, 200)
+	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"create":["goauth.app.users.create","goauth.app.sessions.revoke"]}`, f.token, 405)
 	w := f.request(t, "POST", "/admin/authorization/roles", `{"slug":"creator","name":"Creator","permissionKeys":["goauth.app.users.create","goauth.app.sessions.revoke"]}`, f.token, 201)
 	var role domain.AppRole
 	if err := json.Unmarshal(w.Body.Bytes(), &role); err != nil {
@@ -358,9 +371,7 @@ func TestAppPermissionsStatsAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	operator := api.AppPermissionActor{UserID: account.User.ID, SessionID: account.Session.ID}
-	if _, err := f.a.Services().AppPermissions.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Create: []string{"goauth.app.stats.read"}}); err != nil {
-		t.Fatal(err)
-	}
+
 	role, err := f.a.Services().AppPermissions.CreateRole(ctx, api.CreateAppRoleInput{Actor: f.admin, Slug: "stats-reader", Name: "Stats reader", PermissionKeys: []string{"goauth.app.stats.read"}})
 	if err != nil {
 		t.Fatal(err)
@@ -389,7 +400,7 @@ func TestAppPermissionsStatsAuthorization(t *testing.T) {
 	if result, err := stats(api.AppPermissionActor{UserID: operator.UserID, SessionID: f.admin.SessionID}); !errors.Is(err, domain.ErrForbidden) || result != nil {
 		t.Fatalf("foreign session accepted: %+v, %v", result, err)
 	}
-	if _, err := f.a.Services().AppPermissions.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Delete: []string{"goauth.app.stats.read"}}); err != nil {
+	if _, err := testRevokeAppGrants(t, f, ctx, []string{"goauth.app.stats.read"}); err != nil {
 		t.Fatal(err)
 	}
 	if result, err := stats(operator); !errors.Is(err, domain.ErrForbidden) || result != nil {
@@ -464,9 +475,7 @@ func TestAppPermissionsHTTPPromotionRequiresFreshAssurance(t *testing.T) {
 		t.Fatal("baseline signup unexpectedly privileged")
 	}
 	permissions := f.a.Trusted().AppPermissions
-	if _, err := permissions.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Create: []string{"goauth.app.users.read"}}); err != nil {
-		t.Fatal(err)
-	}
+
 	r, err := permissions.CreateRole(ctx, api.CreateAppRoleInput{Actor: f.admin, Slug: "reader", Name: "Reader", PermissionKeys: []string{"goauth.app.users.read"}})
 	if err != nil {
 		t.Fatal(err)
@@ -534,9 +543,7 @@ func TestAppPermissionsHTTPDelegatedRoleMFASettings(t *testing.T) {
 				t.Fatal(err)
 			}
 			permissions := f.a.Trusted().AppPermissions
-			if _, err := permissions.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Create: []string{"goauth.app.users.read"}}); err != nil {
-				t.Fatal(err)
-			}
+
 			role, err := permissions.CreateRole(ctx, api.CreateAppRoleInput{Actor: f.admin, Slug: "mfa-reader", Name: "Reader", PermissionKeys: []string{"goauth.app.users.read"}})
 			if err != nil {
 				t.Fatal(err)
@@ -589,7 +596,7 @@ func TestAppPermissionsHTTPBusinessGuardAndProtectedRolePayloads(t *testing.T) {
 		t.Fatal(err)
 	}
 	permissions := f.a.Trusted().AppPermissions
-	p, err := permissions.CreatePermission(ctx, api.CreateAppPermissionInput{Actor: f.admin, Key: "app.posts.delete", Name: "Delete posts"})
+	p, err := testDeclareAppPermission(t, f, ctx, testAppDefinitionInput{Actor: f.admin, Key: "app.posts.delete", Name: "Delete posts"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -600,7 +607,7 @@ func TestAppPermissionsHTTPBusinessGuardAndProtectedRolePayloads(t *testing.T) {
 	if _, err := permissions.SetUserRole(ctx, api.SetAppUserRoleInput{Actor: f.admin, UserID: account.User.ID, RoleID: r.ID, ExpectedRoleRevision: r.Revision, ExpectedAssignmentRevision: 1}); err != nil {
 		t.Fatal(err)
 	}
-	f.mux.Handle("DELETE /posts/{id}", f.a.RequireAuth(f.a.RequireAppPermission(p.Key)(http.HandlerFunc(
+	f.mux.Handle("DELETE /posts/{id}", f.a.RequireAuth(f.a.RequireAppPermission(permission.App(p.Key, "", ""))(http.HandlerFunc(
 		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
 	))))
 	f.request(t, "DELETE", "/posts/one", "", account.SessionToken, 204)
@@ -610,7 +617,7 @@ func TestAppPermissionsHTTPBusinessGuardAndProtectedRolePayloads(t *testing.T) {
 	f.requestRevision(t, "PUT", "/admin/authorization/roles/"+r.ID+"/permissions", `{}`, f.token, 400, 1)
 	f.requestRevision(t, "PATCH", "/admin/authorization/roles/not-a-uuid", `{"name":"x"}`, f.token, 400, 1)
 	disabled := false
-	if _, err := permissions.UpdatePermission(ctx, api.UpdateAppPermissionInput{Actor: f.admin, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &disabled}); err != nil {
+	if _, err := testSetAppPermission(t, f, ctx, testAppPermissionChange{Actor: f.admin, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	f.request(t, "DELETE", "/posts/one", "", account.SessionToken, 403)
@@ -636,7 +643,7 @@ func TestAppPermissionsDisabledCapabilityFailsClosed(t *testing.T) {
 		}
 	}
 	w := httptest.NewRecorder()
-	a.RequireAppPermission("app.posts.delete")(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("disabled guard allowed") })).ServeHTTP(w, httptest.NewRequest("DELETE", "/posts/one", nil))
+	a.RequireAppPermission(permission.App("app.posts.delete", "", ""))(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("disabled guard allowed") })).ServeHTTP(w, httptest.NewRequest("DELETE", "/posts/one", nil))
 	if w.Code != 503 {
 		t.Fatalf("disabled guard status=%d", w.Code)
 	}

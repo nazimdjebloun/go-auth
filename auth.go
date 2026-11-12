@@ -3,6 +3,7 @@ package goauth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/internal/httproutes"
+	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
 	"github.com/nazimdjebloun/go-auth/middleware"
@@ -19,6 +21,7 @@ import (
 
 // Auth is a configured go-auth instance.
 type Auth struct {
+	permissionSync      *service.PermissionSyncService
 	cfg                 Config
 	redis               redisWiring
 	twoFactorStoreOwned bool
@@ -154,8 +157,17 @@ const startupDatabaseTimeout = 10 * time.Second
 // — the only supported way to configure go-auth. New clones the configuration,
 // resolves defaults, and validates all settings again before deriving keys or
 // initializing services, including options applied after NewConfig.
-func New(in *Config) (*Auth, error) {
+func New(in *Config) (_ *Auth, err error) {
 	cfg, keys, err := prepareConfig(in)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if errors.Is(err, context.DeadlineExceeded) {
+			err = fmt.Errorf("goauth: startup exceeded %s; pre-provision the catalog with goauth.SyncPermissions(ctx, cfg) using a longer context before New(cfg): %w", cfg.startupTimeout, err)
+		}
+	}()
+	catalog, err := permissioncatalog.FromConfig(cfg.appPermissions.Permissions, cfg.orgPermissions.Permissions)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +180,7 @@ func New(in *Config) (*Auth, error) {
 		return nil, err
 	}
 
-	startupCtx, cancelStartup := context.WithTimeout(context.Background(), startupDatabaseTimeout)
+	startupCtx, cancelStartup := context.WithTimeout(context.Background(), cfg.startupTimeout)
 	defer cancelStartup()
 	pool, sqlDB, err := openDatabase(startupCtx, &cfg)
 	if err != nil {
@@ -194,6 +206,21 @@ func New(in *Config) (*Auth, error) {
 	if err != nil {
 		return nil, err
 	}
+	syncer := service.NewPermissionSyncService(wired.userRepo, sqlstore.NewPermissionCatalogRepository(sqlDB), catalog, cfg.logger)
+	syncErr := syncer.SyncPermissionsOnStartup(startupCtx)
+	if syncErr != nil {
+		if wired.auditService != nil {
+			stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			_ = wired.auditService.Stop(stopCtx)
+			cancel()
+		}
+		if wired.twoFactorStoreOwned {
+			if closer, ok := wired.twoFactorStore.(ratelimit.StoreCloser); ok {
+				closer.Close()
+			}
+		}
+		return nil, fmt.Errorf("goauth: startup permission sync: %w", syncErr)
+	}
 	if redisParts.rate != nil {
 		cfg.rateLimit.Store = redisParts.rate
 	}
@@ -217,6 +244,7 @@ func New(in *Config) (*Auth, error) {
 		wired.recoveryWorker.Start(context.Background())
 	}
 	return &Auth{
+		permissionSync:      syncer,
 		cfg:                 cfg,
 		redis:               redisParts,
 		twoFactorStoreOwned: wired.twoFactorStoreOwned,

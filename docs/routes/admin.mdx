@@ -8,7 +8,7 @@ icon: "ShieldUser"
 
 With app permissions disabled, these routes require an admin session. With
 `WithAppPermissions` enabled, app administrative actions use their exact
-[delegable library keys](../guides/app-permissions.mdx#existing-library-operations-and-mfa);
+[delegable library keys](../guides/app-permissions.mdx#built-in-role-policy);
 organization oversight remains protected-admin-only. Authentication runs before
 authorization and required MFA checks: missing/expired sessions get `401`,
 denial gets `403 forbidden`, and missing required assurance gets

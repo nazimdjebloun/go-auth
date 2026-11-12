@@ -29,7 +29,7 @@ func TestAppSameRoleAssignmentIsNoOp(t *testing.T) {
 			var role *domain.AppRole
 			var err error
 			if slug == "custom" {
-				permission, err := f.s.CreatePermission(ctx, api.CreateAppPermissionInput{Actor: f.admin, Key: "app.noop.read", Name: "Read"})
+				permission, err := testDeclareAppPermission(t, f, ctx, testAppDefinitionInput{Actor: f.admin, Key: "app.noop.read", Name: "Read"})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -116,7 +116,7 @@ func TestAppSameRoleAssignmentDelegationBoundaries(t *testing.T) {
 	if _, err := f.s.SetUserRole(ctx, api.SetAppUserRoleInput{Actor: manager, UserID: manager.UserID, RoleID: managerRole.ID, ExpectedRoleRevision: managerRole.Revision, ExpectedAssignmentRevision: managerUser.AppRoleAssignmentRevision}); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("same-role bypassed delegated self-assignment restriction: %v", err)
 	}
-	permission, err := f.s.CreatePermission(ctx, api.CreateAppPermissionInput{Actor: f.admin, Key: "app.restricted.read", Name: "Restricted"})
+	permission, err := testDeclareAppPermission(t, f, ctx, testAppDefinitionInput{Actor: f.admin, Key: "app.restricted.read", Name: "Restricted"})
 	if err != nil {
 		t.Fatal(err)
 	}

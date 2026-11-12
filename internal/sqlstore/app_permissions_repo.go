@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/permission"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
@@ -21,7 +22,6 @@ func NewAppPermissionsRepository(db *DB) *AppPermissionsRepository {
 
 var (
 	_ port.AppPermissionReader   = (*AppPermissionsRepository)(nil)
-	_ port.AppPermissionWriter   = (*AppPermissionsRepository)(nil)
 	_ port.AppRoleStore          = (*AppPermissionsRepository)(nil)
 	_ port.AppAuthorizationState = (*AppPermissionsRepository)(nil)
 )
@@ -68,37 +68,6 @@ func (r *AppPermissionsRepository) ListAppPermissions(
 	return result, rows.Err()
 }
 
-// InsertAppPermission preserves server-owned metadata and ownership.
-func (r *AppPermissionsRepository) InsertAppPermission(ctx context.Context, p *domain.AppPermission) error {
-	_, err := r.db.ExecContext(ctx, `INSERT INTO app_permissions (`+appPermissionColumns+`) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, p.ID, p.Key, p.Name, p.Description, p.IsEnabled, p.IsSystem, p.Revision, p.CreatedAt, p.UpdatedAt)
-	return wrapCreateErr(r.db.Driver(), err)
-}
-
-// UpdateAppPermission cannot change library definitions, keys or ownership.
-func (r *AppPermissionsRepository) UpdateAppPermission(ctx context.Context, p *domain.AppPermission, expected uint64) (bool, error) {
-	return affected(r.db.ExecContext(ctx, `UPDATE app_permissions SET name=$1,description=$2,is_enabled=$3,revision=revision+1,updated_at=$4 WHERE id=$5 AND revision=$6 AND is_system=false`, p.Name, p.Description, p.IsEnabled, p.UpdatedAt, p.ID, expected))
-}
-
-// DeleteAppPermission relies on RESTRICT so services must handle references first.
-func (r *AppPermissionsRepository) DeleteAppPermission(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM app_permissions WHERE id=$1`, id)
-	return err
-}
-
-// PermissionGrantRoles supplies affected role IDs for cleanup and revision bumps.
-func (r *AppPermissionsRepository) PermissionGrantRoles(ctx context.Context, id string) ([]string, error) {
-	return r.strings(ctx, `SELECT role_id FROM app_role_permissions WHERE permission_id=$1 ORDER BY role_id`, id)
-}
-
-// RemovePermissionGrants must participate in the definition deletion transaction.
-func (r *AppPermissionsRepository) RemovePermissionGrants(ctx context.Context, id string) error {
-	if _, ok := txFromContext(ctx); !ok {
-		return errors.New("app permission grant removal requires transaction")
-	}
-	_, err := r.db.ExecContext(ctx, `DELETE FROM app_role_permissions WHERE permission_id=$1`, id)
-	return err
-}
-
 // RolePermissionKeys excludes disabled definitions from effective access.
 func (r *AppPermissionsRepository) RolePermissionKeys(ctx context.Context, id string) ([]string, error) {
 	return r.strings(ctx, `SELECT p.permission_key FROM app_permissions p JOIN app_role_permissions g ON g.permission_id=p.id WHERE g.role_id=$1 AND p.is_enabled=true ORDER BY p.permission_key`, id)
@@ -133,9 +102,9 @@ func (r *AppPermissionsRepository) RoleGrantKeys(ctx context.Context, id string)
 	return r.strings(ctx, `SELECT p.permission_key FROM app_permissions p JOIN app_role_permissions g ON g.permission_id=p.id WHERE g.role_id=$1 ORDER BY p.permission_key`, id)
 }
 
-// EnabledBusinessPermissionKeys supplies the database portion of full admin access.
-func (r *AppPermissionsRepository) EnabledBusinessPermissionKeys(ctx context.Context) ([]string, error) {
-	return r.strings(ctx, `SELECT permission_key FROM app_permissions WHERE is_system=false AND is_enabled=true ORDER BY permission_key`)
+// EnabledPermissionKeys supplies enabled definitions for full administrator access.
+func (r *AppPermissionsRepository) EnabledPermissionKeys(ctx context.Context) ([]string, error) {
+	return r.strings(ctx, `SELECT permission_key FROM app_permissions WHERE is_enabled=true ORDER BY permission_key`)
 }
 
 // AppStateRevision is zero until trusted initialization completes.
@@ -180,4 +149,8 @@ func (r *AppPermissionsRepository) InitializeAppState(ctx context.Context, now t
 func (r *AppPermissionsRepository) BumpAppState(ctx context.Context) error {
 	_, err := r.db.ExecContext(ctx, `UPDATE app_authorization_state SET revision=revision+1 WHERE id=1`)
 	return err
+}
+
+func (r *AppPermissionsRepository) ApplyPermissionDefaults(ctx context.Context, scope permission.Scope, orgID, roleID string, keys []string) error {
+	return NewPermissionCatalogRepository(r.db).ApplyPermissionDefaults(ctx, scope, orgID, roleID, keys)
 }

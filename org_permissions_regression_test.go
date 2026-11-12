@@ -186,11 +186,7 @@ func TestOrgPermissionsDisabledFixedRoleWritesPreserveOwnership(t *testing.T) {
 	}
 	t.Cleanup(restored.Close)
 	owner := api.OrgPermissionActor{OrgID: f.actor.OrgID, UserID: f.memberID}
-	if _, err := restored.Services().OrgPermissions.UpdateLibraryPermissions(t.Context(), api.UpdateOrgLibraryPermissionsInput{
-		Actor: owner, Create: []string{"goauth.org.members.read"},
-	}); err != nil {
-		t.Fatal("restored sole owner cannot manage permissions:", err)
-	}
+
 	org, err := restored.Services().Org.GetByID(t.Context(), api.GetOrgInput{OrgID: owner.OrgID, ActorID: owner.UserID})
 	if err != nil || org.OwnerCount != 1 {
 		t.Fatalf("owner invariants: %+v, error=%v", org, err)
@@ -199,13 +195,13 @@ func TestOrgPermissionsDisabledFixedRoleWritesPreserveOwnership(t *testing.T) {
 
 func TestOrgPermissionsPersistedAuditAttribution(t *testing.T) {
 	f := newOrgPermissionsRegressionFixture(t)
-	if _, err := f.a.Services().OrgPermissions.CreatePermission(t.Context(), api.CreateOrgPermissionInput{
+	if _, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{
 		Actor: f.actor, Key: "org.audit.read", Name: "Read",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	for _, typ := range []audit.EventType{
-		audit.EventOrgAuthorizationInitialized, audit.EventOrgPermissionCreated,
+		audit.EventOrgAuthorizationInitialized,
 		audit.EventOrgRoleCreated, audit.EventOrgMemberRoleChanged,
 	} {
 		var success bool

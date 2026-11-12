@@ -25,6 +25,7 @@ type Config struct {
 	// Never read a field here that has a twin in resolved; read the twin.
 	app            AppConfig
 	transport      Transport
+	startupTimeout time.Duration
 	session        SessionConfig
 	security       SecurityConfig
 	twoFactor      TwoFactorConfig
@@ -126,6 +127,8 @@ func NewConfig(opts ...Option) (*Config, error) {
 // rateLimit.Logger, and the driver/database opened flags.
 func (c *Config) clone() Config {
 	cfg := *c
+	cfg.appPermissions = cloneAppPermissions(c.appPermissions)
+	cfg.orgPermissions = cloneOrgPermissions(c.orgPermissions)
 	cfg.redis = cloneRedis(c.redis)
 	if c.app.Database.MaxIdleConns != nil {
 		idle := *c.app.Database.MaxIdleConns

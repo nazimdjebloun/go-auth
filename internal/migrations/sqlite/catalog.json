@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "release": "v0.5.5",
+  "release": "v0.5.6",
   "dialect": "sqlite",
-  "targetRevision": 5,
+  "targetRevision": 6,
   "bootstrapRevision": 1,
   "migrations": [
     {
@@ -56,6 +56,40 @@
       "checks": [
         "SELECT COUNT(*)=0 FROM sessions WHERE cache_version IS NULL OR cache_version=''",
         "SELECT COUNT(*)=0 FROM verification_tokens WHERE cache_version IS NULL OR cache_version=''"
+      ]
+    },
+    {
+      "id": 6,
+      "file": "000006_v0.5.6_001.sql",
+      "checksum": "03f936435f2c4c2b6078511d9fc4b84dbbabd490bbf276e7508da220c21a8570",
+      "kind": "upgrade",
+      "transactional": true,
+      "schema": "schema_000006.sql",
+      "schemaChecksum": "c8d42449fd87e546fb6f36dedee3f2170b5d971d6c22ecc9238ecbf64692eb3f",
+      "preconditions": [
+        "SELECT COUNT(*)=0 FROM (SELECT permission_key FROM org_permissions GROUP BY permission_key HAVING MIN(CASE WHEN is_enabled THEN 1 ELSE 0 END)<>MAX(CASE WHEN is_enabled THEN 1 ELSE 0 END)) conflicts",
+        "SELECT COUNT(*)=0 FROM main.sqlite_schema WHERE lower(name) IN ('goauth_org_permission_backup','goauth_org_grant_backup')"
+      ],
+      "checks": [
+        "SELECT COUNT(*)=0 FROM main.sqlite_schema WHERE lower(name) IN ('goauth_org_permission_backup','goauth_org_grant_backup')"
+      ],
+      "sqliteRebuild": true,
+      "completionChecks": [
+        "SELECT COUNT(*)=1 FROM permission_catalog_lock WHERE id=1",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.invites.create' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.invites.create'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.invites.delete' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.invites.delete'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.invites.read' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.invites.read'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.invites.resend' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.invites.resend'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.members.create' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.members.create'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.members.read' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.members.read'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.members.read' AND p.is_system AND p.is_enabled AND d.system_key='member') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='member' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.members.read'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.members.remove' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.members.remove'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.permissions.read' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.permissions.read'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.organization.read' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.organization.read'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.organization.read' AND p.is_system AND p.is_enabled AND d.system_key='member') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='member' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.organization.read'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.roles.assign' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.roles.assign'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.roles.read' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.roles.read'))",
+        "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.organization.update' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.organization.update'))"
       ]
     }
   ]

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"reflect"
 
+	"github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 )
@@ -18,16 +20,16 @@ type OrgPermissionChecker interface {
 // RequireOrgPermission resolves the org from the path, then authorized context.
 // Authentication must run first. No session role snapshot grants access.
 // Successful checks store both the organization ID and live membership role.
-func RequireOrgPermission(checker OrgPermissionChecker, key string) func(http.Handler) http.Handler {
+func RequireOrgPermission(checker OrgPermissionChecker, key permission.OrgPermission) func(http.Handler) http.Handler {
 	return requireOrgPermission(checker, key, false)
 }
 
 // RequireActiveOrgPermission resolves only the org ID from the current session.
-func RequireActiveOrgPermission(checker OrgPermissionChecker, key string) func(http.Handler) http.Handler {
+func RequireActiveOrgPermission(checker OrgPermissionChecker, key permission.OrgPermission) func(http.Handler) http.Handler {
 	return requireOrgPermission(checker, key, true)
 }
 
-func requireOrgPermission(checker OrgPermissionChecker, key string, active bool) func(http.Handler) http.Handler {
+func requireOrgPermission(checker OrgPermissionChecker, key permission.OrgPermission, active bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if checker == nil || (reflect.ValueOf(checker).Kind() == reflect.Pointer && reflect.ValueOf(checker).IsNil()) {
@@ -53,7 +55,7 @@ func requireOrgPermission(checker OrgPermissionChecker, key string, active bool)
 			} else if actor.OrgID == "" {
 				actor.OrgID = GetOrgID(r.Context())
 			}
-			decision, err := checker.CheckPermission(r.Context(), api.CheckOrgPermissionInput{Actor: actor, PermissionKey: key})
+			decision, err := checker.CheckPermission(r.Context(), api.CheckOrgPermissionInput{Actor: actor, Permission: key, PermissionKey: key.Key})
 			if err != nil {
 				writeAppAuthorizationError(w, err)
 				return

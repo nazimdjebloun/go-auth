@@ -3,6 +3,7 @@ package goauth
 import (
 	"log/slog"
 	"net/url"
+	"time"
 )
 
 // Environment identifies the deployment environment.
@@ -75,4 +76,16 @@ func (c *Config) applyAppDefaults() {
 	if c.app.Environment == "" {
 		c.app.Environment = EnvironmentProd
 	}
+}
+
+// WithStartupTimeout bounds SQL/schema/Redis construction and permission sync.
+// Zero selects the ten-second default; negative durations are invalid.
+func WithStartupTimeout(timeout time.Duration) Option {
+	return func(c *Config) { c.startupTimeout = timeout }
+}
+func (c *Config) validateStartupTimeout() []error {
+	if c.startupTimeout <= 0 {
+		return []error{configIssue("StartupTimeout", ConfigInvalid, "must be positive")}
+	}
+	return nil
 }

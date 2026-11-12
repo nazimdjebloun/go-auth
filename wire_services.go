@@ -7,6 +7,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/internal/crypto"
 	"github.com/nazimdjebloun/go-auth/internal/keyring"
+	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
 	"github.com/nazimdjebloun/go-auth/middleware"
@@ -33,6 +34,10 @@ type serviceWiring struct {
 // buildServices keeps the order of repository, audit, and service construction
 // explicit. It runs after opening the database and before HTTP wiring.
 func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, sqlDB *sqlstore.DB, passwordHasher *service.PasswordHasher, passwordPepperKeys map[uint32][]byte, hasherImpl port.Hasher, redisParts redisWiring) (serviceWiring, error) {
+	catalog, err := permissioncatalog.FromConfig(cfg.appPermissions.Permissions, cfg.orgPermissions.Permissions)
+	if err != nil {
+		return serviceWiring{}, err
+	}
 	sessionRepo := sqlstore.NewSessionRepository(sqlDB)
 	sessionRepo.WithSnapshotCache(redisParts.sessions)
 	if cfg.logger != nil {
@@ -146,7 +151,7 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 	var appPermissionsSvc *service.AppPermissionsService
 	if cfg.appPermissions.Enable {
 		appRepo := sqlstore.NewAppPermissionsRepository(sqlDB)
-		appPermissionsSvc = service.NewAppPermissionsService(sqlDB, userRepo, sessionRepo, sessSvc, appRepo, appRepo, appRepo, appRepo, service.AppPermissionsServiceConfig{
+		appPermissionsSvc = service.NewAppPermissionsService(sqlDB, userRepo, sessionRepo, sessSvc, appRepo, appRepo, appRepo, appRepo, service.AppPermissionsServiceConfig{Catalog: catalog, Logger: cfg.logger,
 			DefaultRoleSlug:       cfg.appPermissions.DefaultRoleSlug,
 			RequireAdminTwoFactor: !cfg.twoFactor.DisableAdminTwoFactor,
 			RequireUserTwoFactor:  cfg.twoFactor.RequireEmail2FA,
@@ -239,7 +244,7 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 		}
 		orgPermissionRepo := sqlstore.NewOrgPermissionsRepository(sqlDB)
 		if cfg.orgPermissions.Enable {
-			orgPermissionsSvc = service.NewOrgPermissionsService(userRepo, orgStore, sessionRepo, sessSvc, orgPermissionRepo, orgPermissionRepo, orgPermissionRepo, orgPermissionRepo, service.OrgPermissionsServiceConfig{RequireUserTwoFactor: cfg.twoFactor.RequireEmail2FA, Audit: auditPub})
+			orgPermissionsSvc = service.NewOrgPermissionsService(userRepo, orgStore, sessionRepo, sessSvc, orgPermissionRepo, orgPermissionRepo, orgPermissionRepo, orgPermissionRepo, service.OrgPermissionsServiceConfig{Catalog: catalog, Logger: cfg.logger, RequireUserTwoFactor: cfg.twoFactor.RequireEmail2FA, Audit: auditPub})
 		}
 		orgRepo = orgStore
 		orgInviteRepo := sqlstore.NewOrgInviteRepository(sqlDB)

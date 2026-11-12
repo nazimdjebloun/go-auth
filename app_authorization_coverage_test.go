@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/handler"
@@ -39,13 +41,10 @@ var appRoutePolicies = map[string]string{
 	routes.RevokeInvite: "invites.revoke", routes.BulkRevokeInvites: "invites.revoke",
 	routes.HardDeleteInvite: "invites.delete", routes.BulkDeleteInvites: "invites.delete",
 	routes.ResendInvite: "invites.resend", routes.BulkResendInvites: "invites.resend",
-	routes.ListAppPermissions: "permissions.read", routes.CreateAppPermission: "permissions.create",
-	routes.UpdateAppPermission: "permissions.update", routes.DeleteAppPermission: "permissions.delete",
-	routes.ListAppRoles: "roles.read", routes.CreateAppRole: "roles.create", routes.UpdateAppRole: "roles.update",
+	routes.ListAppPermissions: "permissions.read", routes.ListAppRoles: "roles.read", routes.CreateAppRole: "roles.create", routes.UpdateAppRole: "roles.update",
 	routes.SetAppRolePermissions: "roles.update", routes.DeleteAppRole: "roles.delete",
 	routes.GetAppUserRole: "roles.read", routes.GetAppUserAccess: "roles.read", routes.SetAppUserRole: "roles.assign",
-	routes.AppLibraryPermissions: "protected", routes.UpdateAppLibraryPermissions: "protected",
-	routes.AdminListOrgs: "protected", routes.AdminCountOrgs: "protected", routes.AdminGetOrg: "protected",
+	routes.AppLibraryPermissions: "protected", routes.AdminListOrgs: "protected", routes.AdminCountOrgs: "protected", routes.AdminGetOrg: "protected",
 	routes.AdminListOrgMembers: "protected", routes.AdminCountOrgMembers: "protected",
 	routes.AdminAddOrgMember: "protected", routes.AdminDeleteOrg: "protected",
 	routes.AdminRemoveOrgMember: "protected", routes.AdminUpdateOrgMemberRole: "protected",
@@ -259,9 +258,7 @@ func TestAppAuthorizationHTTPPolicyMatrix(t *testing.T) {
 	for _, definition := range service.AppLibraryPermissionCatalog() {
 		keys = append(keys, definition.Key)
 	}
-	if _, err := permissions.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Create: keys}); err != nil {
-		t.Fatal(err)
-	}
+
 	account, err := f.a.Register(ctx, api.RegisterInput{Email: "coverage@example.com", Name: "Coverage", Password: "Passw0rd!"})
 	if err != nil {
 		t.Fatal(err)
@@ -303,7 +300,9 @@ func TestAppAuthorizationHTTPPolicyMatrix(t *testing.T) {
 		Auth: f.a.RequireAuth, OrgMember: identity, OrgAdmin: identity, OrgOwner: identity,
 		Admin: func(http.Handler) http.Handler { return f.a.RequireAdmin(terminal) },
 		AppOperation: func(key string) func(http.Handler) http.Handler {
-			return func(http.Handler) http.Handler { return f.a.RequireAppPermission(key)(terminal) }
+			return func(http.Handler) http.Handler {
+				return f.a.RequireAppPermission(permission.App(key, "", ""))(terminal)
+			}
 		},
 	}
 	entries := httproutes.Build(httproutes.Features{AppPermissions: true, AppPermissionManagement: true, Invite: true, Organizations: true}, &handler.Handler{}, nil, mw)
@@ -370,13 +369,11 @@ func TestAppAuthorizationHTTPPolicyMatrix(t *testing.T) {
 			setGrants(keys[(index+1)%len(keys)])
 			t.Run("wrong_grant", func(t *testing.T) { check(t, account.SessionToken, 403, policy) })
 			setGrants(key)
-			if _, err := permissions.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Delete: []string{key}}); err != nil {
+			if _, err := testRevokeAppGrants(t, f, ctx, []string{key}); err != nil {
 				t.Fatal(err)
 			}
 			t.Run("removed_definition", func(t *testing.T) { check(t, account.SessionToken, 403, policy) })
-			if _, err := permissions.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Create: []string{key}}); err != nil {
-				t.Fatal(err)
-			}
+
 			t.Run("reinstalled_without_grant", func(t *testing.T) { check(t, account.SessionToken, 403, policy) })
 		})
 	}
@@ -385,7 +382,7 @@ func TestAppAuthorizationHTTPPolicyMatrix(t *testing.T) {
 	verify(f.admin.SessionID, false)
 	t.Run("protected_admin_missing_assurance", func(t *testing.T) { check(t, f.token, 403, "", "two_factor_required") })
 	verify(f.admin.SessionID, true)
-	if _, err := permissions.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Delete: keys}); err != nil {
+	if _, err := testRevokeAppGrants(t, f, ctx, keys); err != nil {
 		t.Fatal(err)
 	}
 	t.Run("protected_admin_without_installed_definitions", func(t *testing.T) { check(t, f.token, 204, "") })

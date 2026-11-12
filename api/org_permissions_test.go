@@ -22,10 +22,9 @@ func TestOrgPermissionInputsIgnoreActorJSON(t *testing.T) {
 
 	inputs := []any{
 		InitializeOrgPermissionsInput{}, CheckOrgPermissionInput{},
-		CreateOrgPermissionInput{}, UpdateOrgPermissionInput{}, DeleteOrgPermissionInput{}, ListOrgPermissionsInput{},
+		ListOrgPermissionsInput{},
 		CreateOrgRoleInput{}, UpdateOrgRoleInput{}, SetOrgRolePermissionsInput{}, DeleteOrgRoleInput{}, ListOrgRolesInput{},
-		SetOrgMemberRoleInput{}, GetOrgMemberRoleInput{}, ListOrgEffectivePermissionsInput{}, UpdateOrgLibraryPermissionsInput{},
-	}
+		SetOrgMemberRoleInput{}, GetOrgMemberRoleInput{}, ListOrgEffectivePermissionsInput{}}
 	for _, input := range inputs {
 		inputType := reflect.TypeOf(input)
 		t.Run(inputType.Name(), func(t *testing.T) {

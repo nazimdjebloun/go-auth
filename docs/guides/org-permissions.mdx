@@ -1,325 +1,117 @@
 ---
 title: "Org roles and permissions"
-description: "Custom roles, business permissions and delegated library operations within each organization."
-icon: "KeyRound"
+description: "Code declarations, typed checks, synchronized catalogs and explicit role grants."
 ---
 
-# Org roles and permissions
+Organization definitions are shared across organizations; roles, memberships, grants and invitations remain tenant-scoped.
 
-Organization authorization is optional and independent of app permissions. Each
-membership has one effective role; the same user can have different roles in
-different organizations. Custom roles bundle explicit permission keys. There
-are no per-user overrides, wildcard grants or role inheritance.
-
-For React integration, see the [org roles and permissions client](./client/org-permissions.mdx):
-typed wrappers, organization switching, management forms, revision handling,
-and role-linked invitations.
-
-## Enable and initialize
-
-Add both options to your existing `NewConfig` setup:
+## Declare and enable
 
 ```go
+import "github.com/nazimdjebloun/go-auth/permission"
+
+var ReadProjects = permission.Org("org.projects.read", "Read projects", "View project records").DefaultFor(permission.OrgMember)
+
+// Include in your NewConfig options:
 goauth.WithOrganizations(goauth.OrganizationConfig{Enable: true}),
 goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
-    Enable:               true,
-    EnableManagementHTTP: true,
+    Enable: true, EnableManagementHTTP: true,
+    Permissions: []permission.OrgPermission{ReadProjects},
 }),
 ```
 
-Both permission flags default to false. `Enable` requires organizations;
-`EnableManagementHTTP` requires `Enable`. Disabled capabilities are nil in
-`auth.Services()`. Calling org permission middleware while disabled fails closed.
+The optional default applies only to the existing built-in role named above. It is not a role template. Application declarations cannot use `goauth.app.*` or `goauth.org.*`. Scope comes from the existing org configuration and its distinct `permission.OrgPermission` type. Wrong-scope placement is a compile error; there is no writable scope field. Keys are lowercase dot-separated identifiers up to 160 bytes, each segment starting with a letter and containing letters, digits or underscores. Names are required, at most 120 Unicode characters; descriptions are at most 4096 bytes. Duplicate identities, reserved keys, invalid metadata and unknown/cross-scope default roles fail configuration before database access.
 
-Run the matching CLI's `migrate` command before starting auth traffic. Catalog
-revision 2, `000002_v0.5.0_001.sql`, adds org authorization tables on PostgreSQL,
-MySQL and SQLite. It preserves existing memberships, invitations, credentials
-and app-role assignments. Migration execution creates no role or grant records.
-This migration is required when upgrading the library even if org permissions
-stay disabled: organization deletion and fixed-role assignment reconciliation
-also use its tables.
+For a catalog grouped across multiple features and the distinction between a
+default account role and permission defaults, see the [larger catalog example](./app-permissions.mdx#a-larger-catalog-the-with-pattern-and-defaults).
 
-With org permissions enabled, `CreateOrg` creates its protected roles and
-authorization state in the organization-creation transaction. For each existing
-organization, authenticate an owner and initialize it before serving ordinary
-permission-protected operations:
+## Bootstrap
+
+Apply migration revision 6 with the standalone migration runner before `New`. Startup synchronizes definitions but does not initialize privileged identities.
+
+New organizations create `owner`, `admin`, and `member` roles in their creation transaction. Existing organizations still require owner-authorized `InitializeOrgPermissions(ctx, api.InitializeOrgPermissionsInput{Actor: actor})`. Membership classification, ownership counters, last-owner guards and invite role revisions remain enforced. A missing explicit role assignment resolves through the membership's built-in role.
+
+## Catalog lifecycle and defaults
+
+Permissions are declared by the application and synchronized by `New`. There is no definition create, update, delete, install, or remove API. Both built-in catalogs are always installed. Code owns names and descriptions; SQL retains IDs, enabled state and grants.
+
+A missing declaration denies access in that binary, including protected administrator/owner checks, and emits an error-level diagnostic. Retained SQL rows remain visible with `isDeclared:false`. Existing grants remain intact; they may be retained or removed, but undeclared keys cannot be added to a grant set. Reintroducing the same scope/key restores its identity and surviving grants. Keys are immutable: a rename is a new permission and leaves the old row inert. No automatic pruning or aliasing is provided.
+
+`DefaultFor` is read from the current binary when a new organization creates its built-in roles (and at first app-role initialization). Adding it to an installed key affects new organizations only; removing it stops grants to future organizations. Existing roles receive defaults only when the permission row is first inserted. Later syncs never reconcile those roles or undo revocations. First-insertion receipt tables support a boot warning when a declaration adds defaults that cannot reach existing roles. Receipts never supply new-org defaults. Default application never bumps role revisions; explicit role-grant edits do.
+
+Startup sync first compares a persisted catalog fingerprint covering the library release version and the merged built-in/developer catalog, including scope, key, name, description and `DefaultFor`. An unchanged catalog takes no mutation locks and writes nothing. A changed catalog runs in one transaction, in sorted scope/key order, under the existing users-first guard and a dedicated catalog lock, then rechecks the fingerprint so concurrent identical boots apply it once. It works before authorization initialization. It never deletes rows, marks orphans, or changes `is_enabled`. Mixed-version processes may update metadata but cannot remove another version's definitions or grants. Each process checks its own registry.
+
+Startup sync shares the configurable construction deadline with database/schema/service setup (`WithStartupTimeout`, default 10 seconds). Existing-org defaults use set-based SQL inserts, with cost proportional to matching roles. Timeout rolls the whole sync back and fails startup; audit workers and owned stores are stopped. For a large installation, run the application's own provisioner with `goauth.SyncPermissions(ctx, cfg)` and a longer context before `New(cfg)`. The stock CLI cannot discover application declarations.
+
+## Built-in role policy
+
+
+`owner` retains SystemKey-based full access to declared, enabled definitions. Its metadata and grants cannot be edited or deleted. `admin` and `member` keep protected identity/metadata but have editable grant sets. Migration 6 materializes their former presets without changing role revisions. New orgs receive the same built-in defaults through the catalog. Owner revocations persist across startup and sync.
+
+A built-in `member` may receive developer business permissions and exactly two library read keys: `goauth.org.organization.read` and `goauth.org.members.read`. Every other `goauth.*` key is forbidden, including future library additions. The check is enforced on grant replacement; these keys cannot be used as member defaults. `goauth.org.organization.delete` is never grantable to admin, member, or custom roles; its checks remain owner-only. Ownership transfer has no delegable key: assigning/inviting an owner, changing/removing another owner and initialization require protected owner identity. An admin cannot edit its own shared admin role even if given `roles.update`. An owner or a different eligible delegated manager may expand admin grants, subject to that manager's held-permission ceiling. App administrator identity does not bypass membership or grant organization access.
+
+## Check access
 
 ```go
-actor := api.OrgPermissionActor{
-    OrgID: orgID, UserID: authenticatedUser.ID, SessionID: authenticatedSession.ID,
-}
-err := auth.InitializeOrgPermissions(ctx, api.InitializeOrgPermissionsInput{
-    Actor: actor,
+err := auth.Services().OrgPermissions.RequirePermission(ctx, api.CheckOrgPermissionInput{
+    Actor: actor, // trusted authenticated backend identity/session and organization
+    Permission: ReadProjects,
 })
 ```
 
-Management HTTP also offers `POST /auth/orgs/{orgID}/authorization/initialize`.
-Only a current owner can initialize; repeating it returns
-`org_permissions_already_initialized`. Before initialization, permission-protected
-org operations return `org_permissions_not_initialized`. Startup never initializes
-organizations. Existing owner/admin/member classifications remain intact.
-
-### Activating an existing deployment
-
-1. Stop auth traffic and auth-writing workers, apply revision 2 with the matching
-   CLI, and run `migrate verify`. The upgraded library can first run with org
-   permissions disabled while existing fixed-role behavior remains available.
-2. Coordinate initialization with each organization's current owner. During
-   activation, enable org permissions but keep ordinary org detail, member and
-   invitation traffic in maintenance. Authentication and owner initialization
-   must remain reachable. Enable management HTTP if owners will use the
-   initialization endpoint; a trusted backend can instead call
-   `InitializeOrgPermissions` with the authenticated owner's identity/session.
-3. Initialize each existing org as its owner, satisfying the usual account and
-   session assurance requirements. An app administrator has no initialization
-   override, and there is no bulk initialization or org-initialization CLI.
-4. Check each initialized org's `/access` response as its owner before restoring
-   its normal org traffic. New orgs initialize automatically while enabled.
-
-Before initialization, detail/member/invitation operations protected by org
-permissions return `503 org_permissions_not_initialized`. The self org list
-still lists memberships but redacts `metadata` and `createdBy` for uninitialized
-orgs. Enabling the flag alone therefore interrupts existing org screens. Keep
-the feature disabled until a controlled owner-initialization rollout is possible.
-The schema migration remains mandatory in either case.
-
-## Built-in roles and permission definitions
-
-The protected `owner`, `admin` and `member` roles cannot be renamed, disabled,
-deleted or given a different grant set. Their policy comes from code:
-
-- Owner has every supported library action and every enabled business permission
-  in its organization, including future supported actions. Unknown library keys
-  and absent/disabled business definitions do not authorize access.
-- Admin can read/update the organization, read/add/remove non-owner members,
-  assign member/admin roles, and create/read/resend/delete invitations. Admins
-  can also list the roles and permission definitions they manage, but cannot
-  create, update or delete them. Admin has no automatic business-permission access.
-- Member can read the organization and its members. Leaving an organization is
-  available independently of custom grants, subject to last-owner protection.
-
-`LibraryPermissionCatalog()` lists supported `goauth.org.*` actions without
-installing definitions. An owner installs the selected actions that custom roles
-may receive:
+`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `org_forbidden`. Infrastructure/assurance errors remain errors. The deprecated `PermissionKey` input field still goes through the same registry check. Public HTTP helpers take `permission.OrgPermission`:
 
 ```go
-_, err := auth.Services().OrgPermissions.UpdateLibraryPermissions(ctx,
-    api.UpdateOrgLibraryPermissionsInput{
-        Actor: actor,
-        Create: []string{"goauth.org.invites.create", "goauth.org.roles.assign"},
+auth.ProtectOrgScope("GET /orgs/{orgID}/projects", ReadProjects,
+    func(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
+        // Restrict every project query to scope.OrgID.
     })
 ```
 
-Installation grants nobody access by itself. Built-in policies remain available
-without installed definitions. Only an owner can install/remove library keys;
-that authority is not delegable. Batch changes accept 1–100 unique known keys
-across `Create` and `Delete`. Removal deletes custom grants and advances affected
-role revisions. Reinstalling a definition does not restore those grants.
+`RequireOrgPermission`, `RequireActiveOrgPermission`, their scope variants, `ProtectActiveOrgScope`, and `AuthorizeOrg` use the same typed identity. Missing membership remains `org_member_not_found`; unknown declarations fail closed.
 
-## Custom permissions, roles and assignments
+Checks reload roles/grants from SQL. Redis caches session snapshots only after a live version lookup; it does not cache permission decisions. Resource ownership and tenant filtering remain application responsibilities. A check does not make a later business write atomic or cancel work already authorized.
 
-Business keys use `org.<resource>.<action>`, for example `org.invoices.read`.
-Keys are exact, lowercase ASCII identifiers, at most 160 bytes; segments start
-with a letter and contain letters, digits or underscores. Additional dotted
-segments are allowed. `goauth.org.*` is reserved for library definitions.
+## Management
 
-```go
-permissions := auth.Services().OrgPermissions
-_, err := permissions.CreatePermission(ctx, api.CreateOrgPermissionInput{
-    Actor: actor, Key: "org.invoices.read", Name: "Read invoices",
-})
-if err != nil {
-    return err
-}
-role, err := permissions.CreateRole(ctx, api.CreateOrgRoleInput{
-    Actor: actor, Slug: "accountant", Name: "Accountant",
-    PermissionKeys: []string{"org.invoices.read"},
-})
-if err != nil {
-    return err
-}
-assignment, err := permissions.GetMemberRole(ctx, api.GetOrgMemberRoleInput{
-    Actor: actor, UserID: targetUserID,
-})
-if err != nil {
-    return err
-}
-_, err = permissions.SetMemberRole(ctx, api.SetOrgMemberRoleInput{
-    Actor: actor, UserID: targetUserID, RoleID: role.ID,
-    ExpectedRoleRevision: role.Revision,
-    ExpectedAssignmentRevision: assignment.AssignmentRevision,
-})
-```
+List definitions and edit role grants through the retained [route reference](../routes/org-authorization.mdx). Lists include stale SQL rows for review. Role grant replacement sends `If-Match: "<revision>"`; assignments keep their role and assignment revisions in JSON. Protected identities and delegation bounds are checked again in the service transaction. Client access responses are informational and preserve `isFullAccess`, `permissionKeys`, `assignmentRevision` and `revision`; they never authorize backend work.
 
-Business definitions and role slugs are unique within an organization. Separate
-organizations can use the same keys/slugs. Authorization IDs use lowercase,
-hyphenated UUIDs as returned by the API. Role slugs start with a letter and allow
-lowercase letters, digits and hyphens, up to 80 characters. Owner/admin/member
-slugs are reserved. Each custom role can contain at most 256 distinct installed,
-enabled permission keys. A custom role receives no implicit member grants.
+## Revision semantics
 
-Definition and role changes require their observed `ExpectedRevision`.
-Assignments require both the target role's revision and the membership's current
-assignment revision. A legacy built-in assignment initially has revision zero.
-In an initialized org, a fixed-role change establishes or advances that assignment
-revision, including changes made through platform oversight or while org
-permissions are disabled. Selecting the current built-in role is a no-op and
-preserves the revision; resetting a custom assignment advances it.
-`GetMemberRole` can inspect a banned member or a disabled assigned role when
-the caller holds `goauth.org.roles.read`, so its revision remains available for
-reassignment. The target's status does not grant the caller access.
-Authorized effective-access inspection also returns its role and revisions;
-disabled roles or banned targets have `permissionKeys: []` and `isFullAccess: false`.
-The role's own `permissionKeys` still describes its configured grants. An
-ineligible caller remains denied, including on self-access requests.
-Stale role/definition/assignment writes return
-`org_authorization_conflict`; refresh and retry against the fresh revisions.
-Invitation conflicts are different: the invitation freezes the role revision it
-was created with, so a stale invitation returns `409 org_invite_role_changed`
-and can only be resolved by deleting and recreating it — refreshing cannot make
-the saved revision match again.
-`SetRolePermissions` replaces the complete grant set; an empty slice clears it.
-Assigned roles, including roles referenced by pending invitations, cannot be
-deleted. Referenced business definitions cannot be deleted until grants are removed.
-Business-definition deletion also requires the non-owner to hold the target key.
-Because holding a business key requires a role grant, the reference guard means
-unused business definitions are deletable by owners in the current grant model.
+Explicit grant edits advance the role revision and invalidate pending invitations
+that captured the earlier revision. Migration, catalog sync and insertion-time
+defaults never bump role revisions. The access response's top-level `revision`
+tracks guarded authorization management; membership/account changes, catalog
+sync and direct operational SQL do not all advance it. It is not a complete
+access-cache cursor. Refetch access after edits and enforce every action on the
+server using current state.
 
-A non-owner needs the operation's management permission and may manage/assign
-only grants it currently holds, considering both old and new grant sets. It
-cannot edit its own role, reassign itself, or grant/revoke ownership. The fixed
-role-update API observes the same delegation limits; setting `role: "member"`
-also resets an existing custom assignment. Last-owner guards, org limits and
-authentication/session checks still apply to owners. An app administrator has
-no automatic membership access; existing platform oversight remains a separate
-authorized and audited path.
+For initial provisioning that exceeds the configured constructor budget, use the package function `goauth.SyncPermissions(ctx, cfg)` with a longer context **before** `New(cfg)`. It validates the same declarations, checks the already-migrated schema, opens/closes only owned SQL resources, and starts no workers or HTTP. `auth.SyncPermissions(ctx)` remains available on an existing instance. Access-response management revisions do not cover catalog sync or direct operational SQL changes and must not be used as a complete cache cursor.
 
-Disabling org permissions preserves existing assignments. Fixed-role changes
-made while disabled still reset the affected assignment to the selected built-in
-role, including a same-classification reset. Re-enabling permissions therefore
-preserves intervening ownership changes without restoring an obsolete custom role.
+Startup always warns with the keys of declared, installed definitions whose operational `is_enabled` is false, including on the fingerprint fast path. Permission lists expose the state, and checks deny and warn if such a row is encountered. Sync never enables it automatically.
 
-### Revision semantics
+Declaring a key already present in SQL intentionally adopts that definition:
+code owns its name/description; IDs, grants and operational enabled state remain.
+Business definitions correctly retain `is_system=false`. An adopted disabled row
+warns and denies access, including administrator checks. Adding `DefaultFor` to
+an existing row warns and does not seed existing roles retroactively.
 
-Role, permission and assignment revisions protect their respective writes from
-stale callers. The top-level `revision` in `OrgAccess` is a separate, informational
-authorization management revision. It starts at 1 on initialization and advances
-after successful guarded permission/role/grant/assignment operations, self-service
-org updates, member additions, removal of another member, fixed-role updates,
-and invitation creation/deletion/resend. Guarded no-op writes may advance it too.
-Library catalog batches advance it only when installed definitions change.
-Deleting an org removes its revision state.
+## Manual SQL deletion and explicit repair
 
-It does not advance for self-leave, invitation acceptance, platform-admin member
-overrides, fixed-role writes while org permissions are disabled, or account/session
-changes such as bans and assurance removal. It is not a complete membership or
-effective-access change cursor. Do not cache access decisions or skip refreshing
-membership/access views solely because this value is unchanged. Backend checks
-always evaluate live state.
+An unchanged fingerprint deliberately does not repair a manually deleted definition
+at boot. Every boot warns with missing declared keys and checks deny them. Run your
+compiled application's `goauth.SyncPermissions(ctx, cfg)` or `auth.SyncPermissions(ctx)`
+to reconcile explicitly: both always take the guarded reconciliation path, even
+when the fingerprint matches. Do not clear the fingerprint or change code to force
+repair. Existing definitions keep IDs, enabled state and grants, and existing
+defaults are never reapplied. Missing definitions are inserted as new rows with
+new IDs and their insertion-time defaults; sync cannot reconstruct deleted grants
+or destroyed insertion receipts. Keep a backup when preserving that history matters.
 
-## Invitations
-
-`CreateOrgInviteInput` and `POST /auth/orgs/{orgID}/invites` accept either the
-fixed `role`, or `orgRoleId` with `expectedRoleRevision`, never both:
-
-```json
-{"email":"accountant@example.com","orgRoleId":"ROLE_UUID","expectedRoleRevision":1}
-```
-
-Choosing a role ID also requires `goauth.org.roles.assign`. The inviter must be
-able to delegate the proposed role. A supplied `orgRoleId` must be a lowercase,
-hyphenated UUID; malformed or noncanonical IDs return `invalid_input` before
-storage access. Acceptance rechecks the inviter's current
-membership/grants and the selected role's enabled state/revision. An edited role
-invalidates its pending invitations, including metadata changes: delete and
-recreate the invitation after reviewing the new role. Acceptance and resend
-return `409 org_invite_role_changed` with that recovery instruction when the
-saved role revision no longer matches or the role is disabled. Refreshing or
-retrying does not change the saved invitation revision. Failed acceptance rolls
-back the claim, membership insertion, role assignment and counters together.
-Resending rotates the token under the guard and delivers email after commit.
-For invitations created with org permissions enabled, the resender must hold
-`goauth.org.invites.resend`, and the original inviter must still be able to
-delegate the proposed role. An owner cannot override a lost delegation by
-resending: delete and recreate the invitation under a currently authorized
-inviter. Invitations created before this feature was enabled have no saved role
-link and do not undergo this additional resend check.
-Delivery failure returns `email_failed`; the committed invitation remains available
-for a subsequent authorized resend.
-
-`org_invite_roles` stores the proposed role ID and revision separately from the
-legacy invitation's fixed classification. It is removed with the invitation.
-
-## Enforce access in application code
-
-Use `CheckPermission` for a decision or `RequirePermission` for an error on
-denial. Supply authenticated actor/session IDs from trusted backend context.
-Required 2FA is checked against the current session. Frontend access flags never
-grant authority.
-
-For a route with `{orgID}`, pass the authorized tenant scope into the handler:
-
-```go
-pattern := "GET /orgs/{orgID}/invoices"
-mux.Handle(pattern,
-    auth.ProtectOrgScope(pattern, "org.invoices.read",
-        func(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
-            // Include scope.OrgID in every application-owned resource query.
-            w.WriteHeader(http.StatusNoContent)
-        }))
-```
-
-`ProtectActiveOrgScope(pattern, key, handler)` uses the authenticated session's active
-org ID and checks live membership/role/grants. Both complete wrappers include CORS,
-rate limiting, CSRF/origin checks, authentication and email verification. Put CORS
-around the complete method-based router so application preflights reach it.
-`RequireOrgPermissionScope` and `RequireActiveOrgPermissionScope` include authentication
-and authorization only, for custom layer composition. Permission checks populate
-both the org ID and current fixed membership role without a second membership query.
-Implementations of `middleware.OrgPermissionChecker` must implement `CheckPermission`
-and return `MembershipRole` on allowed decisions; this replaces the error-only checker
-contract. Lower-level `RequireOrgPermission` and
-`RequireActiveOrgPermission` must run after `RequireAuth`. The old minimum-role
-middleware remains available for applications that intentionally use fixed roles;
-use permission middleware to authorize custom roles.
-
-`GET /auth/orgs/{orgID}/access` and `ListEffectivePermissions` provide the effective
-role, keys, full-access flag and revisions for UI rendering. Disabled roles deny
-permission checks. Business-definition disablement, grant removal and membership removal
-are reflected by subsequent backend permission checks. Applications must still
-scope their own SQL by the authorized org ID.
-
-Scoped handlers now receive session attribution in `scope.SessionID`. Pass
-`scope.PermissionActor()` into application business services; a custom transport
-can use `Auth.GetActor` and `actor.ForOrg(orgID)` for the same input. Inside the
-service, `Auth.AuthorizeOrg(ctx, api.CheckOrgPermissionInput{...})` requires a
-session-bound actor, checks live access, and returns a fresh `OrgScope` for the
-repository. It does not trust the incoming scope's role snapshot. See
-[actors and tenant scopes](./integration.mdx#actors-and-tenant-scopes) for the
-shared service pattern and lifetime/serialization rules.
-
-Use `/access` or `ListEffectivePermissions` with the target omitted for self-inspection.
-`GetMemberRole` and the management member-role route always require
-`goauth.org.roles.read`, including when the target is the caller.
-Member and invitation lists load role IDs and revisions in their list query;
-their existing pagination still defaults to 20, caps positive limits at 100, and
-allows `limit=0` to return all matching rows. The self org list (`GET /auth/orgs`)
-keeps every membership listed without a grant, but strips the org-owned
-`metadata` and `createdBy` fields from rows in orgs where the caller does not
-hold `goauth.org.organization.read`; orgs that have not initialized org
-permissions are hidden the same way. The count route exposes no org-owned
-fields.
-
-See the [route reference](../routes/org-authorization.mdx) for the full HTTP surface.
-
-## HTTP revision preconditions
-
-Permission/role metadata updates, grant replacement and deletion all send the
-observed resource revision through `If-Match: "<revision>"`. This replaces both
-`expectedRevision` JSON fields and DELETE query parameters. Missing/malformed
-headers return 400; stale tags return `412 org_authorization_conflict`. Reload
-and review the current record before resubmitting. Assignment operations retain
-`expectedRoleRevision` and `expectedAssignmentRevision` in JSON and use 409 for
-stale assignments. Invitation conflicts retain `409 org_invite_role_changed`.
-Direct Go service inputs retain `ExpectedRevision`. See the
-[route reference](../routes/org-authorization.mdx) and [client wrappers](./client/org-permissions.mdx).
+Foreign keys use `ON DELETE RESTRICT` for referenced definitions. Direct SQL
+deletion is not a supported grant-management operation: edit role grants instead.
+Keys intentionally removed from code remain inert with grants intact. Re-declaring
+the same key intentionally makes surviving grants effective again, subject to
+current baseline allow-lists, owner-only restrictions and operational enabled state.
+To prevent that restoration, explicitly revoke stale grants while the key is absent,
+or use a new key when introducing a different capability. There is no rename alias.

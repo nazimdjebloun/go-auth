@@ -3,12 +3,14 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/permission"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
@@ -46,6 +48,11 @@ func (s *AppPermissionsService) Initialize(ctx context.Context, input api.Initia
 			role := &domain.AppRole{ID: uuid.NewString(), Slug: slug, Name: name, IsEnabled: true, SystemKey: &identity, Revision: 1, CreatedAt: now, UpdatedAt: now}
 			if err := s.roles.InsertAppRole(ctx, role); err != nil {
 				return err
+			}
+			if s.defaults != nil {
+				if err := s.defaults.ApplyPermissionDefaults(ctx, permission.AppScope, "", role.ID, s.config.Catalog.DefaultKeys(permission.Role("app:"+identity))); err != nil {
+					return err
+				}
 			}
 			if identity == domain.AppRoleAdmin {
 				adminID = role.ID
@@ -107,6 +114,13 @@ func (s *AppPermissionsService) AssignCreatedRole(ctx context.Context, actor api
 		if err != nil {
 			return err
 		}
+		keys, err := s.permissions.RoleGrantKeys(ctx, role.ID)
+		if err != nil {
+			return err
+		}
+		if err := s.delegation(ctx, actor, "", keys); err != nil {
+			return err
+		}
 		user.AppRoleID, user.AppRoleAssignmentRevision = &role.ID, 1
 		return nil
 	}
@@ -142,4 +156,31 @@ func (s *AppPermissionsService) AssignCreatedRole(ctx context.Context, actor api
 	}
 	user.AppRoleID, user.AppRoleAssignmentRevision = &role.ID, 1
 	return nil
+}
+
+// requireInvitationBaseline rechecks a durable inviter without depending on the
+// original session. The caller holds users-first and app authorization locks.
+func (s *AppPermissionsService) requireInvitationBaseline(ctx context.Context, inviter string) error {
+	baseline, err := s.baselineRole(ctx)
+	if err != nil {
+		return err
+	}
+	_, role, err := s.current(ctx, inviter)
+	if err != nil {
+		return err
+	}
+	if !role.IsAdmin() {
+		held, err := s.permissions.RolePermissionKeys(ctx, role.ID)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(s.roleKeys(role, held), "goauth.app.invites.create") {
+			return domain.ErrForbidden
+		}
+	}
+	keys, err := s.permissions.RoleGrantKeys(ctx, baseline.ID)
+	if err != nil {
+		return err
+	}
+	return s.delegation(ctx, api.AppPermissionActor{UserID: inviter}, "", keys)
 }

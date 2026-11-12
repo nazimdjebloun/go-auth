@@ -4,19 +4,19 @@ import "time"
 
 // OrgPermission is an installed business or library delegation definition.
 type OrgPermission struct {
-	OrgID       string    `json:"orgId"`
 	ID          string    `json:"id"`
 	Key         string    `json:"key"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
 	IsEnabled   bool      `json:"isEnabled"`
+	IsDeclared  bool      `json:"isDeclared"`
 	IsSystem    bool      `json:"isSystem"`
 	Revision    uint64    `json:"revision"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
-// OrgPermissionRole has one explicit permission set; protected roles have fixed policy.
+// OrgPermissionRole has one explicit permission set; baseline roles have editable grants; privileged identities have full access.
 type OrgPermissionRole struct {
 	OrgID          string    `json:"orgId"`
 	ID             string    `json:"id"`

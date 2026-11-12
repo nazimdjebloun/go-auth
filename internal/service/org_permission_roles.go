@@ -10,6 +10,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
+	"github.com/nazimdjebloun/go-auth/permission"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
@@ -56,13 +58,16 @@ func (s *OrgPermissionsService) delegation(ctx context.Context, actor api.OrgPer
 	return nil
 }
 
-func (s *OrgPermissionsService) grantIDs(ctx context.Context, orgID string, keys []string) ([]string, error) {
+func (s *OrgPermissionsService) grantIDs(ctx context.Context, orgID string, keys []string, retained ...[]string) ([]string, error) {
 	if len(keys) > 256 {
 		return nil, orgInvalid("Maximum 256 permission keys per role")
 	}
 	seen := map[string]bool{}
 	ids := make([]string, 0, len(keys))
 	for _, key := range keys {
+		if permissioncatalog.OwnerOnlyOrg(key) {
+			return nil, domain.ErrOrgForbidden
+		}
 		if err := validateOrgKey(key); err != nil {
 			return nil, err
 		}
@@ -70,17 +75,25 @@ func (s *OrgPermissionsService) grantIDs(ctx context.Context, orgID string, keys
 			return nil, orgInvalid("Duplicate permission keys")
 		}
 		seen[key] = true
+		if _, declared := s.config.Catalog.Lookup(permission.OrgScope, key); !declared {
+			keep := false
+			for _, old := range retained {
+				keep = keep || slices.Contains(old, key)
+			}
+			if !keep {
+				return nil, domain.ErrOrgPermissionNotFound
+			}
+		}
 		p, err := s.permissions.PermissionByKey(ctx, orgID, key)
 		if err != nil {
 			return nil, err
 		}
-		if p == nil || !p.IsEnabled {
-			return nil, domain.ErrOrgPermissionNotFound
+		keep := false
+		for _, old := range retained {
+			keep = keep || slices.Contains(old, key)
 		}
-		if p.IsSystem {
-			if _, known := orgLibraryDefinition(p.Key); !known {
-				return nil, domain.ErrUnknownLibraryPermission
-			}
+		if p == nil || (!p.IsEnabled && !keep) {
+			return nil, domain.ErrOrgPermissionNotFound
 		}
 		ids = append(ids, p.ID)
 	}
@@ -169,11 +182,11 @@ func (s *OrgPermissionsService) UpdateRole(ctx context.Context, input api.Update
 	return result, err
 }
 
-// SetRolePermissions replaces one custom grant set with optimistic concurrency.
+// SetRolePermissions replaces one custom or baseline grant set with optimistic concurrency.
 func (s *OrgPermissionsService) SetRolePermissions(ctx context.Context, input api.SetOrgRolePermissionsInput) (*domain.OrgPermissionRole, error) {
 	var result *domain.OrgPermissionRole
 	err := s.withMutation(ctx, input.Actor, "goauth.org.roles.update", func(ctx context.Context) error {
-		role, err := s.customRole(ctx, input.Actor.OrgID, input.RoleID, input.ExpectedRevision)
+		role, err := s.grantRole(ctx, input.Actor.OrgID, input.RoleID, input.ExpectedRevision)
 		if err != nil {
 			return err
 		}
@@ -184,9 +197,20 @@ func (s *OrgPermissionsService) SetRolePermissions(ctx context.Context, input ap
 		if err := s.delegation(ctx, input.Actor, role.ID, append(slices.Clone(old), input.PermissionKeys...)); err != nil {
 			return err
 		}
-		ids, err := s.grantIDs(ctx, input.Actor.OrgID, input.PermissionKeys)
+		ids, err := s.grantIDs(ctx, input.Actor.OrgID, input.PermissionKeys, old)
 		if err != nil {
 			return err
+		}
+		if role.SystemKey != nil {
+			roleType := permission.OrgMember
+			if *role.SystemKey == "admin" {
+				roleType = permission.OrgAdmin
+			}
+			for _, key := range input.PermissionKeys {
+				if !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.OrgScope, Key: key}, roleType) {
+					return domain.ErrOrgForbidden
+				}
+			}
 		}
 		now := time.Now().UTC()
 		if err := s.roles.ReplaceRoleGrants(ctx, input.Actor.OrgID, role.ID, ids, input.Actor.UserID, now); err != nil {
@@ -256,4 +280,24 @@ func (s *OrgPermissionsService) ListRoles(ctx context.Context, input api.ListOrg
 		}
 	}
 	return roles, nil
+}
+
+func (s *OrgPermissionsService) grantRole(ctx context.Context, orgID, id string, expected uint64) (*domain.OrgPermissionRole, error) {
+	if err := validateOrgID(id); err != nil {
+		return nil, err
+	}
+	role, err := s.roles.RoleByID(ctx, orgID, id)
+	if err != nil {
+		return nil, err
+	}
+	if role == nil {
+		return nil, domain.ErrOrgRoleNotFound
+	}
+	if role.SystemKey != nil && *role.SystemKey != "admin" && *role.SystemKey != "member" {
+		return nil, domain.ErrProtectedOrgRole
+	}
+	if role.Revision != expected {
+		return nil, domain.ErrOrgAuthorizationConflict
+	}
+	return role, nil
 }

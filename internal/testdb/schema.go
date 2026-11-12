@@ -27,8 +27,8 @@ func AssertSchema(t *testing.T, db *sql.DB) {
 		t.Fatal(err)
 	}
 	tables := tableDefinition.FindAllStringSubmatch(ddl, -1)
-	if len(tables) != 22 {
-		t.Fatalf("canonical table inventory = %d, want 22", len(tables))
+	if len(tables) != 25 {
+		t.Fatalf("canonical table inventory = %d, want 25", len(tables))
 	}
 	for _, table := range tables {
 		t.Run(table[1], func(t *testing.T) {

@@ -41,6 +41,7 @@ func TestCatalogRejectsUnsafeRetryMetadata(t *testing.T) {
 		{"missing instructions", func(c *Catalog) { c.Migrations[1].Retry.Instructions = "  " }, false},
 		{"mutating retry query", func(c *Catalog) { c.Migrations[1].Retry.Checks = []string{"DELETE FROM users"} }, false},
 		{"mutating precondition", func(c *Catalog) { c.Migrations[1].Preconditions = []string{"UPDATE users SET name=''"} }, false},
+		{"mutating completion check", func(c *Catalog) { c.Migrations[1].CompletionChecks = []string{"DELETE FROM users"} }, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			catalog := upgradeCatalog(t, "postgres")

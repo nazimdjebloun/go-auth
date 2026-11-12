@@ -268,33 +268,19 @@ Every endpoint that reads or mutates a specific resource by ID checks ownership,
 - **Sessions**: revoking a session by ID returns the same `session_not_found` whether it does not exist or belongs to someone else, so one user cannot distinguish "no such session" from "that is not yours" by probing IDs.
 - **Organizations**: every `/auth/orgs/{orgID}/*` route requires membership in that specific org, and mutating routes additionally require a minimum role (`admin` to manage members/invites/settings, `owner` to delete the org or touch another owner). Demoting or removing the last owner is blocked outright (`cannot_remove_last_owner`), the same way admin management blocks removing the last admin (`last_admin`).
 - **Active organization**: selecting an active org locks the membership until the session update commits. Concurrent removal or role change then clears or updates the session scope before its own transaction commits, so a delayed selection cannot restore an old role.
-- **Admin**: with app permissions disabled, `/admin/*` checks the current `role: admin` and required session assurance. With app permissions enabled, administrative app actions check their current exact library key; an absent definition leaves the action protected-admin-only. Catalog provisioning and organization oversight require the protected admin identity. Privileged direct service calls also enforce current authorization and required assurance through trusted actor/session IDs. `Auth.RequireAdmin` always guards the protected administrator. Standalone `middleware.RequireRole` checks the fixed account role and should not be used for app authorization.
+- **Admin**: with app permissions disabled, `/admin/*` checks the current `role: admin` and required session assurance. With app permissions enabled, administrative app actions check their current exact library key; all definitions are synchronized and every check requires a declaration and an enabled SQL row. Organization oversight requires the protected admin identity. Privileged direct service calls also enforce current authorization and required assurance through trusted actor/session IDs. `Auth.RequireAdmin` always guards the protected administrator. Standalone `middleware.RequireRole` checks the fixed account role and should not be used for app authorization.
 
 ### App permission boundaries
 
 `WithAppPermissions` selects `users.app_role_id` as the sole app grant source.
 Built-in admin identity is the immutable `app_roles.system_key=platform_admin`,
-not a role name or the `users.role` column. Library install/remove is
-non-delegable. Delegated role management is bounded by the actor's currently
-held keys and blocks self role editing/assignment and protected-admin transitions.
-Permission checks do not replace resource ownership or organization membership.
+not a role name or the `users.role` column. Protected administrator/owner transitions and organization oversight remain non-delegable. Role managers remain bounded by currently held keys and cannot edit their own role or reassign themselves.
 
-Business-permission deletion also checks the actor's held-key delegation bound
-and refuses definitions referenced by any role. An unused definition needs a
-protected administrator for deletion; delegated definition-delete access alone
-does not authorize deleting arbitrary unused keys.
+Declarations are validated before database work. Reserved prefixes `goauth.app.*` and `goauth.org.*` belong to the library. Sync owns only display metadata, never operational enabled state or existing grants. Each permission check first verifies the running binary's catalog; missing declarations deny even full-access roles and produce an error-level log. Unknown/stale SQL rows and grants remain inert and inspectable. Reappearance restores the same identity/grants; key renames require a new declaration. There is no automatic prune.
 
-The schema binds `app_permissions.is_system` to the exact lowercase `goauth.app.`
-key prefix with a CHECK constraint. Direct inserts and updates cannot mark a
-library key as business-owned or a business key as library-owned. The service
-also validates key syntax and the fixed library catalog.
+Defaults apply once to existing built-in roles when a definition is first inserted. New-org roles use current code declarations; later additions/removals of `DefaultFor` affect future orgs only. SQL receipts retain insertion history for warnings, never creation policy. Later sync cannot undo a revocation. No role revision is bumped by sync/default application. Built-in `user`, org `admin`, and org `member` grants become editable while their metadata and deletion remain protected. Platform-admin/owner retain protected SystemKey identities and full access only to declared, enabled definitions. App user cannot receive `goauth.app.roles.*` or `goauth.app.permissions.*`; org member cannot receive `goauth.org.roles.*`, `goauth.org.permissions.*`, or `goauth.org.organization.delete`. Org admin and custom roles cannot receive `goauth.org.organization.delete`; owner transitions and initialization have no delegable permission. Custom operator roles remain subject to delegation bounds, including baseline account creation and invitation creation/resend/redemption.
 
-Library permission removal cleans all grants atomically and affects subsequent
-checks in existing sessions. Reinstallation grants nobody automatically. Business
-keys that are missing or disabled deny admin too. Authorization management writes recheck
-the current actor under the common account guard and app singleton lock; stale
-writes fail rather than overwrite newer revisions. This does not cancel work
-already authorized by a consumer's earlier check.
+Definition CRUD/install/remove operations no longer exist. Permission checks do not replace resource ownership or organization membership, and do not make a consumer's subsequent business write atomic with authorization. Grant changes affect subsequent checks without canceling already-authorized work.
 
 Transactional session assurance uses a shared locking read on PostgreSQL and
 MySQL. A joined MySQL repeatable-read transaction cannot authorize management
@@ -307,7 +293,7 @@ Ordinary signup inserts the account and assigns its enabled non-admin default
 in one transaction, without taking the global management guards. PostgreSQL and
 MySQL hold a shared default-role lock through commit; SQLite's account insert
 already holds its writer lock. A default disabled or deleted before that shared
-read rejects signup and rolls back its account, invite claim and provider link.
+read rejects signup and rolls back its account and provider link. Signup-invite redemption instead holds users-first and app authorization locks while rechecking the issuer's current invitation authority and baseline grant ceiling. Rejection rolls back the account and invite claim together; resends recheck the issuer and resender ceiling too.
 
 Only the protected admin role requires second-factor assurance by default.
 Custom roles follow the non-admin MFA policy, including roles with library
@@ -367,7 +353,7 @@ authentication-state change that wins that race rejects the stale deletion as
 all membership, counter, session and user deletion writes and their audit event.
 
 
-`New()` validates distinct stored versions whenever a keyring is configured. The database ping and stored-version query share a 10-second startup deadline, so an unavailable database fails construction instead of leaving startup blocked indefinitely. Never replace key material under an existing version. Losing a referenced key locks out those rows; if a pepper is compromised, forced password resets may still be appropriate because rotating it cannot revoke an attacker's copy of the leaked database and old key. `SecurityConfig.SecretRotatedAt` cannot solve that: a timestamp can classify a short-lived OTP as stale but cannot recreate password-verification key material. See [OWASP's password pepper guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#peppering) before opting in.
+`New()` validates distinct stored versions whenever a keyring is configured. The database ping and stored-version query share the configurable startup deadline (default 10 seconds), so an unavailable database fails construction instead of leaving startup blocked indefinitely. Never replace key material under an existing version. Losing a referenced key locks out those rows; if a pepper is compromised, forced password resets may still be appropriate because rotating it cannot revoke an attacker's copy of the leaked database and old key. `SecurityConfig.SecretRotatedAt` cannot solve that: a timestamp can classify a short-lived OTP as stale but cannot recreate password-verification key material. See [OWASP's password pepper guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#peppering) before opting in.
 
 Set-password confirmation also requires the stored password hash to be NULL when writing. If a distinct live code or another credential write installed a password first, the losing confirmation rolls back its code claim and leaves that password unchanged.
 
@@ -481,8 +467,7 @@ or delegate permissions beyond their current effective grants. App administratio
 confers no automatic normal org access. Platform oversight is an explicit separate
 path. Membership removal cascades its assignment, and pending invitation acceptance
 rechecks the issuer and the role revision before its atomic claim.
-Deleting business definitions applies the held-key delegation bound as well as
-the reference guard. Authorized inspection of an ineligible target returns its
+Definitions are shared and code-owned; normal runtime definition deletion is unavailable. Authorized inspection of an ineligible target returns its
 assignment metadata with no effective access; it does not authorize the target
 or relax checks on the requesting actor. Role-linked invitations keep their
 saved revisions: `org_invite_role_changed` requires review and recreation rather
@@ -561,3 +546,19 @@ supply browser protections and trusted actor/session attribution.
 ## Redis security
 
 Redis snapshots are encrypted/authenticated with a separately purpose-derived key and selected only after a live SQL cache-version lookup. Transactional/locking reads bypass caching; current user and permission state is never cached. SQL outages fail closed even with a warm cache. New `cache_version` metadata changes atomically with every library session/token mutation; legacy records bypass Redis. Enable caching only after every writer maintains versions. Redis failures may fall back to SQL for snapshots, fail closed for rate limits, and remain best-effort for 2FA notification counters. The challenge attempt cap stays in SQL. See [Redis](./guides/redis.mdx) for secret rotation, capacity, ACLs, rollout and rollback.
+
+Startup reads operational permission state even when its catalog fingerprint matches, warns with declared disabled keys, and leaves `is_enabled` unchanged. Checks deny disabled definitions and log a warning when encountered.
+
+Baseline grant policy is an allow-list, enforced in grant management, checks,
+effective-access responses and delegation. App `user` has no library permissions;
+org `member` may hold only `goauth.org.organization.read` and
+`goauth.org.members.read` from the library. Both may hold developer business
+permissions. Every other `goauth.*` key, including future additions and direct
+legacy SQL grants, is inert for those baseline roles. Custom roles and org admin
+retain their delegation ceilings; organization deletion remains owner-only.
+The catalog fingerprint includes the library release and merged declarations with
+defaults. Manual deletion on an unchanged fingerprint warns and denies at boot. Explicit
+sync always reconciles missing definitions; existing defaults are never reapplied.
+Re-declaring a retained business key intentionally restores surviving grants,
+subject to current baseline allow-lists and owner-only checks. Revoke those grants
+while absent or introduce a new key if the capability has changed.

@@ -20,11 +20,7 @@ to direct Go service inputs.
 |---|---|---|
 | `GET /auth/access` | Authenticated account with an enabled current role | None |
 | `GET /admin/authorization/library-permissions` | Protected admin plus required MFA | None; fixed `{permissions:[{key,name,description}]}` without installation status |
-| `PATCH /admin/authorization/library-permissions` | Protected admin plus required MFA | `{create:[keys],delete:[keys]}`; 1–100 total, atomic |
 | `GET /admin/authorization/permissions` | `goauth.app.permissions.read` | Optional `limit`, `offset` query; `{permissions:[...]}` |
-| `POST /admin/authorization/permissions` | `goauth.app.permissions.create` | `{key,name,description}`; returns definition, 201 |
-| `PATCH /admin/authorization/permissions/{permissionID}` | `goauth.app.permissions.update` | If-Match header; `{name?,description?,isEnabled?}`; business only |
-| `DELETE /admin/authorization/permissions/{permissionID}` | `goauth.app.permissions.delete` | Required `If-Match` header; 204 |
 | `GET /admin/authorization/roles` | `goauth.app.roles.read` | Optional `limit`, `offset` query; `{roles:[...]}` with explicit keys |
 | `POST /admin/authorization/roles` | `goauth.app.roles.create` | `{slug,name,description?,permissionKeys?}`; returns role, 201 |
 | `PATCH /admin/authorization/roles/{roleID}` | `goauth.app.roles.update` | If-Match header; `{name?,description?,isEnabled?}` |
@@ -34,7 +30,7 @@ to direct Go service inputs.
 | `GET /admin/authorization/users/{id}/access` | `goauth.app.roles.read` | None; target account's `{role,isFullAccess,permissionKeys,assignmentRevision,revision}` |
 | `PUT /admin/authorization/users/{id}/role` | `goauth.app.roles.assign` | `{roleId,expectedRoleRevision,expectedAssignmentRevision}`; returns assignment |
 
-Guarded permission/role PATCH, grant-replacement PUT and DELETE requests all
+Guarded role PATCH, grant-replacement PUT and DELETE requests all
 require one strong revision tag in `If-Match`, for example `If-Match: "3"`, from
 that resource's `revision`. Do not send `expectedRevision` in JSON or the query
 string; these former transports are rejected. Missing/malformed headers return
@@ -50,7 +46,7 @@ limited to 64 KiB. Actor identity comes from the session. Lists default to 20,
 accept limits 1–100 (0 selects default), and require nonnegative offsets.
 
 Permission and role responses contain IDs, metadata, enabled state, revision
-and timestamps. Definitions also contain `key` and `isSystem`. Roles contain
+and timestamps. Definitions also contain `key`, `isSystem` and `isDeclared`. Definitions are code-owned and read-only. Roles contain
 `slug`, optional `systemKey` and explicit `permissionKeys`. Protected admin's
 unrestricted policy is reported through access responses' `isFullAccess`, rather
 than an invented wildcard grant.
@@ -85,10 +81,11 @@ Malformed target IDs return 400. A missing target account returns
 failures remain errors. All access checks still reload current state.
 
 Permission-key checks, ownership protection, delegation limits and revision
-checks also run inside the services. Installation/removal of library keys
-never becomes a delegable permission. See the
+checks also run inside the services. All definition writers have been removed. See the
 [implementation and usage guide](../guides/app-permissions.mdx).
 
 Assigning the user's current role returns 200 without changing the assignment
 or global revision or recording a role-change audit event. The actor must still
 pass authorization and required MFA, and both expected revisions must be current.
+
+All library definitions are synchronized automatically. Definition CRUD and library install/remove routes have been removed. Org permission definitions are shared across organizations; grants remain tenant-scoped. Built-in user/admin/member grant sets are editable under the constraints in the permission guides; platform_admin/owner identities remain fully protected.

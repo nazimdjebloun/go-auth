@@ -70,6 +70,9 @@ func newOrgPermissionFixture(t *testing.T) orgPermissionFixture {
 	s.AttachOrgService(org)
 	invites := NewOrgInviteService(sqlstore.NewOrgInviteRepository(db), orgs, users, db, token.New(), &testutil.MockMailer{}, OrgInviteServiceConfig{OrgPermissions: s, InviteTTL: time.Hour})
 	f := orgPermissionFixture{s: s, org: org, invites: invites, db: db, repo: repo}
+	if err := NewPermissionSyncService(users, sqlstore.NewPermissionCatalogRepository(db), s.config.Catalog).SyncPermissions(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	owner := f.account(t)
 	organization, err := org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: owner.UserID, Name: "Organization", Slug: uuid.NewString()})
 	if err != nil {
@@ -98,13 +101,13 @@ func (f orgPermissionFixture) member(t *testing.T, base domain.OrgRole) api.OrgP
 }
 func (f orgPermissionFixture) install(t *testing.T, keys ...string) {
 	t.Helper()
-	if _, err := f.s.UpdateLibraryPermissions(t.Context(), api.UpdateOrgLibraryPermissionsInput{Actor: f.owner, Create: keys}); err != nil {
+	if err := NewPermissionSyncService(f.s.users, sqlstore.NewPermissionCatalogRepository(f.db), f.s.config.Catalog).SyncPermissions(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }
 func (f orgPermissionFixture) permission(t *testing.T, key string) *domain.OrgPermission {
 	t.Helper()
-	p, err := f.s.CreatePermission(t.Context(), api.CreateOrgPermissionInput{Actor: f.owner, Key: key, Name: key})
+	p, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{Actor: f.owner, Key: key, Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,12 +168,12 @@ func TestOrgPermissionsRolesAndLiveRevocation(t *testing.T) {
 		t.Fatalf("ungranted service call: %v", err)
 	}
 	disabled := false
-	if _, err := f.s.UpdatePermission(t.Context(), api.UpdateOrgPermissionInput{Actor: f.owner, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &disabled}); err != nil {
+	if _, err := testSetOrgPermission(t, f, t.Context(), testOrgPermissionChange{Actor: f.owner, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	f.allowed(t, member, "org.projects.create", false)
 	f.allowed(t, f.owner, "org.projects.create", false)
-	if _, err := f.s.UpdateLibraryPermissions(t.Context(), api.UpdateOrgLibraryPermissionsInput{Actor: f.owner, Delete: []string{"goauth.org.organization.update"}}); err != nil {
+	if _, err := testRevokeOrgGrants(t, f, t.Context(), []string{"goauth.org.organization.update"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.org.UpdateOrg(t.Context(), api.UpdateOrgInput{OrgID: f.owner.OrgID, ActorID: member.UserID, Name: &name}); !errors.Is(err, domain.ErrOrgForbidden) {
@@ -247,12 +250,13 @@ func TestOrgPermissionsScopeAndDatabaseConstraints(t *testing.T) {
 	if _, err = f.db.ExecContext(t.Context(), `INSERT INTO org_member_roles(org_id,user_id,role_id,revision) VALUES ($1,$2,$3,1)`, second.ID, member.UserID, role.ID); err == nil {
 		t.Fatal("SQL accepted cross-org membership role")
 	}
-	p, err := f.s.CreatePermission(t.Context(), api.CreateOrgPermissionInput{Actor: other, Key: "org.projects.read", Name: "Same key, different org"})
+	p, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{Actor: other, Key: "org.projects.read", Name: "Same key, different org"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.db.ExecContext(t.Context(), `INSERT INTO org_role_permissions(org_id,role_id,permission_id,created_at) VALUES ($1,$2,$3,$4)`, f.owner.OrgID, role.ID, p.ID, time.Now().UTC()); err == nil {
-		t.Fatal("SQL accepted cross-org permission grant")
+	original, err := f.repo.PermissionByKey(t.Context(), f.owner.OrgID, p.Key)
+	if err != nil || original.ID != p.ID {
+		t.Fatalf("catalog is not shared: %+v %+v %v", original, p, err)
 	}
 	platform := f.account(t)
 	platform.OrgID = f.owner.OrgID
@@ -320,10 +324,10 @@ func TestOrgPermissionsAuditRollbackAndConcurrentAssignments(t *testing.T) {
 	f := newOrgPermissionFixture(t)
 	member := f.member(t, domain.OrgRoleMember)
 	f.s.config.Audit = rejectingOrgAudit{}
-	if _, err := f.s.CreatePermission(t.Context(), api.CreateOrgPermissionInput{Actor: f.owner, Key: "org.rollback.read", Name: "Rollback"}); err == nil {
+	if _, err := f.s.CreateRole(t.Context(), api.CreateOrgRoleInput{Actor: f.owner, Slug: "rollback", Name: "Rollback"}); err == nil {
 		t.Fatal("expected audit failure")
 	}
-	if p, err := f.repo.PermissionByKey(t.Context(), f.owner.OrgID, "org.rollback.read"); err != nil || p != nil {
+	if p, err := f.repo.RoleBySlug(t.Context(), f.owner.OrgID, "rollback"); err != nil || p != nil {
 		t.Fatalf("audit failure committed permission: %+v %v", p, err)
 	}
 	f.s.config.Audit = nil
@@ -426,7 +430,7 @@ func TestOrgPermissionsResendReleasesAuthorizationLocks(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("resend never reached delivery")
 	}
-	_, err = f.s.CreatePermission(ctx, api.CreateOrgPermissionInput{Actor: f.owner, Key: "org.during.delivery", Name: "During delivery"})
+	_, err = testDeclareOrgPermission(t, f, ctx, testOrgDefinitionInput{Actor: f.owner, Key: "org.during.delivery", Name: "During delivery"})
 	close(mailer.release)
 	if err != nil {
 		t.Fatalf("email delivery retained authorization locks: %v", err)
@@ -441,9 +445,7 @@ func TestOrgPermissionsCRUDAndOwnershipLifecycle(t *testing.T) {
 	member := f.member(t, domain.OrgRoleMember)
 	p := f.permission(t, "org.projects.read")
 	role := f.role(t, "reader", p.Key)
-	if err := f.s.DeletePermission(t.Context(), api.DeleteOrgPermissionInput{Actor: f.owner, PermissionID: p.ID, ExpectedRevision: 1}); !errors.Is(err, domain.ErrOrgPermissionInUse) {
-		t.Fatalf("referenced definition deleted: %v", err)
-	}
+
 	if _, err := f.s.UpdateRole(t.Context(), api.UpdateOrgRoleInput{Actor: f.owner, RoleID: role.ID, ExpectedRevision: 99}); !errors.Is(err, domain.ErrOrgAuthorizationConflict) {
 		t.Fatalf("stale role update: %v", err)
 	}
@@ -476,9 +478,7 @@ func TestOrgPermissionsCRUDAndOwnershipLifecycle(t *testing.T) {
 	if err = f.s.DeleteRole(t.Context(), api.DeleteOrgRoleInput{Actor: f.owner, RoleID: role.ID, ExpectedRevision: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err = f.s.DeletePermission(t.Context(), api.DeleteOrgPermissionInput{Actor: f.owner, PermissionID: p.ID, ExpectedRevision: 1}); err != nil {
-		t.Fatal(err)
-	}
+
 	if err = f.org.DeleteOrg(t.Context(), api.DeleteOrgInput{OrgID: f.owner.OrgID, ActorID: f.owner.UserID}); err != nil {
 		t.Fatal(err)
 	}

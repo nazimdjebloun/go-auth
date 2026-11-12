@@ -20,6 +20,9 @@ package goauth
 // to no minimum — the service treats any non-positive interval as disabled,
 // and validate() leaves negatives on this field alone.
 func (c *Config) applyDefaults() {
+	if c.startupTimeout == 0 {
+		c.startupTimeout = startupDatabaseTimeout
+	}
 	if c.transport == "" {
 		c.transport = TransportBrowser
 	}

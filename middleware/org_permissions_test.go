@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 )
@@ -38,10 +40,10 @@ func TestRequireOrgPermission_PopulatesResolvedMembershipScope(t *testing.T) {
 			activeID, staleRole := "authorized", "owner"
 			ctx := ContextWithUser(r.Context(), &domain.User{ID: "user"})
 			ctx = ContextWithSession(ctx, &domain.Session{ID: "session", UserID: "user", ActiveOrgID: &activeID, ActiveOrgRole: &staleRole})
-			wrap := RequireOrgPermission(checker, "org.tasks.read")
+			wrap := RequireOrgPermission(checker, permission.Org("org.tasks.read", "", ""))
 			if tc.active {
 				r.SetPathValue("orgID", "ignored")
-				wrap = RequireActiveOrgPermission(checker, "org.tasks.read")
+				wrap = RequireActiveOrgPermission(checker, permission.Org("org.tasks.read", "", ""))
 			}
 			w := httptest.NewRecorder()
 			wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +79,7 @@ func TestRequireOrgPermission_FailsClosed(t *testing.T) {
 			r.SetPathValue("orgID", "org")
 			r = r.WithContext(ContextWithUser(r.Context(), &domain.User{ID: "user"}))
 			w := httptest.NewRecorder()
-			RequireOrgPermission(checker, "org.tasks.read")(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unauthorized handler ran") })).ServeHTTP(w, r)
+			RequireOrgPermission(checker, permission.Org("org.tasks.read", "", ""))(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("unauthorized handler ran") })).ServeHTTP(w, r)
 			if w.Code != tc.status {
 				t.Fatalf("status=%d body=%s", w.Code, w.Body)
 			}

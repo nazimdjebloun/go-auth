@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/middleware"
@@ -18,7 +20,7 @@ func (a *Auth) InitializeOrgPermissions(ctx context.Context, input api.Initializ
 }
 
 // RequireOrgPermission checks live org access after RequireAuth.
-func (a *Auth) RequireOrgPermission(key string) func(http.Handler) http.Handler {
+func (a *Auth) RequireOrgPermission(key permission.OrgPermission) func(http.Handler) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTPMiddleware
 	}
@@ -26,7 +28,7 @@ func (a *Auth) RequireOrgPermission(key string) func(http.Handler) http.Handler 
 }
 
 // RequireActiveOrgPermission uses the session's org ID and checks live grants.
-func (a *Auth) RequireActiveOrgPermission(key string) func(http.Handler) http.Handler {
+func (a *Auth) RequireActiveOrgPermission(key permission.OrgPermission) func(http.Handler) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTPMiddleware
 	}
@@ -35,7 +37,7 @@ func (a *Auth) RequireActiveOrgPermission(key string) func(http.Handler) http.Ha
 
 // RequireOrgPermissionScope passes the authorized tenant scope to an application handler.
 // It includes authentication; prefer ProtectOrgScope for browser HTTP routes.
-func (a *Auth) RequireOrgPermissionScope(key string, next OrgHandlerFunc) http.Handler {
+func (a *Auth) RequireOrgPermissionScope(key permission.OrgPermission, next OrgHandlerFunc) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTP()
 	}
@@ -44,7 +46,7 @@ func (a *Auth) RequireOrgPermissionScope(key string, next OrgHandlerFunc) http.H
 
 // RequireActiveOrgPermissionScope checks live grants before exposing the active scope.
 // It includes authentication; prefer ProtectActiveOrgScope for browser HTTP routes.
-func (a *Auth) RequireActiveOrgPermissionScope(key string, next OrgHandlerFunc) http.Handler {
+func (a *Auth) RequireActiveOrgPermissionScope(key permission.OrgPermission, next OrgHandlerFunc) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTP()
 	}

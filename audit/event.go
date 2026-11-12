@@ -13,18 +13,14 @@ type EventType string
 
 // Application authorization mutations retain the existing durable audit contract.
 const (
-	EventAppAuthorizationInitialized  EventType = "app.authorization.initialized"
-	EventAppLibraryPermissionsChanged EventType = "app.library_permissions.changed"
-	EventAppPermissionCreated         EventType = "app.permission.created"
-	EventAppPermissionUpdated         EventType = "app.permission.updated"
-	EventAppPermissionDeleted         EventType = "app.permission.deleted"
-	EventAppRoleCreated               EventType = "app.role.created"
-	EventAppRoleUpdated               EventType = "app.role.updated"
-	EventAppRoleDeleted               EventType = "app.role.deleted"
-	EventAppRoleGrantsChanged         EventType = "app.role.grants_changed"
-	EventAppUserRoleChanged           EventType = "app.user.role_changed"
-	EventAdminSessionRevoked          EventType = "admin.session.revoked"
-	EventAdminSessionsRevoked         EventType = "admin.sessions.revoked"
+	EventAppAuthorizationInitialized EventType = "app.authorization.initialized"
+	EventAppRoleCreated              EventType = "app.role.created"
+	EventAppRoleUpdated              EventType = "app.role.updated"
+	EventAppRoleDeleted              EventType = "app.role.deleted"
+	EventAppRoleGrantsChanged        EventType = "app.role.grants_changed"
+	EventAppUserRoleChanged          EventType = "app.user.role_changed"
+	EventAdminSessionRevoked         EventType = "admin.session.revoked"
+	EventAdminSessionsRevoked        EventType = "admin.sessions.revoked"
 )
 
 // EventLoginSuccess and the following constants identify audit event types.
@@ -152,15 +148,11 @@ type Event struct {
 // EventOrgAuthorizationInitialized and the following events track organization
 // authorization changes independently of application permissions.
 const (
-	EventOrgAuthorizationInitialized  EventType = "org.authorization.initialized"
-	EventOrgPermissionCreated         EventType = "org.permission.created"
-	EventOrgPermissionUpdated         EventType = "org.permission.updated"
-	EventOrgPermissionDeleted         EventType = "org.permission.deleted"
-	EventOrgRoleCreated               EventType = "org.role.created"
-	EventOrgRoleUpdated               EventType = "org.role.updated"
-	EventOrgRoleGrantsChanged         EventType = "org.role.grants_changed"
-	EventOrgRoleDeleted               EventType = "org.role.deleted"
-	EventOrgLibraryPermissionsChanged EventType = "org.library_permissions.changed"
+	EventOrgAuthorizationInitialized EventType = "org.authorization.initialized"
+	EventOrgRoleCreated              EventType = "org.role.created"
+	EventOrgRoleUpdated              EventType = "org.role.updated"
+	EventOrgRoleGrantsChanged        EventType = "org.role.grants_changed"
+	EventOrgRoleDeleted              EventType = "org.role.deleted"
 )
 
 // EventOrgInviteCreated and the following events track the organization

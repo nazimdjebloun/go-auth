@@ -1,6 +1,10 @@
 package goauth
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/nazimdjebloun/go-auth/permission"
+)
 
 // Protect builds the complete browser security chain for an application route:
 // CORS, the configured route rate limit, signed double-submit and origin checks,
@@ -31,7 +35,7 @@ func (a *Auth) Protect(pattern string, next http.Handler) http.Handler {
 // ProtectOrgScope applies Protect's complete browser security chain, checks the
 // live organization permission, and passes the authorized scope to next. The
 // organization comes from the pattern's {orgID}; authentication runs once.
-func (a *Auth) ProtectOrgScope(pattern, key string, next OrgHandlerFunc) http.Handler {
+func (a *Auth) ProtectOrgScope(pattern string, key permission.OrgPermission, next OrgHandlerFunc) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTP()
 	}
@@ -40,7 +44,7 @@ func (a *Auth) ProtectOrgScope(pattern, key string, next OrgHandlerFunc) http.Ha
 
 // ProtectActiveOrgScope is ProtectOrgScope for the authenticated session's active
 // organization. A path or query organization cannot override that selection.
-func (a *Auth) ProtectActiveOrgScope(pattern, key string, next OrgHandlerFunc) http.Handler {
+func (a *Auth) ProtectActiveOrgScope(pattern string, key permission.OrgPermission, next OrgHandlerFunc) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTP()
 	}

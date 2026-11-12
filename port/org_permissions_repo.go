@@ -7,23 +7,14 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 )
 
-// OrgPermissionReader always scopes definitions and grants to one organization.
+// OrgPermissionReader reads shared definitions and organization-scoped grants.
 type OrgPermissionReader interface {
 	PermissionByKey(context.Context, string, string) (*domain.OrgPermission, error)
 	PermissionByID(context.Context, string, string) (*domain.OrgPermission, error)
 	ListOrgPermissions(context.Context, string, int, int) ([]domain.OrgPermission, error)
 	RolePermissionKeys(context.Context, string, string) ([]string, error)
 	RoleGrantKeys(context.Context, string, string) ([]string, error)
-	EnabledBusinessPermissionKeys(context.Context, string) ([]string, error)
-}
-
-// OrgPermissionWriter joins the service's guarded transaction.
-type OrgPermissionWriter interface {
-	InsertOrgPermission(context.Context, *domain.OrgPermission) error
-	UpdateOrgPermission(context.Context, *domain.OrgPermission, uint64) (bool, error)
-	DeleteOrgPermission(context.Context, string, string) error
-	PermissionGrantRoles(context.Context, string, string) ([]string, error)
-	RemovePermissionGrants(context.Context, string, string) error
+	EnabledPermissionKeys(context.Context, string) ([]string, error)
 }
 
 // OrgMemberRoleStore keeps explicit assignments consistent with fixed-role writes,

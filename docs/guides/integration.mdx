@@ -49,7 +49,7 @@ if err != nil {
 }
 // The same actor value is accepted by app-permission inputs.
 err = auth.Services().AppPermissions.RequirePermission(ctx, api.CheckAppPermissionInput{
-    Actor: actor, PermissionKey: "app.reports.publish",
+    Actor: actor, Permission: PublishReport,
 })
 ```
 
@@ -68,7 +68,7 @@ types and the repository requires a scope:
 ```go
 func (s *InvoiceService) Get(ctx context.Context, actor api.OrgPermissionActor, id string) (*Invoice, error) {
     scope, err := s.auth.AuthorizeOrg(ctx, api.CheckOrgPermissionInput{
-        Actor: actor, PermissionKey: "org.invoices.read",
+        Actor: actor, Permission: ReadInvoices,
     })
     if err != nil {
         return nil, err
@@ -281,3 +281,5 @@ verification, minimal-status and logout flows. Its successful return is not
 permission to bypass verification for ordinary protected operations. The
 built-in `/auth/me` exposes only minimal verification status while restricted;
 `/auth/refresh` rotates cookies but similarly omits the session body.
+
+Put the typed values used above in their existing scope configurations: `AppPermissionsConfig.Permissions` (`[]permission.AppPermission`) and `OrgPermissionsConfig.Permissions` (`[]permission.OrgPermission`). Declare `PublishReport = permission.App("app.reports.publish", "Publish report", "")` and `ReadInvoices = permission.Org("org.invoices.read", "Read invoices", "")`. Import the public `permission` package. Missing declarations deny access even if a matching SQL grant remains.

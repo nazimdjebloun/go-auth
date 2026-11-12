@@ -87,13 +87,13 @@ for validation rules and defaults.
 ```go
 pattern := "POST /reports/{id}/publish"
 mux.Handle(pattern, auth.Protect(pattern,
-    auth.RequireAppPermission("app.reports.publish")(publishReport)))
+    auth.RequireAppPermission(PublishReport)(publishReport)))
 
 pattern = "GET /private-admin"
 mux.Handle(pattern, auth.Protect(pattern, auth.RequireAdmin(adminPage)))
 
 pattern = "POST /orgs/{orgID}/widgets"
-mux.Handle(pattern, auth.ProtectOrgScope(pattern, "org.widgets.create",
+mux.Handle(pattern, auth.ProtectOrgScope(pattern, CreateWidget,
     func(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
         // Pass scope into the repository; every query must include scope.OrgID.
         w.WriteHeader(http.StatusNoContent)
@@ -201,3 +201,5 @@ ensure `OPTIONS` reaches it, or put `auth.CORS` around the complete router.
 `Request.Pattern` and `PathValue` are populated by the wrapper even if the outer
 router does not supply them. Existing low-level middleware stays available for
 custom transport arrangements.
+
+Declare `PublishReport = permission.App("app.reports.publish", "Publish report", "")` and `CreateWidget = permission.Org("org.widgets.create", "Create widget", "")`, and place them in `AppPermissionsConfig.Permissions` and `OrgPermissionsConfig.Permissions`, respectively, through the existing scope options. Import `github.com/nazimdjebloun/go-auth/permission`. Guards use these same typed values.

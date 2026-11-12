@@ -81,7 +81,17 @@ func (s *OrgPermissionsService) authorizeFixedAssignment(ctx context.Context, ac
 			}
 		}
 	}
-	keys := orgPreset(string(next))
+	nextRole, err := s.roles.RoleBySlug(ctx, actor.OrgID, string(next))
+	if err != nil {
+		return err
+	}
+	if nextRole == nil {
+		return domain.ErrOrgRoleNotFound
+	}
+	keys, err := s.explicitKeys(ctx, actor.OrgID, nextRole)
+	if err != nil {
+		return err
+	}
 	if old != nil {
 		oldKeys, err := s.explicitKeys(ctx, actor.OrgID, old)
 		if err != nil {

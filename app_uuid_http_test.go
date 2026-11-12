@@ -13,7 +13,7 @@ import (
 func TestAppPermissionsUUIDInputsHTTP(t *testing.T) {
 	f := newAppHTTPFixture(t, true, false)
 	permissions := f.a.Trusted().AppPermissions
-	permission, err := permissions.CreatePermission(t.Context(), api.CreateAppPermissionInput{
+	_, err := testDeclareAppPermission(t, f, t.Context(), testAppDefinitionInput{
 		Actor: f.admin, Key: "app.uuid.read", Name: "UUID test",
 	})
 	if err != nil {
@@ -31,7 +31,6 @@ func TestAppPermissionsUUIDInputsHTTP(t *testing.T) {
 	f.request(t, "GET", "/admin/authorization/users/"+f.admin.UserID+"/role", "", f.token, 200)
 	f.request(t, "GET", "/admin/authorization/users/"+f.admin.UserID+"/access", "", f.token, 200)
 	f.requestRevision(t, "PATCH", "/admin/authorization/roles/"+role.ID, `{"name":"Updated"}`, f.token, 200, 1)
-	f.requestRevision(t, "PATCH", "/admin/authorization/permissions/"+permission.ID, `{"name":"Updated"}`, f.token, 200, 1)
 
 	const id = "abcdefab-1234-4234-8234-abcdefabcdef"
 	for _, test := range []struct {
@@ -53,7 +52,6 @@ func TestAppPermissionsUUIDInputsHTTP(t *testing.T) {
 				{"user_role", "GET", "/admin/authorization/users/" + pathID + "/role", ""},
 				{"user_access", "GET", "/admin/authorization/users/" + pathID + "/access", ""},
 				{"role", "PATCH", "/admin/authorization/roles/" + pathID, `{"name":"Rejected"}`},
-				{"permission", "PATCH", "/admin/authorization/permissions/" + pathID, `{"name":"Rejected"}`},
 				{"assignment_role", "PUT", "/admin/authorization/users/" + f.admin.UserID + "/role", fmt.Sprintf(`{"roleId":%q,"expectedRoleRevision":1,"expectedAssignmentRevision":1}`, test.id)},
 				{"role_filter", "GET", "/admin/users?appRoleId=" + url.QueryEscape(test.id), ""},
 			} {

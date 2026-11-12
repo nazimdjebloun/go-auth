@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/handler"
 	"github.com/nazimdjebloun/go-auth/internal/httproutes"
@@ -124,11 +126,11 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 		Organizations:           orgSvc != nil,
 	}, h, oauthHandlers, httproutes.Middleware{
 		OrgOperation: func(key string) func(http.Handler) http.Handler {
-			return middleware.RequireOrgPermission(svc.OrgPermissions, key)
+			return middleware.RequireOrgPermission(svc.OrgPermissions, permission.Org(key, "", ""))
 		},
 		AppOperation: func(key string) func(http.Handler) http.Handler {
 			if svc.AppPermissions != nil {
-				return middleware.RequireAppPermission(svc.AppPermissions, key)
+				return middleware.RequireAppPermission(svc.AppPermissions, permission.App(key, "", ""))
 			}
 			return adminMW
 		},

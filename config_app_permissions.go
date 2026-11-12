@@ -2,11 +2,16 @@ package goauth
 
 import (
 	"regexp"
+
+	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
+	"github.com/nazimdjebloun/go-auth/permission"
 )
 
 // AppPermissionsConfig opts into one application role per account. Definitions
-// and grants are managed explicitly in SQL, never seeded during startup.
+// are synchronized from code; role grants remain operational SQL state.
 type AppPermissionsConfig struct {
+	// Permissions are developer declarations; library operations are always merged internally.
+	Permissions          []permission.AppPermission
 	Enable               bool
 	EnableManagementHTTP bool
 	DefaultRoleSlug      string
@@ -14,7 +19,7 @@ type AppPermissionsConfig struct {
 
 // WithAppPermissions enables application authorization independently of organizations.
 func WithAppPermissions(cfg AppPermissionsConfig) Option {
-	return func(c *Config) { c.appPermissions = cfg }
+	return func(c *Config) { c.appPermissions = cloneAppPermissions(cfg) }
 }
 
 func (c *Config) applyAppPermissionDefaults() {
@@ -27,6 +32,9 @@ var appRoleSlugPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,79}$`)
 
 func (c *Config) validateAppPermissions() []error {
 	var errs []error
+	if _, err := permissioncatalog.NewApp(c.appPermissions.Permissions); err != nil {
+		errs = append(errs, configIssue("AppPermissions.Permissions", ConfigInvalid, "%s", err))
+	}
 	if c.browserEnabled() && c.appPermissions.EnableManagementHTTP && !c.appPermissions.Enable {
 		errs = append(errs, configIssue(
 			"AppPermissions.EnableManagementHTTP", ConfigDependency,
@@ -40,4 +48,12 @@ func (c *Config) validateAppPermissions() []error {
 		))
 	}
 	return errs
+}
+
+func cloneAppPermissions(cfg AppPermissionsConfig) AppPermissionsConfig {
+	cfg.Permissions = append([]permission.AppPermission(nil), cfg.Permissions...)
+	for i := range cfg.Permissions {
+		cfg.Permissions[i].DefaultRoles = append([]permission.Role(nil), cfg.Permissions[i].DefaultRoles...)
+	}
+	return cfg
 }

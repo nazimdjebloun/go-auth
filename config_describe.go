@@ -1,6 +1,10 @@
 package goauth
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/nazimdjebloun/go-auth/permission"
+)
 
 // ConfigDescription is a detached, data-only view of effective startup policy.
 // It allowlists operational settings; credentials, connection strings, key
@@ -10,6 +14,9 @@ import "net/http"
 // Browser is nil for TransportServices; HTTP rate limiting and management
 // capabilities then report disabled, independently of their inactive options.
 type ConfigDescription struct {
+	StartupTimeout string                    `json:"startupTimeout"`
+	AppPermissions AppPermissionsDescription `json:"appPermissions"`
+	OrgPermissions OrgPermissionsDescription `json:"orgPermissions"`
 	Environment    Environment               `json:"environment"`
 	Transport      Transport                 `json:"transport"`
 	Browser        *BrowserDescription       `json:"browser,omitempty"`
@@ -20,6 +27,30 @@ type ConfigDescription struct {
 	RateLimit      RateLimitDescription      `json:"rateLimit"`
 	Redis          RedisDescription          `json:"redis"`
 	Background     BackgroundDescription     `json:"background"`
+}
+
+// PermissionDescription is a detached developer declaration, with scope given
+// by its enclosing app/org section. Internal built-ins are not configuration.
+type PermissionDescription struct {
+	Key         string            `json:"key"`
+	Name        string            `json:"name"`
+	Description string            `json:"description"`
+	DefaultFor  []permission.Role `json:"defaultFor"`
+}
+
+// AppPermissionsDescription reports app policy and developer declarations.
+type AppPermissionsDescription struct {
+	Enabled         bool                    `json:"enabled"`
+	ManagementHTTP  bool                    `json:"managementHttp"`
+	DefaultRoleSlug string                  `json:"defaultRoleSlug"`
+	Permissions     []PermissionDescription `json:"permissions"`
+}
+
+// OrgPermissionsDescription reports org policy and developer declarations.
+type OrgPermissionsDescription struct {
+	Enabled        bool                    `json:"enabled"`
+	ManagementHTTP bool                    `json:"managementHttp"`
+	Permissions    []PermissionDescription `json:"permissions"`
 }
 
 // BrowserDescription reports public origins and authentication-cookie policy.
@@ -185,8 +216,19 @@ func describeConfig(c *Config) ConfigDescription {
 		browser = describeBrowser(c)
 	}
 	rate := describeRateLimit(c, redis)
+	appDeclarations := make([]PermissionDescription, 0, len(c.appPermissions.Permissions))
+	for _, p := range c.appPermissions.Permissions {
+		appDeclarations = append(appDeclarations, PermissionDescription{Key: p.Key, Name: p.Name, Description: p.Description, DefaultFor: append([]permission.Role(nil), p.DefaultRoles...)})
+	}
+	orgDeclarations := make([]PermissionDescription, 0, len(c.orgPermissions.Permissions))
+	for _, p := range c.orgPermissions.Permissions {
+		orgDeclarations = append(orgDeclarations, PermissionDescription{Key: p.Key, Name: p.Name, Description: p.Description, DefaultFor: append([]permission.Role(nil), p.DefaultRoles...)})
+	}
 	return ConfigDescription{
-		Environment: c.app.Environment.normalize(), Transport: c.transport, Browser: browser,
+		StartupTimeout: c.startupTimeout.String(),
+		AppPermissions: AppPermissionsDescription{Enabled: c.appPermissions.Enable, ManagementHTTP: c.browserEnabled() && c.appPermissions.EnableManagementHTTP, DefaultRoleSlug: c.appPermissions.DefaultRoleSlug, Permissions: appDeclarations},
+		OrgPermissions: OrgPermissionsDescription{Enabled: c.orgPermissions.Enable, ManagementHTTP: c.browserEnabled() && c.orgPermissions.EnableManagementHTTP, Permissions: orgDeclarations},
+		Environment:    c.app.Environment.normalize(), Transport: c.transport, Browser: browser,
 		Session: SessionDescription{
 			TTL: c.session.TTL.String(), IdleTTL: c.session.IdleTTL.String(),
 			RefreshTokenTTL: c.session.RefreshTokenTTL.String(), MaxLifetime: c.session.MaxLifetime.String(),

@@ -8,6 +8,9 @@ import (
 func checkPreconditions(ctx context.Context, q queryer, step Step, options Options) error {
 	ctx, cancel := context.WithTimeout(ctx, options.StatementTimeout)
 	defer cancel()
+	if err := checkPermissionConflicts(ctx, q, step, options.Driver); err != nil {
+		return err
+	}
 	if err := checkQueries(ctx, q, step.Preconditions, "data precondition"); err != nil {
 		return fmt.Errorf("%w: %w", ErrPrecondition, err)
 	}

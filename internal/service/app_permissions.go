@@ -9,17 +9,21 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"log/slog"
+
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
+	"github.com/nazimdjebloun/go-auth/permission"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // AppPermissionsService owns current-role authorization and transactional management.
 type AppPermissionsService struct {
 	permissions port.AppPermissionReader
-	definitions port.AppPermissionWriter
+	defaults    port.PermissionDefaults
 	roles       port.AppRoleStore
 	state       port.AppAuthorizationState
 	users       port.UserRepository
@@ -31,6 +35,8 @@ type AppPermissionsService struct {
 
 // AppPermissionsServiceConfig retains security policy outside mutable definitions.
 type AppPermissionsServiceConfig struct {
+	Catalog               *permissioncatalog.Catalog
+	Logger                *slog.Logger
 	DefaultRoleSlug       string
 	RequireAdminTwoFactor bool
 	RequireUserTwoFactor  bool
@@ -38,21 +44,26 @@ type AppPermissionsServiceConfig struct {
 }
 
 // NewAppPermissionsService reuses SQL transaction, session and audit dependencies.
-func NewAppPermissionsService(tx port.TxManager, users port.UserRepository, sessions port.SessionIdentityReader, sessionSvc *SessionService, permissions port.AppPermissionReader, definitions port.AppPermissionWriter, roles port.AppRoleStore, state port.AppAuthorizationState, cfg AppPermissionsServiceConfig) *AppPermissionsService {
+func NewAppPermissionsService(tx port.TxManager, users port.UserRepository, sessions port.SessionIdentityReader, sessionSvc *SessionService, permissions port.AppPermissionReader, defaults port.PermissionDefaults, roles port.AppRoleStore, state port.AppAuthorizationState, cfg AppPermissionsServiceConfig) *AppPermissionsService {
+	if cfg.Catalog == nil {
+		cfg.Catalog = permissioncatalog.Default()
+	}
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
 	requireTxManager(tx)
 	if cfg.DefaultRoleSlug == "" {
 		cfg.DefaultRoleSlug = "user"
 	}
-	return &AppPermissionsService{tx: tx, users: users, sessions: sessions, sessionSvc: sessionSvc, permissions: permissions, definitions: definitions, roles: roles, state: state, config: cfg}
+	return &AppPermissionsService{tx: tx, users: users, sessions: sessions, sessionSvc: sessionSvc, permissions: permissions, defaults: defaults, roles: roles, state: state, config: cfg}
 }
 
-var appKeyPattern = regexp.MustCompile(`^(app|goauth\.app)\.[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 var appSlugPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,79}$`)
 
 type appManagementContextKey struct{}
 
 func validateAppKey(key string) error {
-	if len(key) > 160 || !appKeyPattern.MatchString(key) {
+	if !permissioncatalog.ValidKey(key) {
 		return domain.ErrInvalidPermissionKey
 	}
 	return nil
@@ -160,6 +171,19 @@ func (s *AppPermissionsService) IsProtectedAdmin(ctx context.Context, userID str
 
 // CheckPermission distinguishes installed delegation from fixed library admin access.
 func (s *AppPermissionsService) CheckPermission(ctx context.Context, input api.CheckAppPermissionInput) (*api.AppPermissionDecision, error) {
+	key := input.PermissionKey
+	if input.Permission.Key != "" {
+		if key != "" && key != input.Permission.Key {
+			s.config.Logger.Error("permission denied: conflicting permission key", "key", input.Permission.Key)
+			return &api.AppPermissionDecision{}, nil
+		}
+		key = input.Permission.Key
+	}
+	input.PermissionKey = key
+	if _, known := s.config.Catalog.Lookup(permission.AppScope, key); !known {
+		s.config.Logger.Error("permission denied: key is not registered in the running binary", "scope", "app", "key", key)
+		return &api.AppPermissionDecision{}, nil
+	}
 	if err := validateAppKey(input.PermissionKey); err != nil {
 		return nil, err
 	}
@@ -174,19 +198,17 @@ func (s *AppPermissionsService) CheckPermission(ctx context.Context, input api.C
 	if err := s.assurance(ctx, input.Actor, user, role, true); err != nil {
 		return nil, err
 	}
-	if library {
-		if _, known := appLibraryDefinition(input.PermissionKey); !known {
-			return &api.AppPermissionDecision{}, nil
-		}
-		if role.IsAdmin() {
-			return &api.AppPermissionDecision{Allowed: true}, nil
-		}
-	}
 	p, err := s.permissions.PermissionByKey(ctx, input.PermissionKey)
 	if err != nil {
 		return nil, fmt.Errorf("loading permission definition: %w", err)
 	}
+	if p != nil && !p.IsEnabled {
+		s.config.Logger.Warn("permission check denied: declared definition is disabled", "scope", "app", "key", key)
+	}
 	if p == nil || !p.IsEnabled || p.IsSystem != library {
+		return &api.AppPermissionDecision{}, nil
+	}
+	if role.SystemKey != nil && *role.SystemKey == "user" && !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.AppScope, Key: key}, permission.AppUser) {
 		return &api.AppPermissionDecision{}, nil
 	}
 	if role.IsAdmin() {
@@ -312,18 +334,36 @@ func (s *AppPermissionsService) ListEffectivePermissions(ctx context.Context, in
 		return nil, err
 	}
 	if role.IsAdmin() {
-		keys, err = s.permissions.EnabledBusinessPermissionKeys(ctx)
+		keys, err = s.permissions.EnabledPermissionKeys(ctx)
 		if err != nil {
 			return nil, err
 		}
-		for _, d := range appLibraryCatalog {
-			keys = append(keys, d.Key)
-		}
-		slices.Sort(keys)
 	}
+	keys = s.roleKeys(role, keys)
 	revision, err := s.state.AppStateRevision(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return &api.AppAccess{Role: *role, IsFullAccess: role.IsAdmin(), PermissionKeys: keys, AssignmentRevision: user.AppRoleAssignmentRevision, Revision: revision}, nil
+}
+
+func (s *AppPermissionsService) registeredKeys(keys []string) []string {
+	out := []string{}
+	for _, key := range keys {
+		if _, ok := s.config.Catalog.Lookup(permission.AppScope, key); ok {
+			out = append(out, key)
+		}
+	}
+	return out
+}
+
+// roleKeys excludes both undeclared and forbidden legacy baseline grants.
+func (s *AppPermissionsService) roleKeys(role *domain.AppRole, keys []string) []string {
+	keys = s.registeredKeys(keys)
+	if role.SystemKey != nil && *role.SystemKey == "user" {
+		keys = slices.DeleteFunc(keys, func(key string) bool {
+			return !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.AppScope, Key: key}, permission.AppUser)
+		})
+	}
+	return keys
 }

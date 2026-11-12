@@ -12,78 +12,11 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 )
 
-func TestOrgPermissionsHTTPBusinessDeletionDelegation(t *testing.T) {
-	f := newOrgPermissionsRegressionFixture(t)
-	svc := f.a.Trusted().OrgPermissions
-	keys := []string{"goauth.org.permissions.update", "goauth.org.permissions.delete"}
-	if _, err := svc.UpdateLibraryPermissions(t.Context(), api.UpdateOrgLibraryPermissionsInput{
-		Actor: f.actor, Create: keys,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.SetRolePermissions(t.Context(), api.SetOrgRolePermissionsInput{
-		Actor: f.actor, RoleID: f.role.ID, ExpectedRevision: 1, PermissionKeys: keys,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	p, err := svc.CreatePermission(t.Context(), api.CreateOrgPermissionInput{
-		Actor: f.actor, Key: "org.payroll.export", Name: "Export payroll",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var revisionBefore uint64
-	if err := f.db.QueryRowContext(t.Context(),
-		`SELECT revision FROM org_authorization_state WHERE org_id=$1`, f.actor.OrgID,
-	).Scan(&revisionBefore); err != nil {
-		t.Fatal(err)
-	}
-	path := "/auth/orgs/" + f.actor.OrgID + "/authorization/permissions/" + p.ID
-	f.requestRevision(t, "PATCH", path, `{"name":"Changed"}`, f.memberToken, 403, 1)
-	f.requestRevision(t, "DELETE", path, "", f.memberToken, 403, 1)
-	var revisionAfter uint64
-	if err := f.db.QueryRowContext(t.Context(),
-		`SELECT revision FROM org_authorization_state WHERE org_id=$1`, f.actor.OrgID,
-	).Scan(&revisionAfter); err != nil || revisionAfter != revisionBefore {
-		t.Fatalf("denied deletion changed authorization revision: %d -> %d, error=%v", revisionBefore, revisionAfter, err)
-	}
-	var deletedEvents int
-	if err := f.db.QueryRowContext(t.Context(),
-		`SELECT COUNT(*) FROM audit_log WHERE org_id=$1 AND event_type='org.permission.deleted'`, f.actor.OrgID,
-	).Scan(&deletedEvents); err != nil || deletedEvents != 0 {
-		t.Fatalf("denied deletion recorded a deletion: count=%d error=%v", deletedEvents, err)
-	}
-	decision, err := svc.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: f.actor, PermissionKey: p.Key})
-	if err != nil || !decision.Allowed {
-		t.Fatalf("denied deletion removed owner's access: %+v error=%v", decision, err)
-	}
-	// Holding the key satisfies delegation, but the grant still protects the definition.
-	if _, err := svc.SetRolePermissions(t.Context(), api.SetOrgRolePermissionsInput{
-		Actor: f.actor, RoleID: f.role.ID, ExpectedRevision: 2, PermissionKeys: append(keys, p.Key),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	w := f.requestRevision(t, "DELETE", path, "", f.memberToken, 409, 1)
-	if !strings.Contains(w.Body.String(), `"error":"org_permission_in_use"`) {
-		t.Fatalf("referenced permission deletion: %s", w.Body.String())
-	}
-	if _, err := svc.SetRolePermissions(t.Context(), api.SetOrgRolePermissionsInput{
-		Actor: f.actor, RoleID: f.role.ID, ExpectedRevision: 3, PermissionKeys: keys,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	f.requestRevision(t, "DELETE", path, "", f.token, 204, 1)
-	decision, err = svc.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: f.actor, PermissionKey: p.Key})
-	if err != nil || decision.Allowed {
-		t.Fatalf("owner's deletion did not remove definition: %+v error=%v", decision, err)
-	}
-}
-
 func TestOrgPermissionsHTTPInspectDisabledEffectiveAccess(t *testing.T) {
 	f := newOrgPermissionsRegressionFixture(t)
 	svc := f.a.Trusted().OrgPermissions
 	const key = "org.tasks.read"
-	if _, err := svc.CreatePermission(t.Context(), api.CreateOrgPermissionInput{
+	if _, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{
 		Actor: f.actor, Key: key, Name: "Read tasks",
 	}); err != nil {
 		t.Fatal(err)

@@ -1,10 +1,11 @@
 package handler
 
 import (
+	"net/http"
+
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/middleware"
-	"net/http"
 )
 
 func orgRequestActor(r *http.Request) api.OrgPermissionActor {
@@ -33,23 +34,6 @@ func (h *Handler) OrgLibraryPermissions(w http.ResponseWriter, r *http.Request) 
 	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": h.services.OrgPermissions.LibraryPermissionCatalog()})
 }
 
-// UpdateOrgLibraryPermissions atomically installs/removes a selected catalog batch.
-func (h *Handler) UpdateOrgLibraryPermissions(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Create []string `json:"create"`
-		Delete []string `json:"delete"`
-	}
-	if !h.decodeAppJSON(w, r, &body) {
-		return
-	}
-	result, err := h.services.OrgPermissions.UpdateLibraryPermissions(r.Context(), api.UpdateOrgLibraryPermissionsInput{Actor: orgRequestActor(r), Create: body.Create, Delete: body.Delete})
-	if err != nil {
-		h.writeError(w, err)
-		return
-	}
-	h.writeJSON(w, http.StatusOK, result)
-}
-
 // ListOrgPermissions lists installed definitions, independently of the catalog.
 func (h *Handler) ListOrgPermissions(w http.ResponseWriter, r *http.Request) {
 	limit, offset, ok := h.appPage(w, r)
@@ -62,60 +46,6 @@ func (h *Handler) ListOrgPermissions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": result})
-}
-
-// CreateOrgPermission defines a business permission without granting it.
-func (h *Handler) CreateOrgPermission(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Key         string `json:"key"`
-		Name        string `json:"name"`
-		Description string `json:"description"`
-	}
-	if !h.decodeAppJSON(w, r, &body) {
-		return
-	}
-	result, err := h.services.OrgPermissions.CreatePermission(r.Context(), api.CreateOrgPermissionInput{Actor: orgRequestActor(r), Key: body.Key, Name: body.Name, Description: body.Description})
-	if err != nil {
-		h.writeError(w, err)
-		return
-	}
-	h.writeJSON(w, http.StatusCreated, result)
-}
-
-// UpdateOrgPermission changes business metadata or enabled state using a revision.
-func (h *Handler) UpdateOrgPermission(w http.ResponseWriter, r *http.Request) {
-	revision, ok := h.expectedRevision(w, r)
-	if !ok {
-		return
-	}
-
-	var body struct {
-		Name        *string `json:"name"`
-		Description *string `json:"description"`
-		IsEnabled   *bool   `json:"isEnabled"`
-	}
-	if !h.decodeAppJSON(w, r, &body) {
-		return
-	}
-	result, err := h.services.OrgPermissions.UpdatePermission(r.Context(), api.UpdateOrgPermissionInput{Actor: orgRequestActor(r), PermissionID: r.PathValue("permissionID"), ExpectedRevision: revision, Name: body.Name, Description: body.Description, IsEnabled: body.IsEnabled})
-	if err != nil {
-		h.writeRevisionError(w, err)
-		return
-	}
-	h.writeJSON(w, http.StatusOK, result)
-}
-
-// DeleteOrgPermission refuses referenced and library definitions.
-func (h *Handler) DeleteOrgPermission(w http.ResponseWriter, r *http.Request) {
-	revision, ok := h.expectedRevision(w, r)
-	if !ok {
-		return
-	}
-	if err := h.services.OrgPermissions.DeletePermission(r.Context(), api.DeleteOrgPermissionInput{Actor: orgRequestActor(r), PermissionID: r.PathValue("permissionID"), ExpectedRevision: revision}); err != nil {
-		h.writeRevisionError(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
 }
 
 // ListOrgRoles includes the explicit grant keys for each role.

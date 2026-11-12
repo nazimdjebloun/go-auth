@@ -1,0 +1,176 @@
+---
+title: "v0.5.6"
+description: "Permissions as code, service-only backends, session-bound capabilities, configuration diagnostics, and authorization/migration fixes."
+date: "2026-11-12"
+---
+
+Changes since v0.5.5, including the permission-catalog redesign and its follow-up
+security, migration, documentation and test fixes. This release includes breaking
+Go and HTTP integration changes; review the compatibility section before upgrading.
+
+## Permissions declared in code
+
+- Declare business permissions with distinct `permission.AppPermission` and
+  `permission.OrgPermission` values through the existing
+  `AppPermissionsConfig.Permissions` and `OrgPermissionsConfig.Permissions` fields.
+  Scope comes from the type/configuration; cross-scope placement fails compilation.
+  Names remain required. Library catalogs are merged internally and always installed;
+  applications cannot register reserved `goauth.app.*` or `goauth.org.*` keys.
+- Public permission middleware, scope helpers and `AuthorizeOrg` accept typed
+  declarations. The deprecated raw `PermissionKey` input still checks the running
+  binary's registry. Unknown keys deny access and log an error, including for full
+  access roles. Business keys do not require an `app.` or `org.` prefix.
+- Startup validates declarations before database work and synchronizes definitions
+  additively in one transaction. IDs, grants and operational enabled state survive;
+  code owns names/descriptions. Removed keys remain stored but inert in that binary.
+  Re-declaring the same key intentionally restores surviving grants, subject to
+  current role boundaries. A rename creates a new permission; there is no alias or
+  automatic pruning/orphan marking.
+- `DefaultFor(permission.AppUser)` and
+  `DefaultFor(permission.OrgAdmin, permission.OrgMember)` grant to existing built-in
+  roles only. Defaults reach existing roles once when a definition is first inserted.
+  New orgs use current code defaults. Later changes and syncs do not restore revoked
+  grants or bump role revisions. Insertion receipts diagnose defaults added too late
+  to affect existing roles; they do not define new-org policy. Custom roles are
+  created/granted operationally, not seeded from templates.
+- Owner and platform administrator retain SystemKey-based full access to declared,
+  installed, enabled definitions and protected identity/grants. Built-in user/admin/
+  member metadata and deletion remain protected, while their grants are editable.
+  App user accepts business permissions only; org member additionally accepts exactly
+  `goauth.org.organization.read` and `goauth.org.members.read`. Every other library
+  key is denied to those baseline roles, including forbidden legacy grants.
+- Grant edits, account/member assignments and invitations enforce current delegation
+  ceilings. Org admins cannot edit their own shared admin role. Organization deletion
+  remains owner-only; ownership transitions, last-owner/admin protections and MFA
+  assurance remain non-delegable/current-state checks.
+
+See [app permissions](../guides/app-permissions.mdx),
+[org permissions](../guides/org-permissions.mdx) and the updated client guides.
+
+## Provisioning and startup
+
+- `goauth.SyncPermissions(ctx, cfg)` provisions the compiled catalog without starting
+  workers or HTTP; `auth.SyncPermissions(ctx)` reconciles an existing instance.
+  Explicit calls always reconcile, even when the fingerprint matches, repairing
+  missing definitions while preserving existing rows and default revocations.
+  Destroyed grant/insertion history cannot be reconstructed.
+- Startup alone uses a fingerprint fast path with no mutation locks/writes when
+  unchanged. The fingerprint covers the library release and merged built-in/business
+  declarations, metadata and defaults. Changed catalogs serialize under users-first
+  and catalog locks, recheck the fingerprint, and upsert in sorted order on all three
+  SQL backends. Mixed compatible binary versions can contend and alternate the stored
+  fingerprint during a rollout; definitions/grants are not deleted.
+- `WithStartupTimeout(time.Duration)` configures the shared constructor deadline,
+  default 10 seconds. Failures clean up owned workers/resources. Large installations
+  can pre-provision with their own compiled catalog and a longer context. Startup
+  warns about disabled/missing declared definitions and late defaults; disabled rows
+  deny checks, including administrator checks.
+
+## Go services, actors and tenant scopes
+
+- `WithTransport(TransportServices)` constructs Go services for RPC handlers, workers
+  and application-owned transports without browser routes/cookies/CSRF wiring or owned
+  HTTP rate-limit stores. Browser remains the default. Service-only mode does not
+  relax credential, verification, MFA, binding or permission policy; HTTP surfaces
+  fail closed. Application transports supply their own security chain.
+- Added session-bound `api.Actor`, actor extraction helpers and validated org scopes.
+  Actor identity fields cannot be populated from JSON. `Actor.ForOrg` selects an org
+  for a subsequent check; it does not grant membership. Tenant-owned data queries
+  still require the authorized org ID in their predicates.
+- `auth.Account(actor)` exposes actor-bound self-service. `Services()` exposes
+  ordinary flows/management; `Trusted()` explicitly exposes lower-level backend
+  primitives and audit access. Account operations recheck current session ownership,
+  liveness and account policy, and derive target user/session fields internally.
+  Retaining an actor/account handle does not retain revoked authority.
+
+See [service capabilities](../guides/service-capabilities.mdx) and
+[service-only backends](../guides/service-only.mdx).
+
+## Configuration and browser integration
+
+- Added structured `ConfigError` / `ConfigIssue` diagnostics with public field paths,
+  issue codes and aggregated static validation errors. Use `errors.As` to inspect
+  them; submitted credentials are omitted. Connection/schema/integration startup
+  errors remain separate from static configuration issues.
+- Added detached, redacted effective descriptions through `Config.Describe()` and
+  `Auth.Describe()`, including transport, capabilities and scoped permission
+  declarations. Descriptions omit secrets, DSNs and live integration objects; they
+  are not connectivity/health checks or importable configurations.
+- Database configuration now requires an explicit supported driver and exactly one
+  of URL, DB or Pool. Borrowed pgx pools require PostgreSQL. Construction checks
+  readiness/schema compatibility while preserving caller ownership of borrowed
+  connections. Invalid/conflicting sources fail validation rather than being chosen
+  implicitly.
+- `BrowserConfig.CORS` adds application headers, exposed headers and methods to the
+  built-in policy. Defaults remain available; origin, credential, CSRF and protected
+  header constraints are preserved. Repeated browser configuration replaces its
+  section and copies mutable inputs.
+
+## Correctness and authorization fixes
+
+- Successful password signup remains successful after the account commits even if
+  verification rendering/preparation/delivery fails. HTTP returns the verification
+  continuation with `verificationDelivery` (`sent`, `not_sent`, or `failed`) instead
+  of reporting failed account creation. Skipped sends/cooldowns and rollback paths
+  are distinguished. OAuth verification continuations also report delivery status.
+- Effective-permission inspection enforces session/MFA assurance and checks target
+  existence. Administrator seeding uses guarded app-role assignment/revisions.
+  Org authorization HTTP inputs reject non-canonical UUID representations.
+- App/org grant replacement uses bounded multi-row inserts and requires a
+  transaction. Fixed PostgreSQL shared-role locking and role-user counting queries.
+- Migration lock acquisition consistently preserves `ErrMigrationLockTimeout`,
+  context deadlines and driver causes, including expiry during connection
+  preparation. Caller cancellation remains distinguishable. Deterministic and
+  parallel-load regressions cover the original timeout-classification failure.
+
+## Database upgrade
+
+Apply schema revision 6, `000006_v0.5.6_001.sql`, before starting the updated binary.
+Stop old auth traffic/workers for this incompatible schema change.
+
+- Organization definitions become shared across orgs. Duplicates retain a
+  deterministic original ID; role grants retain tenant/role/actor/timestamp metadata
+  while referencing the shared ID. Former admin/member presets are materialized
+  without changing role revisions; Redis cache-version columns are preserved.
+- The migration automatically rejects differing per-org `is_enabled` values before
+  its journal entry or any DDL. Errors list every conflicting row and dialect-safe
+  reconciliation SQL. No separate precheck script is required or shipped.
+  Operators choose the intended state only if conflicts exist.
+- Completion-only checks verify seeded definitions, receipts, grants and the catalog
+  singleton during execution/verified repair. Permanent/precondition checks reject
+  leftover backup tables. MySQL structure-only repair cannot accept incomplete
+  one-time data; later legitimate revocations still pass ordinary verification.
+  PostgreSQL/SQLite failure paths roll back transactionally; MySQL DDL requires the
+  documented manual recovery procedure rather than blind replay.
+- Published migrations 1–5 retain their identities, including the historical
+  `000004_v0.6.0_001.sql` already present in v0.5.5. The upcoming library release is
+  v0.5.6. The unpublished revision-6 filename is finalized for that release.
+
+See [migration and rollout instructions](../migrations.mdx#revision-6-permissions-as-code).
+
+## Removed and compatibility changes
+
+- Removed definition create/patch/delete and library install/remove HTTP/service
+  writers, their API inputs/audit events/rate-limit entries, frontend setup forms,
+  and the stock CLI `permissions seed/update` commands. The CLI cannot see a host
+  application's compiled catalog. Catalog/list/read and role-grant management remain.
+- Removed six obsolete definition-writer error constants and the unreachable
+  `unknown_library_permission` response. Update integrations that referenced them.
+- Update middleware/check calls to typed permissions and migrate target-based
+  self-service calls to `Account(actor)` or deliberately trusted backend wiring.
+  Baseline user/member roles no longer gain authority from forbidden library grants.
+- Removed the old in-repository onboarding/Redis example executables and refreshed
+  integration, configuration, security and client documentation. The permissions
+  example uses Go declarations/typed guards and read-only definition displays.
+
+## Maintenance and verification
+
+- Added all-dialect populated upgrades with pre-existing built-in copies, reject-on-
+  conflict checks, MySQL partial/dirty repair cases, preset drift detection, explicit
+  sync repair, baseline escalation tests, concurrent/idempotent startup sync and
+  once-only/current-code default regressions. Scoped compiler fixtures verify wrong
+  placement fails at compilation. Permission decisions continue to use live SQL.
+- Fixed lint findings without adding suppressions, including fixture credentials,
+  cookie attributes and checked cleanup. CI uses Ubuntu 26.04 and tmpfs-backed
+  MySQL fixtures, gates heavy jobs behind fast checks, and pins govulncheck v1.9.0.
+  Backend tooling records required-test, race, coverage and skip evidence.

@@ -100,12 +100,12 @@ Migration revision 2 creates their structure without inserting roles or grants.
 |---|---|
 | `org_authorization_state` | One revision row per initialized organization; references `organizations` with cascade deletion. |
 | `org_roles` | Org-local IDs/slugs and protected `owner`, `admin`, `member` identities; enabled state and optimistic revision. |
-| `org_permissions` | Org-local exact keys, metadata, enabled state, system ownership and revision. |
-| `org_role_permissions` | Explicit grants; both role and permission references include `org_id`. |
+| `org_permissions` | Shared exact keys, metadata, enabled state, system ownership and revision; no org_id. |
+| `org_role_permissions` | Tenant-local grants; the role FK includes org_id, and the permission FK references a shared ID with RESTRICT. |
 | `org_member_roles` | At most one explicit role per `(org_id,user_id)` membership, plus assignment revision. |
 | `org_invite_roles` | Proposed role and observed role revision per `(org_id,invite_id)` invitation. |
 
-Role and permission candidate keys `(org_id,id)` enforce same-org links. A unique
+Role candidate keys `(org_id,id)` enforce same-org role links. Permission keys are globally unique within org scope. A unique
 `organization_invites(org_id,id)` index supports its composite invitation foreign
 key. Assignment links restrict role deletion; services reject roles referenced by
 members or invitations. Membership and invitation deletion cascade their links.
@@ -1541,3 +1541,11 @@ only its destination and fixed kind, and no raw credential.
 ## Redis cache versions
 
 `sessions.cache_version` and `verification_tokens.cache_version` are `VARCHAR(36) NOT NULL DEFAULT 'legacy'`, placed last in each column list. Migration revision 5 preserves existing credential data and backfills the sentinel. Legacy rows bypass caching; library creation/mutation assigns fresh opaque UUID versions atomically. The metadata is internal and not exposed in public JSON.
+
+## Revision 6: shared catalog and insertion receipts
+
+`org_permissions` removes `org_id`, keeps an immutable ID PK, and has a unique `permission_key`. All grants reference the shared permission ID with `ON DELETE RESTRICT`; their organization/role composite FK remains unchanged. App permissions already had scope-wide unique keys. Both tables retain enabled state, ownership, positive revisions and timestamps. Listings add computed `isDeclared`, which is not a stored column.
+
+`app_permission_defaults` and `org_permission_defaults` contain `permission_id`, `system_key`, composite PK `(permission_id,system_key)`, and a RESTRICT FK to their scope's definitions. Rows record the defaults applied at first insertion, solely for late-default diagnostics; sync never updates/deletes them. New-org creation reads current code instead. `permission_catalog_lock` has singleton PK `id` constrained to 1 plus `fingerprint VARCHAR(64) NOT NULL DEFAULT ''`. Canonical setup and migration seed its row. It serializes changed syncs independently of authorization initialization; matching fingerprints require no mutation locks or writes. No orphan or wildcard flag is added. Existing SystemKey roles remain the source of protected full access.
+
+Migration 6 rejects conflicting per-org enabled states before DDL, retains a deterministic original definition ID per key, remaps every grant, and materializes former built-in org presets without role revision changes. Redis `cache_version` columns remain present. See [upgrade instructions](./migrations.mdx#revision-6-permissions-as-code).

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"reflect"
 
+	"github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/httperr"
@@ -60,7 +62,7 @@ func writeAppAuthorizationError(w http.ResponseWriter, err error) {
 }
 
 // RequireAppPermission never treats a disabled capability as an allow decision.
-func RequireAppPermission(checker AppPermissionChecker, key string) func(http.Handler) http.Handler {
+func RequireAppPermission(checker AppPermissionChecker, key permission.AppPermission) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if checker == nil || (reflect.ValueOf(checker).Kind() == reflect.Pointer && reflect.ValueOf(checker).IsNil()) {
@@ -76,7 +78,7 @@ func RequireAppPermission(checker AppPermissionChecker, key string) func(http.Ha
 			if session := GetSessionFromContext(r.Context()); session != nil {
 				actor.SessionID = session.ID
 			}
-			if err := checker.RequirePermission(r.Context(), api.CheckAppPermissionInput{Actor: actor, PermissionKey: key}); err != nil {
+			if err := checker.RequirePermission(r.Context(), api.CheckAppPermissionInput{Actor: actor, Permission: key, PermissionKey: key.Key}); err != nil {
 				writeAppAuthorizationError(w, err)
 				return
 			}

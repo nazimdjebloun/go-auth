@@ -337,7 +337,7 @@ took precedence over `URL`; there is now no connection-source precedence.
 For example, when borrowing an application's `*sql.DB`, set `DB` and `Driver`
 and leave `URL` empty and `Pool` nil.
 
-`New` checks connectivity and recorded migration compatibility for every database source before services or workers start, within a shared ten-second startup timeout. Missing, dirty, unknown, checksum-mismatched or incompatible history rejects construction. Borrowed handles remain caller-owned on failure. The former `DatabaseConfig.CheckSchema` field is removed; this check is always enabled.
+`New` checks connectivity and recorded migration compatibility for every database source before services or workers start, within the shared startup timeout (default ten seconds; configure with `WithStartupTimeout`). Missing, dirty, unknown, checksum-mismatched or incompatible history rejects construction. Borrowed handles remain caller-owned on failure. The former `DatabaseConfig.CheckSchema` field is removed; this check is always enabled.
 
 Run [auth migrations](./migrations.mdx) explicitly with deployment credentials. `New` never executes migration DDL; use `VerifySchema` during deployment for structural verification.
 
@@ -947,7 +947,7 @@ Rotate without downtime in phases:
 
 1. Deploy the old `CurrentVersion` everywhere with both the old and next keys in `Keys`.
 2. After every instance has the next key, deploy the next `CurrentVersion` while retaining both keys. Successful logins upgrade old rows lazily.
-3. Remove the old key only after no database row references its version. `New()` queries the distinct stored versions whenever a keyring is configured and refuses startup if any referenced version is missing. Its database ping and this query share a 10-second startup deadline.
+3. Remove the old key only after no database row references its version. `New()` queries the distinct stored versions whenever a keyring is configured and refuses startup if any referenced version is missing. Its database ping and this query share the configurable startup deadline (default 10 seconds).
 
 Preloading is supported even before first opt-in: use `CurrentVersion: 0` with future keys. During a rolling deployment an older node can verify a row written with a preloaded newer version. Login rehash skips that row, while password change and reset continue hashing at the stored higher version. If the higher key was not preloaded, change/reset fail closed rather than writing the older current version. All three replacement paths use the same hash-and-version compare-and-swap, and the database independently rejects a lower new version. A lost race returns `password_update_conflict` for change/reset. Reset atomically claims its still-valid token, replaces the password, and deletes all sessions in one database transaction; change-password atomically combines its password replacement with its configured session revocation. Derivation is deterministic, so there is no password rotation-timestamp field; all instances only need the same version-to-secret mapping.
 
@@ -1058,20 +1058,24 @@ goauth.WithAppPermissions(goauth.AppPermissionsConfig{
     Enable:               true,
     EnableManagementHTTP: true,
     DefaultRoleSlug:      "user",
+    Permissions: []permission.AppPermission{
+        permission.App("app.projects.read", "Read projects", "View projects").DefaultFor(permission.AppUser),
+    },
 })
 ```
 
 | Field | Default | Meaning |
 |---|---|---|
 | `Enable` | `false` | Use one SQL app role per account and current permission checks for library administrative actions. |
-| `EnableManagementHTTP` | `false` | Mount role/permission/catalog management endpoints; requires `Enable:true`. |
+| `EnableManagementHTTP` | `false` | Mount role/permission-list/catalog-read and role-management endpoints; requires `Enable:true`. |
 | `DefaultRoleSlug` | `"user"` | Enabled non-admin role for new accounts; lowercase identifier of 1–80 characters. |
+| `Permissions` | empty | `[]permission.AppPermission` declarations. Validated in `AppPermissions.Permissions`; app built-ins are merged internally. |
 
 The default slug starts with a letter and then permits letters, digits and
 hyphens; `admin` is forbidden. Startup validates its syntax without querying
 role records. Account creation resolves the role in its transaction and fails
 if authorization is uninitialized or that role is absent/disabled. There is no
-startup initialization or automatic permission seeding. See the
+startup administrator initialization. Permission definitions synchronize automatically. See the
 [app permission guide](./guides/app-permissions.mdx) for bootstrap and delegation.
 
 ### `WithOrgPermissions`: Optional
@@ -1080,11 +1084,14 @@ startup initialization or automatic permission seeding. See the
 goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
     Enable:               true,
     EnableManagementHTTP: true,
+    Permissions: []permission.OrgPermission{
+        permission.Org("org.projects.read", "Read projects", "View projects").DefaultFor(permission.OrgMember),
+    },
 })
 ```
 
 Both flags default to false. `Enable` requires `OrganizationConfig.Enable`.
-`EnableManagementHTTP` mounts initialization, catalog, permission, role, grant and
+`EnableManagementHTTP` mounts initialization, catalog-read, permission-list, role, grant and
 assignment endpoints and requires `Enable`. The Go capability and self-access
 route are available with `Enable` alone. App permissions are configured separately.
 Disabling enforcement preserves assignments; subsequent fixed-role changes still
@@ -1092,10 +1099,16 @@ reset affected assignments to their selected built-in roles before re-enabling.
 
 Validation errors are `org_permissions: requires organizations` and
 `org_permissions: management HTTP requires Enable`. Apply migration revision 2
-before enabling; startup creates no authorization records. New organizations
+before enabling on historical releases; this redesign requires revision 6. Startup synchronizes definitions without initializing privileged identities. New organizations
 initialize protected roles in their creation transaction. Existing organizations
 require owner-authorized `InitializeOrgPermissions` before permission-protected
 operations. See the [org permission guide](./guides/org-permissions.mdx).
+
+`OrgPermissionsConfig.Permissions` accepts only `[]permission.OrgPermission`; app declarations belong in `AppPermissionsConfig.Permissions` as `[]permission.AppPermission`. `permission.App` and `permission.Org` return those distinct types. Scope comes from the enclosing config; declarations have no writable `Scope` field. Passing one scope's value into the other scope's slice is a compile error, including explicit conversion between the types.
+
+Import `github.com/nazimdjebloun/go-auth/permission`. Each declaration contains key, name and description plus optional one-line `.DefaultFor(...)`. Valid built-in defaults are app `permission.AppUser`, or org `permission.OrgAdmin`/`permission.OrgMember`. Unknown or cross-scope default roles fail the corresponding section's validation, together with duplicate keys, reserved prefixes, invalid key format and invalid metadata. Both sections validate declarations even when enforcement is disabled. App/org keys are separate identities; key prefixes do not select scope, and the same key can appear in both sections. Whole-section replacement through the existing options replaces that scope's declarations too; it does not append or affect the other scope. Config snapshots declaration/default slices and revalidates them in `New`.
+
+All built-ins use the same mechanism and synchronize automatically. Sync owns name/description and preserves IDs, grants and operational enabled state. New organizations use current code defaults. Adding/removing `DefaultFor` affects future orgs; existing roles change only at the permission row's first insertion. The default tables retain insertion receipts solely for diagnostics. Explicit grants may be revoked without startup restoring them. No default-role template feature exists. `SyncPermissions(ctx)` uses the same configured catalog; startup shares the configurable construction deadline (default ten seconds). At boot, a persisted fingerprint skips mutation locks/writes for unchanged catalogs; changed catalogs recheck it under lock. Explicit `SyncPermissions(ctx, cfg)` and `auth.SyncPermissions(ctx)` always reconcile, bypassing this shortcut. Startup warns about late defaults and declared definitions that remain disabled. See the app/org guides for role boundaries and migration instructions for shared-definition conflicts.
 
 ## Operations and customization
 
@@ -1284,3 +1297,25 @@ func (t *myTemplates) Render(data port.TemplateData) (port.TemplateResult, error
 ## Redis integration
 
 `WithRedis(RedisConfig)` enables session/token snapshots and shared rate-limit/2FA notification counters. Clients remain caller-owned; SQL remains authoritative. See [Redis configuration](./guides/redis.mdx#configuration) for capability switches, deadlines, TTLs, startup checks and ownership.
+
+For initial provisioning that exceeds the configured constructor budget, use the package function `goauth.SyncPermissions(ctx, cfg)` with a longer context **before** `New(cfg)`. It validates the same declarations, checks the already-migrated schema, opens/closes only owned SQL resources, and starts no workers or HTTP. `auth.SyncPermissions(ctx)` remains available on an existing instance. Access-response management revisions do not cover catalog sync or direct operational SQL changes and must not be used as a complete cache cursor.
+
+
+### `WithStartupTimeout`: Construction deadline
+
+```go
+goauth.WithStartupTimeout(30 * time.Second)
+```
+
+Bounds SQL connectivity/schema checks, Redis construction, service startup and permission sync together. Zero selects the default 10 seconds; negative durations fail configuration validation. A timeout rolls back an incomplete catalog transaction, closes owned startup resources and includes an actionable `goauth.SyncPermissions(ctx, cfg)` pre-provisioning hint. The standalone function uses its caller's context instead of this constructor deadline.
+
+`Config.Describe()` and `Auth.Describe()` expose detached `appPermissions` and `orgPermissions` sections, each with developer `permissions` (`key`, `name`, `description`, `defaultFor`) and effective enablement/management flags. The app section also reports `defaultRoleSlug`; `startupTimeout` reports the resolved constructor deadline. Internal built-ins are not configuration entries and are omitted from these declaration lists.
+
+`WithStartupTimeout(timeout time.Duration) Option` is a single top-level option in
+`config_app.go`, alongside application settings. Its default is `10 * time.Second`;
+zero selects that default and negative durations fail validation. It is not part
+of either permissions configuration. The catalog fingerprint includes the library
+release version, both internal built-in catalogs and developer declarations with
+metadata and `DefaultFor`; upgrading the library therefore reconciles new built-ins
+even when application declarations are unchanged. Manual SQL deletion is diagnosed
+but not repaired at boot on an unchanged fingerprint; explicit `SyncPermissions(ctx, cfg)` repairs missing rows without fingerprint invalidation. See the permission guides.

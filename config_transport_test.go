@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
@@ -106,15 +108,15 @@ func TestServiceOnlyHTTPEntryPointsFailClosed(t *testing.T) {
 		"CORS": a.CORS(next), "CSRF": a.RequireCSRF(next), "Protect": a.Protect("POST /app", next),
 		"org":                     a.RequireOrg(domain.OrgRoleMember)(next),
 		"active org":              a.RequireActiveOrg(domain.OrgRoleMember)(next),
-		"app permission":          a.RequireAppPermission("app.records.read")(next),
-		"org permission":          a.RequireOrgPermission("org.records.read")(next),
-		"active permission":       a.RequireActiveOrgPermission("org.records.read")(next),
+		"app permission":          a.RequireAppPermission(permission.App("app.records.read", "", ""))(next),
+		"org permission":          a.RequireOrgPermission(permission.Org("org.records.read", "", ""))(next),
+		"active permission":       a.RequireActiveOrgPermission(permission.Org("org.records.read", "", ""))(next),
 		"org scope":               a.RequireOrgScope(domain.OrgRoleMember, scoped),
 		"active scope":            a.RequireActiveOrgScope(domain.OrgRoleMember, scoped),
-		"permission scope":        a.RequireOrgPermissionScope("org.records.read", scoped),
-		"active permission scope": a.RequireActiveOrgPermissionScope("org.records.read", scoped),
-		"protected scope":         a.ProtectOrgScope("POST /app/{orgID}", "org.records.read", scoped),
-		"protected active scope":  a.ProtectActiveOrgScope("POST /app", "org.records.read", scoped),
+		"permission scope":        a.RequireOrgPermissionScope(permission.Org("org.records.read", "", ""), scoped),
+		"active permission scope": a.RequireActiveOrgPermissionScope(permission.Org("org.records.read", "", ""), scoped),
+		"protected scope":         a.ProtectOrgScope("POST /app/{orgID}", permission.Org("org.records.read", "", ""), scoped),
+		"protected active scope":  a.ProtectActiveOrgScope("POST /app", permission.Org("org.records.read", "", ""), scoped),
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, method := range []string{"POST", "OPTIONS"} {

@@ -4,22 +4,25 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
+
+	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
+	"github.com/nazimdjebloun/go-auth/permission"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // OrgPermissionsService evaluates live, organization-scoped authorization.
 type OrgPermissionsService struct {
 	permissions port.OrgPermissionReader
-	definitions port.OrgPermissionWriter
+	defaults    port.PermissionDefaults
 	roles       port.OrgPermissionRoleStore
 	state       port.OrgAuthorizationState
 	orgs        port.OrgRepository
@@ -32,22 +35,29 @@ type OrgPermissionsService struct {
 
 // OrgPermissionsServiceConfig preserves authentication policy outside role grants.
 type OrgPermissionsServiceConfig struct {
+	Catalog              *permissioncatalog.Catalog
+	Logger               *slog.Logger
 	RequireUserTwoFactor bool
 	Audit                AuditPublisher
 }
 
 // NewOrgPermissionsService shares existing transaction, membership and session stores.
-func NewOrgPermissionsService(users port.UserRepository, orgs port.OrgRepository, sessions port.SessionIdentityReader, sessionSvc *SessionService, permissions port.OrgPermissionReader, definitions port.OrgPermissionWriter, roles port.OrgPermissionRoleStore, state port.OrgAuthorizationState, cfg OrgPermissionsServiceConfig) *OrgPermissionsService {
-	return &OrgPermissionsService{users: users, orgs: orgs, sessions: sessions, sessionSvc: sessionSvc, permissions: permissions, definitions: definitions, roles: roles, state: state, config: cfg}
+func NewOrgPermissionsService(users port.UserRepository, orgs port.OrgRepository, sessions port.SessionIdentityReader, sessionSvc *SessionService, permissions port.OrgPermissionReader, defaults port.PermissionDefaults, roles port.OrgPermissionRoleStore, state port.OrgAuthorizationState, cfg OrgPermissionsServiceConfig) *OrgPermissionsService {
+	if cfg.Catalog == nil {
+		cfg.Catalog = permissioncatalog.Default()
+	}
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
+	return &OrgPermissionsService{users: users, orgs: orgs, sessions: sessions, sessionSvc: sessionSvc, permissions: permissions, defaults: defaults, roles: roles, state: state, config: cfg}
 }
 
-var orgKeyPattern = regexp.MustCompile(`^(org|goauth\.org)\.[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 var orgSlugPattern = appSlugPattern
 
 type orgManagementContextKey struct{}
 
 func validateOrgKey(key string) error {
-	if len(key) > 160 || !orgKeyPattern.MatchString(key) {
+	if !permissioncatalog.ValidKey(key) {
 		return domain.ErrInvalidPermissionKey
 	}
 	return nil
@@ -145,6 +155,19 @@ func (s *OrgPermissionsService) assurance(ctx context.Context, actor api.OrgPerm
 
 // CheckPermission separates denial from database and authentication failures.
 func (s *OrgPermissionsService) CheckPermission(ctx context.Context, input api.CheckOrgPermissionInput) (*api.OrgPermissionDecision, error) {
+	key := input.PermissionKey
+	if input.Permission.Key != "" {
+		if key != "" && key != input.Permission.Key {
+			s.config.Logger.Error("permission denied: conflicting permission key", "key", input.Permission.Key)
+			return &api.OrgPermissionDecision{}, nil
+		}
+		key = input.Permission.Key
+	}
+	input.PermissionKey = key
+	if _, known := s.config.Catalog.Lookup(permission.OrgScope, key); !known {
+		s.config.Logger.Error("permission denied: key is not registered in the running binary", "scope", "org", "key", key)
+		return &api.OrgPermissionDecision{}, nil
+	}
 	if err := validateOrgKey(input.PermissionKey); err != nil {
 		return nil, err
 	}
@@ -159,19 +182,20 @@ func (s *OrgPermissionsService) CheckPermission(ctx context.Context, input api.C
 		return nil, err
 	}
 	library := strings.HasPrefix(input.PermissionKey, "goauth.org.")
-	if library {
-		if _, known := orgLibraryDefinition(input.PermissionKey); !known {
-			return &api.OrgPermissionDecision{}, nil
-		}
-		if role.SystemKey != nil {
-			return &api.OrgPermissionDecision{Allowed: role.IsOwner() || slices.Contains(orgPreset(*role.SystemKey), input.PermissionKey), MembershipRole: member.Role}, nil
-		}
+	if permissioncatalog.OwnerOnlyOrg(key) && !role.IsOwner() {
+		return &api.OrgPermissionDecision{}, nil
 	}
 	p, err := s.permissions.PermissionByKey(ctx, input.Actor.OrgID, input.PermissionKey)
 	if err != nil {
 		return nil, err
 	}
+	if p != nil && !p.IsEnabled {
+		s.config.Logger.Warn("permission check denied: declared definition is disabled", "scope", "org", "key", key)
+	}
 	if p == nil || !p.IsEnabled || p.IsSystem != library {
+		return &api.OrgPermissionDecision{}, nil
+	}
+	if role.SystemKey != nil && *role.SystemKey == "member" && !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.OrgScope, Key: key}, permission.OrgMember) {
 		return &api.OrgPermissionDecision{}, nil
 	}
 	if role.IsOwner() {
@@ -251,32 +275,32 @@ func (s *OrgPermissionsService) record(ctx context.Context, actor api.OrgPermiss
 }
 
 func (s *OrgPermissionsService) explicitKeys(ctx context.Context, orgID string, role *domain.OrgPermissionRole) ([]string, error) {
-	if role.SystemKey != nil {
-		return orgPreset(*role.SystemKey), nil
-	}
 	return s.permissions.RoleGrantKeys(ctx, orgID, role.ID)
 }
 func (s *OrgPermissionsService) effectiveKeys(ctx context.Context, orgID string, role *domain.OrgPermissionRole, includeBusiness bool) ([]string, error) {
 	if !role.IsEnabled {
 		return []string{}, nil
 	}
-	if role.SystemKey == nil {
-		return s.permissions.RolePermissionKeys(ctx, orgID, role.ID)
+	if !role.IsOwner() {
+		keys, err := s.permissions.RolePermissionKeys(ctx, orgID, role.ID)
+		keys = slices.DeleteFunc(keys, func(key string) bool {
+			return permissioncatalog.OwnerOnlyOrg(key) || (role.SystemKey != nil && *role.SystemKey == "member" && !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.OrgScope, Key: key}, permission.OrgMember))
+		})
+		return s.registeredKeys(keys), err
 	}
-	keys := orgPreset(*role.SystemKey)
-	if role.IsOwner() && includeBusiness {
-		business, err := s.permissions.EnabledBusinessPermissionKeys(ctx, orgID)
-		if err != nil {
-			return nil, err
-		}
-		keys = append(keys, business...)
-		slices.Sort(keys)
+	keys, err := s.permissions.EnabledPermissionKeys(ctx, orgID)
+	if err != nil {
+		return nil, err
+	}
+	keys = s.registeredKeys(keys)
+	if !includeBusiness {
+		keys = slices.DeleteFunc(keys, func(key string) bool { return !strings.HasPrefix(key, "goauth.org.") })
 	}
 	return keys, nil
 }
 
 // Initialize preserves existing memberships and creates immutable built-in roles.
-// Startup never writes authorization data; new-org creation calls initializeNew.
+// Startup synchronizes definitions; new-org creation calls initializeNew.
 func (s *OrgPermissionsService) Initialize(ctx context.Context, input api.InitializeOrgPermissionsInput) error {
 	if err := validateOrgID(input.Actor.OrgID); err != nil {
 		return err
@@ -327,6 +351,11 @@ func (s *OrgPermissionsService) initializeNew(ctx context.Context, actor api.Org
 		role := &domain.OrgPermissionRole{ID: uuid.NewString(), OrgID: actor.OrgID, Slug: identity, Name: strings.ToUpper(identity[:1]) + identity[1:], SystemKey: &identity, IsEnabled: true, Revision: 1, CreatedAt: now, UpdatedAt: now}
 		if err := s.roles.InsertOrgRole(ctx, role); err != nil {
 			return err
+		}
+		if s.defaults != nil {
+			if err := s.defaults.ApplyPermissionDefaults(ctx, permission.OrgScope, actor.OrgID, role.ID, s.config.Catalog.DefaultKeys(permission.Role("org:"+identity))); err != nil {
+				return err
+			}
 		}
 	}
 	return s.record(ctx, actor, audit.EventOrgAuthorizationInitialized, nil)
@@ -402,4 +431,14 @@ func (s *OrgPermissionsService) ListEffectivePermissions(ctx context.Context, in
 		AssignmentRevision: assignment,
 		Revision:           revision,
 	}, nil
+}
+
+func (s *OrgPermissionsService) registeredKeys(keys []string) []string {
+	out := []string{}
+	for _, key := range keys {
+		if _, ok := s.config.Catalog.Lookup(permission.OrgScope, key); ok {
+			out = append(out, key)
+		}
+	}
+	return out
 }

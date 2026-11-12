@@ -62,12 +62,12 @@ Apply the same tenant predicate to reads, updates, completion toggles, counts, a
 ### Delegation has more than one requirement
 
 <Callout type="info" title="Management permission does not mean unrestricted management">
-  `goauth.app.permissions.delete` alone does not authorize deleting an arbitrary business definition. Delegated deletion also checks the target key against the actor's current effective grants. Deletion separately refuses definitions referenced by any role.
+  Role-grant editors can delegate only permissions they currently hold and cannot edit their own role. Protected platform administrators and organization owners retain their separately enforced authority.
 </Callout>
 
-These rules mean an unused business definition must be deleted by a protected administrator: a delegate holding the key necessarily has a role grant referencing it. Removing that grant also removes the delegate's held-key authority. Do not build a client flow that clears its own grant and expects to keep deletion rights.
+Permission definitions come from Go declarations placed in the existing `AppPermissionsConfig.Permissions` or `OrgPermissionsConfig.Permissions` field; the client only lists them and manages role grants. An undeclared SQL row stays visible with `isDeclared:false`, keeps existing grants, and cannot receive new grants. See [app role management](./app-permissions.mdx).
 
-Example: an operator holding definition-management keys but not `app.reports.export` receives `403 forbidden` when trying to update or delete that definition. An administrator must review the deletion, remove all role grants, reload the current definition revision, and confirm it. Library definitions use the separate protected catalog operation. See [app permission deletion](./app-permissions.mdx#delete-a-business-permission).
+Built-in `user` accepts developer business permissions only (no `goauth.*` keys). Built-in `member` accepts business permissions plus exactly `goauth.org.organization.read` and `goauth.org.members.read`. Future library keys are denied by default. Their metadata remains protected even though their grant sets are editable. Removing a default grant persists across restarts; synchronization never restores it.
 
 ## Handle browser credentials
 
@@ -200,7 +200,7 @@ Before release, test with two ordinary accounts in different organizations: cros
 
 <Cards>
   <Card title="Browser request helper" href="./index.mdx">Cookie delivery, CSRF bootstrap, and reserved retry handling.</Card>
-  <Card title="App role management" href="./app-permissions.mdx">Delegation, revision conflicts, and definition deletion.</Card>
+  <Card title="App role management" href="./app-permissions.mdx">Delegation, role grants, and revision conflicts.</Card>
   <Card title="Organization permissions" href="./org-permissions.mdx">Current membership, grants, and organization switching.</Card>
   <Card title="Deployment" href="../deployment.mdx">Origins, HTTPS, cookies, and proxy configuration.</Card>
 </Cards>

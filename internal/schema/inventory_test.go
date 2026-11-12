@@ -19,6 +19,11 @@ func TestSplitSQL_EmbeddedInventories(t *testing.T) {
 				t.Fatal(err)
 			}
 			var want, got []string
+			catalogSeed := "INSERT INTO permission_catalog_lock(id) VALUES (1) ON CONFLICT(id) DO NOTHING"
+			if driver == "mysql" {
+				catalogSeed = "INSERT INTO permission_catalog_lock(id) VALUES (1) ON DUPLICATE KEY UPDATE id=id"
+			}
+			seeds := 0
 			for _, match := range definition.FindAllStringSubmatch(script, -1) {
 				want = append(want, match[1])
 			}
@@ -26,9 +31,14 @@ func TestSplitSQL_EmbeddedInventories(t *testing.T) {
 				match := definition.FindStringSubmatch(stmt)
 				if match != nil {
 					got = append(got, match[1])
+				} else if stmt == catalogSeed {
+					seeds++
 				} else if !strings.HasPrefix(stmt, "PRAGMA ") && !strings.HasPrefix(stmt, "CREATE EXTENSION IF NOT EXISTS ") {
 					t.Errorf("unexpected statement: %s", stmt)
 				}
+			}
+			if seeds != 1 {
+				t.Fatalf("catalog singleton seed count = %d, want 1", seeds)
 			}
 			sort.Strings(want)
 			sort.Strings(got)

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	perm "github.com/nazimdjebloun/go-auth/permission"
+
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -243,7 +245,7 @@ func TestProtectOrganizationScopes(t *testing.T) {
 	f := newOrgPermissionsRegressionFixture(t)
 	const key = "org.tasks.write"
 	svc := f.a.Trusted().OrgPermissions
-	permission, err := svc.CreatePermission(t.Context(), api.CreateOrgPermissionInput{Actor: f.actor, Key: key, Name: "Write tasks"})
+	permission, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{Actor: f.actor, Key: key, Name: "Write tasks"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,11 +283,11 @@ func TestProtectOrganizationScopes(t *testing.T) {
 	activePattern := "POST /active-scoped/{orgID}/tasks"
 	path := "/scoped/" + f.actor.OrgID + "/tasks"
 	activePath := "/active-scoped/" + uuid.NewString() + "/tasks"
-	f.mux.Handle(pathPattern, f.a.ProtectOrgScope(pathPattern, key, next))
-	f.mux.Handle(activePattern, f.a.ProtectActiveOrgScope(activePattern, key, next))
+	f.mux.Handle(pathPattern, f.a.ProtectOrgScope(pathPattern, perm.Org(key, "", ""), next))
+	f.mux.Handle(activePattern, f.a.ProtectActiveOrgScope(activePattern, perm.Org(key, "", ""), next))
 	// Existing scope helpers also compose safely through Protect.
 	composedPattern := "POST /composed/{orgID}/tasks"
-	f.mux.Handle(composedPattern, f.a.Protect(composedPattern, f.a.RequireOrgPermissionScope(key, next)))
+	f.mux.Handle(composedPattern, f.a.Protect(composedPattern, f.a.RequireOrgPermissionScope(perm.Org(key, "", ""), next)))
 	f.request(t, "POST", path, "", f.memberToken, 204)
 	f.request(t, "POST", activePath, "", f.memberToken, 204)
 	f.request(t, "POST", "/composed/"+f.actor.OrgID+"/tasks", "", f.memberToken, 204)
@@ -299,7 +301,7 @@ func TestProtectOrganizationScopes(t *testing.T) {
 		t.Fatalf("missing CSRF status=%d", w.Code)
 	}
 	disabled := false
-	if _, err := svc.UpdatePermission(t.Context(), api.UpdateOrgPermissionInput{Actor: f.actor, PermissionID: permission.ID, ExpectedRevision: 1, IsEnabled: &disabled}); err != nil {
+	if _, err := testSetOrgPermission(t, f, t.Context(), testOrgPermissionChange{Actor: f.actor, PermissionID: permission.ID, ExpectedRevision: 1, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	f.request(t, "POST", path, "", f.memberToken, 403)
@@ -315,10 +317,14 @@ func TestProtectOrganizationScopesRejectInvalidSetup(t *testing.T) {
 		name  string
 		build func() http.Handler
 	}{
-		{name: "path nil handler", build: func() http.Handler { return f.a.ProtectOrgScope("GET /orgs/{orgID}", "org.tasks.read", nil) }},
-		{name: "active nil handler", build: func() http.Handler { return f.a.ProtectActiveOrgScope("GET /tasks", "org.tasks.read", nil) }},
+		{name: "path nil handler", build: func() http.Handler {
+			return f.a.ProtectOrgScope("GET /orgs/{orgID}", perm.Org("org.tasks.read", "", ""), nil)
+		}},
+		{name: "active nil handler", build: func() http.Handler {
+			return f.a.ProtectActiveOrgScope("GET /tasks", perm.Org("org.tasks.read", "", ""), nil)
+		}},
 		{name: "invalid pattern", build: func() http.Handler {
-			return f.a.ProtectOrgScope("GET /{", "org.tasks.read", func(http.ResponseWriter, *http.Request, OrgScope) {})
+			return f.a.ProtectOrgScope("GET /{", perm.Org("org.tasks.read", "", ""), func(http.ResponseWriter, *http.Request, OrgScope) {})
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

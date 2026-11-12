@@ -5,14 +5,10 @@ import "testing"
 func TestNewOrgAuthorizationEventsPreserveAttribution(t *testing.T) {
 	types := []EventType{
 		EventOrgAuthorizationInitialized,
-		EventOrgPermissionCreated,
-		EventOrgPermissionUpdated,
-		EventOrgPermissionDeleted,
 		EventOrgRoleCreated,
 		EventOrgRoleUpdated,
 		EventOrgRoleGrantsChanged,
 		EventOrgRoleDeleted,
-		EventOrgLibraryPermissionsChanged,
 		EventOrgInviteCreated,
 		EventOrgInviteResent,
 		EventOrgInviteDeleted,

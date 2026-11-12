@@ -15,13 +15,14 @@ type AppPermission struct {
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
 	IsEnabled   bool      `json:"isEnabled"`
+	IsDeclared  bool      `json:"isDeclared"`
 	IsSystem    bool      `json:"isSystem"`
 	Revision    uint64    `json:"revision"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
-// AppRole has one explicit permission set; protected roles have fixed policy.
+// AppRole has one explicit permission set; baseline roles have editable grants; privileged identities have full access.
 type AppRole struct {
 	ID             string    `json:"id"`
 	Slug           string    `json:"slug"`

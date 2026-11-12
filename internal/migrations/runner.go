@@ -144,7 +144,7 @@ func runCatalog(ctx context.Context, db *sql.DB, options Options, catalog Catalo
 			return status, fmt.Errorf("%w: repair requires the exact incomplete migration ID", ErrDirty)
 		}
 		step := catalog.Migrations[len(status.History)-1]
-		if err := verifyStep(ctx, q, catalog, step, options.StatementTimeout); err != nil {
+		if err := verifyStepCompletion(ctx, q, catalog, step, options.StatementTimeout); err != nil {
 			return status, &Error{Dialect: catalog.Dialect, MigrationID: id, Phase: "repair verification", Dirty: true, Cause: err}
 		}
 		if err := completeRecord(ctx, q, catalog.Dialect, step); err != nil {
@@ -298,7 +298,7 @@ func executeStep(ctx context.Context, q queryer, catalog Catalog, step Step, opt
 			return fail(fmt.Sprintf("statement %d", i+1), err)
 		}
 	}
-	if err := verifyStep(ctx, q, catalog, step, options.StatementTimeout); err != nil {
+	if err := verifyStepCompletion(ctx, q, catalog, step, options.StatementTimeout); err != nil {
 		return fail("postconditions", err)
 	}
 	if err := completeRecord(ctx, q, dialect, step); err != nil {
@@ -320,6 +320,17 @@ func verifyPhase(ctx context.Context, budget time.Duration, check func(context.C
 func verifyStep(ctx context.Context, q queryer, catalog Catalog, step Step, budget time.Duration) error {
 	return verifyPhase(ctx, budget, func(ctx context.Context) error {
 		return verifyStepState(ctx, q, catalog, step)
+	})
+}
+
+// Completion checks share the structural/data verification phase's deadline.
+// They establish one-time migration effects and must not undo later owner policy.
+func verifyStepCompletion(ctx context.Context, q queryer, catalog Catalog, step Step, budget time.Duration) error {
+	return verifyPhase(ctx, budget, func(ctx context.Context) error {
+		if err := verifyStepState(ctx, q, catalog, step); err != nil {
+			return err
+		}
+		return checkQueries(ctx, q, step.CompletionChecks, "completion postcondition")
 	})
 }
 

@@ -51,6 +51,22 @@ operations through Go service APIs.
   version-validated session/token snapshots and distributed rate-limit and
   2FA notification counters; SQL remains the transaction authority
 
+Permissions can be declared once in Go and used in typed guards:
+
+```go
+import "github.com/nazimdjebloun/go-auth/permission"
+
+var ReadProjects = permission.App("app.projects.read", "Read projects", "View projects")
+// Include in your existing NewConfig options:
+goauth.WithAppPermissions(goauth.AppPermissionsConfig{
+    Enable: true,
+    Permissions: []permission.AppPermission{ReadProjects},
+})
+// Guard routes with auth.RequireAppPermission(ReadProjects).
+```
+
+Startup atomically synchronizes built-in and application declarations. Current code defaults apply at new-org creation; existing roles receive them only on a permission's first insertion, preserving revocations. Matching catalog fingerprints skip mutation locks and writes. `WithStartupTimeout` configures the shared construction deadline (default 10 seconds). Apply revision 6 before upgrading; see [migration instructions](docs/migrations.mdx) for enabled-state conflicts.
+
 ## Install
 
 go-auth requires Go 1.26.10 or later.
@@ -272,3 +288,16 @@ See [TESTING.md](TESTING.md) for the full SQLite, PostgreSQL, and MySQL suites.
 ## License
 
 [MIT](LICENSE)
+
+For many permissions, group typed declarations into feature slices, then pass one
+combined slice to each existing `WithAppPermissions` / `WithOrgPermissions` option.
+See the [larger catalog and default-grant example](docs/guides/app-permissions.mdx#a-larger-catalog-the-with-pattern-and-defaults).
+`DefaultFor(permission.AppUser)` grants one permission to the existing `user`
+role once; `DefaultRoleSlug: "user"` separately selects the role for new accounts.
+`testdata/permission_scope` contains intentionally invalid compiler fixtures, not
+application seed data; see [testdata/README.md](testdata/README.md).
+
+Boot skips catalog writes when its fingerprint matches. Explicit
+`goauth.SyncPermissions(ctx, cfg)` always reconciles, including missing definition
+rows. It preserves existing enabled state/grants and never restores revoked defaults
+on existing definitions. See [rollout and recovery](docs/migrations.mdx).

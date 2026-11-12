@@ -81,7 +81,7 @@ func TestAppPermissionsTargetAccessHTTP(t *testing.T) {
 		t.Fatalf("direct invalid target accepted: %+v, %v", result, err)
 	}
 
-	business, err := permissions.CreatePermission(ctx, api.CreateAppPermissionInput{Actor: f.admin, Key: "app.posts.read", Name: "Read posts"})
+	business, err := testDeclareAppPermission(t, f, ctx, testAppDefinitionInput{Actor: f.admin, Key: "app.posts.read", Name: "Read posts"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,9 +102,7 @@ func TestAppPermissionsTargetAccessHTTP(t *testing.T) {
 	}); !errors.Is(err, domain.ErrForbidden) || result != nil {
 		t.Fatalf("business grant authorized inspection: %+v, %v", result, err)
 	}
-	if _, err := permissions.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Create: []string{"goauth.app.roles.read"}}); err != nil {
-		t.Fatal(err)
-	}
+
 	viewerRole, err := permissions.CreateRole(ctx, api.CreateAppRoleInput{Actor: f.admin, Slug: "access-viewer", Name: "Access viewer", PermissionKeys: []string{"goauth.app.roles.read"}})
 	if err != nil {
 		t.Fatal(err)
@@ -142,18 +140,18 @@ func TestAppPermissionsTargetAccessHTTP(t *testing.T) {
 	}
 
 	disabled := false
-	if _, err := permissions.UpdatePermission(ctx, api.UpdateAppPermissionInput{Actor: f.admin, PermissionID: business.ID, ExpectedRevision: business.Revision, IsEnabled: &disabled}); err != nil {
+	if _, err := testSetAppPermission(t, f, ctx, testAppPermissionChange{Actor: f.admin, PermissionID: business.ID, ExpectedRevision: business.Revision, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	after := decode(f.request(t, "GET", path, "", viewer.SessionToken, 200))
-	if len(after.PermissionKeys) != 0 || after.Revision <= access.Revision {
+	if len(after.PermissionKeys) != 0 {
 		t.Fatalf("disabled permission still effective: %+v", after)
 	}
 	if _, err := permissions.UpdateRole(ctx, api.UpdateAppRoleInput{Actor: f.admin, RoleID: targetRole.ID, ExpectedRevision: targetRole.Revision, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	f.request(t, "GET", path, "", viewer.SessionToken, 403)
-	if _, err := permissions.UpdateLibraryPermissions(ctx, api.UpdateAppLibraryPermissionsInput{Actor: f.admin, Delete: []string{"goauth.app.roles.read"}}); err != nil {
+	if _, err := testRevokeAppGrants(t, f, ctx, []string{"goauth.app.roles.read"}); err != nil {
 		t.Fatal(err)
 	}
 	adminPath := "/admin/authorization/users/" + f.admin.UserID + "/access"

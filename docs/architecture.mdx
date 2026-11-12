@@ -14,7 +14,7 @@ when enabled. `api/app_permissions.go` contains operation inputs; trusted actor
 and session IDs are supplied by transport context. `domain/app_permissions.go`
 contains role/definition/catalog shapes.
 
-The service uses narrow permission reader/writer, role and singleton-state ports
+The service uses narrow permission reader, role and singleton-state ports
 implemented by `internal/sqlstore/app_permissions_repo.go` and
 `app_roles_repo.go`. Management takes the existing all-user account guard before
 locking app state, reloads current actor authorization, writes changes and durable
@@ -26,23 +26,13 @@ but advances the global revision only after an actual assignment change.
 Same-role retries preserve assignment/global revisions and account timestamps
 without a role-change audit event; stale expected revisions still fail.
 
-Ordinary account creation uses a separate transaction, without the all-user
-guard or singleton write lock. The new unassigned user row is inserted before
-locking the selected default role. `RoleBySlugForShare` uses `FOR SHARE` on
-PostgreSQL/MySQL, so concurrent signups coexist while role disable/delete
-operations wait. The initialization-state check is a plain read. The assignment
-is then persisted with revision `0 -> 1` before commit. Inserting first avoids
-the opposite user/role lock order with administrative user scans; invitation
-redemption also inserts before claiming its invite. SQLite's insert acquires
-its native writer lock before the role read. Administrative account creation
-retains its management guard and actor/delegation checks.
+Public password signup and OAuth insert the account and use a shared baseline-role read without taking the management guard. Signup invitation redemption instead takes users-first and app authorization locks to recheck the durable issuer's current permission ceiling before account insertion and invite claim. All failures roll back together. Administrative account creation checks the default or explicit role against the actor's held grants.
 
-Library catalog data lives in code and is independent of optional SQL definition
-installation. HTTP handlers are thin adapters; `internal/httproutes` selects
-operation-specific middleware. Local CLI provisioning shares the private bulk
-writer through an internal collaborator with a database-administration trust
-boundary. Ordinary direct service methods retain session assurance enforcement.
-No permissions are cached in sessions and startup does not seed definitions.
+The public `permission` package provides distinct `AppPermission` and `OrgPermission` declarations. The existing `AppPermissionsConfig.Permissions` and `OrgPermissionsConfig.Permissions` fields own their scoped slices; no separate registration option exists. Their existing config validators merge the corresponding internal built-in catalog and validate before database work. Startup combines those same per-scope paths in `internal/permissioncatalog`; public declarations have no writable scope. `Config.clone` and `Describe` detach both declaration/default slices. `PermissionSyncService` owns the additive sorted reconciliation transaction through `port.PermissionCatalogStore`. The SQL adapter selects dialect-specific upsert syntax and preserves existing identity, enabled state and grants. Name/description updates advance definition revisions only when metadata changes.
+
+Sync reads the persisted code-catalog fingerprint first; it covers the library release version and the merged built-in/developer declarations, metadata and defaults. At startup, matching catalogs take no mutation locks and write nothing. Explicit sync always reconciles under the same users-first/catalog locks, even for a matching fingerprint. Changed catalogs use users-first locking followed by `permission_catalog_lock`, independently of app/org initialization, then recheck the fingerprint so concurrent identical boots apply once. First insertion inserts grants with set-based SQL for existing built-in roles and records the applied defaults in receipt tables. New-org/first-app-role creation reads current code declarations instead. Receipts support warnings for defaults added after insertion; they do not define creation policy. Later boots never reapply existing grants or bump role revisions. Definitions are never deleted or orphan-marked; each running binary checks its own immutable registry. Unknown identities fail closed and log at error level.
+
+`New` checks schema, constructs repositories/services, and runs synchronization within the shared configurable construction deadline (default ten seconds) before HTTP/maintenance/recovery startup. Sync failure stops audit workers and owned notification stores. `Auth.SyncPermissions(ctx)` exposes the same operation for the consuming application's provisioner with a caller-controlled context. The stock CLI keeps catalog readout; seed/update commands and all definition-writing HTTP/service APIs are removed. Session assurance, protected identities, delegation and last-admin/last-owner guards remain in their existing service paths.
 
 See the [usage guide](./guides/app-permissions.mdx) and
 [route reference](./routes/authorization.mdx).
@@ -57,9 +47,8 @@ The public capability is `Services.OrgPermissions`; inputs live in
 `OrgPermissionRole` is the granular role record; the existing `OrgRole` enum
 remains the fixed owner/admin/member classification used by ownership counters.
 
-Narrow org permission reader/writer, role/assignment and revision-state ports
-are implemented by SQL repositories with explicit org predicates. Composite
-foreign keys prevent cross-org grants and assignments. Membership-linked role
+Narrow org permission reader, role/assignment and revision-state ports
+are implemented by SQL repositories. Organization permission definitions are shared; roles and assignments retain explicit org predicates and composite foreign keys preventing cross-org role links. Permission foreign keys reference the shared definition ID. Membership-linked role
 records preserve the existing membership schema; unassigned memberships resolve
 to their protected fixed role after explicit org initialization.
 
@@ -109,6 +98,7 @@ implement this input contract as well.
 | Package | Responsibility |
 |---|---|
 | `domain` | Core types (`User`, `Session`, `Organization`, ...) and every `AuthError`. No dependencies on anything else in the module. |
+| `permission` | Public typed app/org declarations and insertion-time default role identifiers. |
 | `api` | Transport-neutral inputs and results for programmatic operations, plus shared sort types, audit entries, and daily counts. Import as `github.com/nazimdjebloun/go-auth/api`. |
 | `port` | Interfaces the service layer depends on: `Mailer`, `Hasher`, `TokenGenerator`, `TemplateProvider`, `OAuthProvider`, `TxManager`, and one repository interface per aggregate (`UserRepository`, `SessionRepository`, `OrgRepository`, ...). |
 | `service` | Business logic, split by concern. Depends on `api`, `domain`, and `port`. |
@@ -127,7 +117,7 @@ implement this input contract as well.
 | `internal/httproutes` | The enabled route registry: pairs canonical patterns with handlers and each route's exact middleware chain. |
 | `internal` | Other unexported packages not part of the public API: `schema` (the embedded SQL statements + the statement splitter), `testutil` (hand-written fakes for the `port` interfaces), and low-level `crypto`/`keyring`/`otp` helpers. |
 
-The dependency direction is strict: `domain` depends on nothing in this module; `api` depends on `domain`; `port` depends on `api` and `domain`; and `service` depends on `api`, `domain`, and `port`. The root package owns the public `Services` capability interfaces in `services.go` and wires concrete service implementations behind them. `internal/sqlstore` implements repository interfaces; `internal/handler` and `middleware` consume the service operations for HTTP. `internal/httproutes` composes `internal/handler` with the canonical patterns in `internal/routes`. Nothing in `service` imports `internal/sqlstore` or `internal/handler`; it touches `net/http` only for cookie constants (`http.SameSite`), never for request/response handling.
+The dependency direction is strict: `domain` depends on nothing in this module; `permission` is independent; `api` depends on `domain` and `permission`; `port` depends on `api`, `domain` and `permission`; and `service` depends on those public types plus the immutable internal permission catalog. The root package owns the public `Services` capability interfaces in `services.go` and wires concrete service implementations behind them. `internal/sqlstore` implements repository interfaces; `internal/handler` and `middleware` consume the service operations for HTTP. `internal/httproutes` composes `internal/handler` with the canonical patterns in `internal/routes`. Nothing in `service` imports `internal/sqlstore` or `internal/handler`; it touches `net/http` only for cookie constants (`http.SameSite`), never for request/response handling.
 
 ## The `Auth` struct and `New()`
 
@@ -146,10 +136,11 @@ validation together. `config_defaults.go` preserves defaulting order, while
 2. Opens (or adopts) the database connection based on `DatabaseConfig` and wraps it in `internal/sqlstore.DB`, which implements `port.TxManager`.
 3. Checks database connectivity and recorded schema compatibility for every database source before any services/workers start. It never runs migrations.
 4. Constructs the repositories, mailer, template provider, audit service, and dependent services in that order.
-5. In `TransportBrowser` (the default), builds HTTP adapters, middleware and the enabled route registry. `TransportServices` skips this step and owned HTTP rate-limit resources while retaining core services and policy.
-6. Starts maintenance and returns an `*Auth` with `Services()` for programmatic calls, `Handler(pattern)` for custom routers, and middleware accessors for application routes. `Services()` returns a value containing operation interfaces; disabled optional capabilities remain nil.
+5. Synchronizes the validated, sorted permission catalog in one transaction, sharing the configurable construction deadline (default ten seconds). Failure rolls back sync and stops workers/resources started during service construction.
+6. In `TransportBrowser` (the default), builds HTTP adapters, middleware and the enabled route registry. `TransportServices` skips this step and owned HTTP rate-limit resources while retaining core services and policy.
+7. Starts maintenance and returns an `*Auth` with `Services()` for programmatic calls, `Handler(pattern)` for custom routers, and middleware accessors for application routes. `Services()` returns a value containing operation interfaces; disabled optional capabilities remain nil.
 
-`Auth.Mount(mux *http.ServeMux) error` registers the enabled browser route registry. In service-only mode it returns `ErrHTTPDisabled` and registers nothing. It does not add middleware of its own. Each browser handler already has its full chain from step 5, and CORS preflight (`OPTIONS`) is registered per path when `BrowserConfig.AllowedOrigins` is non-empty. `Handler(pattern)` sets the canonical `Request.Pattern`; it returns `nil, false` for a disabled/unknown route or service-only transport. Custom routers must populate `PathValue` for parameterized routes. See [transport construction](./guides/service-only.mdx).
+`Auth.Mount(mux *http.ServeMux) error` registers the enabled browser route registry. In service-only mode it returns `ErrHTTPDisabled` and registers nothing. It does not add middleware of its own. Each browser handler already has its full chain from step 6, and CORS preflight (`OPTIONS`) is registered per path when `BrowserConfig.AllowedOrigins` is non-empty. `Handler(pattern)` sets the canonical `Request.Pattern`; it returns `nil, false` for a disabled/unknown route or service-only transport. Custom routers must populate `PathValue` for parameterized routes. See [transport construction](./guides/service-only.mdx).
 
 ## Two ways to drive it
 
@@ -267,7 +258,7 @@ without performing business work.
 Route coverage compares every declared `/admin` and `/admin/` pattern with an
 independent policy table and checks registration and middleware order across all 64 HTTP
 feature combinations. SQL-backed HTTP tests verify exact versus wrong grants,
-removal and reinstallation, protected-admin bypass, non-delegable routes, and
+undeclared/reappearing identities and preserved grants, protected-admin full access, non-delegable routes, and
 MFA. Separate tests exercise unprivileged requests through the actual mounted
 handlers. CI requires all six coverage tests in both full and repeated backend
 runs; missing, skipped, or insufficient passing runs fail the job.
@@ -288,3 +279,5 @@ their fixed kind requires no additional payload or background service.
 ## Redis integration
 
 `WithRedis` wires disposable encrypted snapshots into SQL repositories and shared stores into rate limiting and 2FA notifications. Each cache read selects its exact identity/version in SQL, with current owning-user data where required. Mutations and locking reads stay in SQL. Immutable version keys make stale fills harmless; no invalidation worker, distributed lock or cross-store transaction is used. Session filtering/counts and token existence checks remain SQL-backed. See [Redis](./guides/redis.mdx).
+
+For initial provisioning that exceeds the configured constructor budget, use the package function `goauth.SyncPermissions(ctx, cfg)` with a longer context **before** `New(cfg)`. It validates the same declarations, checks the already-migrated schema, opens/closes only owned SQL resources, and starts no workers or HTTP. `auth.SyncPermissions(ctx)` remains available on an existing instance. Access-response management revisions do not cover catalog sync or direct operational SQL changes and must not be used as a complete cache cursor.

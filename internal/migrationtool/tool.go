@@ -71,6 +71,7 @@ type Draft struct {
 	Transactional       bool                    `json:"transactional"`
 	SQLiteRebuild       bool                    `json:"sqliteRebuild,omitempty"`
 	Checks              []string                `json:"checks"`
+	CompletionChecks    []string                `json:"completionChecks,omitempty"`
 	Preconditions       []string                `json:"preconditions,omitempty"`
 	Retry               *migrations.RetryPolicy `json:"retry,omitempty"`
 }
