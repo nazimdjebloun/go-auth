@@ -5,6 +5,11 @@ description: "Read the catalog, inspect access and manage role grants."
 
 Definitions come from Go declarations in `AppPermissionsConfig.Permissions` (`[]permission.AppPermission`), configured through the existing `WithAppPermissions` option; the browser has no definition-writing or installation operation. Enable management HTTP as described in the [backend guide](../app-permissions.mdx). Use the application's existing authenticated same-origin fetch/CSRF wrapper. Session and actor IDs never come from JSON.
 
+Enabled browser `Auth` permission guards reject undeclared keys during backend
+route setup. Successful setup does not establish that a definition is enabled
+or that a user has a grant; the browser must still handle live access denial.
+See [permission guard setup](../application-routes.mdx#permission-guard-setup).
+
 ```ts
 export interface Permission {
   id: string; key: string; name: string; description: string;

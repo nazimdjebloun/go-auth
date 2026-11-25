@@ -105,11 +105,13 @@ documented in their guides. The wrappers retain their existing live checks;
 `Protect` does not grant a role or permission. Include the authenticated user
 and organization in application queries rather than trusting IDs in JSON.
 
-Business permission keys use `app.<resource>.<action>` for application checks
-and `org.<resource>.<action>` for organization checks. A valid key does not create
-its definition or grant access: provision an enabled definition and the intended
-custom-role grants using the [app](./app-permissions.mdx) or
-[organization permission](./org-permissions.mdx) workflow.
+Business permission scope comes from `permission.AppPermission` or
+`permission.OrgPermission`, rather than a required key prefix. The same business
+key may be declared independently in both scopes. Register the declaration in
+the matching config section, then reuse it in the guard. Startup synchronizes
+definitions; access still requires an enabled definition and current authority.
+See the [app](./app-permissions.mdx) and
+[organization permission](./org-permissions.mdx) workflows.
 
 `ProtectActiveOrgScope(pattern, key, handler)` instead selects the authenticated
 session's active organization. Both helpers check live membership, permission
@@ -124,6 +126,41 @@ or `RequireActiveOrgScope`. Repeated authentication from the same `Auth` instanc
 reuses the successful result while credentials, selected session context and
 identity remain unchanged. Separate requests and separate instances authenticate
 independently; public context setters do not bypass authentication.
+
+## Permission guard setup
+
+With the relevant permission feature enabled in browser mode, the following
+`Auth` helpers panic during construction if the key is not in that instance's
+catalog: `RequireAppPermission`, `RequireOrgPermission`,
+`RequireActiveOrgPermission`, `RequireOrgPermissionScope`,
+`RequireActiveOrgPermissionScope`, `ProtectOrgScope` and `ProtectActiveOrgScope`.
+For middleware factories this happens when the factory is called, before it is
+applied to a handler. Zero, malformed, unknown reserved and undeclared business
+keys all fail here. The panic identifies the scope and quoted key.
+
+For example, declare `ExportInvoices = permission.Org("invoices.export",
+"Export invoices", "")` in `OrgPermissionsConfig.Permissions`, then pass
+`ExportInvoices` to `ProtectOrgScope`. Constructing a separate value with the typo
+`"invoice.export"` panics while building the router, instead of starting an
+endpoint that denies every request.
+
+The instance captures its catalog during `New`; later changes to the source
+configuration or another binary's declarations do not change its setup checks.
+Only scope/key identify the permission. Guard names, descriptions and defaults
+cannot register a key or change authority. Library built-in keys are already in
+the catalog and need no application declaration.
+
+Setup performs no SQL queries. It requires neither an initialized organization
+nor a grant or enabled/installed definition. Missing or disabled SQL definitions,
+revoked grants and invalid membership/session state still deny on requests;
+successful setup is not an authorization decision. Use permission lists and
+startup diagnostics to inspect provisioning and enabled state.
+
+Disabled permission capabilities retain their existing request-time denial;
+service-only HTTP helpers retain `503 http_disabled`. They skip this setup check.
+The lower-level `middleware` package delegates validation to its supplied checker
+at request time; it has no `Auth` catalog. Direct service checks and `AuthorizeOrg`
+also retain request/call-time errors and denial rather than setup panics.
 
 ## Route helper reference
 

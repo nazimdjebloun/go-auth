@@ -282,6 +282,13 @@ Defaults apply once to existing built-in roles when a definition is first insert
 
 Definition CRUD/install/remove operations no longer exist. Permission checks do not replace resource ownership or organization membership, and do not make a consumer's subsequent business write atomic with authorization. Grant changes affect subsequent checks without canceling already-authorized work.
 
+Enabled browser `Auth` permission guards check scope/key against the instance's
+frozen catalog at construction and panic for undeclared references. This catches
+route programming mistakes without SQL access. It does not establish installed
+or enabled state, membership, session assurance or grants; those remain live
+checks on requests. Low-level middleware delegates to its supplied checker at
+request time. See [permission guard setup](./guides/application-routes.mdx#permission-guard-setup).
+
 Transactional session assurance uses a shared locking read on PostgreSQL and
 MySQL. A joined MySQL repeatable-read transaction cannot authorize management
 using a session snapshot from before revocation, deletion, or removal of MFA

@@ -148,6 +148,13 @@ err := auth.Services().AppPermissions.RequirePermission(ctx, api.CheckAppPermiss
 auth.Protect("GET /projects", auth.RequireAppPermission(ReadProjects)(handler))
 ```
 
+In browser mode with app permissions enabled, `RequireAppPermission` panics when
+the factory is called with a key absent from this `Auth` instance's app catalog.
+Reuse the configured declaration; only scope/key are checked, without SQL.
+Disabled capabilities retain their request-time denial. See
+[permission guard setup](./application-routes.mdx#permission-guard-setup) for
+exceptions and the distinction from live authorization.
+
 Checks reload roles/grants from SQL. Redis caches session snapshots only after a live version lookup; it does not cache permission decisions. Resource ownership and tenant filtering remain application responsibilities. A check does not make a later business write atomic or cancel work already authorized.
 
 ## Management

@@ -15,15 +15,8 @@ calls that backend for signup, login, verification, and session management.
 Session credentials stay in HttpOnly cookies; HTTP responses tell the frontend
 its next authentication `step`.
 
-With email verification required, committed signup returns `step: "verify_email"`
-even if the verification email attempt fails. `verificationDelivery` reports
-`sent`, `not_sent`, or `failed`; offer verification resend after a failed attempt.
-The account remains unverified and receives no session until the flow completes.
-
-Use `Auth.Protect` on application endpoints, then add your ownership, role, or
-permission checks. For tenant-owned routes with org permissions enabled, use
-`Auth.ProtectOrgScope(pattern, key, handler)` or `Auth.ProtectActiveOrgScope` to
-receive the authorized `OrgScope` directly. Applications with their own transport can call the same
+Use `Auth.Protect` on your own endpoints, then add ownership, role, or
+permission checks. Applications with their own transport can call the same
 operations through Go service APIs.
 
 ## What it includes
@@ -51,22 +44,6 @@ operations through Go service APIs.
   version-validated session/token snapshots and distributed rate-limit and
   2FA notification counters; SQL remains the transaction authority
 
-Permissions can be declared once in Go and used in typed guards:
-
-```go
-import "github.com/nazimdjebloun/go-auth/permission"
-
-var ReadProjects = permission.App("app.projects.read", "Read projects", "View projects")
-// Include in your existing NewConfig options:
-goauth.WithAppPermissions(goauth.AppPermissionsConfig{
-    Enable: true,
-    Permissions: []permission.AppPermission{ReadProjects},
-})
-// Guard routes with auth.RequireAppPermission(ReadProjects).
-```
-
-Startup atomically synchronizes built-in and application declarations. Current code defaults apply at new-org creation; existing roles receive them only on a permission's first insertion, preserving revocations. Matching catalog fingerprints skip mutation locks and writes. `WithStartupTimeout` configures the shared construction deadline (default 10 seconds). Apply revision 6 before upgrading; see [migration instructions](docs/migrations.mdx) for enabled-state conflicts.
-
 ## Install
 
 go-auth requires Go 1.26.10 or later.
@@ -75,46 +52,112 @@ go-auth requires Go 1.26.10 or later.
 go get github.com/nazimdjebloun/go-auth
 ```
 
-## Local quick start
+PostgreSQL's driver is registered by the library. For SQLite or MySQL, blank-import
+`modernc.org/sqlite` or `github.com/go-sql-driver/mysql` in your program. See
+[Installation](docs/installation.mdx) for drivers and the CLI.
 
-The examples folder has been removed from the current checkout. To try the
-historical browser example, use the v0.5.3 release below; it runs that release
-of the library. For current integrations, follow [Installation](docs/installation.mdx)
-and [Use it in your backend](#use-it-in-your-backend). These commands use Bash
-and OpenSSL; the [onboarding guide](docs/guides/onboarding.mdx) also covers PowerShell.
+## Quick start
 
-```bash
-git clone --branch v0.5.3 https://github.com/nazimdjebloun/go-auth.git
-cd go-auth
+A minimal backend with public email/password signup, SQLite, and one protected
+route:
 
-export DATABASE_URL='file:onboarding.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)'
-export GOAUTH_SECRET="$(openssl rand -hex 32)"
-go run ./cmd/goauth migrate --driver sqlite --dsn "$DATABASE_URL"
-go run ./examples/onboarding
+```go
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+	"os"
+
+	goauth "github.com/nazimdjebloun/go-auth"
+	"github.com/nazimdjebloun/go-auth/middleware"
+	_ "modernc.org/sqlite" // registers the SQLite driver
+)
+
+func main() {
+	cfg, err := goauth.NewConfig(
+		goauth.WithApp(goauth.AppConfig{
+			Name:        "Quickstart",
+			BaseURL:     "http://localhost:3000", // your frontend
+			Environment: goauth.EnvironmentDev,
+			Database: goauth.DatabaseConfig{
+				URL:    os.Getenv("DATABASE_URL"),
+				Driver: goauth.DriverSQLite,
+			},
+		}),
+		goauth.WithSecret(os.Getenv("GOAUTH_SECRET")),
+		goauth.WithBrowser(goauth.BrowserConfig{
+			APIURL:         "http://localhost:8080",
+			AllowedOrigins: []string{"http://localhost:3000"},
+		}),
+		goauth.WithRegistration(goauth.RegistrationConfig{
+			EmailPassword: true,
+			AllowPublic:   true,
+		}),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	auth, err := goauth.New(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer auth.Close()
+
+	mux := http.NewServeMux()
+	if err := auth.Mount(mux); err != nil {
+		log.Fatal(err)
+	}
+
+	pattern := "GET /app/me"
+	mux.Handle(pattern, auth.Protect(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		actor, _ := middleware.ActorFromContext(r.Context())
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"userId": actor.UserID})
+	})))
+
+	// CORS handles preflight before the mux selects a method-specific route.
+	log.Fatal(http.ListenAndServe("localhost:8080", auth.CORS(mux)))
+}
 ```
 
-Open **http://localhost:8080**. Create an account, enter the eight-character
-verification code printed by the development mailer, then enter its six-digit
-2FA code. Choose **Make protected request**, then **Sign out**. The page handles
-CSRF bootstrap/replacement and the explicit authentication `step`; session
-credentials stay in HttpOnly cookies.
+Apply the auth schema, then start the server. `New` checks connectivity and the
+recorded migration revision; it never applies migrations itself. Adding the
+`goauth` CLI as a module tool keeps it on the same release as the library. Keep
+the generated secret for later restarts against the same database.
 
-The example explicitly opens signup and enables verification and 2FA. Library
-signup remains closed by default. `New` always checks connectivity and recorded
-migration compatibility before workers start; it never applies migrations.
-Keep the generated secret for later restarts of that database.
+```bash
+go get -tool github.com/nazimdjebloun/go-auth/cmd/goauth
 
-[First working application](docs/guides/onboarding.mdx) includes consuming-module
-commands, PowerShell setup, the complete flow and first-admin setup for closed
-installations. The [v0.5.3 example source](https://github.com/nazimdjebloun/go-auth/blob/v0.5.3/examples/onboarding/main.go) is the complete
-configuration and HTTP integration, including graceful shutdown.
+export DATABASE_URL='file:app.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)'
+export GOAUTH_SECRET="$(openssl rand -hex 32)"
+go tool goauth migrate --driver sqlite --dsn "$DATABASE_URL"
+go run .
+```
+
+Try the flow with curl. Mutations need the CSRF token from `GET /auth/csrf-token`
+and an allowed `Origin`:
+
+```bash
+JAR=cookies.txt
+TOKEN=$(curl -s -c $JAR -b $JAR localhost:8080/auth/csrf-token | sed -E 's/.*"token":"([^"]+)".*/\1/')
+curl -s -c $JAR -b $JAR -X POST localhost:8080/auth/register \
+  -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' -H "X-CSRF-Token: $TOKEN" \
+  -d '{"email":"a@example.com","name":"A","password":"Passw0rd123"}'
+curl -s -b $JAR localhost:8080/app/me   # {"userId":"..."}
+```
+
+In `EnvironmentDev` without `WithMailer` or `WithEmail`, emails (verification,
+2FA, invitations) are written to the log instead of being delivered. Configure a
+real mailer before deploying. Signup is closed by default; this example opens it
+explicitly.
 
 ## Use it in your backend
 
 Build a configuration with `NewConfig`, create an instance with `New`, and call
-`Auth.Close` after your HTTP server shuts down. The
-[integration guide](docs/guides/integration.mdx) covers HTTP integration. The main
-configuration sections are:
+`Auth.Close` after your HTTP server shuts down. The main configuration sections
+are:
 
 - `WithApp`: application name, frontend base URL, environment, and database.
 - `WithSecret`: your persistent application secret, with at least 32 random bytes.
@@ -124,112 +167,95 @@ configuration sections are:
   optional application CORS headers and methods.
 - `WithTwoFactor`: optional or required email 2FA.
 
-Inspect selected effective settings with `cfg.Describe()` before startup or
-`auth.Describe()` after construction. Both return a detached, redacted report;
-see [configuration inspection](docs/configuration.mdx#inspect-effective-configuration).
-Validation returns a `*ConfigError` with all issues, stable codes and public
-field paths; see [configuration errors](docs/configuration.mdx#configuration-errors).
+`DatabaseConfig` requires exactly one connection source (`URL`, `DB`, or `Pool`)
+and a `Driver`; `Pool` requires `DriverPostgres`. Validation returns a
+`*ConfigError` listing every issue with stable codes and public field paths
+([configuration errors](docs/configuration.mdx#configuration-errors)).
+`cfg.Describe()` and `auth.Describe()` return a redacted report of the effective
+settings ([inspection](docs/configuration.mdx#inspect-effective-configuration)).
+See [Configuration](docs/configuration.mdx) for every option and default.
 
-`DatabaseConfig` requires exactly one connection source: `URL`, `DB`, or `Pool`.
-Set `Driver` to `DriverPostgres`, `DriverSQLite`, or `DriverMySQL`; `Pool` requires
-`DriverPostgres`. `NewConfig` rejects conflicting sources and unsupported drivers.
-If an existing setup supplies both a URL and a borrowed handle, remove the unused
-source; connection-source precedence is no longer supported.
+### Protect application routes
 
-Mount built-in routes and protect your own routes on the same server:
+`Protect` combines CORS, route-aware rate limiting, browser CSRF and origin
+checks, session authentication with transparent refresh, and email-verification
+enforcement. It establishes identity only: add ownership or permission checks
+inside it before accessing application data. `RequireAuth` is the
+authentication layer alone. See [application routes](docs/guides/application-routes.mdx).
+
+Pass `api.Actor` into application services instead of full user/session objects.
+Read it with `middleware.ActorFromContext` after HTTP authentication, or
+`Auth.GetActor` for a raw session credential. See
+[actors and tenant scopes](docs/guides/integration.mdx#actors-and-tenant-scopes).
+
+For a custom router, `handler, ok := auth.Handler("POST /auth/login")` returns a
+built-in route with its middleware. Your router must populate `PathValue` for
+parameterized routes. See the [integration contract](docs/guides/integration.mdx).
+
+An app and admin panel can call the same backend with independent logins. The
+panel sends `X-GoAuth-Session: admin` on every request. Configure both frontend
+origins and the public API origin in `WithBrowser`. See [deployment](docs/guides/deployment.mdx).
+
+### Permissions
+
+Declare permissions once in Go, register them in the matching section, and reuse
+the same values in guards:
 
 ```go
-// auth is a configured *goauth.Auth.
-mux := http.NewServeMux()
-if err := auth.Mount(mux); err != nil {
-    return err
-}
+import "github.com/nazimdjebloun/go-auth/permission"
 
-pattern := "GET /app/me"
-mux.Handle(pattern, auth.Protect(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-    user := middleware.GetUserFromContext(r.Context())
-    w.Header().Set("Content-Type", "application/json")
-    _ = json.NewEncoder(w).Encode(map[string]string{"userId": user.ID})
-})))
+var (
+	ReadReports    = permission.App("reports.read", "Read reports", "View reports")
+	ExportInvoices = permission.Org("invoices.export", "Export invoices", "Download invoice CSVs")
+)
 
-// CORS handles preflight before the mux selects a method-specific route.
-handler := auth.CORS(mux)
+// Add to your NewConfig options:
+goauth.WithAppPermissions(goauth.AppPermissionsConfig{
+	Enable:      true,
+	Permissions: []permission.AppPermission{ReadReports},
+}),
+goauth.WithOrganizations(goauth.OrganizationConfig{Enable: true}),
+goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
+	Enable:      true,
+	Permissions: []permission.OrgPermission{ExportInvoices},
+}),
+
+// Guard routes:
+mux.Handle("GET /reports", auth.Protect("GET /reports", auth.RequireAppPermission(ReadReports)(reports)))
+
+pattern := "GET /orgs/{orgID}/invoices/export"
+mux.Handle(pattern, auth.ProtectOrgScope(pattern, ExportInvoices,
+	func(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
+		// Constrain every application query by scope.OrgID.
+	}))
 ```
 
-This snippet uses `net/http`, `encoding/json`, and
-`github.com/nazimdjebloun/go-auth/middleware`. Pass `handler` to your HTTP server.
-`Protect` combines rate limiting, browser CSRF checks, session authentication,
-and email-verification enforcement. Add ownership or permission checks inside
-it before accessing application data. See [application routes](docs/guides/application-routes.mdx).
+- Scope comes from the type: an org permission cannot be passed to an app guard.
+- `New` synchronizes built-in and declared permissions at startup. Catalog
+  changes are additive and preserve existing grants, revocations and enabled
+  state. `goauth.SyncPermissions(ctx, cfg)` reconciles explicitly.
+- `DefaultFor(permission.AppUser)` grants a permission to the existing built-in
+  `user` role; it does not create roles or choose the signup role.
+- In browser mode, `Auth` permission guards panic during route setup if the key
+  is not declared in that instance's catalog, so a typo fails at startup instead
+  of denying every request. Access is still checked live on every request
+  ([guard setup](docs/guides/application-routes.mdx#permission-guard-setup)).
+- App permissions need a one-time trusted [bootstrap](docs/guides/app-permissions.mdx#bootstrap),
+  for example `go tool goauth seed-admin --app-permissions`.
+- `ProtectActiveOrgScope` uses the session's active organization instead of the
+  path. `Auth.AuthorizeOrg` performs the same check from Go code.
 
-`RequireAuth` applies session authentication, transparent refresh and email
-verification only. `Protect` adds CORS, route-aware rate limiting, CSRF and origin
-checks. Nested authentication from the same `Auth` instance is reused within a
-request. The [route helper reference](docs/guides/application-routes.mdx#route-helper-reference)
-explains the complete and low-level wrappers.
-
-For a custom router, use `handler, ok := auth.Handler("POST /auth/login")`.
-The returned handler includes its middleware. Your router must populate
-`PathValue` for built-in routes with parameters. See the
-[integration contract](docs/guides/integration.mdx) for details.
-
-An app and admin panel can call the same backend directly with independent
-logins. The app uses the default context; the panel sends
-`X-GoAuth-Session: admin` on every request. Configure both frontend origins and
-the public API origin in `WithBrowser`. See [deployment](docs/guides/deployment.mdx).
-
-Permission/role HTTP updates, grant replacement and deletion now require
-`If-Match: "<revision>"`; the former `expectedRevision` body/query transports
-are rejected. Stale tags return 412. Assignment operations retain their two
-JSON revision fields. See the [app](docs/routes/authorization.mdx) and
-[org](docs/routes/org-authorization.mdx) route references for migration details.
-
-## Security and defaults
-
-- Signup is closed by default. Enable the signup methods you need separately
-  from the methods allowed for login.
-- Browser routes require signed double-submit CSRF protection and origin checks.
-  Clients obtain a token from `GET /auth/csrf-token` and send it on mutations.
-- OAuth callbacks accept GET queries or URL-encoded POST bodies up to 64 KiB;
-  multipart uploads are rejected before consuming state.
-- OAuth links recheck and lock their initiating session after provider exchange,
-  so revocation or reset committed before finalization prevents a new link.
-- HTTPS and secure cookies are required outside development. HTTP is supported
-  in `EnvironmentDev`; use a real mailer for deployed applications.
-- Password hashing defaults to bcrypt at cost 12. Argon2id and versioned password
-  peppering are opt-in. Passwords default to 8–128 Unicode code points with a
-  letter and a digit; the selected algorithm's input limit also applies.
-- Password hashing and verification share a default cap of four active operations
-  per `Auth`. Configure `WithPasswordHashing(PasswordHashingConfig{Concurrency: ...})`; excess work returns
-  `503 password_work_busy`. See [password work limits](docs/configuration.mdx#password-work-limits).
-- Password changes invalidate outstanding reset links. Reset completion also
-  invalidates any other outstanding reset links for that account.
-- Record application-secret rotations with `WithSecurity`'s optional
-  `SecretRotatedAt` timestamp (renamed from `PepperRotatedAt`;
-  `WithPepperRotatedAt` was removed). Password-pepper rotation uses independent
-  versioned keys. See [secret rotation](docs/security.mdx#secret-rotation-and-the-otp-pepper-timestamp).
-- Password-confirmed account deletion rechecks the verified credential inside
-  its transaction before removing account data.
-- Password setup rechecks the exact code's purpose, ownership, hash, expiry and
-  unused state when claiming it, after password hashing and database lock waits.
-- Admin accounts require email 2FA by default. User 2FA can be optional or required.
-- When email verification is required, unverified accounts must verify before
-  accessing protected routes, including through an existing session.
-- Fixed-role invitations recheck the issuer's current authority at acceptance
-  and renewal, including account bans. Only an Owner can renew an Owner invitation.
-
-See [configuration](docs/configuration.mdx) for every default and
-[security](docs/security.mdx) for the guarantees and deployment requirements.
+See the [app](docs/guides/app-permissions.mdx) and [org](docs/guides/org-permissions.mdx)
+permission guides for roles, defaults, and larger catalogs.
 
 ## Using the library without HTTP
 
 Select `WithTransport(TransportServices)` to construct Go services without
 browser origins, cookies, HTTP routes or HTTP rate-limit resources. Browser mode
 is the default. Both modes retain the same credential and service authorization
-policy. See [service-only backends](docs/guides/service-only.mdx) for setup,
-transport responsibilities and unavailable-HTTP behavior.
+policy. See [service-only backends](docs/guides/service-only.mdx).
 
-`Auth` exposes facade methods for core operations. Import their input types from
+Core operations have facade methods; import their inputs from
 `github.com/nazimdjebloun/go-auth/api`:
 
 ```go
@@ -241,24 +267,74 @@ result, err := auth.Login(ctx, api.LoginInput{
 })
 ```
 
-Use `auth.Services()` for credential/proof flows and authorized management.
-Bind self-service with `auth.Account(actor)`; its profile, session, password,
-provider, and organization operations derive their target from the authenticated
-actor and check current access on every call. Low-level primitives, including
-session creation by user ID, require the explicit `auth.Trusted()` accessor.
-See the [capability inventory and API guide](docs/guides/service-capabilities.mdx).
-Custom transports still supply credential delivery, rate limits, and applicable
+- `auth.Services()`: credential/proof flows and authorized management.
+- `auth.Account(actor)`: self-service bound to an authenticated actor; profile,
+  session, password, provider and organization operations recheck access on
+  every call.
+- `auth.Trusted()`: low-level privileged primitives, such as session creation
+  by user ID.
+
+See the [capability inventory](docs/guides/service-capabilities.mdx). Custom
+transports still supply credential delivery, rate limits, and applicable
 browser protections.
 
-Pass `api.Actor` into application services instead of full user/session objects.
-Use `Auth.GetActor` for a raw session credential or `middleware.ActorFromContext`
-after HTTP authentication. `OrgScope` includes session attribution;
-`Auth.AuthorizeOrg` resolves a fresh scope for a business action. See
-[actors and tenant scopes](docs/guides/integration.mdx#actors-and-tenant-scopes).
+## Security and defaults
 
-Repository test doubles implementing `port.UserRepository` must use the
-`SetPasswordAndVerify(ctx, port.SetPasswordAndVerifyInput)` contract, which carries
-the validated token hash and email as well as the new credential.
+- Signup is closed by default. Enable the signup methods you need separately
+  from the methods allowed for login.
+- Browser routes require signed double-submit CSRF protection and origin checks.
+  Clients obtain a token from `GET /auth/csrf-token` and send it on mutations.
+- With email verification required, signup returns `step: "verify_email"` even
+  if the verification email fails; `verificationDelivery` reports `sent`,
+  `not_sent`, or `failed`. Unverified accounts must verify before accessing
+  protected routes, including through an existing session.
+- OAuth callbacks accept GET queries or URL-encoded POST bodies up to 64 KiB;
+  multipart uploads are rejected before consuming state.
+- OAuth links recheck and lock their initiating session after provider exchange,
+  so revocation or reset committed before finalization prevents a new link.
+- HTTPS and secure cookies are required outside development. HTTP is supported
+  in `EnvironmentDev`; use a real mailer for deployed applications.
+- Password hashing defaults to bcrypt at cost 12. Argon2id and versioned password
+  peppering are opt-in. Passwords default to 8–128 Unicode code points with a
+  letter and a digit; the selected algorithm's input limit also applies.
+- Password hashing and verification share a default cap of four active operations
+  per `Auth`; excess work returns `503 password_work_busy`. See
+  [password work limits](docs/configuration.mdx#password-work-limits).
+- Password changes invalidate outstanding reset links. Reset completion also
+  invalidates any other outstanding reset links for that account.
+- Record application-secret rotations with `WithSecurity`'s optional
+  `SecretRotatedAt` timestamp. Password-pepper rotation uses independent
+  versioned keys. See [secret rotation](docs/security.mdx#secret-rotation-and-the-otp-pepper-timestamp).
+- Password-confirmed account deletion rechecks the verified credential inside
+  its transaction before removing account data.
+- Password setup rechecks the exact code's purpose, ownership, hash, expiry and
+  unused state when claiming it, after password hashing and database lock waits.
+- Admin accounts require email 2FA by default. User 2FA can be optional or required.
+- Fixed-role invitations recheck the issuer's current authority at acceptance
+  and renewal, including account bans. Only an Owner can renew an Owner invitation.
+
+See [security](docs/security.mdx) for the guarantees and deployment requirements.
+
+## Upgrading
+
+Read the [changelog](docs/changelog/index.mdx) for each release's upgrade steps.
+Notable recent changes:
+
+- The current schema is revision 6 (permissions as code). Apply it before
+  upgrading; see [migration instructions](docs/migrations.mdx#revision-6-permissions-as-code)
+  for enabled-state conflicts.
+- Permission middleware and scope helpers take typed `permission.AppPermission` /
+  `permission.OrgPermission` values instead of string keys. Definition HTTP
+  writers and the CLI `permissions seed/update` commands were removed.
+- Permission/role HTTP updates, grant replacement and deletion require
+  `If-Match: "<revision>"`; the former `expectedRevision` body/query transports
+  are rejected and stale tags return 412. See the [app](docs/routes/authorization.mdx)
+  and [org](docs/routes/org-authorization.mdx) route references.
+- `DatabaseConfig` no longer accepts both a URL and a borrowed handle; remove the
+  unused source.
+- `PepperRotatedAt` was renamed to `SecretRotatedAt`; `WithPepperRotatedAt` was removed.
+- Repository test doubles implementing `port.UserRepository` must use the
+  `SetPasswordAndVerify(ctx, port.SetPasswordAndVerifyInput)` contract.
 
 ## Documentation
 
@@ -284,20 +360,9 @@ The documentation is also published at
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development and verification steps.
 See [TESTING.md](TESTING.md) for the full SQLite, PostgreSQL, and MySQL suites.
+`testdata/permission_scope` contains intentionally invalid compiler fixtures, not
+application seed data; see [testdata/README.md](testdata/README.md).
 
 ## License
 
 [MIT](LICENSE)
-
-For many permissions, group typed declarations into feature slices, then pass one
-combined slice to each existing `WithAppPermissions` / `WithOrgPermissions` option.
-See the [larger catalog and default-grant example](docs/guides/app-permissions.mdx#a-larger-catalog-the-with-pattern-and-defaults).
-`DefaultFor(permission.AppUser)` grants one permission to the existing `user`
-role once; `DefaultRoleSlug: "user"` separately selects the role for new accounts.
-`testdata/permission_scope` contains intentionally invalid compiler fixtures, not
-application seed data; see [testdata/README.md](testdata/README.md).
-
-Boot skips catalog writes when its fingerprint matches. Explicit
-`goauth.SyncPermissions(ctx, cfg)` always reconciles, including missing definition
-rows. It preserves existing enabled state/grants and never restores revoked defaults
-on existing definitions. See [rollout and recovery](docs/migrations.mdx).

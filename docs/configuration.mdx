@@ -1110,6 +1110,14 @@ Import `github.com/nazimdjebloun/go-auth/permission`. Each declaration contains 
 
 All built-ins use the same mechanism and synchronize automatically. Sync owns name/description and preserves IDs, grants and operational enabled state. New organizations use current code defaults. Adding/removing `DefaultFor` affects future orgs; existing roles change only at the permission row's first insertion. The default tables retain insertion receipts solely for diagnostics. Explicit grants may be revoked without startup restoring them. No default-role template feature exists. `SyncPermissions(ctx)` uses the same configured catalog; startup shares the configurable construction deadline (default ten seconds). At boot, a persisted fingerprint skips mutation locks/writes for unchanged catalogs; changed catalogs recheck it under lock. Explicit `SyncPermissions(ctx, cfg)` and `auth.SyncPermissions(ctx)` always reconcile, bypassing this shortcut. Startup warns about late defaults and declared definitions that remain disabled. See the app/org guides for role boundaries and migration instructions for shared-definition conflicts.
 
+`New` captures the validated catalog for the instance. With the relevant feature
+enabled in browser mode, `Auth` permission route helpers panic during setup for
+a scope/key absent from that catalog, including malformed/zero/unknown reserved
+keys. Changing the original config later cannot register a key on that instance.
+This in-memory check inspects no SQL state and grants no access. Disabled
+capabilities and service-only HTTP retain their existing denial behavior.
+See [permission guard setup](./guides/application-routes.mdx#permission-guard-setup).
+
 ## Operations and customization
 
 ### `WithLogger`: Optional

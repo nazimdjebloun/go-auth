@@ -21,9 +21,15 @@ func (a *Auth) InitializeAppPermissions(ctx context.Context, input api.Initializ
 }
 
 // RequireAppPermission checks current SQL access after RequireAuth middleware.
+// With app permissions enabled in browser mode, an undeclared key panics when
+// this factory is called. Setup checks only scope/key in the instance's catalog;
+// installed/enabled state and grants are checked on every request.
 func (a *Auth) RequireAppPermission(key permission.AppPermission) func(http.Handler) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTPMiddleware
+	}
+	if a.services.AppPermissions != nil {
+		a.requireDeclaredPermission(permission.AppScope, key.Key)
 	}
 	return middleware.RequireAppPermission(a.services.AppPermissions, key)
 }

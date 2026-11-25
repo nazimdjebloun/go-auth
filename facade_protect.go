@@ -35,6 +35,7 @@ func (a *Auth) Protect(pattern string, next http.Handler) http.Handler {
 // ProtectOrgScope applies Protect's complete browser security chain, checks the
 // live organization permission, and passes the authorized scope to next. The
 // organization comes from the pattern's {orgID}; authentication runs once.
+// It applies RequireOrgPermission's setup-time declaration check.
 func (a *Auth) ProtectOrgScope(pattern string, key permission.OrgPermission, next OrgHandlerFunc) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTP()
@@ -44,6 +45,7 @@ func (a *Auth) ProtectOrgScope(pattern string, key permission.OrgPermission, nex
 
 // ProtectActiveOrgScope is ProtectOrgScope for the authenticated session's active
 // organization. A path or query organization cannot override that selection.
+// It applies RequireOrgPermission's setup-time declaration check.
 func (a *Auth) ProtectActiveOrgScope(pattern string, key permission.OrgPermission, next OrgHandlerFunc) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTP()

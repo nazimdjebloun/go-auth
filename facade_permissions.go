@@ -8,6 +8,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/permission"
 )
 
 // SyncPermissions reconciles the running binary's catalog in one transaction.
@@ -46,4 +47,12 @@ func SyncPermissions(ctx context.Context, in *Config) (err error) {
 		return fmt.Errorf("goauth: permission sync schema compatibility: %w", err)
 	}
 	return service.NewPermissionSyncService(sqlstore.NewUserRepository(db), sqlstore.NewPermissionCatalogRepository(db), catalog, cfg.logger).SyncPermissions(ctx)
+}
+
+// Route setup checks only the frozen declaration identity. Installed definitions
+// and current authority remain request-time checks, never setup prerequisites.
+func (a *Auth) requireDeclaredPermission(scope permission.Scope, key string) {
+	if _, ok := a.permissionCatalog.Lookup(scope, key); !ok {
+		panic(fmt.Sprintf("goauth: %s permission %q is not declared in this Auth instance's catalog", scope, key))
+	}
 }

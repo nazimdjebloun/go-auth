@@ -21,6 +21,7 @@ import (
 
 // Auth is a configured go-auth instance.
 type Auth struct {
+	permissionCatalog   *permissioncatalog.Catalog
 	permissionSync      *service.PermissionSyncService
 	cfg                 Config
 	redis               redisWiring
@@ -244,6 +245,7 @@ func New(in *Config) (_ *Auth, err error) {
 		wired.recoveryWorker.Start(context.Background())
 	}
 	return &Auth{
+		permissionCatalog:   catalog,
 		permissionSync:      syncer,
 		cfg:                 cfg,
 		redis:               redisParts,

@@ -62,6 +62,8 @@ func writeAppAuthorizationError(w http.ResponseWriter, err error) {
 }
 
 // RequireAppPermission never treats a disabled capability as an allow decision.
+// It delegates key validation to checker on requests. For setup-time validation
+// against an Auth instance's catalog, use goauth.Auth.RequireAppPermission.
 func RequireAppPermission(checker AppPermissionChecker, key permission.AppPermission) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -5,6 +5,11 @@ description: "Read the catalog, inspect access and manage role grants."
 
 Definitions come from Go declarations in `OrgPermissionsConfig.Permissions` (`[]permission.OrgPermission`), configured through the existing `WithOrgPermissions` option; the browser has no definition-writing or installation operation. Enable management HTTP as described in the [backend guide](../org-permissions.mdx). Use the application's existing authenticated same-origin fetch/CSRF wrapper. Session and actor IDs never come from JSON.
 
+Enabled browser `Auth` permission guards reject undeclared keys during backend
+route setup. Successful setup does not establish tenant initialization or user
+access; membership, enabled definitions and grants remain live checks.
+See [permission guard setup](../application-routes.mdx#permission-guard-setup).
+
 ```ts
 export interface Permission {
   id: string; key: string; name: string; description: string;

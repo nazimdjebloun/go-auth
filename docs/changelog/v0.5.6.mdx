@@ -20,6 +20,16 @@ Go and HTTP integration changes; review the compatibility section before upgradi
   declarations. The deprecated raw `PermissionKey` input still checks the running
   binary's registry. Unknown keys deny access and log an error, including for full
   access roles. Business keys do not require an `app.` or `org.` prefix.
+- With the relevant permission feature enabled in browser mode, `Auth` permission
+  route helpers (`RequireAppPermission`, `RequireOrgPermission`,
+  `RequireActiveOrgPermission`, their scope variants, `ProtectOrgScope` and
+  `ProtectActiveOrgScope`) panic during route setup for a scope/key absent from the
+  catalog captured by `New`. The panic names the scope and quoted key. This
+  in-memory check performs no SQL and grants nothing: installed/enabled state,
+  membership and grants remain request-time checks. Disabled capabilities and
+  service-only HTTP keep their existing denial, and the lower-level `middleware`
+  package still validates through its checker on requests. See
+  [permission guard setup](../guides/application-routes.mdx#permission-guard-setup).
 - Startup validates declarations before database work and synchronizes definitions
   additively in one transaction. IDs, grants and operational enabled state survive;
   code owns names/descriptions. Removed keys remain stored but inert in that binary.
@@ -159,6 +169,11 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
 - Update middleware/check calls to typed permissions and migrate target-based
   self-service calls to `Account(actor)` or deliberately trusted backend wiring.
   Baseline user/member roles no longer gain authority from forbidden library grants.
+- An `Auth` permission guard built with an undeclared, mistyped, malformed or zero
+  key now panics while the router is constructed instead of starting an endpoint
+  that denies every request. Reuse the declaration registered in
+  `AppPermissionsConfig.Permissions`/`OrgPermissionsConfig.Permissions`; library
+  built-in keys need no application declaration.
 - Removed the old in-repository onboarding/Redis example executables and refreshed
   integration, configuration, security and client documentation. The permissions
   example uses Go declarations/typed guards and read-only definition displays.

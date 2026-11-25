@@ -20,11 +20,14 @@ type OrgPermissionChecker interface {
 // RequireOrgPermission resolves the org from the path, then authorized context.
 // Authentication must run first. No session role snapshot grants access.
 // Successful checks store both the organization ID and live membership role.
+// Key validation is delegated to checker on requests; use the root Auth helpers
+// for setup-time validation against an instance's catalog.
 func RequireOrgPermission(checker OrgPermissionChecker, key permission.OrgPermission) func(http.Handler) http.Handler {
 	return requireOrgPermission(checker, key, false)
 }
 
 // RequireActiveOrgPermission resolves only the org ID from the current session.
+// Like RequireOrgPermission, it delegates key validation to checker on requests.
 func RequireActiveOrgPermission(checker OrgPermissionChecker, key permission.OrgPermission) func(http.Handler) http.Handler {
 	return requireOrgPermission(checker, key, true)
 }

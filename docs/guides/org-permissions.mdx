@@ -70,6 +70,13 @@ auth.ProtectOrgScope("GET /orgs/{orgID}/projects", ReadProjects,
 
 `RequireOrgPermission`, `RequireActiveOrgPermission`, their scope variants, `ProtectActiveOrgScope`, and `AuthorizeOrg` use the same typed identity. Missing membership remains `org_member_not_found`; unknown declarations fail closed.
 
+In browser mode with org permissions enabled, the HTTP permission helpers panic
+during construction for keys absent from this `Auth` instance's org catalog.
+Reuse the configured declaration. This checks only scope/key without SQL and
+does not require an initialized tenant, a grant or an enabled/installed row.
+`AuthorizeOrg` and direct service calls retain their call-time denial/errors.
+See [permission guard setup](./application-routes.mdx#permission-guard-setup).
+
 Checks reload roles/grants from SQL. Redis caches session snapshots only after a live version lookup; it does not cache permission decisions. Resource ownership and tenant filtering remain application responsibilities. A check does not make a later business write atomic or cancel work already authorized.
 
 ## Management
