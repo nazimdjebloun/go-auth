@@ -154,6 +154,12 @@ See [service capabilities](../guides/service-capabilities.mdx) and
   router's pattern, the method and the path. A matching path with another method
   now gets `405 Method Not Allowed` instead of a plain-text 404, without spending
   the route's rate budget.
+- Added `Auth.JSONErrors(mux)`, an optional wrapper that answers ServeMux's own
+  404 and 405 under `/auth/` and `/admin/` in the JSON envelope
+  (`not_found`, `method_not_allowed`), keeping `Allow` and adding CORS headers.
+  It registers no routes, so application routes and sub-routers under those
+  prefixes are unaffected. Without it, unknown paths and wrong methods keep
+  ServeMux's plain-text answers.
 - CSRF rejections now say how to recover. `csrf_token_mismatch`, usually a token
   kept from before sign-in, explains that the token rotates on sign-in, sign-out
   and credential changes; all three CSRF codes point to `GET /auth/csrf-token`.

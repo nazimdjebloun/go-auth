@@ -97,6 +97,8 @@ Organization membership middleware returns `org_member_not_found` (404) for a no
 | `password_work_busy` | 503 | Password processing is busy; try again later |
 | `invalid_json` | 400 | The body is not one JSON object with only the route's fields: malformed, empty, too large (64 KiB, or 4 KiB on email-change routes), followed by more data, or with an unknown or wrongly typed field. Email-change routes also reject duplicate fields. The message names the problem, e.g. `Unknown field "username"`. |
 | `invalid_input` | 400 | Generic input validation failure (exact message varies, e.g. `sessionIds must not be empty`) |
+| `not_found` | 404 | No route matches this request. Sent by `Protect` for a request its router misrouted, and by `auth.JSONErrors(mux)` for an unknown path under `/auth/` or `/admin/`; without the wrapper ServeMux answers those in plain text. |
+| `method_not_allowed` | 405 | The path exists but not for this method; see the `Allow` header. Sent by `auth.JSONErrors(mux)` under `/auth/` and `/admin/`. |
 | `forbidden` | 403 | You do not have permission |
 | `rate_limit_exceeded` | 429 | Too many requests, please try again later |
 | `rate_limit_error` | 429 | Service temporarily unavailable |

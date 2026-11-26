@@ -119,7 +119,9 @@ func main() {
 	})
 
 	// Mount and Handle also register each path's OPTIONS preflight route.
-	log.Fatal(http.ListenAndServe("localhost:8080", mux))
+	// JSONErrors answers unknown /auth/ and /admin/ paths and wrong methods
+	// in go-auth's JSON error format instead of ServeMux's plain text.
+	log.Fatal(http.ListenAndServe("localhost:8080", auth.JSONErrors(mux)))
 }
 ```
 
