@@ -61,7 +61,7 @@ func (c *Config) validateCoherence() []error {
 		errs = append(errs, configIssue(
 			"Mailer", ConfigInsecure,
 			"mailer.Log is only allowed in EnvironmentDev; it writes codes and reset links to "+
-				"application logs instead of delivering them",
+				"application logs instead of delivering them"+c.environmentHint(),
 		))
 	}
 
@@ -73,7 +73,7 @@ func (c *Config) validateCoherence() []error {
 	if c.mailer == nil && c.email == nil {
 		if reasons := c.mailerReasons(); len(reasons) > 0 {
 			errs = append(errs, configIssue("Email", ConfigDependency,
-				"requires WithMailer or WithEmail; these enabled features send email: %s", strings.Join(reasons, ", ")))
+				"requires WithMailer or WithEmail; these enabled features send email: %s%s", strings.Join(reasons, ", "), c.environmentHint()))
 		}
 	}
 

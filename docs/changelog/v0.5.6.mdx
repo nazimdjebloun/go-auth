@@ -119,6 +119,11 @@ See [service capabilities](../guides/service-capabilities.mdx) and
   An unset `Browser.APIURL` is no longer reported alongside a missing
   `App.BaseURL`. Field paths and issue codes are unchanged; code that matched
   message text must match `Field` and `Code` instead.
+- An unset `App.Environment` still applies production rules, but issues caused by
+  them (HTTPS origins, a required mailer, `TLSNone`, `mailer.Log`, insecure
+  cookies) now end with `App.Environment is unset and defaults to EnvironmentProd`
+  and the `EnvironmentDev` setting for local development. The configuration keeps
+  the unset value internally; descriptions still report `prod`.
 - Added detached, redacted effective descriptions through `Config.Describe()` and
   `Auth.Describe()`, including transport, capabilities and scoped permission
   declarations. Descriptions omit secrets, DSNs and live integration objects; they

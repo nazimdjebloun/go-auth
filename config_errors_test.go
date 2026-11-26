@@ -404,3 +404,55 @@ func TestNewConfigWithoutOptionsExplainsFirstRunFields(t *testing.T) {
 		t.Errorf("missing first-run issue for %s in %v", field, err)
 	}
 }
+
+func TestUnsetEnvironmentExplainsProductionRules(t *testing.T) {
+	const hint = "App.Environment is unset and defaults to EnvironmentProd"
+	localhost := func(env Environment) []Option {
+		return []Option{
+			WithApp(AppConfig{
+				Name: "app", BaseURL: "http://localhost:3000", Environment: env,
+				Database: DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
+			}),
+			WithSecret("0123456789abcdef0123456789abcdef"),
+			WithBrowser(BrowserConfig{AllowedOrigins: []string{"http://localhost:3000"}}),
+		}
+	}
+	issues := func(t *testing.T, env Environment) map[string]string {
+		t.Helper()
+		_, err := NewConfig(localhost(env)...)
+		var failure *ConfigError
+		if !errors.As(err, &failure) {
+			t.Fatalf("expected structured configuration failure, got %v", err)
+		}
+		messages := map[string]string{}
+		for _, issue := range failure.Issues {
+			messages[issue.Field] = issue.Message
+		}
+		return messages
+	}
+	environmentDependent := []string{"Browser.APIURL", "Browser.AllowedOrigins[0]", "Email"}
+
+	unset := issues(t, "")
+	for _, field := range environmentDependent {
+		if !strings.Contains(unset[field], hint) || !strings.Contains(unset[field], "goauth.EnvironmentDev") {
+			t.Errorf("%s does not explain the unset environment: %q", field, unset[field])
+		}
+	}
+	explicit := issues(t, EnvironmentProd)
+	for _, field := range environmentDependent {
+		if explicit[field] == "" || strings.Contains(explicit[field], hint) {
+			t.Errorf("explicit production changed %s: %q", field, explicit[field])
+		}
+	}
+	if _, err := NewConfig(localhost(EnvironmentDev)...); err != nil {
+		t.Fatalf("the suggested development setting did not resolve the issues: %v", err)
+	}
+
+	cfg, err := NewConfig(minimalOpts()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, err := cfg.Describe(); err != nil || d.Environment != EnvironmentProd {
+		t.Fatalf("unset environment described as %q, %v; want %q", d.Environment, err, EnvironmentProd)
+	}
+}

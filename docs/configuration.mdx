@@ -306,7 +306,7 @@ goauth.WithApp(goauth.AppConfig{
 | `Name` | `string` | Required | none | Shown in email templates. |
 | `BaseURL` | `string` | Conditional | none | Required for browser mode or a configured mailer/SMTP/provider. May be omitted in services mode without those integrations. When supplied, must be a valid `http://` or `https://` URL. Base for application links in emails. |
 | `Database` | `DatabaseConfig` | Required | none | See table below. |
-| `Environment` | `Environment` | Optional | `EnvironmentProd` | One of `dev`, `staging`, `prod` (`development`/`production` are accepted as aliases). Drives the cookie `Secure` default and the email-link `http://` default. |
+| `Environment` | `Environment` | Optional | `EnvironmentProd` | One of `dev`, `staging`, `prod` (`development`/`production` are accepted as aliases). Drives the cookie `Secure` default and the email-link `http://` default. Leaving it unset applies production rules; issues caused by those rules (HTTPS origins, a required mailer, `TLSNone`, `mailer.Log`, insecure cookies) then end with `App.Environment is unset and defaults to EnvironmentProd, ...`. Set `EnvironmentDev` explicitly for local development. |
 
 **`Database` (`DatabaseConfig`)**
 
@@ -354,7 +354,7 @@ Run [auth migrations](./migrations.mdx) explicitly with deployment credentials. 
 - `App.Database: requires one of URL, DB or Pool, ...`: none of the three connection fields were set.
 - `App.Database: must set exactly one of URL, DB or Pool`: multiple connection sources were supplied; remove the unused ones.
 - `App.Database.Pool: requires Driver: DriverPostgres`: a pgx pool was paired with another driver.
-- `App.Environment: must be EnvironmentDev, EnvironmentStaging or EnvironmentProd`: `Environment` was set to something other than the recognized values. Leaving it blank is fine (`prod` default).
+- `App.Environment: must be EnvironmentDev, EnvironmentStaging or EnvironmentProd`: `Environment` was set to something other than the recognized values. Leaving it blank selects `EnvironmentProd`.
 
 ### `WithSecret`: Required
 

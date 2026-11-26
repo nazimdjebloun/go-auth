@@ -140,7 +140,7 @@ func (c *Config) validateBrowser() []error {
 	} else if !dev && u.Scheme != "https" {
 		errs = append(errs, configIssue(
 			"Browser.APIURL", ConfigInsecure,
-			"must use https:// outside EnvironmentDev",
+			"must use https:// outside EnvironmentDev"+c.environmentHint(),
 		))
 	}
 	if len(c.browser.AllowedOrigins) == 0 {
@@ -156,7 +156,7 @@ func (c *Config) validateBrowser() []error {
 			errs = append(errs, configIssue(field, ConfigInvalid, "%v, e.g. \"https://app.example.com\"", err))
 		} else if !dev && parsed.Scheme != "https" {
 			errs = append(errs, configIssue(field, ConfigInsecure,
-				"must use https:// outside EnvironmentDev"))
+				"must use https:// outside EnvironmentDev"+c.environmentHint()))
 		}
 	}
 	b := c.browser.Cookies
@@ -220,7 +220,7 @@ func (c *Config) validateBrowser() []error {
 	if !dev && !c.resolved.cookieSecure {
 		errs = append(errs, configIssue(
 			"Browser.Cookies.Secure", ConfigInsecure,
-			"insecure cookies are only allowed in EnvironmentDev; use SecureAlways() or HTTPS origins",
+			"insecure cookies are only allowed in EnvironmentDev; use SecureAlways() or HTTPS origins"+c.environmentHint(),
 		))
 	}
 	return errs

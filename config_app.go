@@ -16,8 +16,12 @@ const (
 	EnvironmentProd    Environment = "prod"
 )
 
+// normalize maps aliases to the canonical values. An unset environment selects
+// EnvironmentProd; the field itself stays empty so validation can say so.
 func (e Environment) normalize() Environment {
 	switch string(e) {
+	case "":
+		return EnvironmentProd
 	case "development":
 		return EnvironmentDev
 	case "production":
@@ -72,10 +76,13 @@ func (c *Config) validateApp() []error {
 	return errs
 }
 
-func (c *Config) applyAppDefaults() {
-	if c.app.Environment == "" {
-		c.app.Environment = EnvironmentProd
+// environmentHint explains an environment-dependent issue when App.Environment
+// was left unset, so a localhost setup learns why production rules apply.
+func (c *Config) environmentHint() string {
+	if c.app.Environment != "" {
+		return ""
 	}
+	return "; App.Environment is unset and defaults to EnvironmentProd, so set goauth.AppConfig{Environment: goauth.EnvironmentDev} for local development"
 }
 
 // WithStartupTimeout bounds SQL/schema/Redis construction and permission sync.

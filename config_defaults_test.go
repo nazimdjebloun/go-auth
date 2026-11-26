@@ -117,7 +117,7 @@ func TestDefaults_AppKeepsEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.app.Environment != EnvironmentProd {
+	if cfg.app.Environment.normalize() != EnvironmentProd {
 		t.Errorf("environment = %q, want %q", cfg.app.Environment, EnvironmentProd)
 	}
 }

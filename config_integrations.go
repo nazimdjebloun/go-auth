@@ -141,7 +141,7 @@ func (c *Config) validateMailer() []error {
 		if e.TLS == TLSNone && c.app.Environment.normalize() != EnvironmentDev {
 			errs = append(errs, configIssue(
 				"Email.TLS", ConfigInsecure,
-				"TLSNone is only allowed in EnvironmentDev; use TLSStart or TLSImplicit",
+				"TLSNone is only allowed in EnvironmentDev; use TLSStart or TLSImplicit"+c.environmentHint(),
 			))
 		}
 	}
