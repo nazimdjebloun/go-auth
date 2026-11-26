@@ -57,7 +57,7 @@ func TestMiddlewareErrorEnvelope(t *testing.T) {
 		{name: "token mismatch", wrap: tokenMiddleware(secret), cookie: signed, header: "different", status: 403, code: "csrf_token_mismatch"},
 		{name: "signing key missing", wrap: tokenMiddleware(nil), method: "GET", status: 500, code: "internal_error"},
 		{name: "verification key missing", wrap: tokenMiddleware(nil), cookie: signed, header: signed, status: 500, code: "internal_error"},
-		{name: "authentication missing", wrap: AuthMiddleware(nil, DefaultCookieSettings(), nil, nil), status: 401, code: "session_expired"},
+		{name: "authentication missing", wrap: AuthMiddleware(nil, DefaultCookieSettings(), nil, nil), status: 401, code: "unauthorized"},
 		{name: "role denied", wrap: RequireRole(domain.RoleAdmin, nil), status: 403, code: "forbidden"},
 		{name: "rate exceeded", wrap: rateMiddleware(nil), status: 429, code: "rate_limit_exceeded"},
 		{name: "rate store unavailable", wrap: rateMiddleware(errors.New("private backend details")), status: 429, code: "rate_limit_error"},

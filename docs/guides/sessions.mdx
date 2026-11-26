@@ -203,8 +203,8 @@ Which fields you actually get:
 
 | Code | Status | Cause |
 |---|---|---|
-| `session_expired` | 401 | No session cookie, or one that expired with no usable refresh cookie |
-| `unauthorized` | 401 | Session cookie doesn't validate (bad signature, not found, user deleted) |
+| `session_expired` | 401 | The presented session expired or timed out from inactivity, and no refresh cookie renewed it |
+| `unauthorized` | 401 | No session cookie (never signed in, or signed out): `Sign in required`. A session token the server does not know, such as one already rotated or revoked (`Invalid session`), or a session whose user was deleted (`User not found`) |
 | `user_banned` | 403 | Account is banned — surfaces here even mid-session, during the transparent-refresh path |
 
 ---

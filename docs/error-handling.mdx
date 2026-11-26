@@ -121,8 +121,8 @@ optional rehashing after successful verification may be skipped instead.
 | `weak_password` | 400 | Password must be at least 8 characters (or the specific policy rule that failed) | From your configured `PasswordPolicy`. |
 | `invalid_email` | 400 | Invalid email format | |
 | `name_required` | 400 | Name is required | |
-| `unauthorized` | 401 | Invalid session / User not found | From the auth middleware, not a specific service call. Only a genuine credential problem (invalid session, or the session resolved to a missing user). If the database itself fails, you get `internal_error` 500 instead — see [General](#general). |
-| `session_expired` | 401 | Missing session cookie / Session has expired | Also from the auth middleware. See [Sessions](#sessions) below for the token-level version. |
+| `unauthorized` | 401 | Sign in required / Invalid session / User not found | From the auth middleware, not a specific service call. `Sign in required` means the request carried no session cookie: the visitor never signed in or signed out. `Invalid session` means the session token is unknown (already rotated, or revoked by sign-out or session management); `User not found` means the session resolved to a deleted user. If the database itself fails, you get `internal_error` 500 instead — see [General](#general). |
+| `session_expired` | 401 | Session has expired | Also from the auth middleware, only when a session cookie was presented: its session expired or timed out from inactivity, and no refresh cookie renewed it. A request with no session cookie gets `unauthorized` instead. See [Sessions](#sessions) below for the token-level version. |
 
 ## Two-factor authentication
 

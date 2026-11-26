@@ -122,9 +122,11 @@ func resolveSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 	if err != nil {
 		// Debug: fires on every unauthenticated request, deliberately below default log level to avoid flooding — raise handler level to Debug to see these.
 		logRejectedRequest(r, logger, slog.LevelDebug, "auth rejected", "missing session cookie")
+		// No cookie means the visitor never signed in (or signed out), not that a
+		// session expired: session_expired is reserved for a presented session.
 		writeJSON(w, http.StatusUnauthorized, map[string]string{
-			"error":   "session_expired",
-			"message": "Missing session cookie",
+			"error":   "unauthorized",
+			"message": "Sign in required",
 		}, logger)
 		return nil, nil, ""
 	}

@@ -529,8 +529,9 @@ func TestAuthMiddleware_MissingCookie(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}
-	if body["error"] != "session_expired" {
-		t.Fatalf("expected session_expired, got %s", body["error"])
+	// A visitor who never signed in has no session to expire.
+	if body["error"] != "unauthorized" || body["message"] != "Sign in required" {
+		t.Fatalf("expected unauthorized sign-in prompt, got %v", body)
 	}
 }
 
