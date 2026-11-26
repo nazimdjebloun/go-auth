@@ -584,7 +584,9 @@ func (r *SessionRepository) classifyRefreshFailure(ctx context.Context, input po
 
 	if prev != nil {
 		if input.GraceWindow > 0 && prev.RefreshRotatedAt != nil && now.Sub(*prev.RefreshRotatedAt) < input.GraceWindow {
-			r.log.Warn("refresh token reuse in grace window",
+			// Debug: concurrent requests after an expiry (a page load) routinely
+			// race here, and the auth middleware authenticates the losers.
+			r.log.Debug("refresh token reuse in grace window",
 				"user_id", prev.UserID,
 				"session_id", prev.ID,
 			)

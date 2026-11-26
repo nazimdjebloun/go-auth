@@ -92,11 +92,15 @@ func AuthMiddleware(sessionSvc SessionAuthenticator, cookies CookieSettings, use
 				return
 			}
 
-			if err := sessionSvc.Touch(r.Context(), api.TouchSessionInput{
-				Token:        rawToken,
-				LastActiveAt: session.LastActiveAt,
-			}); err != nil {
-				logger.Warn("goauth: update session activity", "err", err)
+			// A request that lost a concurrent refresh race has no current
+			// session token; the winning request records the activity.
+			if rawToken != "" {
+				if err := sessionSvc.Touch(r.Context(), api.TouchSessionInput{
+					Token:        rawToken,
+					LastActiveAt: session.LastActiveAt,
+				}); err != nil {
+					logger.Warn("goauth: update session activity", "err", err)
+				}
 			}
 
 			ctx := context.WithValue(r.Context(), ctxSession, session)
@@ -109,17 +113,35 @@ func AuthMiddleware(sessionSvc SessionAuthenticator, cookies CookieSettings, use
 	}
 }
 
-// resolveSession attempts to validate the session cookie. If the session is
-// expired, it transparently refreshes using the refresh cookie before giving up.
-// Rejections are logged at a level reflecting how actionable they are: routine
-// cases (missing cookie, expired session) at Debug/Info, and rejections of an
-// otherwise-valid session (banned or deleted user) at Warn.
+// resolveSession validates the session cookie and transparently refreshes with
+// the refresh cookie when the session cannot be used as presented:
+//
+//   - no session cookie: the browser deletes it when its Max-Age (the session
+//     TTL) passes, which is exactly when a refresh is due;
+//   - an expired session;
+//   - an unknown session token: a concurrent request may have just rotated it.
+//
+// A request that loses a concurrent refresh race inside the grace window
+// authenticates as the session its sibling rotated, without new cookies (the
+// winner's response carries them). Rejections are logged at a level reflecting
+// how actionable they are: routine cases (missing cookie, expired session) at
+// Debug/Info, and rejections of an otherwise-valid session (banned or deleted
+// user, failed refresh) at Warn. The returned raw token is empty when the
+// request authenticated without a current session token.
 func resolveSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAuthenticator, cookies CookieSettings, userRepo UserLookup, logger *slog.Logger) (*domain.Session, *domain.User, string) {
 	cookie, err := r.Cookie(cookies.Name)
-	if err == nil && !sessioncontext.Matches(r.Context(), cookie.Value) {
+	absent := err != nil || cookie.Value == ""
+	if !absent && !sessioncontext.Matches(r.Context(), cookie.Value) {
+		// A credential from another session context is never relabeled, and a
+		// tampered cookie does not fall back to the refresh cookie either.
 		err = http.ErrNoCookie
 	}
-	if err != nil {
+	if err != nil || absent {
+		if absent {
+			if refresh := presentedRefreshToken(r, cookies); refresh != "" {
+				return refreshSession(w, r, sessionSvc, cookies, userRepo, logger, refresh, false)
+			}
+		}
 		// Debug: fires on every unauthenticated request, deliberately below default log level to avoid flooding — raise handler level to Debug to see these.
 		logRejectedRequest(r, logger, slog.LevelDebug, "auth rejected", "missing session cookie")
 		// No cookie means the visitor never signed in (or signed out), not that a
@@ -143,7 +165,8 @@ func resolveSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 		session, user, err = sessionSvc.ValidateWithUser(r.Context(), cookie.Value)
 	}
 	if err != nil {
-		if !errors.Is(err, domain.ErrSessionExpired) {
+		expired := errors.Is(err, domain.ErrSessionExpired)
+		if !expired && !errors.Is(err, domain.ErrSessionNotFound) {
 			if !isSessionRejection(err) {
 				writeAuthBackendError(w, r, logger, "session validation", err)
 				return nil, nil, ""
@@ -155,64 +178,24 @@ func resolveSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 			}, logger)
 			return nil, nil, ""
 		}
-
-		// Session expired — try transparent refresh before giving up.
-		refreshCookie, rcErr := r.Cookie(cookies.RefreshName)
-		if rcErr != nil || refreshCookie.Value == "" {
-			logRejectedRequest(r, logger, slog.LevelInfo, "auth rejected", "session expired without refresh cookie")
-			writeJSON(w, http.StatusUnauthorized, map[string]string{
-				"error":   "session_expired",
-				"message": "Session has expired",
-			}, logger)
-			return nil, nil, ""
-		}
-
-		refreshResult, refreshErr := sessionSvc.RefreshSession(r.Context(), refreshCookie.Value)
-		if refreshErr != nil {
-			if !isSessionRejection(refreshErr) {
-				writeAuthBackendError(w, r, logger, "session refresh", refreshErr)
-				return nil, nil, ""
+		refresh := presentedRefreshToken(r, cookies)
+		if refresh == "" {
+			if expired {
+				logRejectedRequest(r, logger, slog.LevelInfo, "auth rejected", "session expired without refresh cookie")
+				writeJSON(w, http.StatusUnauthorized, map[string]string{
+					"error":   "session_expired",
+					"message": "Session has expired",
+				}, logger)
+			} else {
+				logRejectedRequest(r, logger, slog.LevelInfo, "auth rejected", "invalid session")
+				writeJSON(w, http.StatusUnauthorized, map[string]string{
+					"error":   "unauthorized",
+					"message": "Invalid session",
+				}, logger)
 			}
-			// Warn: cannot distinguish "both cookies just expired" from "possible token replay", so default to visibility.
-			logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "session refresh failed")
-			writeJSON(w, http.StatusUnauthorized, map[string]string{
-				"error":   "session_expired",
-				"message": "Session has expired",
-			}, logger)
 			return nil, nil, ""
 		}
-
-		// Rotation has committed. Deliver the new credentials even if the
-		// subsequent user lookup fails, so a retry can use the current tokens.
-		SetSessionCookie(w, cookies, refreshResult.SessionToken)
-		SetRefreshCookie(w, cookies, refreshResult.RefreshToken)
-
-		session = refreshResult.Session
-
-		user, err = userRepo.GetByID(r.Context(), session.UserID)
-		if err != nil && !errors.Is(err, domain.ErrUserNotFound) {
-			writeAuthBackendError(w, r, logger, "user lookup after refresh", err)
-			return nil, nil, ""
-		}
-		if err != nil || user == nil {
-			logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "user not found after refresh", slog.String("user_id", session.UserID))
-			writeJSON(w, http.StatusUnauthorized, map[string]string{
-				"error":   "unauthorized",
-				"message": "User not found",
-			}, logger)
-			return nil, nil, ""
-		}
-
-		if user.IsBanned {
-			logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "user banned", slog.String("user_id", user.ID))
-			writeJSON(w, http.StatusForbidden, map[string]string{
-				"error":   "user_banned",
-				"message": "This account has been banned",
-			}, logger)
-			return nil, nil, ""
-		}
-
-		return session, user, refreshResult.SessionToken
+		return refreshSession(w, r, sessionSvc, cookies, userRepo, logger, refresh, expired)
 	}
 
 	if user == nil {
@@ -234,6 +217,104 @@ func resolveSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 	}
 
 	return session, user, cookie.Value
+}
+
+// rotatedSessionResolver is implemented by the library's SessionService. A
+// custom SessionAuthenticator without it keeps rejecting a lost refresh race.
+type rotatedSessionResolver interface {
+	RotatedSession(ctx context.Context, rawRefreshToken string) (*domain.Session, *domain.User, error)
+}
+
+// presentedRefreshToken returns the selected context's refresh cookie, or ""
+// when it is absent, empty or belongs to another session context.
+func presentedRefreshToken(r *http.Request, cookies CookieSettings) string {
+	cookie, err := r.Cookie(cookies.RefreshName)
+	if err != nil || cookie.Value == "" || !sessioncontext.Matches(r.Context(), cookie.Value) {
+		return ""
+	}
+	return cookie.Value
+}
+
+// refreshSession rotates the presented refresh token and authenticates the
+// request as the rotated session. sessionExpired reports that the request
+// presented an expired session; a failed refresh then stays session_expired.
+func refreshSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAuthenticator, cookies CookieSettings, userRepo UserLookup, logger *slog.Logger, refreshToken string, sessionExpired bool) (*domain.Session, *domain.User, string) {
+	var session *domain.Session
+	var user *domain.User
+	var rawToken string
+	result, err := sessionSvc.RefreshSession(r.Context(), refreshToken)
+	raced := errors.Is(err, domain.ErrTokenAlreadyRotated)
+	if raced {
+		if resolver, ok := sessionSvc.(rotatedSessionResolver); ok {
+			// Lost a concurrent refresh race inside the grace window: the
+			// winning request already rotated this token and its response sets
+			// the new cookies. Authenticate as that session without writing any.
+			session, user, err = resolver.RotatedSession(r.Context(), refreshToken)
+			if err == nil {
+				logger.Debug("goauth: authenticated a request that lost a concurrent refresh race", "method", r.Method, "path", r.URL.Path)
+			}
+		}
+	} else if err == nil {
+		// Rotation has committed. Deliver the new credentials even if the
+		// subsequent user lookup fails, so a retry can use the current tokens.
+		SetSessionCookie(w, cookies, result.SessionToken)
+		SetRefreshCookieUntil(w, cookies, result.RefreshToken, result.Session.RefreshExpiresAt)
+		session, rawToken = result.Session, result.SessionToken
+	}
+	if err != nil {
+		if !isSessionRejection(err) {
+			writeAuthBackendError(w, r, logger, "session refresh", err)
+			return nil, nil, ""
+		}
+		// Warn: cannot distinguish "both cookies just expired" from "possible token replay", so default to visibility.
+		logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "session refresh failed")
+		// The refresh token itself was rejected, so these credentials can never
+		// authenticate again: clear them, as POST /auth/refresh does, so page
+		// gates stop treating the browser as signed in. After a lost race the
+		// browser may already hold a sibling's new cookies, so keep them.
+		if !raced {
+			ClearSessionCookie(w, cookies)
+			ClearRefreshCookie(w, cookies)
+		}
+		if sessionExpired || errors.Is(err, domain.ErrRefreshExpired) || errors.Is(err, domain.ErrSessionExpired) ||
+			errors.Is(err, domain.ErrMaxLifetimeExceeded) {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{
+				"error":   "session_expired",
+				"message": "Session has expired",
+			}, logger)
+		} else {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{
+				"error":   "unauthorized",
+				"message": "Invalid session",
+			}, logger)
+		}
+		return nil, nil, ""
+	}
+
+	if user == nil {
+		user, err = userRepo.GetByID(r.Context(), session.UserID)
+	}
+	if err != nil && !errors.Is(err, domain.ErrUserNotFound) {
+		writeAuthBackendError(w, r, logger, "user lookup after refresh", err)
+		return nil, nil, ""
+	}
+	if err != nil || user == nil {
+		logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "user not found after refresh", slog.String("user_id", session.UserID))
+		writeJSON(w, http.StatusUnauthorized, map[string]string{
+			"error":   "unauthorized",
+			"message": "User not found",
+		}, logger)
+		return nil, nil, ""
+	}
+	if user.IsBanned {
+		logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "user banned", slog.String("user_id", user.ID))
+		writeJSON(w, http.StatusForbidden, map[string]string{
+			"error":   "user_banned",
+			"message": "This account has been banned",
+		}, logger)
+		return nil, nil, ""
+	}
+	return session, user, rawToken
 }
 
 // Only known credential/liveness failures are authentication rejections.

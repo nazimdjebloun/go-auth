@@ -541,7 +541,7 @@ export function RevokeAllSessions() {
 
 `POST /auth/refresh`
 
-Rotates both tokens. Usually handled transparently by the browser.
+Rotates both tokens. You rarely need it: once the session token expires, the API renews it transparently on the next authenticated request, as long as the refresh cookie is valid. Concurrent calls are safe; a call that races another refresh of the same token still succeeds without replacing its cookies.
 
 ```ts
 await sessionsApi.refresh();

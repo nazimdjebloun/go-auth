@@ -172,6 +172,38 @@ See [service capabilities](../guides/service-capabilities.mdx) and
   preparation. Caller cancellation remains distinguishable. Deterministic and
   parallel-load regressions cover the original timeout-classification failure.
 
+## Session refresh fixes
+
+- Transparent session refresh now works in browsers. The session cookie expires
+  with its token, so browsers deleted it exactly when a refresh was due, and the
+  auth middleware rejected the request without consulting the refresh cookie. A
+  valid refresh cookie alone, or with an unknown or expired session token, now
+  renews the session on any authenticated request. A session cookie from another
+  session context is still rejected outright.
+- Requests racing to refresh the same token inside `GraceWindow`, such as the
+  calls a page load fires at once, all succeed. The first rotates the token and
+  sets cookies; the others authenticate as the rotated session without new
+  cookies. Previously they got `401`, which clients treat as signed out. A
+  previous token after the window still revokes the session as suspected replay.
+  The routine in-window reuse now logs at debug instead of warn.
+- When the middleware's refresh is rejected (idle session, passed deadline,
+  revoked or unknown token), the response clears both cookies, as
+  `POST /auth/refresh` does, so page gates stop treating the browser as signed
+  in. Backend failures and lost races leave cookies in place.
+- `POST /auth/refresh` answers a lost race with `200` and the rotated session
+  instead of `409 token_already_rotated`, and no longer clears cookies in that
+  case or on a backend failure, where it could delete the winner's new cookies.
+  It still clears them when the refresh token is rejected.
+- A rotated refresh cookie now expires with the session's fixed refresh deadline
+  instead of a full `RefreshTokenTTL` from the rotation. Added
+  `middleware.SetRefreshCookieUntil` for custom handlers that rotate tokens.
+- Corrected the session lifetime documentation: `TTL` is the lifetime of each
+  session token, not an absolute limit. A session lasts at most
+  `RefreshTokenTTL` plus one `TTL` after sign-in, or `MaxLifetime`. The defaults
+  are unchanged; with `TTL` and `RefreshTokenTTL` both 30 days, sessions still
+  end 30 days after sign-in. The Next.js cookie-presence middleware examples now
+  treat a refresh cookie as signed in.
+
 ## Database upgrade
 
 Apply schema revision 6, `000006_v0.5.6_001.sql`, before starting the updated binary.

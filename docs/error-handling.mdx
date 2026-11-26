@@ -145,7 +145,7 @@ optional rehashing after successful verification may be skipped instead.
 | `session_revoked` | 401 | Session has been revoked | |
 | `invalid_refresh_token` | 401 | Refresh token is invalid | |
 | `refresh_expired` | 401 | Refresh token has expired | |
-| `token_already_rotated` | 409 | This refresh token has already been rotated — use the new one | Expected under concurrent refresh requests; the grace window (`SessionConfig.GraceWindow`) exists to absorb the common case before this fires. |
+| `token_already_rotated` | 409 | This refresh token has already been rotated — use the new one | Returned only to programmatic `Services().Session.RefreshSession` callers that lose a concurrent refresh inside `SessionConfig.GraceWindow`. `POST /auth/refresh` and the auth middleware resolve that race themselves and answer with the rotated session. |
 | `max_lifetime_exceeded` | 401 | Session lifetime exceeded, please re-authenticate | Only reachable when `SessionConfig.MaxLifetime` is set. |
 | `invalid_refresh` | 401 | No refresh token provided | |
 | `missing_token` | 400 | Token is required | |

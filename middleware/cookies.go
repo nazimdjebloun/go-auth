@@ -107,6 +107,41 @@ func SetRefreshCookie(w http.ResponseWriter, cfg CookieSettings, token string) {
 	}))
 }
 
+// SetRefreshCookieUntil writes a rotated refresh token whose server-side
+// deadline is expiresAt. Rotation keeps a session's original refresh deadline,
+// so the cookie lives only as long as the token can still be used instead of a
+// full RefreshTTL from now. A zero expiresAt falls back to RefreshTTL, and a
+// passed deadline writes nothing. A no-op when token is empty.
+func SetRefreshCookieUntil(w http.ResponseWriter, cfg CookieSettings, token string, expiresAt time.Time) {
+	if token == "" {
+		return
+	}
+	if expiresAt.IsZero() {
+		SetRefreshCookie(w, cfg, token)
+		return
+	}
+	remaining := time.Until(expiresAt)
+	if remaining <= 0 {
+		return
+	}
+	// Round down so the cookie never outlives the deadline, but always write
+	// the rotated token: keeping the old cookie would replay a used token.
+	maxAge := max(int(remaining/time.Second), 1)
+	if limit := int(cfg.RefreshTTL.Seconds()); limit > 0 && maxAge > limit {
+		maxAge = limit
+	}
+	http.SetCookie(w, newResponseCookie(responseCookieParams{
+		name:     cfg.RefreshName,
+		value:    token,
+		domain:   cfg.Domain,
+		path:     cfg.Path,
+		httpOnly: true,
+		secure:   cfg.Secure,
+		sameSite: cfg.SameSite,
+		maxAge:   maxAge,
+	}))
+}
+
 // ClearRefreshCookie expires the refresh cookie.
 func ClearRefreshCookie(w http.ResponseWriter, cfg CookieSettings) {
 	http.SetCookie(w, newResponseCookie(responseCookieParams{

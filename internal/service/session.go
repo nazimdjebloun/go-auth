@@ -217,6 +217,44 @@ func (s *SessionService) RefreshSession(ctx context.Context, rawRefreshToken str
 	return &api.SessionResult{Session: session, SessionToken: newSessionToken, RefreshToken: newRefreshToken}, nil
 }
 
+// RotatedSession returns the live session, and its user, whose refresh token was
+// rawRefreshToken until a rotation less than GraceWindow ago. Concurrent
+// requests that present the same refresh token race to rotate it; the losers
+// receive ErrTokenAlreadyRotated from RefreshSession and can authenticate as
+// the session the winner rotated. It issues no credentials: the winner's
+// response carries the new tokens. Unknown tokens, tokens rotated outside the
+// window and a disabled window return ErrInvalidRefreshToken; reuse detection
+// and revocation stay with RefreshSession. The session must still pass the
+// ordinary liveness rules.
+func (s *SessionService) RotatedSession(ctx context.Context, rawRefreshToken string) (*domain.Session, *domain.User, error) {
+	if s.config.GraceWindow <= 0 || !sessioncontext.Matches(ctx, rawRefreshToken) {
+		return nil, nil, domain.ErrInvalidRefreshToken
+	}
+	session, err := s.repo.GetByPreviousRefreshHash(ctx, hashToken(rawRefreshToken))
+	if err != nil {
+		return nil, nil, fmt.Errorf("session rotated lookup: %w", err)
+	}
+	// Mirrors the repository's grace classification, including a rotation
+	// timestamp slightly ahead of this node's clock.
+	if session == nil || session.RefreshRotatedAt == nil ||
+		s.now().UTC().Sub(*session.RefreshRotatedAt) >= s.config.GraceWindow {
+		return nil, nil, domain.ErrInvalidRefreshToken
+	}
+	// Reload by the current access-token hash for the owning user and the
+	// latest row; a row rotated again or deleted since then is no longer usable.
+	current, user, err := s.repo.GetByTokenHashWithUser(ctx, session.TokenHash)
+	if err != nil {
+		return nil, nil, fmt.Errorf("session rotated lookup: %w", err)
+	}
+	if current == nil || current.ID != session.ID {
+		return nil, nil, domain.ErrInvalidRefreshToken
+	}
+	if err := s.checkSession(current); err != nil {
+		return nil, nil, err
+	}
+	return current, user, nil
+}
+
 // checkSession applies the liveness rules to an already-loaded session. Shared
 // by Validate and ValidateWithUser so the two can never disagree about what
 // counts as a usable session.

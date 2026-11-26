@@ -699,13 +699,24 @@ goauth.WithSession(goauth.SessionConfig{
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `TTL` | `time.Duration` | Optional | `30d` | Absolute hard expiry. |
-| `IdleTTL` | `time.Duration` | Optional | `7d` | Timeout since last activity. Must not exceed `TTL`. |
-| `RefreshTokenTTL` | `time.Duration` | Optional | `30d` | Must not be less than `TTL`. |
+| `TTL` | `time.Duration` | Optional | `30d` | Lifetime of a session token, and of the session cookie that carries it. Each refresh issues a new token valid for another `TTL`, so `TTL` alone does not bound a session. |
+| `IdleTTL` | `time.Duration` | Optional | `7d` | Timeout since last activity. An idle session cannot be refreshed. Must not exceed `TTL`. |
+| `RefreshTokenTTL` | `time.Duration` | Optional | `30d` | Refresh deadline, counted from sign-in and not extended by refresh. After it, the session ends when its current token expires. Must not be less than `TTL`. |
 | `TokenTTL` | `time.Duration` | Optional | `1h` | Lifetime of email verification and password reset tokens. |
-| `MaxLifetime` | `time.Duration` | Optional | `0` (no limit) | If set, must be `>= TTL`. |
-| `GraceWindow` | `*time.Duration` | Optional | `5s` | Window a just-rotated refresh token is still accepted, so two requests racing to refresh do not log the user out. `nil` (the zero value; leave the field out) means "use the default"; a non-nil pointer is used exactly as given, including `goauth.Duration(0)` to turn it off. Set it with `goauth.Duration(...)`, since Go cannot take the address of a duration literal directly. |
+| `MaxLifetime` | `time.Duration` | Optional | `0` (no limit) | Absolute limit from sign-in, enforced on every request and refresh. If set, must be `>= TTL`. |
+| `GraceWindow` | `*time.Duration` | Optional | `5s` | Window in which requests racing to refresh the same token all succeed: the first rotates it, the others authenticate as the rotated session without new cookies. `nil` (the zero value; leave the field out) means "use the default"; a non-nil pointer is used exactly as given, including `goauth.Duration(0)` to turn it off. Set it with `goauth.Duration(...)`, since Go cannot take the address of a duration literal directly. |
 | `TouchDebounce` | `*time.Duration` | Optional | `5m` | Minimum interval between `last_active_at` writes. Same `nil`-vs-pointer rule as `GraceWindow`; `goauth.Duration(0)` writes on every authenticated request. |
+
+**How the lifetimes combine.** When a session token expires, the next authenticated
+request renews it transparently with the refresh cookie, even though the browser
+has already dropped the expired session cookie. Renewal requires activity within
+`IdleTTL` and a refresh deadline (`RefreshTokenTTL` after sign-in) that has not
+passed. A session therefore lasts at most `RefreshTokenTTL` plus one `TTL` after
+sign-in, or `MaxLifetime` when that is shorter. With the defaults, where both are
+30 days, the refresh deadline passes when the first token expires: sessions end 30
+days after sign-in, or after 7 idle days, unless the client calls `POST /auth/refresh`
+earlier. Set a shorter `TTL` (and `IdleTTL`, which
+must not exceed it) to rotate tokens more often within the same refresh deadline.
 
 `GraceWindow` and `TouchDebounce` are pointers specifically so "left unset" and "explicitly zero" cannot collide. With a plain `time.Duration` field, `GraceWindow: 0` and simply not mentioning `GraceWindow` at all are the same struct, so one of the two meanings would always win by accident. A `*time.Duration` field can be `nil` (unset, uses the default) or point at `0` (off) as two different values.
 

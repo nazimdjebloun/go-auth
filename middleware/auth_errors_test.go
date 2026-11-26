@@ -25,10 +25,18 @@ type infrastructureSessionRepo struct {
 	refreshCalls            int
 }
 
-var _ SessionAuthenticator = (*service.SessionService)(nil)
+var (
+	_ SessionAuthenticator   = (*service.SessionService)(nil)
+	_ rotatedSessionResolver = (*service.SessionService)(nil)
+)
 
 func (s *infrastructureSessionRepo) GetByTokenHashWithUser(context.Context, string) (*domain.Session, *domain.User, error) {
 	return nil, nil, s.validateErr
+}
+
+// No session was rotated by a concurrent request in these cases.
+func (s *infrastructureSessionRepo) GetByPreviousRefreshHash(context.Context, string) (*domain.Session, error) {
+	return nil, nil
 }
 
 func (s *infrastructureSessionRepo) UpdateRefreshToken(context.Context, port.UpdateRefreshInput) (*domain.Session, error) {
@@ -58,18 +66,23 @@ func TestAuthMiddleware_InfrastructureErrors(t *testing.T) {
 		status                           int
 		code                             string
 		refreshCalls, userCalls, cookies int
+		cleared                          int // cookies cleared because the refresh token was rejected
 	}{
-		{"validate backend", backend, nil, nil, 500, "internal_error", 0, 0, 0},
-		{"validate canceled", context.Canceled, nil, nil, 500, "internal_error", 0, 0, 0},
-		{"validate missing", fmt.Errorf("lookup: %w", domain.ErrSessionNotFound), nil, nil, 401, "unauthorized", 0, 0, 0},
-		{"refresh backend", domain.ErrSessionExpired, backend, nil, 500, "internal_error", 1, 0, 0},
-		{"refresh deadline", domain.ErrSessionExpired, context.DeadlineExceeded, nil, 500, "internal_error", 1, 0, 0},
-		{"refresh invalid", domain.ErrSessionExpired, domain.ErrInvalidRefreshToken, nil, 401, "session_expired", 1, 0, 0},
-		{"refresh revoked", domain.ErrSessionExpired, domain.ErrSessionRevoked, nil, 401, "session_expired", 1, 0, 0},
-		{"refresh rotated", domain.ErrSessionExpired, domain.ErrTokenAlreadyRotated, nil, 401, "session_expired", 1, 0, 0},
-		{"user backend after rotation", domain.ErrSessionExpired, nil, backend, 500, "internal_error", 1, 1, 2},
-		{"user absent after rotation", domain.ErrSessionExpired, nil, nil, 401, "unauthorized", 1, 1, 2},
-		{"user not found sentinel", domain.ErrSessionExpired, nil, fmt.Errorf("lookup: %w", domain.ErrUserNotFound), 401, "unauthorized", 1, 1, 2},
+		{"validate backend", backend, nil, nil, 500, "internal_error", 0, 0, 0, 0},
+		{"validate canceled", context.Canceled, nil, nil, 500, "internal_error", 0, 0, 0, 0},
+		// An unknown session token may have just been rotated by a concurrent
+		// request, so a presented refresh cookie is tried.
+		{"validate missing refreshes", fmt.Errorf("lookup: %w", domain.ErrSessionNotFound), nil, nil, 401, "unauthorized", 1, 1, 2, 0},
+		{"validate missing refresh invalid", fmt.Errorf("lookup: %w", domain.ErrSessionNotFound), domain.ErrInvalidRefreshToken, nil, 401, "unauthorized", 1, 0, 0, 2},
+		{"validate missing refresh expired", fmt.Errorf("lookup: %w", domain.ErrSessionNotFound), domain.ErrRefreshExpired, nil, 401, "session_expired", 1, 0, 0, 2},
+		{"refresh backend", domain.ErrSessionExpired, backend, nil, 500, "internal_error", 1, 0, 0, 0},
+		{"refresh deadline", domain.ErrSessionExpired, context.DeadlineExceeded, nil, 500, "internal_error", 1, 0, 0, 0},
+		{"refresh invalid", domain.ErrSessionExpired, domain.ErrInvalidRefreshToken, nil, 401, "session_expired", 1, 0, 0, 2},
+		{"refresh revoked", domain.ErrSessionExpired, domain.ErrSessionRevoked, nil, 401, "session_expired", 1, 0, 0, 2},
+		{"refresh rotated", domain.ErrSessionExpired, domain.ErrTokenAlreadyRotated, nil, 401, "session_expired", 1, 0, 0, 0},
+		{"user backend after rotation", domain.ErrSessionExpired, nil, backend, 500, "internal_error", 1, 1, 2, 0},
+		{"user absent after rotation", domain.ErrSessionExpired, nil, nil, 401, "unauthorized", 1, 1, 2, 0},
+		{"user not found sentinel", domain.ErrSessionExpired, nil, fmt.Errorf("lookup: %w", domain.ErrUserNotFound), 401, "unauthorized", 1, 1, 2, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -103,14 +116,16 @@ func TestAuthMiddleware_InfrastructureErrors(t *testing.T) {
 			if repo.refreshCalls != tc.refreshCalls || users.calls != tc.userCalls {
 				t.Fatalf("unexpected calls: refresh=%d user=%d", repo.refreshCalls, users.calls)
 			}
-			if got := rec.Result().Cookies(); len(got) != tc.cookies {
-				t.Fatalf("cookies=%d want %d", len(got), tc.cookies)
-			} else {
-				for _, c := range got {
-					if c.Value == "" || c.MaxAge < 0 {
-						t.Fatal("rotated credential discarded")
-					}
+			issued, cleared := 0, 0
+			for _, c := range rec.Result().Cookies() {
+				if c.Value == "" || c.MaxAge < 0 {
+					cleared++
+				} else {
+					issued++
 				}
+			}
+			if issued != tc.cookies || cleared != tc.cleared {
+				t.Fatalf("issued=%d cleared=%d, want %d and %d", issued, cleared, tc.cookies, tc.cleared)
 			}
 			if tc.status == 500 && !strings.Contains(logs.String(), "level=ERROR") {
 				t.Fatal("missing operational error log")

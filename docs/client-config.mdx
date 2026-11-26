@@ -571,13 +571,15 @@ const protectedRoutes = ["/dashboard"]
 const adminRoutes = ["/admin"]
 
 export function proxy(request: NextRequest) {
-  const sessionToken = request.cookies.get("goauth_session")?.value
+  // The browser drops goauth_session when its token expires; goauth_refresh lets
+  // the next API call renew it, so either cookie means "possibly signed in".
+  const signedIn = request.cookies.has("goauth_session") || request.cookies.has("goauth_refresh")
   const { pathname } = request.nextUrl
 
   const isProtected = protectedRoutes.some((route) => pathname.startsWith(route))
   const isAdmin = adminRoutes.some((route) => pathname.startsWith(route))
 
-  if ((isProtected || isAdmin) && !sessionToken) {
+  if ((isProtected || isAdmin) && !signedIn) {
     return NextResponse.redirect(new URL("/login", request.url))
   }
 
@@ -590,7 +592,7 @@ export const config = {
 ```
 
 <Callout type="warn" title="Limitations">
-  This checks that a cookie *exists*, not that it's valid. An expired or forged cookie passes. It also doesn't check role — a non-admin user reaches `/admin` pages. Use Option 2 when validation matters.
+  This checks that a cookie *exists*, not that it's valid. An expired or forged cookie passes. Check the refresh cookie as well as the session cookie: the browser deletes the session cookie when its token expires, and the next API call renews it. It also doesn't check role — a non-admin user reaches `/admin` pages. Use Option 2 when validation matters.
 </Callout>
 
 ### Option 2: Validate via `/auth/me` and forward rotated cookies

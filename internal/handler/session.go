@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -19,21 +20,41 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	cookies := h.cookies.ForRequest(r)
+	var session *domain.Session
+	var user *domain.User
 	refreshResult, err := h.services.Session.RefreshSession(r.Context(), cookie.Value)
+	raced := errors.Is(err, domain.ErrTokenAlreadyRotated)
+	if raced {
+		// A concurrent refresh rotated this token inside the grace window and
+		// its response carries the new cookies. Answer with that session and
+		// leave cookies alone: clearing them could delete the winner's.
+		session, user, err = h.services.Session.RotatedSession(r.Context(), cookie.Value)
+	} else if err == nil {
+		session = refreshResult.Session
+		middleware.SetSessionCookie(w, cookies, refreshResult.SessionToken)
+		middleware.SetRefreshCookieUntil(w, cookies, refreshResult.RefreshToken, session.RefreshExpiresAt)
+	}
 	if err != nil {
-		middleware.ClearSessionCookie(w, h.cookies.ForRequest(r))
-		middleware.ClearRefreshCookie(w, h.cookies.ForRequest(r))
+		// Clear credentials only when the token itself was rejected. A backend
+		// failure says nothing about the cookies, and clients keep them on 500.
+		// After a lost race the browser may already hold a sibling's new cookies.
+		var authErr *domain.AuthError
+		if !raced && errors.As(err, &authErr) && authErr.Code != domain.ErrInternal.Code {
+			middleware.ClearSessionCookie(w, cookies)
+			middleware.ClearRefreshCookie(w, cookies)
+		}
 		h.writeError(w, err)
 		return
 	}
 
-	middleware.SetSessionCookie(w, h.cookies.ForRequest(r), refreshResult.SessionToken)
-	middleware.SetRefreshCookie(w, h.cookies.ForRequest(r), refreshResult.RefreshToken)
 	if h.services.RequireEmailVerification {
-		_, user, err := h.services.Session.ValidateWithUser(r.Context(), refreshResult.SessionToken)
-		if err != nil {
-			h.writeError(w, err)
-			return
+		if user == nil {
+			_, user, err = h.services.Session.ValidateWithUser(r.Context(), refreshResult.SessionToken)
+			if err != nil {
+				h.writeError(w, err)
+				return
+			}
 		}
 		if user == nil {
 			h.writeError(w, domain.ErrInvalidCredentials)
@@ -50,7 +71,7 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	// refreshed got a different shape than the one /auth/me had just handed
 	// it. Every token hash on domain.Session is json:"-", and it is the
 	// caller's own session either way.
-	h.writeJSON(w, http.StatusOK, api.AuthenticationResponse{Step: api.StepAuthenticated, Session: refreshResult.Session})
+	h.writeJSON(w, http.StatusOK, api.AuthenticationResponse{Step: api.StepAuthenticated, Session: session})
 }
 
 // ListSessions returns a page of the authenticated user's sessions.
