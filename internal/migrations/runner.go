@@ -419,13 +419,25 @@ func Inspect(ctx context.Context, db *sql.DB, driver string) (status Status, err
 		return Status{}, err
 	}
 	if !exists {
-		return Status{}, ErrUntracked
+		return Status{}, classifyUntracked(ctx, conn, catalog)
 	}
 	status, err = readHistory(ctx, conn, catalog)
 	if err == nil && len(status.History) == 0 {
 		return status, ErrUntracked
 	}
 	return status, err
+}
+
+// classifyUntracked separates a fresh database (ErrNotInstalled) from one that
+// already holds objects the published schema would create (ReservedObjectError).
+// Both match ErrUntracked; the distinction only selects the startup guidance.
+func classifyUntracked(ctx context.Context, q queryer, catalog Catalog) error {
+	for _, step := range catalog.Migrations {
+		if err := requireUnused(ctx, q, catalog.Dialect, step.schemaSQL); err != nil {
+			return err
+		}
+	}
+	return ErrNotInstalled
 }
 
 // Check accepts exactly the release's completed target revision.

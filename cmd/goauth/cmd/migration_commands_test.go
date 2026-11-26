@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"os"
@@ -113,4 +114,29 @@ func TestGenerateCommandExportsSeparateArtifacts(t *testing.T) {
 			t.Fatal("missing auth artifact", name, err)
 		}
 	}
+}
+
+func TestMigrationCommandExplainsUntrackedDatabases(t *testing.T) {
+	t.Run("empty database", func(t *testing.T) {
+		flags := []string{"--driver", "sqlite", "--dsn", filepath.Join(t.TempDir(), "auth.db")}
+		_, err := executeMigrationCommand(t, append([]string{"status"}, flags...)...)
+		if !errors.Is(err, goauth.ErrSchemaNotInstalled) || !strings.Contains(err.Error(), "no go-auth schema yet; run goauth migrate") || strings.Contains(err.Error(), "adopt") {
+			t.Fatalf("empty database status was not explained: %v", err)
+		}
+	})
+	t.Run("reserved object", func(t *testing.T) {
+		dsn := filepath.Join(t.TempDir(), "auth.db")
+		db, err := sql.Open("sqlite", dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = db.Exec("CREATE TABLE users (id TEXT PRIMARY KEY)")
+		if closeErr := db.Close(); err != nil || closeErr != nil {
+			t.Fatal(err, closeErr)
+		}
+		_, err = executeMigrationCommand(t, "--driver", "sqlite", "--dsn", dsn)
+		if !errors.Is(err, goauth.ErrUntrackedSchema) || errors.Is(err, goauth.ErrSchemaNotInstalled) || !strings.Contains(err.Error(), `reserved object "users" already exists`) {
+			t.Fatalf("reserved object was not named: %v", err)
+		}
+	})
 }

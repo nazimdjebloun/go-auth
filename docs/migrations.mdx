@@ -162,6 +162,20 @@ the library's completed target revision with recognized history/checksums. It
 rejects older, newer/unknown, missing and dirty state. It does not certify absence
 of live drift; use deployment verification for that.
 
+When the check fails, `New` and `SyncPermissions` return a message naming the
+command that resolves the state, with the database's dialect filled in:
+
+| Database state | Startup guidance |
+|---|---|
+| No journal and none of the objects the published schema creates | Run `go tool goauth migrate`, or call `goauth.Migrate` from a deployment step. |
+| No journal, but an object the schema creates already exists (named in the message) | If it is a go-auth installation that predates migration tracking, run `migrate adopt --baseline 1`; otherwise use a database without that object. |
+| Incomplete (dirty) migration | Inspect with `migrate status`, then repair or retry as described under [recovery](#transactions-locks-and-recovery). |
+| Older or newer revision | Apply pending migrations after an upgrade, or deploy the newer release that migrated the database. |
+| Unrecognized history or checksum mismatch | Keeps the detailed diagnostic and points to `migrate status`. |
+
+The message replaces the layered migration diagnostic; the original error stays
+wrapped for `errors.Is` and `errors.As`.
+
 ```go
 Database: goauth.DatabaseConfig{
     URL:         databaseURL,
@@ -173,6 +187,9 @@ The standalone `CheckSchema(ctx, db, driver)` API accepts a caller context for
 an explicit compatibility check. Migration errors support `errors.Is` with
 `ErrUntrackedSchema`, `ErrDirtyMigration`, `ErrIncompatibleSchema`, `ErrSchemaDrift`,
 `ErrUnknownMigrationHistory`, `ErrMigrationChecksum` and `ErrMigrationLockTimeout`.
+`ErrSchemaNotInstalled` narrows `ErrUntrackedSchema` to a database with no
+journal and none of the published auth objects; it also matches
+`ErrUntrackedSchema`.
 `MigrationError` supplies dialect, migration ID, phase, dirty/uncertain flags and
 a wrapped infrastructure cause. CLI output omits raw SQL and driver messages;
 programmatic callers must redact potentially sensitive driver causes.

@@ -197,7 +197,7 @@ func New(in *Config) (_ *Auth, err error) {
 		return nil, fmt.Errorf("goauth: startup database connection: %w", err)
 	}
 	if err := CheckSchema(startupCtx, sqlDB.DB, string(cfg.app.Database.Driver)); err != nil {
-		return nil, fmt.Errorf("goauth: startup schema compatibility: %w; apply matching goauth migrations before startup (existing untracked schemas require explicit adoption)", err)
+		return nil, newStartupSchemaError(string(cfg.app.Database.Driver), err)
 	}
 	redisParts, err := buildRedis(startupCtx, &cfg, keys)
 	if err != nil {

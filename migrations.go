@@ -3,6 +3,8 @@ package goauth
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 
 	"github.com/nazimdjebloun/go-auth/internal/migrations"
 )
@@ -60,7 +62,60 @@ var (
 	ErrMigrationChecksum         = migrations.ErrChecksum
 	ErrMigrationPrecondition     = migrations.ErrPrecondition
 	ErrMigrationRetryUnsupported = migrations.ErrRetryUnsupported
+	// ErrSchemaNotInstalled reports a database with no auth migration history
+	// and none of the auth objects: run Migrate first. It also matches
+	// ErrUntrackedSchema, which additionally covers pre-existing auth objects.
+	ErrSchemaNotInstalled = migrations.ErrNotInstalled
 )
+
+// startupSchemaError explains a failed startup compatibility check in terms of
+// the command that resolves it. The message replaces the layered migration
+// diagnostic; the original error stays reachable through errors.Is/As,
+// including *MigrationError.
+type startupSchemaError struct {
+	message string
+	cause   error
+}
+
+func (e *startupSchemaError) Error() string { return e.message }
+
+func (e *startupSchemaError) Unwrap() error { return e.cause }
+
+func newStartupSchemaError(driver string, err error) error {
+	// The CLI takes dialect names (sqlite), not database/sql driver names (sqlite3).
+	dialect, baseline := driver, int64(1)
+	if catalog, loadErr := migrations.Load(driver); loadErr == nil {
+		dialect, baseline = catalog.Dialect, catalog.BootstrapRevision
+	}
+	command := func(subcommand string) string {
+		return fmt.Sprintf("go tool goauth migrate%s --driver %s --dsn \"$DATABASE_URL\"", subcommand, dialect)
+	}
+	var reserved *migrations.ReservedObjectError
+	var message string
+	switch {
+	case errors.Is(err, ErrSchemaNotInstalled):
+		message = "goauth: the database has no go-auth schema yet, and go-auth does not create it implicitly. Apply it before starting:\n\n\t" +
+			command("") + "\n\nor call goauth.Migrate from a deployment step."
+	case errors.As(err, &reserved):
+		message = fmt.Sprintf("goauth: the database already contains %q, an object go-auth creates, but has no go-auth migration history.\n\n"+
+			"If this is a go-auth installation created before migration tracking, validate and record it:\n\n\t%s\n\n"+
+			"Otherwise point go-auth at a database without conflicting objects.",
+			reserved.Name, command(fmt.Sprintf(" adopt --baseline %d", baseline)))
+	case errors.Is(err, ErrUntrackedSchema):
+		message = "goauth: the database has a go-auth migration journal with no recorded history. Inspect it before continuing:\n\n\t" +
+			command(" status")
+	case errors.Is(err, ErrDirtyMigration):
+		message = "goauth: a go-auth migration did not complete, so startup is refused. Inspect the incomplete step:\n\n\t" +
+			command(" status") + "\n\nthen repair or retry it as described in the migration guide's recovery section."
+	case errors.Is(err, ErrIncompatibleSchema):
+		message = fmt.Sprintf("goauth: the database schema does not match this go-auth release (%v).\n\n"+
+			"After upgrading go-auth, apply the pending migrations:\n\n\t%s\n\n"+
+			"If a newer go-auth release already migrated this database, deploy that release instead.", err, command(""))
+	default:
+		message = fmt.Sprintf("goauth: startup schema compatibility: %v\n\nInspect the recorded history before continuing:\n\n\t%s", err, command(" status"))
+	}
+	return &startupSchemaError{message: message, cause: err}
+}
 
 // GetMigrationCatalog returns a validated, independently owned catalog copy.
 func GetMigrationCatalog(driver string) (MigrationCatalog, error) {

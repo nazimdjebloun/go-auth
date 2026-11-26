@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	goauth "github.com/nazimdjebloun/go-auth"
+	"github.com/nazimdjebloun/go-auth/internal/migrations"
 	"github.com/nazimdjebloun/go-auth/internal/sqldriver"
 	"github.com/spf13/cobra"
 
@@ -252,6 +253,14 @@ func migrationCommandError(err error) error {
 				return &commandError{message: prefix + message, cause: err}
 			}
 		}
+	}
+	if errors.Is(err, goauth.ErrSchemaNotInstalled) {
+		return &commandError{message: "goauth: the database has no go-auth schema yet; run goauth migrate with the same --driver and --dsn to apply it", cause: err}
+	}
+	// The reserved object name comes from the published schema, not the driver.
+	var reserved *migrations.ReservedObjectError
+	if errors.As(err, &reserved) {
+		return &commandError{message: prefix + reserved.Error(), cause: err}
 	}
 	for _, known := range []error{
 		context.Canceled, context.DeadlineExceeded,

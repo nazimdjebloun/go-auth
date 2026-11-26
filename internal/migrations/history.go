@@ -22,6 +22,29 @@ var (
 	ErrRetryUnsupported = errors.New("auth migration does not publish a verified retry policy")
 )
 
+// ErrNotInstalled reports an untracked database that also contains none of the
+// objects the published schema creates: a fresh database awaiting its first
+// migration. It matches ErrUntracked so existing checks keep working.
+var ErrNotInstalled error = notInstalledError{}
+
+type notInstalledError struct{}
+
+func (notInstalledError) Error() string { return "auth schema is not installed" }
+
+func (notInstalledError) Is(target error) bool { return target == ErrUntracked }
+
+// ReservedObjectError names an existing object that the published schema would
+// create in a database without auth migration history. It matches ErrUntracked.
+type ReservedObjectError struct {
+	Name string
+}
+
+func (e *ReservedObjectError) Error() string {
+	return fmt.Sprintf("%v: reserved object %q already exists", ErrUntracked, e.Name)
+}
+
+func (e *ReservedObjectError) Is(target error) bool { return target == ErrUntracked }
+
 // Error identifies the failed phase without including a DSN or SQL statement.
 type Error struct {
 	Dialect     string

@@ -44,7 +44,7 @@ func SyncPermissions(ctx context.Context, in *Config) (err error) {
 		defer func() { err = errors.Join(err, db.Close()) }()
 	}
 	if err := CheckSchema(ctx, db.DB, string(cfg.app.Database.Driver)); err != nil {
-		return fmt.Errorf("goauth: permission sync schema compatibility: %w", err)
+		return newStartupSchemaError(string(cfg.app.Database.Driver), err)
 	}
 	return service.NewPermissionSyncService(sqlstore.NewUserRepository(db), sqlstore.NewPermissionCatalogRepository(db), catalog, cfg.logger).SyncPermissions(ctx)
 }

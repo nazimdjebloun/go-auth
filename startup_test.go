@@ -39,12 +39,13 @@ func TestNewRejectsUnreachableBorrowedPool(t *testing.T) {
 
 func TestNewRejectsInvalidRecordedHistoryByDefault(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		sql  string
-		want error
+		name     string
+		sql      string
+		want     error
+		guidance string
 	}{
-		{"pending upgrade", "DELETE FROM goauth_migrations WHERE migration_id=(SELECT MAX(migration_id) FROM goauth_migrations)", ErrIncompatibleSchema},
-		{"checksum changed", "UPDATE goauth_migrations SET checksum='invalid' WHERE migration_id=(SELECT MAX(migration_id) FROM goauth_migrations)", ErrMigrationChecksum},
+		{"pending upgrade", "DELETE FROM goauth_migrations WHERE migration_id=(SELECT MAX(migration_id) FROM goauth_migrations)", ErrIncompatibleSchema, "apply the pending migrations"},
+		{"checksum changed", "UPDATE goauth_migrations SET checksum='invalid' WHERE migration_id=(SELECT MAX(migration_id) FROM goauth_migrations)", ErrMigrationChecksum, "go tool goauth migrate status --driver sqlite"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := newHasherTestDB(t)
@@ -59,7 +60,7 @@ func TestNewRejectsInvalidRecordedHistoryByDefault(t *testing.T) {
 				t.Fatal(err)
 			}
 			auth, err := New(cfg)
-			if auth != nil || !errors.Is(err, tc.want) || !strings.Contains(err.Error(), "migrations before startup") {
+			if auth != nil || !errors.Is(err, tc.want) || !strings.Contains(err.Error(), tc.guidance) {
 				if auth != nil {
 					auth.Close()
 				}

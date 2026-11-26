@@ -75,6 +75,14 @@ See [app permissions](../guides/app-permissions.mdx),
   can pre-provision with their own compiled catalog and a longer context. Startup
   warns about disabled/missing declared definitions and late defaults; disabled rows
   deny checks, including administrator checks.
+- A failed startup schema check in `New` or `SyncPermissions` now names the command
+  that resolves it instead of the layered migration diagnostic. An empty database
+  says to run `go tool goauth migrate` rather than to adopt a baseline; an
+  untracked database names the conflicting object and the `migrate adopt` command;
+  dirty and revision-mismatch states point to `migrate status` or pending
+  migrations. The new `ErrSchemaNotInstalled` identifies the empty case and also
+  matches `ErrUntrackedSchema`, so existing `errors.Is` checks keep working. The CLI
+  explains an empty database the same way and names conflicting objects.
 
 ## Go services, actors and tenant scopes
 

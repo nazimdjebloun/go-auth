@@ -46,7 +46,7 @@ func requireUnused(ctx context.Context, q queryer, dialect, script string) error
 			return err
 		}
 		if exists {
-			return fmt.Errorf("%w: reserved object %q already exists", ErrUntracked, name)
+			return &ReservedObjectError{Name: name}
 		}
 	}
 	return nil
