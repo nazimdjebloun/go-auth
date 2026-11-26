@@ -43,10 +43,12 @@ objects. Earlier schema layouts require a reviewed reconciliation procedure.
 
 ## Exported artifacts
 
-From an application module with `go-auth` pinned in `go.mod`:
+From an application module with `go-auth` pinned in `go.mod` and the CLI added
+as a tool (`go get -tool github.com/nazimdjebloun/go-auth/cmd/goauth`; see
+[the goauth CLI](./installation.mdx#the-goauth-cli)):
 
 ```bash
-go run github.com/nazimdjebloun/go-auth/cmd/goauth generate \
+go tool goauth generate \
   --driver postgres --out goauth
 ```
 
@@ -75,14 +77,14 @@ executes its embedded catalog rather than arbitrary files from disk.
 
 ## Fresh installation and upgrades
 
-Run commands from the application's module without `@latest`, so the selected
-CLI follows its `go.mod` dependency. From the go-auth source checkout, use
+Run commands with `go tool goauth` from the application's module, so the CLI
+follows its `go.mod` dependency. From the go-auth source checkout, use
 `go run ./cmd/goauth`. An installed CLI must be pinned to the library's exact
-release. Version-suffixed `go run`/`go install` commands select that release
-independently of the application's dependencies.
+release. Version-suffixed `go install` commands select that release
+independently of the application's dependencies; avoid `@latest`.
 
 ```bash
-go run github.com/nazimdjebloun/go-auth/cmd/goauth migrate \
+go tool goauth migrate \
   --driver postgres --dsn "$DATABASE_URL"
 ```
 
@@ -110,7 +112,7 @@ An existing schema made by the old bootstrap executor has no recognized history.
 Adoption explicitly selects and validates a supported baseline:
 
 ```bash
-go run github.com/nazimdjebloun/go-auth/cmd/goauth migrate adopt \
+go tool goauth migrate adopt \
   --driver postgres --dsn "$DATABASE_URL" --baseline 1
 ```
 
@@ -135,9 +137,9 @@ execution; the release and per-release sequence in the filename are metadata.
 A release with no schema changes keeps the same target revision.
 
 ```bash
-go run github.com/nazimdjebloun/go-auth/cmd/goauth migrate status \
+go tool goauth migrate status \
   --driver postgres --dsn "$DATABASE_URL"
-go run github.com/nazimdjebloun/go-auth/cmd/goauth migrate verify \
+go tool goauth migrate verify \
   --driver postgres --dsn "$DATABASE_URL"
 ```
 
@@ -216,7 +218,7 @@ outcome; inspect history and actual state before deciding how to recover.
 After completing reconciliation, verified recovery records completion:
 
 ```bash
-go run github.com/nazimdjebloun/go-auth/cmd/goauth migrate repair \
+go tool goauth migrate repair \
   --driver mysql --dsn "$DATABASE_URL" --id 1
 ```
 
@@ -231,7 +233,7 @@ the exported catalog. Read its `instructions`, reconcile the database to the
 previous completed schema and the declared starting data conditions, then run:
 
 ```bash
-go run github.com/nazimdjebloun/go-auth/cmd/goauth migrate retry \
+go tool goauth migrate retry \
   --driver mysql --dsn "$DATABASE_URL" --id 42
 ```
 

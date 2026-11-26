@@ -23,14 +23,16 @@ is reserved in addition to the fifteen auth tables documented here.
 ## Applying and exporting the schema
 
 Run these commands from the application's Go module, where `go-auth` is already
-pinned in `go.mod`. From this repository's source checkout, use
-`go run ./cmd/goauth` instead.
+pinned in `go.mod`, after adding the CLI with
+`go get -tool github.com/nazimdjebloun/go-auth/cmd/goauth` (see
+[the goauth CLI](./installation.mdx#the-goauth-cli)). From this repository's
+source checkout, use `go run ./cmd/goauth` instead.
 
 <Tabs items={['CLI migrate', 'CLI generate', 'From Go']}>
 <Tab value="CLI migrate">
 
 ```bash
-go run github.com/nazimdjebloun/go-auth/cmd/goauth migrate \
+go tool goauth migrate \
   --driver postgres --dsn "$DATABASE_URL"
 ```
 
@@ -43,7 +45,7 @@ installation must use [explicit adoption](./migrations.mdx#adopting-an-existing-
 <Tab value="CLI generate">
 
 ```bash
-go run github.com/nazimdjebloun/go-auth/cmd/goauth generate \
+go tool goauth generate \
   --driver postgres --out goauth
 ```
 

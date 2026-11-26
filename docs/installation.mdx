@@ -26,7 +26,10 @@ before starting the backend. Signup is closed by default: explicitly configure
 
 ## Prerequisites
 
-- Go 1.26.10 or later
+- Go 1.26 or later. go-auth's `go.mod` declares `go 1.26.0`, the minimum its
+  code and dependencies need. Build and deploy with the latest 1.26 patch
+  release: standard-library security fixes ship only in patch releases, and
+  `govulncheck` reports advisories that apply to an older toolchain.
 - A database: PostgreSQL, MySQL, or SQLite
 - An SMTP server, or your own mailer implementation: required unless every email-sending feature is off (invites, email verification, 2FA, and admin login's two-factor challenge, the last of which is on by default and needs `TwoFactorConfig.DisableAdminTwoFactor` to turn off). `EnvironmentDev` is the one exception when a mailer is otherwise needed: with neither `WithMailer` nor `WithEmail` set, it falls back to a log-only driver. See [Configuration](./configuration.mdx#withmailer--withemail--withtemplates-required-unless-every-email-feature-is-off).
 
@@ -48,19 +51,35 @@ If the driver you configured is not actually registered (the import is missing),
 
 ## The `goauth` CLI
 
-The CLI shares the library's root module and release. Run it from the application's
-Go module without a version suffix to use the dependency selected by `go.mod`:
+The CLI shares the library's root module and release. Add it to your
+application's module as a Go tool once, then run it with `go tool`:
 
 ```bash
-go run github.com/nazimdjebloun/go-auth/cmd/goauth migrate \
+go get -tool github.com/nazimdjebloun/go-auth/cmd/goauth
+
+go tool goauth migrate \
   --driver postgres --dsn "$DATABASE_URL"
 ```
 
+`go get -tool` records a `tool` line in `go.mod` and adds the CLI's own
+dependencies to `go.sum`. Because the CLI and library are one module, the tool
+always runs the go-auth version your application builds with; upgrading the
+library with `go get github.com/nazimdjebloun/go-auth@<version>` upgrades the
+tool too.
+
+<Callout type="warn" title="Plain go run fails in a consuming module">
+  Without the `tool` line, `go run github.com/nazimdjebloun/go-auth/cmd/goauth`
+  fails with `missing go.sum entry` errors for the CLI's dependencies (such as
+  `github.com/spf13/cobra`). Importing the library records only what the
+  library needs, not the CLI. Use `go get -tool` as above.
+</Callout>
+
 From this source checkout, use `go run ./cmd/goauth` with the same arguments.
-For an installed binary, install an **exact release matching the library** and
-put `$GOBIN` or `$GOPATH/bin` on `PATH`. A `go install`/`go run` version suffix
-selects that release independently of the application's module. Avoid `@latest`
-for migration deployment: it can run a different schema catalog from your binary.
+For an installed binary, install an **exact release matching the library**, for
+example `go install github.com/nazimdjebloun/go-auth/cmd/goauth@v0.5.6`, and put
+`$GOBIN` or `$GOPATH/bin` on `PATH`. A `go install` version suffix selects that
+release independently of the application's module. Avoid `@latest` for
+migration deployment: it can run a different schema catalog from your binary.
 
 | Command | What it does |
 |---|---|
@@ -127,7 +146,7 @@ The published catalog and desired schema are embedded in the library. Apply
 pending auth migrations explicitly before starting the app:
 
 ```bash
-go run github.com/nazimdjebloun/go-auth/cmd/goauth migrate \
+go tool goauth migrate \
   --driver postgres --dsn "$DATABASE_URL"
 ```
 

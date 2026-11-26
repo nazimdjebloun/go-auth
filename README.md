@@ -46,7 +46,8 @@ operations through Go service APIs.
 
 ## Install
 
-go-auth requires Go 1.26.10 or later.
+go-auth requires Go 1.26 or later. Build and deploy with the latest 1.26 patch
+release for standard-library security fixes.
 
 ```bash
 go get github.com/nazimdjebloun/go-auth

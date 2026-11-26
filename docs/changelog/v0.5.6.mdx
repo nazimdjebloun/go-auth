@@ -174,6 +174,15 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   that denies every request. Reuse the declaration registered in
   `AppPermissionsConfig.Permissions`/`OrgPermissionsConfig.Permissions`; library
   built-in keys need no application declaration.
+- The module's minimum Go version is now `go 1.26.0`, the real floor of its code
+  and dependencies, instead of a patch-level `go 1.26.10` that forced consuming
+  modules onto that exact toolchain. A `toolchain go1.26.10` line keeps this
+  repository's own builds on the patched release; Go ignores it when go-auth is a
+  dependency. Applications should still build with the latest 1.26 patch release.
+- Run the CLI from a consuming module with `go get -tool
+  github.com/nazimdjebloun/go-auth/cmd/goauth`, then `go tool goauth ...`. The
+  previously documented `go run github.com/nazimdjebloun/go-auth/cmd/goauth` fails
+  there with `missing go.sum entry` errors for the CLI's dependencies.
 - Removed the old in-repository onboarding/Redis example executables and refreshed
   integration, configuration, security and client documentation. The permissions
   example uses Go declarations/typed guards and read-only definition displays.
@@ -188,4 +197,6 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
 - Fixed lint findings without adding suppressions, including fixture credentials,
   cookie attributes and checked cleanup. CI uses Ubuntu 26.04 and tmpfs-backed
   MySQL fixtures, gates heavy jobs behind fast checks, and pins govulncheck v1.9.0.
+  A `minimum-go` job builds and vets with exactly Go 1.26.0 to keep the declared
+  minimum accurate.
   Backend tooling records required-test, race, coverage and skip evidence.
