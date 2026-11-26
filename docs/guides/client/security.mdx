@@ -39,7 +39,7 @@ export const securityApi = {
   resetPassword: (code: string, newPassword: string) =>
     apiRequest(API_BASE, "POST", "/auth/reset-password", { code, newPassword }),
 
-  resendVerification: () => apiRequest(API_BASE, "POST", "/auth/resend-verification"),
+  resendVerification: () => apiRequest(API_BASE, "POST", "/auth/verify-email/resend"),
 
   resendVerificationByEmail: (email: string) =>
     apiRequest(API_BASE, "POST", "/auth/verify-email/resend", { email }),

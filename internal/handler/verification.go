@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"bytes"
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/api"
@@ -58,8 +60,38 @@ func (h *Handler) verificationSessionUserID(r *http.Request) (string, error) {
 	return user.ID, nil
 }
 
-// ResendVerification sends verification email to the authenticated user.
-func (h *Handler) ResendVerification(w http.ResponseWriter, r *http.Request) {
+// ResendVerification serves POST /auth/verify-email/resend. A body that names
+// an email resends to that address and answers the same whether or not an
+// account exists. An empty body or {} resends to the signed-in account through
+// signedIn, which authenticates the request (an unverified session is enough)
+// before ResendVerificationToAccount runs.
+func (h *Handler) ResendVerification(signedIn http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodySize))
+		if err != nil {
+			h.writeError(w, domain.NewError("invalid_json", decodeErrorMessage(err)))
+			return
+		}
+		var body struct {
+			Email *string `json:"email"`
+		}
+		if len(bytes.TrimSpace(raw)) > 0 {
+			if message := decodeStrictJSON(bytes.NewReader(raw), &body); message != "" {
+				h.writeError(w, domain.NewError("invalid_json", message))
+				return
+			}
+		}
+		if body.Email == nil {
+			signedIn.ServeHTTP(w, r)
+			return
+		}
+		h.resendVerificationByAddress(w, r, *body.Email)
+	})
+}
+
+// ResendVerificationToAccount sends a verification email to the authenticated
+// user.
+func (h *Handler) ResendVerificationToAccount(w http.ResponseWriter, r *http.Request) {
 	user := middleware.GetUserFromContext(r.Context())
 	if user == nil {
 		h.writeError(w, domain.NewError("forbidden", "Not authenticated"))
@@ -85,19 +117,11 @@ func (h *Handler) ResendVerification(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ResendVerificationPublic sends verification email by address.
-func (h *Handler) ResendVerificationPublic(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Email string `json:"email"`
-	}
-	if !h.decodeJSON(w, r, &body) {
-		return
-	}
-
+func (h *Handler) resendVerificationByAddress(w http.ResponseWriter, r *http.Request, email string) {
 	// The public operation enqueues before account lookup. Queue failures are
 	// account-independent infrastructure errors; the generic success sentinel
 	// carries no account or delivery information.
-	_, err := h.services.Verify.SendVerificationByEmail(r.Context(), body.Email)
+	_, err := h.services.Verify.SendVerificationByEmail(r.Context(), email)
 	if !errors.Is(err, domain.ErrVerificationEmailSent) {
 		h.writeError(w, err)
 		return

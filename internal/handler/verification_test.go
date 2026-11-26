@@ -158,7 +158,7 @@ func TestVerifyEmail_ExpiredCode(t *testing.T) {
 	}
 }
 
-// ─── POST /auth/resend-verification ─────────────────────────────────
+// ─── POST /auth/verify-email/resend, signed in ──────────────────────
 
 func TestResendVerification_HappyPath(t *testing.T) {
 	th := newTestHarness()
@@ -175,11 +175,11 @@ func TestResendVerification_HappyPath(t *testing.T) {
 	checkTestErrors(t).noError(th.users.Create(context.Background(), user))
 
 	body := `{}`
-	req := httptest.NewRequest(http.MethodPost, "/auth/resend-verification", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/auth/verify-email/resend", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
-	th.handler.ResendVerification(w, req)
+	th.handler.ResendVerificationToAccount(w, req)
 
 	res := w.Result()
 	if res.StatusCode != http.StatusOK {
@@ -198,10 +198,10 @@ func TestResendVerification_Unauthenticated(t *testing.T) {
 	th := newTestHarness()
 
 	body := `{}`
-	req := httptest.NewRequest(http.MethodPost, "/auth/resend-verification", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/auth/verify-email/resend", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	th.handler.ResendVerification(w, req)
+	th.handler.ResendVerificationToAccount(w, req)
 
 	res := w.Result()
 	if res.StatusCode != http.StatusForbidden {

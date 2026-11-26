@@ -320,11 +320,11 @@ See [Client → Forgot / reset password](./client/security.mdx#reset-password) f
 
 ## Verify / resend verification
 
-Covers re-sending the verification email after the fact — for the initial code sent at registration, see [Authentication → Verifying the email](./authentication.mdx#verifying-the-email). Both routes below hit the same underlying `SendVerification`, they just differ in how the target user is identified.
+Covers re-sending the verification email after the fact — for the initial code sent at registration, see [Authentication → Verifying the email](./authentication.mdx#verifying-the-email). One route, `POST /auth/verify-email/resend`, serves both callers. The body decides which account it sends to: a body with `email` resends by address, while no body (or `{}`) resends to the signed-in account.
 
-### Resend while logged in — `POST /auth/resend-verification`
+### Resend while logged in — `POST /auth/verify-email/resend`, no body
 
-Auth required, no body — resends to the authenticated user's own email.
+Session required (an unverified session is enough). Send no body or `{}`, and the route resends to the signed-in user's own email. Without a session the request gets `401 unauthorized`; a visitor who isn't signed in sends their email instead.
 
 A success response does not mean an email was sent. When a usable code is still outstanding it is left in place rather than a second one mailed, and when the last one was minted inside `VerificationResendInterval` the refresh is throttled. Both cases return 200 with `codeSent: false`:
 
@@ -350,7 +350,7 @@ Branch on `codeSent`, not on the status code — it is the same flag `POST /auth
 
 ```bash
 CSRF=$(curl -fsS https://api.myapp.com/auth/csrf-token -b cookies.txt -c cookies.txt | jq -r .token)
-curl -X POST https://api.myapp.com/auth/resend-verification \
+curl -X POST https://api.myapp.com/auth/verify-email/resend \
   -H "X-CSRF-Token: $CSRF" \
   -c cookies.txt \
   -H "Origin: https://myapp.com" \
@@ -373,18 +373,18 @@ if err == nil && !result.Sent {
 #### Client
 
 ```ts
-await apiRequest(API_BASE, "POST", "/auth/resend-verification");
+await apiRequest(API_BASE, "POST", "/auth/verify-email/resend");
 ```
 
 See [Client → Resend verification](./client/security.mdx#resend-verification) for the wrapper and both logged-in and public variants.
 
 ---
 
-### Resend by email — `POST /auth/verify-email/resend`
+### Resend by email — `POST /auth/verify-email/resend` with `{ "email": "..." }`
 
-Public — for a user who isn't logged in on this device (e.g. finishing signup on a different browser). **Request body**: `{ "email": "..." }`. Always returns the same generic success message — an unknown email and an already-verified one look identical, to avoid leaking which addresses are registered.
+Public — for a user who isn't logged in on this device (e.g. finishing signup on a different browser). **Request body**: `{ "email": "..." }`. A body with `email` always resends by address, even when the request also carries a session. Always returns the same generic success message — an unknown email and an already-verified one look identical, to avoid leaking which addresses are registered.
 
-Note this route deliberately omits the `codeSent` field the authenticated one returns. Reporting it here would answer "does an unverified account exist for this address, and does it already have a live code?" to anyone who asks, which is precisely what the flat response withholds.
+Note this reply deliberately omits the `codeSent` field the signed-in reply returns. Reporting it here would answer "does an unverified account exist for this address, and does it already have a live code?" to anyone who asks, which is precisely what the flat response withholds.
 
 #### curl
 

@@ -361,11 +361,14 @@ Verifies the email with the code from the registration or resend email. This doe
 
 ### Resend verification
 
-POST /auth/resend-verification
+POST /auth/verify-email/resend
 
-Resends the verification email for the logged-in user. `Auth:` Session. No body. `codeSent` is `false` when a still-valid code was left in place instead of mailing a new one.
+Resends the verification email. The body decides which account it goes to:
 
-**Response `200 OK`:**
+- **No body, or `{}`:** the signed-in user's account. `Auth:` Session (an unverified session is enough); without one the request gets `401 unauthorized`.
+- **`{ "email": "..." }`:** that address, with the generic reply below. `Auth:` Public. This applies even when the request also carries a session.
+
+**Signed-in response `200 OK`:** `codeSent` is `false` when a still-valid code was left in place instead of mailing a new one.
 
 ```json
 {
@@ -375,17 +378,7 @@ Resends the verification email for the logged-in user. `Auth:` Session. No body.
 }
 ```
 
-### Resend verification (public)
-
-POST /auth/verify-email/resend
-
-Public variant for users with no session (e.g. stuck at the verification screen). Queues the request before account lookup and returns the same acceptance response whether the email exists or a code is already live. The worker checks verification state and outstanding-code rules before sending. `Auth:` Public.
-
-**Request body:**
-
-```json
-{ "email": "..." }
-```
+**By-address response.** For users with no session (e.g. stuck at the verification screen). Queues the request before account lookup and returns the same acceptance response whether the email exists or a code is already live. The worker checks verification state and outstanding-code rules before sending.
 
 **Response `200 OK`:**
 

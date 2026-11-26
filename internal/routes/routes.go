@@ -44,9 +44,8 @@ const (
 	SetPasswordRequest = "POST /auth/set-pass" + "word/request"
 	SetPasswordConfirm = "POST /auth/set-pass" + "word/confirm"
 
-	VerifyEmail              = "POST /auth/verify-email"
-	ResendVerification       = "POST /auth/resend-verification"
-	ResendVerificationPublic = "POST /auth/verify-email/resend"
+	VerifyEmail        = "POST /auth/verify-email"
+	ResendVerification = "POST /auth/verify-email/resend"
 
 	Me         = "GET /auth/me"
 	CSRFToken  = "GET /auth/csrf-" + "token"
