@@ -111,12 +111,12 @@ func main() {
 		log.Fatal(err)
 	}
 
-	pattern := "GET /app/me"
-	mux.Handle(pattern, auth.Protect(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	// Handle registers the route with authentication and CSRF protection.
+	auth.HandleFunc(mux, "GET /app/me", func(w http.ResponseWriter, r *http.Request) {
 		actor, _ := middleware.ActorFromContext(r.Context())
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"userId": actor.UserID})
-	})))
+	})
 
 	// CORS handles preflight before the mux selects a method-specific route.
 	log.Fatal(http.ListenAndServe("localhost:8080", auth.CORS(mux)))
@@ -178,7 +178,9 @@ See [Configuration](docs/configuration.mdx) for every option and default.
 
 ### Protect application routes
 
-`Protect` combines CORS, route-aware rate limiting, browser CSRF and origin
+`auth.Handle(mux, pattern, handler)` registers a route and wraps it with
+`Protect`, so the pattern is written once; use `Protect` directly on other
+routers. `Protect` combines CORS, route-aware rate limiting, browser CSRF and origin
 checks, session authentication with transparent refresh, and email-verification
 enforcement. It establishes identity only: add ownership or permission checks
 inside it before accessing application data. `RequireAuth` is the
@@ -222,7 +224,7 @@ goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
 }),
 
 // Guard routes:
-mux.Handle("GET /reports", auth.Protect("GET /reports", auth.RequireAppPermission(ReadReports)(reports)))
+auth.Handle(mux, "GET /reports", auth.RequireAppPermission(ReadReports)(reports))
 
 pattern := "GET /orgs/{orgID}/invoices/export"
 mux.Handle(pattern, auth.ProtectOrgScope(pattern, ExportInvoices,

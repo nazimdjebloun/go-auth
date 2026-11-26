@@ -78,8 +78,8 @@ There is no custom-role seeding/template feature.
 Reuse the exact declared value for checks:
 
 ```go
-auth.Protect("GET /projects", auth.RequireAppPermission(ReadProjects)(handler))
-auth.Protect("DELETE /projects/{id}", auth.RequireAppPermission(DeleteProjects)(deleteHandler))
+auth.Handle(mux, "GET /projects", auth.RequireAppPermission(ReadProjects)(handler))
+auth.Handle(mux, "DELETE /projects/{id}", auth.RequireAppPermission(DeleteProjects)(deleteHandler))
 ```
 
 For tenant-specific access, declare separate org values and pass them through the
@@ -145,7 +145,7 @@ err := auth.Services().AppPermissions.RequirePermission(ctx, api.CheckAppPermiss
 `CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `forbidden`. Infrastructure/assurance errors remain errors. The deprecated `PermissionKey` input field still goes through the same registry check. Public HTTP helpers take `permission.AppPermission`:
 
 ```go
-auth.Protect("GET /projects", auth.RequireAppPermission(ReadProjects)(handler))
+auth.Handle(mux, "GET /projects", auth.RequireAppPermission(ReadProjects)(handler))
 ```
 
 In browser mode with app permissions enabled, `RequireAppPermission` panics when

@@ -6,10 +6,12 @@ icon: "ShieldCheck"
 
 # Protect application routes
 
-Use `Auth.Protect(pattern, handler)` for authenticated application endpoints.
-It composes the configured rate limiter, mandatory signed double-submit and
-Origin/Referer checks, session authentication (including transparent refresh),
-and current email-verification policy. It also supplies CORS headers.
+Use `Auth.Handle(mux, pattern, handler)` (or `HandleFunc`) for authenticated
+application endpoints on a `ServeMux`. It registers the pattern and wraps the
+handler with `Auth.Protect(pattern, handler)`, so the pattern is written once.
+`Protect` composes the configured rate limiter, mandatory signed double-submit
+and Origin/Referer checks, session authentication (including transparent
+refresh), and current email-verification policy. It also supplies CORS headers.
 
 ```go
 mux := http.NewServeMux()
@@ -17,15 +19,14 @@ if err := auth.Mount(mux); err != nil {
     return err
 }
 
-pattern := "POST /widgets/{id}/publish"
-mux.Handle(pattern, auth.Protect(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+auth.HandleFunc(mux, "POST /widgets/{id}/publish", func(w http.ResponseWriter, r *http.Request) {
     user := middleware.GetUserFromContext(r.Context())
     widgetID := r.PathValue("id")
     // Check ownership in your application before writing this user's widget.
     _ = user
     _ = widgetID
     w.WriteHeader(http.StatusNoContent)
-})))
+})
 
 // Preflight must run before the mux selects a method-specific route.
 server := &http.Server{Addr: ":8080", Handler: auth.CORS(mux)}
@@ -33,6 +34,19 @@ server := &http.Server{Addr: ":8080", Handler: auth.CORS(mux)}
 
 Import `github.com/nazimdjebloun/go-auth/middleware` for context access.
 `Protect` establishes identity; it cannot infer ownership of application data.
+
+### Other routers and pattern mismatches
+
+On another router, register the route yourself and pass `Protect` the same
+pattern in ServeMux syntax. The wrapper supplies `PathValue` and
+`Request.Pattern` from its own pattern. If the router sends it a request whose
+path the pattern does not match, usually a typo between the two strings,
+`Protect` responds with a JSON `404 not_found`. The first such request per
+wrapper logs an error with `pattern`, `router_pattern` (when the router sets
+`Request.Pattern`), `method` and `path`. A matching path with another method
+gets `405 Method Not Allowed`. `ProtectOrgScope` and `ProtectActiveOrgScope`
+wrap `Protect` and behave the same; on a `ServeMux`, keep their pattern in one
+variable as below.
 The `WithRateLimitRoute` key uses the same pattern if a custom rate is needed.
 Without an override, the configured fallback rate applies. Explicitly disabled
 rate limits and configured exemptions are respected.
@@ -72,7 +86,7 @@ const disposition = response.headers.get("Content-Disposition");
 
 The application implements idempotency and sets `Content-Disposition` on its
 response. CORS only permits sending/reading those headers. All default auth
-headers remain available. Use `auth.Protect("POST /exports", handler)` and put
+headers remain available. Register it with `auth.Handle(mux, "POST /exports", handler)` and put
 `auth.CORS` around the complete router for preflight, as above. The same CORS
 configuration applies through `Mount`, `Protect`, and `Auth.CORS`; additional
 wrapping with the same instance retains that policy.
@@ -85,14 +99,12 @@ for validation rules and defaults.
 ## Authorization runs after authentication
 
 ```go
-pattern := "POST /reports/{id}/publish"
-mux.Handle(pattern, auth.Protect(pattern,
-    auth.RequireAppPermission(PublishReport)(publishReport)))
+auth.Handle(mux, "POST /reports/{id}/publish",
+    auth.RequireAppPermission(PublishReport)(publishReport))
 
-pattern = "GET /private-admin"
-mux.Handle(pattern, auth.Protect(pattern, auth.RequireAdmin(adminPage)))
+auth.Handle(mux, "GET /private-admin", auth.RequireAdmin(adminPage))
 
-pattern = "POST /orgs/{orgID}/widgets"
+pattern := "POST /orgs/{orgID}/widgets"
 mux.Handle(pattern, auth.ProtectOrgScope(pattern, CreateWidget,
     func(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
         // Pass scope into the repository; every query must include scope.OrgID.

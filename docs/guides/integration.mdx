@@ -19,8 +19,9 @@ security policy. See [service-only backends](./service-only.mdx).
 
 ## Application HTTP routes
 
-Use `Auth.Protect("POST /widgets/{id}", handler)` for the complete browser
-protection chain on your own endpoints. Add role, app-permission or organization
+Use `Auth.Handle(mux, "POST /widgets/{id}", handler)` on a ServeMux, or
+`Auth.Protect("POST /widgets/{id}", handler)` on another router, for the complete
+browser protection chain on your own endpoints. Add role, app-permission or organization
 wrappers inside it so they run after authentication. Patterns use ServeMux
 syntax for routing, rate selection and exemptions. Put `Auth.CORS` around a
 method-selecting router so preflights run before dispatch. See

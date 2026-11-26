@@ -1,8 +1,10 @@
 package goauth
 
 import (
+	"bytes"
 	"fmt"
 	"html"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -232,12 +234,65 @@ func TestProtectRejectsInvalidSetup(t *testing.T) {
 }
 
 func TestProtectRejectsMismatchedRoute(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false)
+	var logs bytes.Buffer
+	f := newAppHTTPFixture(t, false, false, WithLogger(slog.New(slog.NewTextHandler(&logs, nil))))
 	h := f.a.Protect("GET /widgets/{id}", http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { t.Fatal("mismatch reached business code") }))
+	// The router routes a typo'd path here; the wrapper must not answer silently.
+	router := http.NewServeMux()
+	router.Handle("GET /widget/{id}", h)
+	for range 2 {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest("GET", "/widget/one", strings.NewReader("")))
+		if w.Code != 404 || w.Header().Get("Content-Type") != "application/json" || !strings.Contains(w.Body.String(), `"error":"not_found"`) {
+			t.Fatalf("mismatch: %d %q %s", w.Code, w.Header().Get("Content-Type"), w.Body)
+		}
+	}
+	if got := strings.Count(logs.String(), "Protect pattern does not match"); got != 1 {
+		t.Fatalf("mismatch logged %d times, want once:\n%s", got, logs.String())
+	}
+	for _, part := range []string{`pattern="GET /widgets/{id}"`, `router_pattern="GET /widget/{id}"`, "path=/widget/one"} {
+		if !strings.Contains(logs.String(), part) {
+			t.Errorf("mismatch log lacks %s:\n%s", part, logs.String())
+		}
+	}
+
+	// A matching path with another method is ServeMux's ordinary 405, not a
+	// registration bug.
+	logs.Reset()
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest("GET", "/other/one", strings.NewReader("")))
-	if w.Code != 404 {
-		t.Fatalf("mismatch: %d", w.Code)
+	h.ServeHTTP(w, httptest.NewRequest("DELETE", "/widgets/one", nil))
+	if w.Code != http.StatusMethodNotAllowed || logs.Len() != 0 {
+		t.Fatalf("method mismatch: %d, logs %q", w.Code, logs.String())
+	}
+}
+
+func TestHandleRegistersPatternOnce(t *testing.T) {
+	f := newAppHTTPFixture(t, false, false)
+	f.a.Handle(f.mux, "GET /items/{id}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if middleware.GetUserFromContext(r.Context()) == nil || r.PathValue("id") != "7" || r.Pattern != "GET /items/{id}" {
+			t.Error("Handle lost authentication or routing context")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	f.a.HandleFunc(f.mux, "POST /items", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusCreated) })
+	f.request(t, "GET", "/items/7", "", f.token, http.StatusNoContent)
+	f.request(t, "GET", "/items/7", "", "", http.StatusUnauthorized)
+	f.request(t, "POST", "/items", "", f.token, http.StatusCreated)
+
+	for name, register := range map[string]func(){
+		"nil mux":      func() { f.a.Handle(nil, "GET /nil-mux", http.NotFoundHandler()) },
+		"nil handler":  func() { f.a.HandleFunc(f.mux, "GET /nil-handler", nil) },
+		"duplicate":    func() { f.a.Handle(f.mux, "GET /items/{id}", http.NotFoundHandler()) },
+		"invalid path": func() { f.a.Handle(f.mux, "GET /items/{id", http.NotFoundHandler()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("invalid registration accepted")
+				}
+			}()
+			register()
+		})
 	}
 }
 

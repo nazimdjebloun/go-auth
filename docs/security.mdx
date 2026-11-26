@@ -496,7 +496,7 @@ same live permission check. The lower-level `RequireOrgPermissionScope` and
 Access response flags are informational. The library cannot authorize individual
 application resources without the application's own tenant/resource predicates.
 
-For application HTTP routes, prefer `Auth.Protect(pattern, handler)`, which combines the configured rate limiter with mandatory browser CSRF, session authentication and email-verification enforcement. Put ownership or role/permission checks inside it. `RequireAuth` alone only applies authentication and verification; see [application routes](./guides/application-routes.mdx).
+For application HTTP routes, prefer `Auth.Handle(mux, pattern, handler)` or, on another router, `Auth.Protect(pattern, handler)`, which combines the configured rate limiter with mandatory browser CSRF, session authentication and email-verification enforcement. Put ownership or role/permission checks inside it. `RequireAuth` alone only applies authentication and verification; see [application routes](./guides/application-routes.mdx).
 
 Nested authentication from the same middleware instance reuses a private proof
 within the request while credentials, session context and identity are unchanged.
