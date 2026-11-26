@@ -176,10 +176,13 @@ Paths use exported option/configuration vocabulary, without a `Config.` prefix:
 - A group path identifies a multi-field or nested-adapter constraint, such as
   `App.Database`, `Email`, `Security.PasswordPolicy` or `Redis`. Rate-route map
   issues point to `RateLimit.Routes`; pattern/exemption conflicts point to
-  `RateLimit.Routes` or `RateLimit.DisabledRoutes`. Arbitrary map keys and submitted
-  text are omitted from diagnostic paths and messages.
+  `RateLimit.Routes` or `RateLimit.DisabledRoutes`. A pattern under `/auth/` or
+  `/admin/` that looks like a misspelled go-auth route is the one exception that
+  names the submitted entry, as `RateLimit.Routes["POST /auth/logn"]`, because a
+  route pattern is not a secret. Other map keys and submitted text are omitted
+  from diagnostic paths and messages.
 
-Library-produced configuration issues omit submitted strings, credentials,
+Apart from that rate-limit pattern, library-produced configuration issues omit submitted strings, credentials,
 DSNs, provider names and key material. They carry field locations, rule
 descriptions and nonsecret numeric settings; submitted strings are omitted.
 Messages from custom integration startup, database connectivity and schema
@@ -1042,6 +1045,7 @@ goauth.WithRateLimitRoute("POST /auth/login", ratelimit.Rate{
 
 - `RateLimit.Default.Requests: must be positive, got N` / `RateLimit.Default.Window: must be positive, got ...`, or the same messages under `RateLimit.Routes` for a route entry. A `Routes` entry may be exactly `0` (the per-route opt-out); `Default` may not.
 - `RateLimit.Routes: contains an invalid or conflicting ServeMux pattern` (and the same under `RateLimit.DisabledRoutes`).
+- `RateLimit.Routes["POST /auth/logn"]: matches no rate-limited go-auth route (did you mean "POST /auth/login"?)` for a pattern under `/auth/` or `/admin/` a few edits from a go-auth route, or `RateLimit.DisabledRoutes[N]: "POST /auth/logn" matches no ...` for an exemption. Patterns not close to a go-auth route are treated as application routes and accepted. Naming a go-auth route that has no rate limiter reports `names a go-auth route without a rate limiter, so the entry never applies`. The submitted pattern is quoted and truncated to 120 bytes. See [rate matching](./guides/rate-limiting.mdx#how-a-request-is-matched-to-a-limit).
 - `RateLimit.IPv6Subnet: must be between 1 and 128, got N`.
 - `RateLimit.TrustedIPs[N]: is not a valid IP address or CIDR`.
 - `RateLimit.IPAddressHeader: requires RateLimit.TrustedIPs; without trusted proxies any client can spoof the header to bypass rate limiting`: call `WithTrustedIPs` alongside `WithIPAddressHeader`.

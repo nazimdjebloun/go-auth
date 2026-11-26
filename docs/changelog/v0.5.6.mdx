@@ -255,6 +255,15 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   `Field "name" must be a string`, instead of `Invalid request body`. Clients
   that send extra fields, such as a form's confirmation field on
   `POST /auth/register`, must drop them.
+- `NewConfig` rejects a `RateLimit.Routes` or `RateLimit.DisabledRoutes` pattern
+  under `/auth/` or `/admin/` that matches no rate-limited go-auth route but is a
+  few edits from one. A misspelled `POST /auth/logn` used to be accepted and never
+  matched, leaving login on its default limit; it now fails as
+  `RateLimit.Routes["POST /auth/logn"]` with `did you mean "POST /auth/login"?`.
+  Naming a go-auth route that has no rate limiter, such as `PUT /auth/name`, is
+  rejected because the rate would never apply. Broad patterns, and application
+  routes under those prefixes that aren't near a go-auth route, are unchanged.
+  Rate-limit patterns are the one configuration value an issue quotes.
 - Update middleware/check calls to typed permissions and migrate target-based
   self-service calls to `Account(actor)` or deliberately trusted backend wiring.
   Baseline user/member roles no longer gain authority from forbidden library grants.

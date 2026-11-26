@@ -35,7 +35,7 @@ goauth.WithRateLimitRoute("POST /auth/login", ratelimit.Rate{Requests: 10, Windo
 | `Default` | `ratelimit.Rate` | `60/min` | Applied to any route not listed in `Routes` (and not matched by a prefix pattern — see below). |
 | `Routes` | `map[string]ratelimit.Rate` | the built-in table | Keyed by Go ServeMux patterns, such as `"POST /widgets/{id}"` or `"GET /files/{rest...}"`. A `Rate{Requests: 0}` entry disables limiting for that specific route without touching `DisabledRoutes`. |
 | `Store` | `ratelimit.Store` | a bounded in-memory store | Leave it `nil` and one is created for you (and closed by `Auth.Close()`). See [A note on the default store](#a-note-on-the-default-store) below. |
-| `DisabledRoutes` | `[]string` | none | Exact path matches, exempted entirely — no counting, no headers. |
+| `DisabledRoutes` | `[]string` | none | ServeMux patterns exempted entirely — no counting, no headers. Checked before `Routes`. |
 | `TrustedIPs` | `[]string` | none | CIDR ranges. Required for `IPAddressHeader` to have any effect — see below. |
 | `IPv6Subnet` | `int` | `64` | IPv6 addresses are masked to this prefix length before being used as a rate-limit key, so a client rotating addresses within their own `/64` still shares one bucket. |
 | `IPAddressHeader` | `string` | `""` | e.g. `"CF-Connecting-IP"`, `"X-Forwarded-For"` — only ever read when the immediate peer's address is in `TrustedIPs`; otherwise ignored, so an untrusted client can't spoof it to pick its own rate-limit key. |
@@ -83,6 +83,14 @@ if s, ok := store.(interface{ Stats() ratelimit.Stats }); ok {
 ## How a request is matched to a limit
 
 `Routes`, `DisabledRoutes`, router registrations and `RateLimitWithPattern` use the same Go ServeMux pattern language. `{id}` matches one escaped path segment; `{rest...}` matches the remaining subtree; `/health/{$}` matches that trailing-slash path exactly. `GET` also matches `HEAD`, and methodless patterns match all methods. The most specific matching registration wins. Ambiguous or malformed patterns fail `NewConfig`; direct construction of middleware panics during setup, just as invalid ServeMux registration does.
+
+`NewConfig` also catches a pattern that looks like a misspelled go-auth route. A pattern under `/auth/` or `/admin/` that matches no rate-limited go-auth route, but is a letter or two away from one, fails with the entry and the closest route: `POST /auth/logn` reports `RateLimit.Routes["POST /auth/logn"]: matches no rate-limited go-auth route (did you mean "POST /auth/login"?)` instead of leaving login on its default limit. The check counts go-auth routes whether or not your configuration enables them, and accepts broad patterns such as `POST /auth/` or `/admin/{rest...}`.
+
+Your application may register its own routes under `/auth/` and `/admin/`. A pattern that isn't close to a go-auth route, such as `GET /admin/reports`, is treated as one of yours and accepted, as is the same path as a go-auth route under another method, such as an application page at `GET /auth/login`. The one false alarm is an application route a letter or two away from a go-auth route, such as your own `GET /admin/user` next to go-auth's `GET /admin/users`; rename it to keep its rate.
+
+A few go-auth routes have no rate limiter, so naming one is rejected because its rate would never apply: `POST /auth/logout`, `GET /auth/csrf-token`, `PUT /auth/name`, the `/auth/sessions` routes, `POST /auth/oauth/{provider}/unlink`, `GET /auth/oauth/providers`, `GET /auth/orgs`, `GET /auth/orgs/count` and `GET /auth/orgs/{orgID}/members/count`.
+
+Patterns for your own routes are otherwise not checked, because those routes are registered after configuration: a misspelled one leaves its route on `Default`.
 
 Exemptions are checked first, then the route table, then `Default`. The selected table entry supplies both the rate and counter identity. Canonical-path redirects do not count as matching entries. Old `*` globs are rejected: change `POST /auth/orgs/*/invites` to `POST /auth/orgs/{orgID}/invites`. Change the `DisabledPaths` field to `DisabledRoutes`; its values now use this same pattern language.
 

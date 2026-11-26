@@ -121,6 +121,7 @@ func (c *Config) validateRateLimit() []error {
 		errs = append(errs, configIssue("RateLimit.DisabledRoutes", ConfigInvalid,
 			"contains an invalid or conflicting ServeMux pattern"))
 	}
+	errs = append(errs, libraryRateRouteIssues(rl.Routes, rl.DisabledRoutes)...)
 	// A nil Store requests a per-Auth in-memory store. New creates it only
 	// after all fallible startup work succeeds.
 	if err := validateRate("RateLimit.Default", rl.Default, false); err != nil {
