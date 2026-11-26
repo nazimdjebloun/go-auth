@@ -105,6 +105,31 @@ func TestRateLimitLibraryPatternsAcceptOverlapsAndApplicationRoutes(t *testing.T
 	}
 }
 
+// Wildcard names do not distinguish ServeMux routes, so an override spelled
+// with other names replaces the default entry instead of conflicting with it.
+func TestRateLimitOverrideWithOtherWildcardNamesReplacesTheDefault(t *testing.T) {
+	rate := ratelimit.Rate{Requests: 1, Window: time.Minute}
+	cfg, err := NewConfig(append(validConfigOpts(), WithRateLimitRoute("DELETE /admin/users/{id}", rate))...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := cfg.rateLimit.Routes["DELETE /admin/users/{id}"]; !ok || got != rate {
+		t.Fatalf("override missing: %+v", cfg.rateLimit.Routes)
+	}
+	if _, ok := cfg.rateLimit.Routes[routes.DeleteUser]; ok {
+		t.Fatalf("default entry %s kept beside the override", routes.DeleteUser)
+	}
+
+	// A table edited by hand keeps both spellings; the issue names them.
+	rl := *ratelimit.DefaultRateLimitConfig()
+	rl.Routes["DELETE /admin/users/{id}"] = rate
+	issues := rateRouteIssues(t, WithRateLimit(rl))
+	want := `names the same route as "DELETE /admin/users/{id}"; wildcard names do not tell routes apart, so keep one entry`
+	if len(issues) != 1 || issues[0].Field != `RateLimit.Routes["DELETE /admin/users/{userID}"]` || issues[0].Message != want {
+		t.Fatalf("issues=%+v", issues)
+	}
+}
+
 // The validation list comes from the real route table, so it cannot drift
 // from what Mount registers.
 func TestAllRoutesReflectsRateLimitWrapping(t *testing.T) {

@@ -156,7 +156,7 @@ func (h *Handler) HardDeleteInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	inviteID := r.PathValue("id")
+	inviteID := r.PathValue("inviteID")
 	if err := h.services.Invite.HardDeleteInvite(r.Context(), api.HardDeleteInviteInput{
 		InviteID: inviteID,
 		ActorID:  actor.ID, ActorSessionID: actorSessionID(r),
@@ -174,7 +174,7 @@ func (h *Handler) RevokeInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	inviteID := r.PathValue("id")
+	inviteID := r.PathValue("inviteID")
 	if err := h.services.Invite.RevokeInvite(r.Context(), api.RevokeInviteInput{
 		InviteID: inviteID,
 		ActorID:  actor.ID, ActorSessionID: actorSessionID(r),
@@ -192,7 +192,7 @@ func (h *Handler) ResendInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	inviteID := r.PathValue("id")
+	inviteID := r.PathValue("inviteID")
 	if err := h.services.Invite.ResendInviteEmail(r.Context(), api.ResendInviteEmailInput{
 		InviteID: inviteID,
 		ActorID:  actor.ID, ActorSessionID: actorSessionID(r),

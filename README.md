@@ -195,7 +195,9 @@ Read it with `middleware.ActorFromContext` after HTTP authentication, or
 
 For a custom router, `handler, ok := auth.Handler("POST /auth/login")` returns a
 built-in route with its middleware. Your router must populate `PathValue` for
-parameterized routes. See the [integration contract](docs/guides/integration.mdx).
+parameterized routes, under the names in the pattern: `{userID}`, `{sessionID}`,
+`{orgID}`, `{inviteID}`, `{roleID}`, `{requestID}` or `{provider}`. See the
+[integration contract](docs/guides/integration.mdx).
 
 An app and admin panel can call the same backend with independent logins. The
 panel sends `X-GoAuth-Session: admin` on every request. Configure both frontend

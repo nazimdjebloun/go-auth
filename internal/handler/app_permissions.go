@@ -165,7 +165,7 @@ func (h *Handler) DeleteAppRole(w http.ResponseWriter, r *http.Request) {
 
 // GetAppUserRole reports the current role and assignment revision.
 func (h *Handler) GetAppUserRole(w http.ResponseWriter, r *http.Request) {
-	result, err := h.services.AppPermissions.GetUserRole(r.Context(), api.GetAppUserRoleInput{Actor: appRequestActor(r), UserID: r.PathValue("id")})
+	result, err := h.services.AppPermissions.GetUserRole(r.Context(), api.GetAppUserRoleInput{Actor: appRequestActor(r), UserID: r.PathValue("userID")})
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -177,7 +177,7 @@ func (h *Handler) GetAppUserRole(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetAppUserAccess(w http.ResponseWriter, r *http.Request) {
 	result, err := h.services.AppPermissions.ListEffectivePermissions(r.Context(), api.ListAppEffectivePermissionsInput{
 		Actor:  appRequestActor(r),
-		UserID: r.PathValue("id"),
+		UserID: r.PathValue("userID"),
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -196,7 +196,7 @@ func (h *Handler) SetAppUserRole(w http.ResponseWriter, r *http.Request) {
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
-	result, err := h.services.AppPermissions.SetUserRole(r.Context(), api.SetAppUserRoleInput{Actor: appRequestActor(r), UserID: r.PathValue("id"), RoleID: body.RoleID, ExpectedRoleRevision: body.ExpectedRoleRevision, ExpectedAssignmentRevision: body.ExpectedAssignmentRevision})
+	result, err := h.services.AppPermissions.SetUserRole(r.Context(), api.SetAppUserRoleInput{Actor: appRequestActor(r), UserID: r.PathValue("userID"), RoleID: body.RoleID, ExpectedRoleRevision: body.ExpectedRoleRevision, ExpectedAssignmentRevision: body.ExpectedAssignmentRevision})
 	if err != nil {
 		h.writeError(w, err)
 		return

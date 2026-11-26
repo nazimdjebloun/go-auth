@@ -84,6 +84,8 @@ if s, ok := store.(interface{ Stats() ratelimit.Stats }); ok {
 
 `Routes`, `DisabledRoutes`, router registrations and `RateLimitWithPattern` use the same Go ServeMux pattern language. `{id}` matches one escaped path segment; `{rest...}` matches the remaining subtree; `/health/{$}` matches that trailing-slash path exactly. `GET` also matches `HEAD`, and methodless patterns match all methods. The most specific matching registration wins. Ambiguous or malformed patterns fail `NewConfig`; direct construction of middleware panics during setup, just as invalid ServeMux registration does.
 
+Wildcard names don't tell routes apart: `DELETE /admin/users/{id}` and `DELETE /admin/users/{userID}` are the same route. `WithRateLimitRoute` replaces the table's entry for that route whatever names either uses. A `Routes` map that holds both spellings fails `NewConfig` with `RateLimit.Routes["DELETE /admin/users/{userID}"]: names the same route as "DELETE /admin/users/{id}"; wildcard names do not tell routes apart, so keep one entry`.
+
 `NewConfig` also catches a pattern that looks like a misspelled go-auth route. A pattern under `/auth/` or `/admin/` that matches no rate-limited go-auth route, but is a letter or two away from one, fails with the entry and the closest route: `POST /auth/logn` reports `RateLimit.Routes["POST /auth/logn"]: matches no rate-limited go-auth route (did you mean "POST /auth/login"?)` instead of leaving login on its default limit. The check counts go-auth routes whether or not your configuration enables them, and accepts broad patterns such as `POST /auth/` or `/admin/{rest...}`.
 
 Your application may register its own routes under `/auth/` and `/admin/`. A pattern that isn't close to a go-auth route, such as `GET /admin/reports`, is treated as one of yours and accepted, as is the same path as a go-auth route under another method, such as an application page at `GET /auth/login`. The one false alarm is an application route a letter or two away from a go-auth route, such as your own `GET /admin/user` next to go-auth's `GET /admin/users`; rename it to keep its rate.
@@ -163,15 +165,15 @@ Every rate-limited route below has a limit unless you override it. A route wrapp
 | `DELETE /auth/orgs/{orgID}/invites/{inviteID}` | 10/min |
 | `GET /admin/users` | 60/min |
 | `POST /admin/users` | 10/min |
-| `PATCH /admin/users/{id}/role`, `PATCH /admin/users/{id}/ban`, `PATCH /admin/users/{id}/unban` | 30/min |
-| `DELETE /admin/users/{id}` | 10/min |
-| `GET /admin/users/{id}/sessions` | 60/min |
-| `DELETE /admin/users/{id}/sessions`, `DELETE /admin/users/{id}/sessions/{sessionId}` | 20/min |
+| `PATCH /admin/users/{userID}/role`, `PATCH /admin/users/{userID}/ban`, `PATCH /admin/users/{userID}/unban` | 30/min |
+| `DELETE /admin/users/{userID}` | 10/min |
+| `GET /admin/users/{userID}/sessions` | 60/min |
+| `DELETE /admin/users/{userID}/sessions`, `DELETE /admin/users/{userID}/sessions/{sessionID}` | 20/min |
 | `POST /admin/invites` | 10/min |
 | `GET /admin/invites` | 60/min |
-| `DELETE /admin/invites/{id}` | 10/min |
-| `DELETE /admin/invites/{id}/hard` | 10/min |
-| `POST /admin/invites/{id}/resend` | 5/min |
+| `DELETE /admin/invites/{inviteID}` | 10/min |
+| `DELETE /admin/invites/{inviteID}/hard` | 10/min |
+| `POST /admin/invites/{inviteID}/resend` | 5/min |
 
 The table uses the library's canonical route constants directly, so parameter syntax stays identical to `Auth.Mount`.
 

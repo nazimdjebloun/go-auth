@@ -17,7 +17,7 @@ func (h *Handler) AdminListAuditLogs(w http.ResponseWriter, r *http.Request) {
 
 // AdminListUserAuditLogs returns audit events for one user.
 func (h *Handler) AdminListUserAuditLogs(w http.ResponseWriter, r *http.Request) {
-	userID := r.PathValue("id")
+	userID := r.PathValue("userID")
 	h.listAuditLogs(w, r, &userID)
 }
 
@@ -86,7 +86,7 @@ func (h *Handler) listAuditLogs(w http.ResponseWriter, r *http.Request, userID *
 		success = &b
 	}
 
-	// The per-user route ({id} in the path) always wins over any
+	// The per-user route ({userID} in the path) always wins over any
 	// target_user_id/targetEmail passed in the query string.
 	if userID != nil {
 		targetUserID = userID

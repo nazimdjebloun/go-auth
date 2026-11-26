@@ -76,7 +76,7 @@ func (s *AdminService) resolveUserEmail(ctx context.Context, email *string) (*st
 }
 
 // ListAuditLogs returns audit events matching the given filter — the
-// backend for both GET /admin/audit-logs and GET /admin/users/{id}/audit-logs
+// backend for both GET /admin/audit-logs and GET /admin/users/{userID}/audit-logs
 // (the latter just pre-sets TargetUserID). Empty results, not an error, if
 // audit logging was never turned on (WithAudit(Enabled: true)) — the table
 // simply has no rows in that case.

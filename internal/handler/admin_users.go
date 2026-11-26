@@ -139,7 +139,7 @@ func (h *Handler) BanUser(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	userID := r.PathValue("id")
+	userID := r.PathValue("userID")
 	if err := h.services.Admin.BanUser(r.Context(), api.BanUserInput{UserID: userID, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); err != nil {
 		h.writeError(w, err)
 		return
@@ -154,7 +154,7 @@ func (h *Handler) UnbanUser(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	userID := r.PathValue("id")
+	userID := r.PathValue("userID")
 	if err := h.services.Admin.UnbanUser(r.Context(), api.UnbanUserInput{UserID: userID, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); err != nil {
 		h.writeError(w, err)
 		return
@@ -169,7 +169,7 @@ func (h *Handler) UpdateUserRole(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	userID := r.PathValue("id")
+	userID := r.PathValue("userID")
 	var body struct {
 		Role                       string `json:"role"`
 		AppRoleID                  string `json:"appRoleId"`
@@ -193,7 +193,7 @@ func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	userID := r.PathValue("id")
+	userID := r.PathValue("userID")
 	if err := h.services.Admin.DeleteUser(r.Context(), api.DeleteUserInput{UserID: userID, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); err != nil {
 		h.writeError(w, err)
 		return
@@ -208,7 +208,7 @@ func (h *Handler) RevokeUserSessions(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	userID := r.PathValue("id")
+	userID := r.PathValue("userID")
 	if err := h.services.Admin.RevokeUserSessions(r.Context(), api.RevokeUserSessionsInput{UserID: userID, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); err != nil {
 		h.writeError(w, err)
 		return
@@ -258,7 +258,7 @@ func (h *Handler) AdminListUserSessions(w http.ResponseWriter, r *http.Request) 
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	userID := r.PathValue("id")
+	userID := r.PathValue("userID")
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 {
@@ -287,7 +287,7 @@ func (h *Handler) GetUserDetail(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	userID := r.PathValue("id")
+	userID := r.PathValue("userID")
 
 	detail, aerr := h.services.Admin.GetUserDetail(r.Context(), api.GetUserDetailInput{UserID: userID, ActorID: actor.ID, ActorSessionID: actorSessionID(r)})
 	if aerr != nil {
@@ -304,8 +304,8 @@ func (h *Handler) AdminRevokeUserSession(w http.ResponseWriter, r *http.Request)
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	userID := r.PathValue("id")
-	sessionID := r.PathValue("sessionId")
+	userID := r.PathValue("userID")
+	sessionID := r.PathValue("sessionID")
 
 	if aerr := h.services.Admin.RevokeUserSession(r.Context(), api.RevokeUserSessionInput{UserID: userID, SessionID: sessionID, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); aerr != nil {
 		h.writeError(w, aerr)

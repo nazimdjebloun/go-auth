@@ -255,13 +255,13 @@ const { count } = await apiRequest(API_BASE, "GET", "/admin/audit-logs/count?eve
 
 See [Client → Audit logs](./client/admin.mdx#audit-logs) for the wrapper.
 
-`GET /admin/users/{id}/audit-logs/count` is the same, scoped to one user (see below).
+`GET /admin/users/{userID}/audit-logs/count` is the same, scoped to one user (see below).
 
 ---
 
-### List one user's audit logs — `GET /admin/users/{id}/audit-logs`
+### List one user's audit logs — `GET /admin/users/{userID}/audit-logs`
 
-Identical query params and response shape to the endpoint above — this one just forces `target_user_id` to the `{id}` in the path, overriding anything passed in the query string for `target_user_id`/`targetEmail`. Its total lives at `GET /admin/users/{id}/audit-logs/count`.
+Identical query params and response shape to the endpoint above — this one just forces `target_user_id` to the `{userID}` in the path, overriding anything passed in the query string for `target_user_id`/`targetEmail`. Its total lives at `GET /admin/users/{userID}/audit-logs/count`.
 
 #### curl
 

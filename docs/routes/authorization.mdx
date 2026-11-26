@@ -26,9 +26,9 @@ to direct Go service inputs.
 | `PATCH /admin/authorization/roles/{roleID}` | `goauth.app.roles.update` | If-Match header; `{name?,description?,isEnabled?}` |
 | `PUT /admin/authorization/roles/{roleID}/permissions` | `goauth.app.roles.update` | If-Match header; `{permissionKeys:[...]}`; replaces entire grant set |
 | `DELETE /admin/authorization/roles/{roleID}` | `goauth.app.roles.delete` | Required `If-Match` header; 204 |
-| `GET /admin/authorization/users/{id}/role` | `goauth.app.roles.read` | None; `{role,assignmentRevision}` |
-| `GET /admin/authorization/users/{id}/access` | `goauth.app.roles.read` | None; target account's `{role,isFullAccess,permissionKeys,assignmentRevision,revision}` |
-| `PUT /admin/authorization/users/{id}/role` | `goauth.app.roles.assign` | `{roleId,expectedRoleRevision,expectedAssignmentRevision}`; returns assignment |
+| `GET /admin/authorization/users/{userID}/role` | `goauth.app.roles.read` | None; `{role,assignmentRevision}` |
+| `GET /admin/authorization/users/{userID}/access` | `goauth.app.roles.read` | None; target account's `{role,isFullAccess,permissionKeys,assignmentRevision,revision}` |
+| `PUT /admin/authorization/users/{userID}/role` | `goauth.app.roles.assign` | `{roleId,expectedRoleRevision,expectedAssignmentRevision}`; returns assignment |
 
 Guarded role PATCH, grant-replacement PUT and DELETE requests all
 require one strong revision tag in `If-Match`, for example `If-Match: "3"`, from
@@ -71,8 +71,8 @@ server-side `RequirePermission` or `RequireAppPermission` for enforcement.
 and `/auth/sessions`. The target-access route belongs to authorization management
 and is exposed only with `EnableManagementHTTP:true`. It requires the current
 `goauth.app.roles.read` grant or protected-admin access, plus required MFA, even
-when `{id}` is the caller's own ID. The caller's session supplies actor identity;
-`{id}` selects only the account being inspected. It does not impersonate that
+when `{userID}` is the caller's own ID. The caller's session supplies actor identity;
+`{userID}` selects only the account being inspected. It does not impersonate that
 account or check assurance against that account's sessions.
 
 Malformed target IDs return 400. A missing target account returns

@@ -30,9 +30,9 @@ const (
 	UpdateAppRole            = "PATCH /admin/authorization/roles/{roleID}"
 	SetAppRolePermissions    = "PUT /admin/authorization/roles/{roleID}/permissions"
 	DeleteAppRole            = "DELETE /admin/authorization/roles/{roleID}"
-	GetAppUserRole           = "GET /admin/authorization/users/{id}/role"
-	GetAppUserAccess         = "GET /admin/authorization/users/{id}/access"
-	SetAppUserRole           = "PUT /admin/authorization/users/{id}/role"
+	GetAppUserRole           = "GET /admin/authorization/users/{userID}/role"
+	GetAppUserAccess         = "GET /admin/authorization/users/{userID}/access"
+	SetAppUserRole           = "PUT /admin/authorization/users/{userID}/role"
 	Register                 = "POST /auth/register"
 	Login                    = "POST /auth/login"
 	AdminLogin               = "POST /auth/admin/login"
@@ -54,7 +54,7 @@ const (
 
 	ListSessions       = "GET /auth/sessions"
 	AllSessions        = "GET /auth/sessions/all"
-	RevokeSession      = "DELETE /auth/sessions/{id}"
+	RevokeSession      = "DELETE /auth/sessions/{sessionID}"
 	RevokeManySessions = "POST /auth/sessions/revoke"
 	RevokeAllSessions  = "DELETE /auth/sessions"
 	RefreshToken       = "POST /auth/" + "refresh"
@@ -77,15 +77,15 @@ const (
 	// ListUsers and the following constants define administrator user routes.
 	ListUsers              = "GET /admin/users"
 	AdminCountUsers        = "GET /admin/users/count"
-	GetUserDetail          = "GET /admin/users/{id}"
+	GetUserDetail          = "GET /admin/users/{userID}"
 	AdminCreateUser        = "POST /admin/users"
-	UpdateUserRole         = "PATCH /admin/users/{id}/role"
-	BanUser                = "PATCH /admin/users/{id}/ban"
-	UnbanUser              = "PATCH /admin/users/{id}/unban"
-	DeleteUser             = "DELETE /admin/users/{id}"
-	AdminListUserSessions  = "GET /admin/users/{id}/sessions"
-	AdminRevokeUserSession = "DELETE /admin/users/{id}/sessions/{sessionId}"
-	RevokeUserSessions     = "DELETE /admin/users/{id}/sessions"
+	UpdateUserRole         = "PATCH /admin/users/{userID}/role"
+	BanUser                = "PATCH /admin/users/{userID}/ban"
+	UnbanUser              = "PATCH /admin/users/{userID}/unban"
+	DeleteUser             = "DELETE /admin/users/{userID}"
+	AdminListUserSessions  = "GET /admin/users/{userID}/sessions"
+	AdminRevokeUserSession = "DELETE /admin/users/{userID}/sessions/{sessionID}"
+	RevokeUserSessions     = "DELETE /admin/users/{userID}/sessions"
 
 	// AdminListSessions and the following constants define administrator session and bulk-user routes.
 	AdminListSessions      = "GET /admin/sessions"
@@ -98,8 +98,8 @@ const (
 	// AdminListAuditLogs and the following constants define administrator audit-log routes.
 	AdminListAuditLogs      = "GET /admin/audit-logs"
 	AdminCountAuditLogs     = "GET /admin/audit-logs/count"
-	AdminListUserAuditLogs  = "GET /admin/users/{id}/audit-logs"
-	AdminCountUserAuditLogs = "GET /admin/users/{id}/audit-logs/count"
+	AdminListUserAuditLogs  = "GET /admin/users/{userID}/audit-logs"
+	AdminCountUserAuditLogs = "GET /admin/users/{userID}/audit-logs/count"
 
 	// AdminStats and the following constants define administrator statistics routes.
 	AdminStats             = "GET /admin/stats"
@@ -116,16 +116,16 @@ const (
 	AdminDeleteOrg           = "DELETE /admin/orgs/{orgID}"
 	AdminRemoveOrgMember     = "DELETE /admin/orgs/{orgID}/members/{userID}"
 	AdminUpdateOrgMemberRole = "PATCH /admin/orgs/{orgID}/members/{userID}/role"
-	AdminListUserOrgs        = "GET /admin/users/{id}/orgs"
-	AdminCountUserOrgs       = "GET /admin/users/{id}/orgs/count"
+	AdminListUserOrgs        = "GET /admin/users/{userID}/orgs"
+	AdminCountUserOrgs       = "GET /admin/users/{userID}/orgs/count"
 
 	// CreateInvite and the following constants define administrator invite routes.
 	CreateInvite      = "POST /admin/invites"
 	ListInvites       = "GET /admin/invites"
 	AdminCountInvites = "GET /admin/invites/count"
-	RevokeInvite      = "DELETE /admin/invites/{id}"
-	ResendInvite      = "POST /admin/invites/{id}/resend"
-	HardDeleteInvite  = "DELETE /admin/invites/{id}/hard"
+	RevokeInvite      = "DELETE /admin/invites/{inviteID}"
+	ResendInvite      = "POST /admin/invites/{inviteID}/resend"
+	HardDeleteInvite  = "DELETE /admin/invites/{inviteID}/hard"
 
 	// BulkSendInvites and the following constants define bulk invite routes.
 	BulkSendInvites   = "POST /admin/invites/bulk/send"

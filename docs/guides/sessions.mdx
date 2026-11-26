@@ -128,7 +128,7 @@ curl https://api.myapp.com/auth/sessions -b cookies.txt -c cookies.txt
 
 **Backend failures are not expired credentials.** Session-validation or refresh backend failures return `500 internal_error`; the protected handler does not run. If rotation succeeds but the following user lookup fails, the response includes the new cookies even with the 500. Keep accepting `Set-Cookie` on error responses and do not clear credentials merely because the API returns a 500. A canceled connection may prevent the client from receiving either the response or its cookies.
 
-**2. Every mutation needs the allowed `Origin` and a matching CSRF header.** `DELETE /auth/sessions/{id}`, `POST /auth/sessions/revoke`, and `DELETE /auth/sessions` are state-changing, so they run through the same `OriginCheck` as register/login — see [Authentication → Origin checking](./authentication.mdx#origin-checking). The two list endpoints and `GET /auth/me` are `GET` requests and don't need it; `OriginCheck` only inspects `POST`/`PUT`/`PATCH`/`DELETE`.
+**2. Every mutation needs the allowed `Origin` and a matching CSRF header.** `DELETE /auth/sessions/{sessionID}`, `POST /auth/sessions/revoke`, and `DELETE /auth/sessions` are state-changing, so they run through the same `OriginCheck` as register/login — see [Authentication → Origin checking](./authentication.mdx#origin-checking). The two list endpoints and `GET /auth/me` are `GET` requests and don't need it; `OriginCheck` only inspects `POST`/`PUT`/`PATCH`/`DELETE`.
 
 <Callout type="info" title="Is this secure?">
   Yes — curl isn't bypassing anything here, it's just making manual what a browser normally hides. The session cookie is the actual credential: it's a random token, stored server-side only as a SHA-256 hash (see [Schemas → sessions](../schemas.mdx#sessions)), never guessable from the session ID. Every revoke query is scoped with `WHERE user_id = ... AND id = ...`, so knowing or guessing another session's ID never lets you touch it — `RevokeSession` returns the same `404 session_not_found` whether the ID doesn't exist or just isn't yours. curl can do everything a browser can *because it has the same cookie*, not because any check was skipped.
@@ -410,7 +410,7 @@ For a complete session list UI, see [Client → Sessions](./client/sessions.mdx#
 
 All three endpoints are user-scoped — every query includes `WHERE user_id = ...`, so there's no way to revoke a session that isn't yours, even with a valid-looking ID.
 
-### Revoke one — `DELETE /auth/sessions/{id}`
+### Revoke one — `DELETE /auth/sessions/{sessionID}`
 
 `id` is the session's own ID (the `id` field from the list responses above), not the raw session token.
 

@@ -54,6 +54,8 @@ func WithRateLimitDefault(r ratelimit.Rate) Option {
 }
 
 // WithRateLimitRoute overrides or adds a single route's rate without replacing the rest of the Routes table.
+// An existing entry for the same route is replaced even when its wildcard names
+// differ, so "DELETE /admin/users/{id}" overrides "DELETE /admin/users/{userID}".
 func WithRateLimitRoute(pattern string, r ratelimit.Rate) Option {
 	return func(c *Config) {
 		if c.rateLimit == nil {
@@ -61,6 +63,12 @@ func WithRateLimitRoute(pattern string, r ratelimit.Rate) Option {
 		}
 		if c.rateLimit.Routes == nil {
 			c.rateLimit.Routes = map[string]ratelimit.Rate{}
+		}
+		shape := routeShape(pattern)
+		for existing := range c.rateLimit.Routes {
+			if existing != pattern && routeShape(existing) == shape {
+				delete(c.rateLimit.Routes, existing)
+			}
 		}
 		c.rateLimit.Routes[pattern] = r
 	}
@@ -114,8 +122,12 @@ func (c *Config) validateRateLimit() []error {
 	}
 	rl := c.rateLimit
 	if _, err := ratelimitpolicy.New(&ratelimit.Config{Routes: rl.Routes}); err != nil {
-		errs = append(errs, configIssue("RateLimit.Routes", ConfigInvalid,
-			"contains an invalid or conflicting ServeMux pattern"))
+		if duplicates := duplicateRateRouteIssues(rl.Routes); len(duplicates) > 0 {
+			errs = append(errs, duplicates...)
+		} else {
+			errs = append(errs, configIssue("RateLimit.Routes", ConfigInvalid,
+				"contains an invalid or conflicting ServeMux pattern"))
+		}
 	}
 	if _, err := ratelimitpolicy.New(&ratelimit.Config{DisabledRoutes: rl.DisabledRoutes}); err != nil {
 		errs = append(errs, configIssue("RateLimit.DisabledRoutes", ConfigInvalid,

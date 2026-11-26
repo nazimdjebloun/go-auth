@@ -287,7 +287,7 @@ func (h *Handler) AdminListUserOrgs(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	userID := r.PathValue("id")
+	userID := r.PathValue("userID")
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 
 	var limit *int

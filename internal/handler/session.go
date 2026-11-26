@@ -142,7 +142,7 @@ func (h *Handler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	sessionID := r.PathValue("id")
+	sessionID := r.PathValue("sessionID")
 
 	revoked, err := h.services.Session.RevokeByIDForUser(r.Context(), api.RevokeSessionForUserInput{
 		SessionID: sessionID,

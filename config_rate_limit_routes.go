@@ -138,6 +138,37 @@ func splitRoutePattern(pattern string) (method, host, path string) {
 	return method, host, path
 }
 
+// duplicateRateRouteIssues reports Routes keys that differ only in wildcard
+// names. ServeMux treats them as one route and refuses to register both, which
+// happens when a copy of the default table gains an entry spelled with other
+// names, such as "DELETE /admin/users/{id}" beside "DELETE /admin/users/{userID}".
+func duplicateRateRouteIssues(routes map[string]ratelimit.Rate) []error {
+	patterns := make([]string, 0, len(routes))
+	for pattern := range routes {
+		patterns = append(patterns, pattern)
+	}
+	sort.Strings(patterns)
+	first := map[string]string{}
+	var errs []error
+	for _, pattern := range patterns {
+		shape := routeShape(pattern)
+		if other, seen := first[shape]; seen {
+			errs = append(errs, configIssue(fmt.Sprintf("RateLimit.Routes[%s]", quotePattern(pattern)), ConfigInvalid,
+				"names the same route as %s; wildcard names do not tell routes apart, so keep one entry", quotePattern(other)))
+			continue
+		}
+		first[shape] = pattern
+	}
+	return errs
+}
+
+// routeShape identifies the route a pattern names regardless of its wildcard
+// names.
+func routeShape(pattern string) string {
+	method, host, path := splitRoutePattern(pattern)
+	return method + " " + host + wildcardShape(path)
+}
+
 // wildcardShape erases wildcard names, so "/sessions/{id}" and
 // "/sessions/{sessionID}" compare as the same route.
 func wildcardShape(path string) string {
