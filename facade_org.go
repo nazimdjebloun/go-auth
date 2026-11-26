@@ -68,7 +68,7 @@ func (a *Auth) RequireOrg(role domain.OrgRole) func(http.Handler) http.Handler {
 	if a.services.Org == nil {
 		return func(_ http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				httperr.Write(w, http.StatusServiceUnavailable, "organizations_disabled", "Organizations are not enabled", a.cfg.logger)
+				httperr.Write(w, http.StatusServiceUnavailable, domain.ErrOrganizationsDisabled.Code, domain.ErrOrganizationsDisabled.Message, a.cfg.logger)
 			})
 		}
 	}
@@ -106,7 +106,7 @@ func (a *Auth) RequireActiveOrg(role domain.OrgRole) func(http.Handler) http.Han
 	if a.services.Org == nil {
 		return func(_ http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				httperr.Write(w, http.StatusServiceUnavailable, "organizations_disabled", "Organizations are not enabled", a.cfg.logger)
+				httperr.Write(w, http.StatusServiceUnavailable, domain.ErrOrganizationsDisabled.Code, domain.ErrOrganizationsDisabled.Message, a.cfg.logger)
 			})
 		}
 	}

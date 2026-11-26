@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"net/http"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -91,6 +92,16 @@ func TestStatusFor_CoversEveryNewErrorCode(t *testing.T) {
 		seen[code] = true
 		if _, ok := byCode[code]; !ok {
 			t.Errorf("error code %q has no entry in httperr.byCode — falls back to 500", code)
+		}
+	}
+}
+
+// A disabled feature has one signal: 503 with a *_disabled code, including
+// method_disabled for a sign-in method turned off in configuration.
+func TestFeatureDisabledCodesShareOneStatus(t *testing.T) {
+	for code, status := range byCode {
+		if strings.HasSuffix(code, "_disabled") && status != http.StatusServiceUnavailable {
+			t.Errorf("%s maps to %d, want 503", code, status)
 		}
 	}
 }

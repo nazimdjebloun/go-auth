@@ -22,7 +22,7 @@ import (
 // AdminListOrgs returns organizations visible to administrators.
 func (h *Handler) AdminListOrgs(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	actor := middleware.GetUserFromContext(r.Context())
@@ -94,7 +94,7 @@ func (h *Handler) AdminListOrgs(w http.ResponseWriter, r *http.Request) {
 // AdminGetOrg returns one organization to an administrator.
 func (h *Handler) AdminGetOrg(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	actor := middleware.GetUserFromContext(r.Context())
@@ -114,7 +114,7 @@ func (h *Handler) AdminGetOrg(w http.ResponseWriter, r *http.Request) {
 // AdminListOrgMembers returns an organization's members to an administrator.
 func (h *Handler) AdminListOrgMembers(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	actor := middleware.GetUserFromContext(r.Context())
@@ -174,7 +174,7 @@ func (h *Handler) AdminListOrgMembers(w http.ResponseWriter, r *http.Request) {
 // AdminAddOrgMember adds a user to an organization as an administrator.
 func (h *Handler) AdminAddOrgMember(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	actor := middleware.GetUserFromContext(r.Context())
@@ -207,7 +207,7 @@ func (h *Handler) AdminAddOrgMember(w http.ResponseWriter, r *http.Request) {
 // AdminDeleteOrg deletes an organization as an administrator.
 func (h *Handler) AdminDeleteOrg(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	actor := middleware.GetUserFromContext(r.Context())
@@ -226,7 +226,7 @@ func (h *Handler) AdminDeleteOrg(w http.ResponseWriter, r *http.Request) {
 // AdminRemoveOrgMember removes an organization member as an administrator.
 func (h *Handler) AdminRemoveOrgMember(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	actor := middleware.GetUserFromContext(r.Context())
@@ -246,7 +246,7 @@ func (h *Handler) AdminRemoveOrgMember(w http.ResponseWriter, r *http.Request) {
 // AdminUpdateOrgMemberRole changes an organization member's role as an administrator.
 func (h *Handler) AdminUpdateOrgMemberRole(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	actor := middleware.GetUserFromContext(r.Context())
@@ -279,7 +279,7 @@ func (h *Handler) AdminUpdateOrgMemberRole(w http.ResponseWriter, r *http.Reques
 // AdminListUserOrgs returns a user's organizations to an administrator.
 func (h *Handler) AdminListUserOrgs(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	actor := middleware.GetUserFromContext(r.Context())

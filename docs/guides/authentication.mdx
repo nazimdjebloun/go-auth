@@ -154,7 +154,7 @@ Alongside this body, a binding cookie is set (`_2fa_challenge` by default) — s
 | `name_required` | 400 | `name` was empty after trimming |
 | `weak_password` | 400 | Fails `PasswordPolicy` — the message names exactly what's missing, e.g. `Password must be at least 8 characters with an uppercase letter` |
 | `email_already_exists` | 409 | An account with that email already exists — including the loser of a race between two concurrent registrations for the same email |
-| `method_disabled` | 405 | `EmailPassword` is `false` |
+| `method_disabled` | 503 | `EmailPassword` is `false` |
 | `forbidden` | 403 | `AllowPublic` is `false` — registration is invite-only |
 | `internal_error` | 500 | Hashing or database failure |
 
@@ -334,7 +334,7 @@ Two-step: look up the invite to pre-fill the form, then complete registration wi
 
 | Code | Status | Cause |
 |---|---|---|
-| `method_disabled` | 405 | `InviteSignup` is `false` |
+| `method_disabled` | 503 | `InviteSignup` is `false` |
 | `invite_not_found` | 404 | Bad code |
 | `invite_already_used` / `invite_expired` | 410 | Invite no longer usable — a revoked invite also surfaces as `invite_already_used` |
 | `name_required` | 400 | Blank name |

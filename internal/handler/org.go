@@ -12,7 +12,7 @@ import (
 // CreateOrg creates an organization.
 func (h *Handler) CreateOrg(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -44,7 +44,7 @@ func (h *Handler) CreateOrg(w http.ResponseWriter, r *http.Request) {
 // GetOrg returns an organization.
 func (h *Handler) GetOrg(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -64,7 +64,7 @@ func (h *Handler) GetOrg(w http.ResponseWriter, r *http.Request) {
 // UpdateOrg changes an organization.
 func (h *Handler) UpdateOrg(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -98,7 +98,7 @@ func (h *Handler) UpdateOrg(w http.ResponseWriter, r *http.Request) {
 // DeleteOrg deletes an organization.
 func (h *Handler) DeleteOrg(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -117,7 +117,7 @@ func (h *Handler) DeleteOrg(w http.ResponseWriter, r *http.Request) {
 // ListUserOrgs returns the authenticated user's organizations.
 func (h *Handler) ListUserOrgs(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -166,7 +166,7 @@ func (h *Handler) ListUserOrgs(w http.ResponseWriter, r *http.Request) {
 // own call so a paginated org list doesn't run a COUNT(*) per page.
 func (h *Handler) CountUserOrgs(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -198,7 +198,7 @@ func (h *Handler) CountUserOrgs(w http.ResponseWriter, r *http.Request) {
 // ListOrgMembers returns an organization's members.
 func (h *Handler) ListOrgMembers(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -247,7 +247,7 @@ func (h *Handler) ListOrgMembers(w http.ResponseWriter, r *http.Request) {
 // ListOrgMembers; same membership check, no COUNT(*) per page.
 func (h *Handler) CountOrgMembers(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -280,7 +280,7 @@ func (h *Handler) CountOrgMembers(w http.ResponseWriter, r *http.Request) {
 // RemoveMember removes a user from an organization.
 func (h *Handler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	actor := middleware.GetUserFromContext(r.Context())
@@ -300,7 +300,7 @@ func (h *Handler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 // UpdateMemberRole changes an organization member's role.
 func (h *Handler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	actor := middleware.GetUserFromContext(r.Context())
@@ -333,7 +333,7 @@ func (h *Handler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
 // LeaveOrg removes the authenticated user from an organization.
 func (h *Handler) LeaveOrg(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -352,7 +352,7 @@ func (h *Handler) LeaveOrg(w http.ResponseWriter, r *http.Request) {
 // SetActiveOrg selects the active organization for the current session.
 func (h *Handler) SetActiveOrg(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -379,7 +379,7 @@ func (h *Handler) SetActiveOrg(w http.ResponseWriter, r *http.Request) {
 // ClearActiveOrg clears the active organization from the current session.
 func (h *Handler) ClearActiveOrg(w http.ResponseWriter, r *http.Request) {
 	if h.services.Org == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	session := middleware.GetSessionFromContext(r.Context())
@@ -397,7 +397,7 @@ func (h *Handler) ClearActiveOrg(w http.ResponseWriter, r *http.Request) {
 // CreateOrgInvite creates an organization invitation.
 func (h *Handler) CreateOrgInvite(w http.ResponseWriter, r *http.Request) {
 	if h.services.OrgInvite == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -434,7 +434,7 @@ func (h *Handler) CreateOrgInvite(w http.ResponseWriter, r *http.Request) {
 // AcceptOrgInvite accepts an organization invitation.
 func (h *Handler) AcceptOrgInvite(w http.ResponseWriter, r *http.Request) {
 	if h.services.OrgInvite == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -467,7 +467,7 @@ func (h *Handler) AcceptOrgInvite(w http.ResponseWriter, r *http.Request) {
 // ListOrgInvites returns an organization's invitations.
 func (h *Handler) ListOrgInvites(w http.ResponseWriter, r *http.Request) {
 	if h.services.OrgInvite == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -523,7 +523,7 @@ func (h *Handler) ListOrgInvites(w http.ResponseWriter, r *http.Request) {
 // COUNT(*) per page. Same org-admin access check as the list.
 func (h *Handler) CountOrgInvites(w http.ResponseWriter, r *http.Request) {
 	if h.services.OrgInvite == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -561,7 +561,7 @@ func (h *Handler) CountOrgInvites(w http.ResponseWriter, r *http.Request) {
 // ResendOrgInvite sends an organization invitation again.
 func (h *Handler) ResendOrgInvite(w http.ResponseWriter, r *http.Request) {
 	if h.services.OrgInvite == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
@@ -585,7 +585,7 @@ func (h *Handler) ResendOrgInvite(w http.ResponseWriter, r *http.Request) {
 // DeleteOrgInvite deletes an organization invitation.
 func (h *Handler) DeleteOrgInvite(w http.ResponseWriter, r *http.Request) {
 	if h.services.OrgInvite == nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "Organizations not enabled"})
+		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
 	user := middleware.GetUserFromContext(r.Context())
