@@ -139,6 +139,8 @@ export async function apiRequest<T = unknown>(
 
 `credentials: "include"` sends and stores the HttpOnly cookies. The fixed `_csrf` cookie is echoed through the fixed `X-CSRF-Token` header using the JSON bootstrap value. Cache it in memory, update it from replacement response headers, and bootstrap once after a reserved CSRF rejection. There are no application-level CSRF overrides or opt-outs. The cache above is scoped by API base URL.
 
+The token rotates whenever the session changes or credentials change: login, registration, invite signup, OAuth sign-in, linking and unlinking, 2FA verification, enabling and disabling 2FA, password change, reset and set, email-change confirmation, logout, and account deletion. Each of those responses carries the replacement in `X-CSRF-Token`. OAuth callbacks are redirects your code cannot read, so fetch a new token after one. Refresh and ordinary requests keep the token. A write that still sends the previous token gets `403 csrf_token_mismatch`; the wrapper above recovers by bootstrapping once and retrying.
+
 This wrapper selects the ordinary app context. The [admin wrapper](../../admin-client-config.mdx#the-fetch-wrapper) adds `X-GoAuth-Session: admin` to every request and keeps its own in-memory token. Do not share one token cache between app and admin contexts. Both frontends may call the same API URL directly; the API uses independent cookie sets.
 
 Use `setUnauthorizedHandler` to clear stale client state when any request finds that a session was revoked, banned, or expired. The [Provider](./auth-provider.mdx) wires it to clear the app-wide user state on `401` or `403 user_banned`.

@@ -220,11 +220,11 @@ func CSRFToken(config *CSRFTokenConfig) func(http.Handler) http.Handler {
 			if !safe {
 				cookie, err := r.Cookie(cfg.cookieName())
 				if err != nil || cookie.Value == "" || r.Header.Get(CSRFHeaderName) == "" {
-					httperr.Write(w, 403, "csrf_token_missing", "CSRF cookie and header are required", cfg.Logger)
+					httperr.Write(w, 403, "csrf_token_missing", "CSRF cookie and X-CSRF-Token header are required. GET /auth/csrf-token and send its token in the X-CSRF-Token header.", cfg.Logger)
 					return
 				}
 				if subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(r.Header.Get(CSRFHeaderName))) != 1 {
-					httperr.Write(w, 403, "csrf_token_mismatch", "CSRF cookie and header do not match", cfg.Logger)
+					httperr.Write(w, 403, "csrf_token_mismatch", "X-CSRF-Token does not match the current CSRF token, which rotates on sign-in, sign-out and credential changes. Send the X-CSRF-Token value from the latest response, or GET /auth/csrf-token.", cfg.Logger)
 					return
 				}
 			}
@@ -247,7 +247,7 @@ func CSRFToken(config *CSRFTokenConfig) func(http.Handler) http.Handler {
 			}
 			if !safe {
 				if binding == "" || !verifyCSRFToken(active, cfg.Secret, binding) {
-					httperr.Write(w, 403, "csrf_token_invalid", "CSRF token is invalid for this browser or session", cfg.Logger)
+					httperr.Write(w, 403, "csrf_token_invalid", "CSRF token is invalid for this browser or session. GET /auth/csrf-token for a new one.", cfg.Logger)
 					return
 				}
 			} else {

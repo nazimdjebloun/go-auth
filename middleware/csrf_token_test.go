@@ -136,7 +136,38 @@ func TestCSRFToken_Validation(t *testing.T) {
 			if tc.want == 200 && len(w.Result().Cookies()) != 0 {
 				t.Fatal("ordinary mutation rotated token")
 			}
+			if tc.want == 403 && !strings.Contains(w.Body.String(), "GET /auth/csrf-token") {
+				t.Fatalf("rejection names no recovery: %s", w.Body.String())
+			}
 		})
+	}
+}
+
+// A client that keeps its bootstrap token after sign-in sends a stale header.
+// The rejection must say why and how to recover, and the token from the
+// sign-in response must work.
+func TestCSRFToken_StaleTokenAfterSignIn(t *testing.T) {
+	store := &csrfSessions{session: &domain.Session{ID: "signed-in"}, user: &domain.User{ID: "user"}}
+	cfg := testCSRFConfig()
+	cfg.SessionCookie, cfg.Sessions = "session", store
+	_, anonymous := csrfBootstrap(t, cfg)
+	bootstrap := csrfCookie(anonymous, "_csrf").Value
+
+	signIn := httptest.NewRecorder()
+	if err := RotateCSRFToken(signIn, httptest.NewRequest("POST", "/auth/login", nil), cfg, "signed-in"); err != nil {
+		t.Fatal(err)
+	}
+	rotated := signIn.Header().Get(CSRFHeaderName)
+	cookies := []*http.Cookie{csrfRequestCookie("session", "access"), csrfCookie(signIn.Result().Cookies(), "_csrf")}
+
+	stale := csrfMutation(cfg, cookies, bootstrap)
+	body := stale.Body.String()
+	if stale.Code != 403 || !strings.Contains(body, `"csrf_token_mismatch"`) ||
+		!strings.Contains(body, "rotates on sign-in") || !strings.Contains(body, "GET /auth/csrf-token") {
+		t.Fatalf("stale token: %d %s", stale.Code, body)
+	}
+	if w := csrfMutation(cfg, cookies, rotated); w.Code != 200 {
+		t.Fatalf("rotated token: %d %s", w.Code, w.Body.String())
 	}
 }
 

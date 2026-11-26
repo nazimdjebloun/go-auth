@@ -277,9 +277,9 @@ These failures use the normal JSON envelope. CSRF checks still reject the same r
 |---|---|---|
 | `csrf_headers_missing` | 403 | Neither an allowed Origin nor a Referer was sent; both cannot be missing. |
 | `csrf_origin_denied` | 403 | The request's Origin or Referer is not allowed. |
-| `csrf_token_missing` | 403 | The double-submit cookie or header is missing. |
-| `csrf_token_invalid` | 403 | The signature or browser/session binding is invalid. |
-| `csrf_token_mismatch` | 403 | The header does not match the signed cookie. |
+| `csrf_token_missing` | 403 | The double-submit cookie or header is missing. Fetch a token from `GET /auth/csrf-token`. |
+| `csrf_token_invalid` | 403 | The signature or browser/session binding is invalid, for example after the session ended. Fetch a new token from `GET /auth/csrf-token`. |
+| `csrf_token_mismatch` | 403 | The header does not match the signed cookie, usually because the client kept a token from before a rotation. Use the `X-CSRF-Token` value from the latest response, or fetch a new token. |
 | `internal_error` | 500 | CSRF identity lookup, signing configuration, or token generation failed. |
 | `rate_limit_exceeded` | 429 | The rate limit was exceeded. |
 | `rate_limit_error` | 429 | The rate-limit store failed; the middleware fails closed. |

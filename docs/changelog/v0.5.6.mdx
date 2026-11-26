@@ -154,6 +154,10 @@ See [service capabilities](../guides/service-capabilities.mdx) and
   router's pattern, the method and the path. A matching path with another method
   now gets `405 Method Not Allowed` instead of a plain-text 404, without spending
   the route's rate budget.
+- CSRF rejections now say how to recover. `csrf_token_mismatch`, usually a token
+  kept from before sign-in, explains that the token rotates on sign-in, sign-out
+  and credential changes; all three CSRF codes point to `GET /auth/csrf-token`.
+  Codes and statuses are unchanged.
 
 ## Correctness and authorization fixes
 
