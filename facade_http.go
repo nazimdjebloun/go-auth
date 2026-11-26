@@ -64,9 +64,11 @@ func (a *Auth) RateLimitWithPattern(pattern string) func(http.Handler) http.Hand
 	return middleware.RateLimitWithPattern(a.cfg.rateLimit, pattern)
 }
 
-// CORS applies the configured CORS middleware to a consumer route. The
-// routes mounted by Mount already have CORS baked in — this is for your own
-// routes only.
+// CORS applies the configured CORS middleware to a consumer route. Routes
+// registered by Mount and Handle already include it and answer their own
+// preflights; use CORS for routes registered another way, such as Protect on
+// a third-party router. Wrapping more than once is harmless: Vary is added
+// once and preflight exits at the outermost layer.
 func (a *Auth) CORS(next http.Handler) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTP()

@@ -118,8 +118,8 @@ func main() {
 		_ = json.NewEncoder(w).Encode(map[string]string{"userId": actor.UserID})
 	})
 
-	// CORS handles preflight before the mux selects a method-specific route.
-	log.Fatal(http.ListenAndServe("localhost:8080", auth.CORS(mux)))
+	// Mount and Handle also register each path's OPTIONS preflight route.
+	log.Fatal(http.ListenAndServe("localhost:8080", mux))
 }
 ```
 

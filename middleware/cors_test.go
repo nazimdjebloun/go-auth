@@ -190,3 +190,30 @@ func TestCORS_InvalidApplicationPolicyPanicsAtSetup(t *testing.T) {
 		})
 	}
 }
+
+func TestCORSVaryOriginOnceAcrossLayersAndOrigins(t *testing.T) {
+	layer := CORS([]string{"https://app.example"})
+	nested := layer(layer(layer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))))
+	for _, origin := range []string{"https://app.example", "https://evil.example", ""} {
+		req := httptest.NewRequest("GET", "/", nil)
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		rec := httptest.NewRecorder()
+		nested.ServeHTTP(rec, req)
+		if got := rec.Header().Values("Vary"); len(got) != 1 || got[0] != "Origin" {
+			t.Errorf("origin %q: Vary = %q, want exactly [Origin]", origin, got)
+		}
+	}
+
+	// An existing Vary listing Origin, in any case or position, is kept as is.
+	h := CORS([]string{"https://app.example"})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	rec := httptest.NewRecorder()
+	rec.Header().Set("Vary", "Accept-Encoding, origin")
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	if got := rec.Header().Values("Vary"); len(got) != 1 || got[0] != "Accept-Encoding, origin" {
+		t.Errorf("existing Vary rewritten: %q", got)
+	}
+}

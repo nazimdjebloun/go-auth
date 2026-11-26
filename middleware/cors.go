@@ -61,6 +61,19 @@ func corsToken(value string) bool {
 	return true
 }
 
+// addVary adds value to Vary unless a field value already lists it.
+func addVary(h http.Header, value string) {
+	for _, field := range h.Values("Vary") {
+		for _, existing := range strings.Split(field, ",") {
+			existing = strings.TrimSpace(existing)
+			if existing == "*" || strings.EqualFold(existing, value) {
+				return
+			}
+		}
+	}
+	h.Add("Vary", value)
+}
+
 func corsNames(defaults []string, additions []string, headers bool) string {
 	values := append([]string(nil), defaults...)
 	seen := make(map[string]bool, len(values))
@@ -118,16 +131,17 @@ func CORS(allowedOrigins []string, configs ...CORSConfig) func(http.Handler) htt
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			origin := r.Header.Get("Origin")
+			// Whether CORS headers appear depends on Origin, including when it
+			// is absent or disallowed; without Vary a shared cache could serve
+			// one origin's response to another. Nested CORS layers (Mount,
+			// Protect, Auth.CORS) add it once.
+			addVary(w.Header(), "Origin")
 
 			if origin != "" && (allowAll || origins[origin]) {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
 				w.Header().Set("Access-Control-Allow-Methods", allowedMethods)
 				w.Header().Set("Access-Control-Allow-Headers", allowedHeaders)
 				w.Header().Set("Access-Control-Expose-Headers", exposedHeaders)
-				// The origin is echoed verbatim, so the response varies by the
-				// Origin header; without this, a shared cache could serve one
-				// origin's response to another.
-				w.Header().Add("Vary", "Origin")
 				// Credentials are only granted for a specific configured
 				// origin. Echoing the request origin with Allow-Credentials
 				// under a wildcard config would let any site read

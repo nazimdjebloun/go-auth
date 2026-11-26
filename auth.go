@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -49,6 +50,11 @@ type Auth struct {
 	twoFactorStore ratelimit.Store
 	maintenance    *maintenanceRunner
 	recoveryWorker *service.RecoveryWorker
+
+	// preflightPaths records, per ServeMux, the paths whose exact OPTIONS twin
+	// Mount or Handle registered, so a shared path registers it once.
+	preflightMu    sync.Mutex
+	preflightPaths map[*http.ServeMux]map[string]bool
 }
 
 // serviceSet keeps the concrete instances needed by internal HTTP wiring.

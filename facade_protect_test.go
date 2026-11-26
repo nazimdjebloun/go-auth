@@ -392,3 +392,45 @@ func TestProtectOrganizationScopesRejectInvalidSetup(t *testing.T) {
 		})
 	}
 }
+
+func TestHandleAnswersPreflightWithoutWrappingTheMux(t *testing.T) {
+	f := newAppHTTPFixture(t, false, false)
+	noop := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	// Two methods on one path, and a path Mount already owns, register their
+	// OPTIONS twin once instead of panicking.
+	f.a.Handle(f.mux, "GET /items/{id}", noop)
+	f.a.Handle(f.mux, "DELETE /items/{id}", noop)
+	f.a.Handle(f.mux, "PUT /auth/csrf-token", noop)
+
+	for _, path := range []string{"/items/7", "/auth/csrf-token", "/auth/login"} {
+		r := httptest.NewRequest("OPTIONS", path, nil)
+		r.Header.Set("Origin", "http://localhost")
+		r.Header.Set("Access-Control-Request-Method", "DELETE")
+		w := httptest.NewRecorder()
+		f.mux.ServeHTTP(w, r)
+		if w.Code != http.StatusNoContent || w.Header().Get("Access-Control-Allow-Origin") != "http://localhost" {
+			t.Errorf("preflight %s: %d %v", path, w.Code, w.Header())
+		}
+	}
+	// Preflights for paths go-auth did not register keep ServeMux's answer.
+	r := httptest.NewRequest("OPTIONS", "/unregistered", nil)
+	r.Header.Set("Origin", "http://localhost")
+	w := httptest.NewRecorder()
+	f.mux.ServeHTTP(w, r)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("unregistered preflight: %d", w.Code)
+	}
+
+	// Wrapping the mux as well stays harmless: one Vary value per response.
+	wrapped := f.a.CORS(f.mux)
+	for _, path := range []string{"/auth/csrf-token", "/items/7"} {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Origin", "http://localhost")
+		r.Header.Set("Cookie", f.a.cfg.browser.Cookies.Name+"="+f.token)
+		w := httptest.NewRecorder()
+		wrapped.ServeHTTP(w, r)
+		if got := w.Header().Values("Vary"); len(got) != 1 || got[0] != "Origin" {
+			t.Errorf("%s: Vary = %q, want exactly [Origin]", path, got)
+		}
+	}
+}

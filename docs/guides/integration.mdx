@@ -23,8 +23,9 @@ Use `Auth.Handle(mux, "POST /widgets/{id}", handler)` on a ServeMux, or
 `Auth.Protect("POST /widgets/{id}", handler)` on another router, for the complete
 browser protection chain on your own endpoints. Add role, app-permission or organization
 wrappers inside it so they run after authentication. Patterns use ServeMux
-syntax for routing, rate selection and exemptions. Put `Auth.CORS` around a
-method-selecting router so preflights run before dispatch. See
+syntax for routing, rate selection and exemptions. `Mount` and `Handle` answer
+preflights for the paths they register; on another method-selecting router, put
+`Auth.CORS` around it so preflights run before dispatch. See
 [Protect application routes](./application-routes.mdx) for a full example,
 failure behavior and third-party router integration.
 

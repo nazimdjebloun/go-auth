@@ -451,8 +451,11 @@ applied after `NewConfig`. Low-level callers can pass optional configurations to
 panic during setup.
 
 The configured policy is shared by built-in routes, `Protect`, and `Auth.CORS`.
-Put `auth.CORS` outside the complete method-based router so application preflights
-reach it. `Mount` also registers OPTIONS for its own built-in paths. Allowed
+`Mount` and `Auth.Handle` register the exact OPTIONS route for each path they
+register, so their preflights need no outer wrapper. For routes registered another
+way, such as `Protect` on a third-party router, route OPTIONS to the wrapper or put
+`auth.CORS` outside the router. Nesting is harmless: every response carries a
+single `Vary: Origin`, including for absent or unlisted origins. Allowed
 preflights finish before authentication and rate accounting. Unlisted origins
 receive no CORS access grants.
 

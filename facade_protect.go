@@ -13,14 +13,17 @@ import (
 // Handle registers pattern on mux with Protect's complete browser security
 // chain, writing the pattern once so the router and the chain cannot disagree.
 // Wrap next with authorization helpers as for Protect. Duplicate or invalid
-// patterns panic at setup, as with ServeMux. Preflight requests reach this
-// route only when the methods match; wrap the mux with Auth.CORS, as the
-// quick start does, to answer every preflight.
+// patterns panic at setup, as with ServeMux. Like Mount, Handle also registers
+// the path's exact OPTIONS twin once per mux, so browser preflights reach the
+// route's CORS layer without wrapping the mux; an explicit OPTIONS route for
+// the same path conflicts with it.
 func (a *Auth) Handle(mux *http.ServeMux, pattern string, next http.Handler) {
 	if mux == nil {
 		panic("goauth: Handle requires a ServeMux")
 	}
-	mux.Handle(pattern, a.Protect(pattern, next))
+	h := a.Protect(pattern, next)
+	mux.Handle(pattern, h)
+	a.registerPreflight(mux, pattern, h)
 }
 
 // HandleFunc is Handle for a handler function.
@@ -42,9 +45,9 @@ func (a *Auth) HandleFunc(mux *http.ServeMux, pattern string, next func(http.Res
 // gets a JSON 404 not_found and the first one logs an error naming both. A
 // matching path with another method keeps ServeMux's 405. Service-only
 // instances return a 503 http_disabled handler. On a ServeMux, prefer Handle,
-// which writes the pattern once. Register OPTIONS separately on method-based
-// routers so preflights reach this wrapper. ServeMux callers may apply
-// Auth.CORS to the complete mux instead.
+// which writes the pattern once and registers its preflight route. On other
+// method-based routers, route OPTIONS for the path to this wrapper, or wrap the
+// router with Auth.CORS; nested CORS layers are harmless.
 //
 // Authorization remains explicit: pass RequireAppPermission, RequireAdmin or
 // RequireOrg around next to run those checks after authentication.

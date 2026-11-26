@@ -23,36 +23,13 @@ func (a *Auth) Mount(mux *http.ServeMux) error {
 	}
 	// All middleware (CORS, rate limit, csrf token, origin check, auth, admin)
 	// is already baked into a.routes — CORS outermost so preflight OPTIONS
-	// short-circuits before rate limiting. Mount only registers routes; do NOT
-	// wrap the mux again with a.CORS or any other middleware.
-	//
-	// handle registers a route and, when CORS origins are configured, also the
-	// exact OPTIONS twin for the same path. OPTIONS is registered 1:1 with each
-	// route go-auth owns — never a catch-all — so preflight requests for paths
-	// go-auth does not own (including a consumer's own routes on a shared mux)
-	// still get a normal 404/405 and never reach the CORS layer.
-	preflight := len(a.cfg.browser.AllowedOrigins) > 0
-	preflightPaths := make(map[string]bool)
-	handle := func(pattern string, h http.Handler) {
-		mux.Handle(pattern, h)
-		if preflight {
-			// OPTIONS is registered once per path. Multiple methods may share a
-			// path (GET /auth/sessions, DELETE /auth/sessions), but preflight is
-			// method-agnostic, so a duplicate registration would panic. CORS
-			// short-circuits OPTIONS with 204 before the handler runs, so any
-			// of the shared handlers answers it correctly.
-			if i := strings.IndexByte(pattern, ' '); i > 0 {
-				p := pattern[i+1:]
-				if !preflightPaths[p] {
-					preflightPaths[p] = true
-					mux.Handle("OPTIONS "+p, h)
-				}
-			}
-		}
-	}
-
+	// short-circuits before rate limiting. Mount only registers each route and
+	// its exact OPTIONS twin, so no outer CORS wrapper is needed; one is
+	// harmless because CORS layers add Vary once and preflight exits at the
+	// outermost layer.
 	for _, e := range a.routes {
-		handle(e.Pattern, e.Handler)
+		mux.Handle(e.Pattern, e.Handler)
+		a.registerPreflight(mux, e.Pattern, e.Handler)
 	}
 	return nil
 }
@@ -78,4 +55,37 @@ func (a *Auth) Handler(pattern string) (http.Handler, bool) {
 		}
 	}
 	return nil, false
+}
+
+// registerPreflight registers the exact OPTIONS twin of a method-specific
+// pattern so browser preflights reach that route's CORS layer. It is never a
+// catch-all: preflights for paths registered without Mount or Handle still get
+// ServeMux's ordinary 404 or 405. Preflight is method-agnostic, so a path
+// shared by several methods (GET and DELETE /auth/sessions), or by Mount and
+// Handle on one mux, registers its twin once; any route sharing the path
+// answers it, because CORS returns 204 before the route's handler runs.
+func (a *Auth) registerPreflight(mux *http.ServeMux, pattern string, h http.Handler) {
+	if len(a.cfg.browser.AllowedOrigins) == 0 {
+		return
+	}
+	i := strings.IndexAny(pattern, " \t")
+	if i <= 0 {
+		return // a methodless pattern already receives OPTIONS
+	}
+	path := strings.TrimLeft(pattern[i+1:], " \t")
+	a.preflightMu.Lock()
+	if a.preflightPaths == nil {
+		a.preflightPaths = make(map[*http.ServeMux]map[string]bool)
+	}
+	paths := a.preflightPaths[mux]
+	if paths == nil {
+		paths = make(map[string]bool)
+		a.preflightPaths[mux] = paths
+	}
+	registered := paths[path]
+	paths[path] = true
+	a.preflightMu.Unlock()
+	if !registered && pattern[:i] != http.MethodOptions {
+		mux.Handle(http.MethodOptions+" "+path, h)
+	}
 }

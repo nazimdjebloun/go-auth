@@ -139,6 +139,14 @@ See [service capabilities](../guides/service-capabilities.mdx) and
   section and copies mutable inputs.
 - Added `Auth.Handle(mux, pattern, handler)` and `Auth.HandleFunc`, which register
   a `ServeMux` route and wrap it with `Protect`, so the pattern is written once.
+  Like `Mount`, they also register the path's exact `OPTIONS` route once per mux,
+  so application preflights no longer need `auth.CORS` around the mux. Use
+  `auth.CORS` for routes registered another way, such as `Protect` on a
+  third-party router.
+- CORS layers are idempotent: nesting `Mount`, `Protect` and `auth.CORS`, as the
+  documentation previously recommended, no longer repeats `Vary: Origin` on every
+  response. `Vary: Origin` is now also sent for absent or unlisted origins, whose
+  responses differ by omitting CORS grants.
 - `Protect` no longer answers silently when the caller's router sends it a request
   its pattern does not match, usually a typo between the two pattern strings. It
   responds with a JSON `404 not_found` instead of ServeMux's plain-text 404, and
