@@ -33,21 +33,21 @@ func WithSession(cfg SessionConfig) Option {
 func (c *Config) validateSession() []error {
 	var errs []error
 	if c.session.TTL <= 0 {
-		errs = append(errs, configIssue("Session.TTL", ConfigRange, "session_ttl must be positive"))
+		errs = append(errs, configIssue("Session.TTL", ConfigRange, "must be positive"))
 	}
 	if c.session.IdleTTL <= 0 {
-		errs = append(errs, configIssue("Session.IdleTTL", ConfigRange, "session_idle_ttl must be positive"))
+		errs = append(errs, configIssue("Session.IdleTTL", ConfigRange, "must be positive"))
 	}
 	if c.session.IdleTTL > c.session.TTL {
-		errs = append(errs, configIssue("Session.IdleTTL", ConfigConflict, "session_idle_ttl must not exceed session_ttl"))
+		errs = append(errs, configIssue("Session.IdleTTL", ConfigConflict, "must not exceed Session.TTL"))
 	}
 	if c.session.RefreshTokenTTL <= 0 {
-		errs = append(errs, configIssue("Session.RefreshTokenTTL", ConfigRange, "refresh_token_ttl must be positive"))
+		errs = append(errs, configIssue("Session.RefreshTokenTTL", ConfigRange, "must be positive"))
 	}
 	if c.session.RefreshTokenTTL < c.session.TTL {
 		errs = append(errs, configIssue(
 			"Session.RefreshTokenTTL", ConfigConflict,
-			"refresh_token_ttl must not be less than session_ttl",
+			"must not be less than Session.TTL",
 		))
 	}
 	// A resolved value can only be negative here if the consumer explicitly
@@ -57,28 +57,28 @@ func (c *Config) validateSession() []error {
 	if c.resolved.graceWindow < 0 {
 		errs = append(errs, configIssue(
 			"Session.GraceWindow", ConfigRange,
-			"session grace_window must not be negative (use goauth.Duration(0) to turn it off)",
+			"must not be negative (use goauth.Duration(0) to turn it off)",
 		))
 	}
 	if c.resolved.touchDebounce < 0 {
 		errs = append(errs, configIssue(
 			"Session.TouchDebounce", ConfigRange,
-			"session touch_debounce must not be negative (use goauth.Duration(0) to turn it off)",
+			"must not be negative (use goauth.Duration(0) to turn it off)",
 		))
 	}
 	if c.session.MaxLifetime < 0 {
 		errs = append(errs, configIssue(
 			"Session.MaxLifetime", ConfigRange,
-			"session max_lifetime must not be negative (0 = no limit)",
+			"must not be negative (0 means no limit)",
 		))
 	} else if c.session.MaxLifetime > 0 && c.session.MaxLifetime < c.session.TTL {
 		errs = append(errs, configIssue(
 			"Session.MaxLifetime", ConfigConflict,
-			"session max_lifetime must not be less than session_ttl",
+			"must not be less than Session.TTL",
 		))
 	}
 	if c.session.TokenTTL <= 0 {
-		errs = append(errs, configIssue("Session.TokenTTL", ConfigRange, "session token_ttl must be positive"))
+		errs = append(errs, configIssue("Session.TokenTTL", ConfigRange, "must be positive"))
 	}
 	return errs
 }

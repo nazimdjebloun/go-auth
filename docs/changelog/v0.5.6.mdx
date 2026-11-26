@@ -110,6 +110,15 @@ See [service capabilities](../guides/service-capabilities.mdx) and
   issue codes and aggregated static validation errors. Use `errors.As` to inspect
   them; submitted credentials are omitted. Connection/schema/integration startup
   errors remain separate from static configuration issues.
+- Configuration issue messages now name Go fields, constants and options instead of
+  snake_case keys that do not exist in the Go API, and drop section prefixes the
+  field path already states: `App.BaseURL: base_url is required` becomes
+  `App.BaseURL: required for browser mode, email and OAuth providers; ...`. Required
+  first-run settings (`App.Name`, `App.BaseURL`, `App.Database`,
+  `Browser.AllowedOrigins`, `Secret`, `Authentication`) include a copyable example.
+  An unset `Browser.APIURL` is no longer reported alongside a missing
+  `App.BaseURL`. Field paths and issue codes are unchanged; code that matched
+  message text must match `Field` and `Code` instead.
 - Added detached, redacted effective descriptions through `Config.Describe()` and
   `Auth.Describe()`, including transport, capabilities and scoped permission
   declarations. Descriptions omit secrets, DSNs and live integration objects; they

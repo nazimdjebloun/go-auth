@@ -33,6 +33,6 @@ func (c *Config) validateTransport() []error {
 		return nil
 	default:
 		return []error{configIssue("Transport", ConfigUnsupported,
-			"transport must be TransportBrowser or TransportServices")}
+			"must be TransportBrowser or TransportServices")}
 	}
 }

@@ -89,7 +89,7 @@ func TestConfigDescribeRejectsUnvalidatedAndInvalidLateOptions(t *testing.T) {
 	WithSecret("short")(cfg)
 	WithSession(SessionConfig{TTL: -time.Second})(cfg)
 	d, err := cfg.Describe()
-	if err == nil || !strings.Contains(err.Error(), "secret") || !strings.Contains(err.Error(), "session") ||
+	if err == nil || !strings.Contains(err.Error(), "Secret:") || !strings.Contains(err.Error(), "Session.TTL:") ||
 		!reflect.DeepEqual(d, ConfigDescription{}) {
 		t.Fatalf("late invalid options were described as valid: %+v, %v", d, err)
 	}

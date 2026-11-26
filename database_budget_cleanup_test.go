@@ -42,7 +42,7 @@ func TestDatabaseBudget_ConstructorFailureClosesOwnedDB(t *testing.T) {
 			t.Fatal(err)
 		}
 	}})
-	if a, err := New(cfg); err == nil || !strings.Contains(err.Error(), "empty name") {
+	if a, err := New(cfg); err == nil || !strings.Contains(err.Error(), "Name() returned an empty string") {
 		if a != nil {
 			a.Close()
 		}

@@ -225,10 +225,10 @@ func TestMaintenanceConfig_NegativeValuesRejected(t *testing.T) {
 		cfg  MaintenanceConfig
 		want string
 	}{
-		{"negative interval", MaintenanceConfig{Interval: -time.Hour}, "interval"},
-		{"negative batch size", MaintenanceConfig{BatchSize: -1}, "batch_size"},
-		{"negative grace", MaintenanceConfig{Grace: -time.Minute}, "grace"},
-		{"negative timeout", MaintenanceConfig{Timeout: -time.Second}, "timeout"},
+		{"negative interval", MaintenanceConfig{Interval: -time.Hour}, "Maintenance.Interval:"},
+		{"negative batch size", MaintenanceConfig{BatchSize: -1}, "Maintenance.BatchSize:"},
+		{"negative grace", MaintenanceConfig{Grace: -time.Minute}, "Maintenance.Grace:"},
+		{"negative timeout", MaintenanceConfig{Timeout: -time.Second}, "Maintenance.Timeout:"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			opts := append(base(), WithMaintenance(tc.cfg))

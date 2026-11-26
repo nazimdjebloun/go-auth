@@ -2,6 +2,7 @@ package goauth
 
 import (
 	"math"
+	"strings"
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/redisstore"
@@ -83,14 +84,14 @@ func (c *Config) validateRedis() []error {
 	}
 	var errs []error
 	if len(r.Prefix) > 110 {
-		errs = append(errs, configIssue("Redis.Prefix", ConfigRange, "redis: prefix must not exceed 110 bytes"))
+		errs = append(errs, configIssue("Redis.Prefix", ConfigRange, "must not exceed 110 bytes"))
 	}
 	if _, err := redisstore.New(redisstore.Config{Client: r.Client, Prefix: r.Prefix, OperationTimeout: r.OperationTimeout, MaxSnapshotBytes: r.MaxSnapshotBytes}); err != nil {
-		errs = append(errs, configIssue("Redis", ConfigInvalid, "redis: %v", err))
+		errs = append(errs, configIssue("Redis", ConfigInvalid, "%s", strings.TrimPrefix(err.Error(), "redisstore: ")))
 	}
 	if r.CounterClient != nil {
 		if _, err := redisstore.New(redisstore.Config{Client: r.CounterClient, Prefix: r.Prefix, OperationTimeout: r.OperationTimeout, MaxSnapshotBytes: r.MaxSnapshotBytes}); err != nil {
-			errs = append(errs, configIssue("Redis", ConfigInvalid, "redis counters: %v", err))
+			errs = append(errs, configIssue("Redis", ConfigInvalid, "CounterClient: %s", strings.TrimPrefix(err.Error(), "redisstore: ")))
 		}
 	}
 	for _, setting := range []struct {
@@ -101,22 +102,22 @@ func (c *Config) validateRedis() []error {
 	} {
 		if setting.value <= 0 {
 			errs = append(errs, configIssue("Redis."+setting.field, ConfigRange,
-				"redis: startup timeout and cache ttls must be positive"))
+				"must be positive"))
 		}
 	}
 	if redisEnabled(r.RateLimits) && c.httpRateLimitEnabled() && c.set.rateLimitStore {
 		errs = append(errs, configIssue("Redis.RateLimits", ConfigConflict,
-			"redis: rate limits conflict with a supplied rate-limit store; disable Redis RateLimits explicitly"))
+			"conflicts with a supplied RateLimit.Store; disable Redis.RateLimits explicitly"))
 	}
 	if redisEnabled(r.RateLimits) && c.httpRateLimitEnabled() {
 		if c.rateLimit.Default.Requests > math.MaxInt32 {
 			errs = append(errs, configIssue("RateLimit.Default.Requests", ConfigRange,
-				"redis: default rate exceeds supported counter limit"))
+				"exceeds the Redis counter limit"))
 		}
 		for _, rate := range c.rateLimit.Routes {
 			if rate.Requests > math.MaxInt32 {
 				errs = append(errs, configIssue("RateLimit.Routes", ConfigRange,
-					"redis: route rate exceeds supported counter limit"))
+					"a route's Requests exceeds the Redis counter limit"))
 			}
 		}
 	}

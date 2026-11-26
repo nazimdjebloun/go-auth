@@ -197,7 +197,7 @@ func TestValidate_EmailConfig(t *testing.T) {
 				Host: "smtp.example.com",
 				Port: 65536,
 			},
-			wantErr: "email: port must be between 1 and 65535, got 65536",
+			wantErr: "Email.Port: must be between 1 and 65535, got 65536",
 		},
 		{
 			name: "port zero",
@@ -206,7 +206,7 @@ func TestValidate_EmailConfig(t *testing.T) {
 				Host: "smtp.example.com",
 				Port: 0,
 			},
-			wantErr: "email: port must be between 1 and 65535, got 0",
+			wantErr: "Email.Port: must be between 1 and 65535, got 0",
 		},
 		{
 			name: "max port",
@@ -222,7 +222,7 @@ func TestValidate_EmailConfig(t *testing.T) {
 				Host: "smtp.example.com",
 				Port: 587,
 			},
-			wantErr: "email: from address is required",
+			wantErr: "Email.From: required",
 		},
 		{
 			name: "invalid from address",
@@ -231,7 +231,7 @@ func TestValidate_EmailConfig(t *testing.T) {
 				Host: "smtp.example.com",
 				Port: 587,
 			},
-			wantErr: "email: from address is not valid",
+			wantErr: "Email.From: is not a valid address",
 		},
 		{
 			name: "partial credentials",
@@ -241,7 +241,7 @@ func TestValidate_EmailConfig(t *testing.T) {
 				Port: 587,
 				User: "user",
 			},
-			wantErr: "email: user and pass must both be set or both be empty",
+			wantErr: "Email: User and Pass must both be set or both be empty",
 		},
 		{
 			name: "partial credentials password only",
@@ -251,7 +251,7 @@ func TestValidate_EmailConfig(t *testing.T) {
 				Port: 587,
 				Pass: "x",
 			},
-			wantErr: "email: user and pass must both be set or both be empty",
+			wantErr: "Email: User and Pass must both be set or both be empty",
 		},
 		{
 			name: "unauthenticated smtp",
@@ -288,7 +288,7 @@ func TestValidate_EmailConfig(t *testing.T) {
 				Port: 587,
 				TLS:  TLSMode(99),
 			},
-			wantErr: "email: tls mode must be one of TLSNone, TLSStart, or TLSImplicit, got 99",
+			wantErr: "Email.TLS: must be TLSStart, TLSImplicit or TLSNone, got 99",
 		},
 	}
 
@@ -318,10 +318,10 @@ func TestNewConfig_WithEmailZeroValueIsValidated(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected zero-value EmailConfig to be validated")
 	}
-	if !strings.Contains(err.Error(), "email: host is required") {
+	if !strings.Contains(err.Error(), "Email.Host: required") {
 		t.Fatalf("expected host validation error, got %v", err)
 	}
-	if !strings.Contains(err.Error(), "email: from address is required") {
+	if !strings.Contains(err.Error(), "Email.From: required") {
 		t.Fatalf("expected from validation error, got %v", err)
 	}
 }
@@ -346,7 +346,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 				cfg.Default.Requests = 0
 				return cfg
 			}(),
-			wantErr: "requests must be positive",
+			wantErr: "Requests: must be positive",
 		},
 		{
 			name: "enabled with invalid default window",
@@ -355,7 +355,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 				cfg.Default.Window = 0
 				return cfg
 			}(),
-			wantErr: "window must be positive",
+			wantErr: "Window: must be positive",
 		},
 		{
 			name: "enabled with invalid route requests",
@@ -375,7 +375,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 				cfg.IPv6Subnet = 0
 				return cfg
 			}(),
-			wantErr: "ipv6_subnet",
+			wantErr: "RateLimit.IPv6Subnet",
 		},
 		{
 			name: "enabled with ipv6 subnet too high",
@@ -384,7 +384,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 				cfg.IPv6Subnet = 129
 				return cfg
 			}(),
-			wantErr: "ipv6_subnet",
+			wantErr: "RateLimit.IPv6Subnet",
 		},
 		{
 			name: "enabled with valid ipv6 subnet",
@@ -393,7 +393,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 				cfg.IPv6Subnet = 64
 				return cfg
 			}(),
-			rejectErr: "ipv6_subnet",
+			rejectErr: "RateLimit.IPv6Subnet",
 		},
 		{
 			name: "enabled with invalid trusted ip",
@@ -402,7 +402,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 				cfg.TrustedIPs = []string{"not-an-ip"}
 				return cfg
 			}(),
-			wantErr: "trusted_ips",
+			wantErr: "RateLimit.TrustedIPs",
 		},
 		{
 			name: "enabled with valid trusted cidr",
@@ -411,7 +411,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 				cfg.TrustedIPs = []string{"10.0.0.0/8"}
 				return cfg
 			}(),
-			rejectErr: "trusted_ips",
+			rejectErr: "RateLimit.TrustedIPs",
 		},
 		{
 			name: "enabled with valid trusted single ip",
@@ -420,7 +420,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 				cfg.TrustedIPs = []string{"192.168.1.1"}
 				return cfg
 			}(),
-			rejectErr: "trusted_ips",
+			rejectErr: "RateLimit.TrustedIPs",
 		},
 		{
 			name: "enabled with header and no trusted ips",
@@ -429,7 +429,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 				cfg.IPAddressHeader = "X-Forwarded-For"
 				return cfg
 			}(),
-			wantErr: "ip_address_header",
+			wantErr: "RateLimit.IPAddressHeader",
 		},
 		{
 			name: "enabled with header and trusted cidr",
@@ -439,7 +439,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 				cfg.TrustedIPs = []string{"10.0.0.0/8"}
 				return cfg
 			}(),
-			rejectErr: "ip_address_header",
+			rejectErr: "RateLimit.IPAddressHeader",
 		},
 		{
 			name: "disabled with otherwise invalid config",
@@ -785,7 +785,7 @@ func TestValidate_SecretRequired(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for missing secret")
 	}
-	if !strings.Contains(err.Error(), "secret: signing secret is required") {
+	if !strings.Contains(err.Error(), "Secret: required") {
 		t.Fatalf("expected secret required error, got %v", err)
 	}
 }
@@ -797,7 +797,7 @@ func TestValidate_SecretTooShort(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for 31-byte secret")
 	}
-	if !strings.Contains(err.Error(), "secret: signing secret must be at least 32 bytes") {
+	if !strings.Contains(err.Error(), "Secret: must be at least 32 bytes") {
 		t.Fatalf("expected secret too short error, got %v", err)
 	}
 }
@@ -873,7 +873,7 @@ func TestPasswordHashingPepper_RejectsMissingOrShortSecret(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := NewConfig(append(validConfigOpts(), WithPasswordHashing(PasswordHashingConfig{Pepper: tc.cfg}))...)
-			if err == nil || !strings.Contains(err.Error(), "password_pepper:") {
+			if err == nil || !strings.Contains(err.Error(), "PasswordHashing.Pepper") {
 				t.Fatalf("error = %v, want password pepper configuration error", err)
 			}
 		})
@@ -895,7 +895,7 @@ func TestNew_RejectsPasswordPepperMutatedAfterValidation(t *testing.T) {
 		auth.Close()
 		t.Fatal("New returned an Auth for an empty configured password pepper")
 	}
-	if err == nil || !strings.Contains(err.Error(), "password_pepper: key version 1 must be at least 32 bytes") {
+	if err == nil || !strings.Contains(err.Error(), "PasswordHashing.Pepper.Keys[1]: key version 1 must be at least 32 bytes") {
 		t.Fatalf("New error = %v, want password pepper length error", err)
 	}
 }
@@ -946,7 +946,7 @@ func TestValidate_SameSiteNoneRequiresSecure(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error for SameSite=None without Secure")
 	}
-	if !strings.Contains(err.Error(), "same_site=None requires Secure cookies") {
+	if !strings.Contains(err.Error(), "Browser.Cookies.SameSite: http.SameSiteNoneMode requires Secure cookies") {
 		t.Errorf("unexpected error: %v", err)
 	}
 }
@@ -966,7 +966,7 @@ func TestValidate_ProviderBlankClientID(t *testing.T) {
 	cfg.providers = []port.OAuthProvider{google.New(google.Config{ClientSecret: "s"})}
 	if err := cfg.validate(); err == nil {
 		t.Fatal("expected error for blank google ClientID")
-	} else if !strings.Contains(err.Error(), "client_id is required") {
+	} else if !strings.Contains(err.Error(), "ClientID: required") {
 		t.Errorf("unexpected error: %v", err)
 	}
 }
@@ -976,7 +976,7 @@ func TestValidate_ProviderBlankClientSecret(t *testing.T) {
 	cfg.providers = []port.OAuthProvider{github.New(github.Config{ClientID: "id"})}
 	if err := cfg.validate(); err == nil {
 		t.Fatal("expected error for blank github ClientSecret")
-	} else if !strings.Contains(err.Error(), "client_secret is required") {
+	} else if !strings.Contains(err.Error(), "ClientSecret: required") {
 		t.Errorf("unexpected error: %v", err)
 	}
 }

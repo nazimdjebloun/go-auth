@@ -301,7 +301,7 @@ func TestDefaults_NegativeDurationIsAnErrorNotDisabled(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for a negative grace window")
 	}
-	if !strings.Contains(err.Error(), "grace_window") {
+	if !strings.Contains(err.Error(), "Session.GraceWindow:") {
 		t.Errorf("error should name the field, got: %v", err)
 	}
 }

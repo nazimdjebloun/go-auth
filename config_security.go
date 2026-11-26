@@ -121,7 +121,7 @@ func WithSecret(secret string) Option {
 func (c *Config) validateSecurity() []error {
 	var errs []error
 	if err := c.security.PasswordPolicy.ValidateConfig(); err != nil {
-		errs = append(errs, configIssue("Security.PasswordPolicy", ConfigInvalid, "password_policy: %v", err))
+		errs = append(errs, configIssue("Security.PasswordPolicy", ConfigInvalid, "%v", err))
 	}
 	limit, err := passwordInputLimit(c.passwordHasher)
 	if err != nil {
@@ -129,21 +129,21 @@ func (c *Config) validateSecurity() []error {
 	} else if limit > 0 {
 		if c.passwordPepper.CurrentVersion == 0 && c.security.PasswordPolicy.MinLength > limit {
 			errs = append(errs, configIssue("Security.PasswordPolicy.MinLength", ConfigConflict,
-				"password_policy: MinLength cannot fit the selected hasher's %d-byte input limit", limit))
+				"cannot fit the selected hasher's %d-byte input limit", limit))
 		}
 		if c.passwordPepper.CurrentVersion != 0 && limit < 44 {
 			errs = append(errs, configIssue(
 				"PasswordHashing.Hasher", ConfigConflict,
-				"password_hasher: input limit cannot fit the 44-byte password-pepper representation",
+				"input limit cannot fit the 44-byte password-pepper representation",
 			))
 		}
 	}
 	if len(c.secret) == 0 {
-		errs = append(errs, configIssue("Secret", ConfigRequired, "secret: signing secret is required"))
+		errs = append(errs, configIssue("Secret", ConfigRequired, "required; at least 32 random bytes, e.g. goauth.WithSecret(os.Getenv(\"GOAUTH_SECRET\")) with a value from openssl rand -base64 32"))
 	} else if len(c.secret) < 32 {
 		errs = append(errs, configIssue(
 			"Secret", ConfigRange,
-			"secret: signing secret must be at least 32 bytes for HMAC-SHA256",
+			"must be at least 32 bytes for HMAC-SHA256; generate one with openssl rand -base64 32",
 		))
 	}
 
@@ -155,7 +155,7 @@ func passwordInputLimit(h port.Hasher) (int, error) {
 		return hasher.BcryptMaxPasswordBytes, nil
 	}
 	if nilConfigIntegration(h) {
-		return 0, configIssue("PasswordHashing.Hasher", ConfigRequired, "password_hasher: hasher is nil")
+		return 0, configIssue("PasswordHashing.Hasher", ConfigRequired, "is nil")
 	}
 	limit := 0
 	if limiter, ok := h.(port.PasswordInputLimiter); ok {
@@ -164,7 +164,7 @@ func passwordInputLimit(h port.Hasher) (int, error) {
 	if limit < 0 {
 		return 0, configIssue(
 			"PasswordHashing.Hasher", ConfigInvalid,
-			"password_hasher: MaxPasswordBytes must be nonnegative",
+			"MaxPasswordBytes must not be negative",
 		)
 	}
 	return limit, nil
@@ -172,7 +172,7 @@ func passwordInputLimit(h port.Hasher) (int, error) {
 func (c *Config) validateTwoFactor() []error {
 	var errs []error
 	if c.twoFactor.CodeTTL <= 0 {
-		errs = append(errs, configIssue("TwoFactor.CodeTTL", ConfigRange, "two_factor: code_ttl must be positive"))
+		errs = append(errs, configIssue("TwoFactor.CodeTTL", ConfigRange, "must be positive"))
 	}
 	return errs
 }
@@ -187,19 +187,19 @@ func (c *Config) validatePasswordHasher() []error {
 	if c.passwordConcurrency < 0 {
 		errs = append(errs, configIssue(
 			"PasswordHashing.Concurrency", ConfigRange,
-			"password_concurrency must be nonnegative",
+			"must not be negative",
 		))
 	}
 	if c.passwordWorkLimiter != nil && c.passwordWorkLimiter.Limit() == 0 {
 		errs = append(errs, configIssue(
 			"PasswordHashing.WorkLimiter", ConfigInvalid,
-			"password_work_limiter must be constructed with hasher.NewWorkLimiter",
+			"must be constructed with hasher.NewWorkLimiter",
 		))
 	}
 	// A custom Hasher makes PasswordHashingConfig.BcryptCost inert.
 	if c.passwordHasher == nil && c.bcryptCost > bcrypt.MaxCost {
 		errs = append(errs, configIssue("PasswordHashing.BcryptCost", ConfigRange,
-			"bcrypt_cost %d exceeds bcrypt.MaxCost (%d)", c.bcryptCost, bcrypt.MaxCost))
+			"%d exceeds bcrypt.MaxCost (%d)", c.bcryptCost, bcrypt.MaxCost))
 	}
 	if err := c.validatePasswordPepper(); err != nil {
 		errs = append(errs, err)
@@ -216,18 +216,18 @@ func (c *Config) validatePasswordPepper() error {
 	for _, version := range versions {
 		if version == 0 {
 			errs = append(errs, configIssue("PasswordHashing.Pepper.Keys[0]", ConfigInvalid,
-				"password_pepper: key version 0 is reserved for unpeppered passwords"))
+				"version 0 is reserved for unpeppered passwords"))
 			continue
 		}
 		if len(c.passwordPepper.Keys[version]) < 32 {
 			errs = append(errs, configIssue(fmt.Sprintf("PasswordHashing.Pepper.Keys[%d]", version), ConfigRange,
-				"password_pepper: key version %d must be at least 32 bytes", version))
+				"key version %d must be at least 32 bytes", version))
 		}
 	}
 	if c.passwordPepper.CurrentVersion != 0 {
 		if _, ok := c.passwordPepper.Keys[c.passwordPepper.CurrentVersion]; !ok {
 			errs = append(errs, configIssue("PasswordHashing.Pepper.CurrentVersion", ConfigDependency,
-				"password_pepper: current version %d has no configured key", c.passwordPepper.CurrentVersion))
+				"version %d has no key in PasswordHashing.Pepper.Keys", c.passwordPepper.CurrentVersion))
 		}
 	}
 	return joinConfigIssues(errs...)

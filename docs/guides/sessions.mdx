@@ -45,16 +45,16 @@ goauth.WithSession(goauth.SessionConfig{
 
 **Expected errors**
 
-- `session_ttl must be positive`
-- `session_idle_ttl must be positive`
-- `session_idle_ttl must not exceed session_ttl`
-- `refresh_token_ttl must be positive`
-- `refresh_token_ttl must not be less than session_ttl`
-- `session token_ttl must be positive` — only reachable via an explicit negative value; an omitted one defaults to `1h`.
-- `session grace_window must not be negative (use goauth.Duration(0) to turn it off)` — hint: you passed a negative duration.
-- `session touch_debounce must not be negative (use goauth.Duration(0) to turn it off)` — same hint.
-- `session max_lifetime must not be negative (0 = no limit)`
-- `session max_lifetime must not be less than session_ttl` — hint: only checked when `MaxLifetime` is set above zero.
+- `Session.TTL: must be positive`
+- `Session.IdleTTL: must be positive`
+- `Session.IdleTTL: must not exceed Session.TTL`
+- `Session.RefreshTokenTTL: must be positive`
+- `Session.RefreshTokenTTL: must not be less than Session.TTL`
+- `Session.TokenTTL: must be positive` — only reachable via an explicit negative value; an omitted one defaults to `1h`.
+- `Session.GraceWindow: must not be negative (use goauth.Duration(0) to turn it off)` — hint: you passed a negative duration.
+- `Session.TouchDebounce: must not be negative (use goauth.Duration(0) to turn it off)` — same hint.
+- `Session.MaxLifetime: must not be negative (0 means no limit)`
+- `Session.MaxLifetime: must not be less than Session.TTL` — hint: only checked when `MaxLifetime` is set above zero.
 
 Cookie delivery lives under `WithBrowser(BrowserConfig{APIURL, AllowedOrigins, Cookies: CookieConfig{...}})`. Cookies default to host-only, path `/`, Lax, and names `goauth_session` / `goauth_refresh`. Secure derives from the public API origin and environment; HTTP development works, and insecure `SameSite=None` is rejected in every environment. See [full browser configuration](../configuration.mdx#withbrowser-required-allowedorigins) and [session lifetimes](../configuration.mdx#withsession-optional).
 

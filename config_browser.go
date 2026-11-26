@@ -132,27 +132,31 @@ func (c *Config) validateBrowser() []error {
 	dev := c.app.Environment.normalize() == EnvironmentDev
 	u, err := parseBrowserOrigin(c.resolved.apiURL)
 	if err != nil {
-		errs = append(errs, configIssue("Browser.APIURL", ConfigInvalid, "browser: api_url %v", err))
+		// With both unset, App.BaseURL's required issue already explains the
+		// missing origin; an APIURL issue for a field never set would mislead.
+		if c.browser.APIURL != "" || c.app.BaseURL != "" {
+			errs = append(errs, configIssue("Browser.APIURL", ConfigInvalid, "%v, e.g. \"https://api.example.com\"", err))
+		}
 	} else if !dev && u.Scheme != "https" {
 		errs = append(errs, configIssue(
 			"Browser.APIURL", ConfigInsecure,
-			"browser: api_url requires HTTPS outside EnvironmentDev",
+			"must use https:// outside EnvironmentDev",
 		))
 	}
 	if len(c.browser.AllowedOrigins) == 0 {
 		errs = append(errs, configIssue(
 			"Browser.AllowedOrigins", ConfigRequired,
-			"browser: allowed_origins must include at least one origin",
+			"must list at least one frontend origin, e.g. goauth.BrowserConfig{AllowedOrigins: []string{\"http://localhost:3000\"}}",
 		))
 	}
 	for index, origin := range c.browser.AllowedOrigins {
 		field := fmt.Sprintf("Browser.AllowedOrigins[%d]", index)
 		parsed, err := parseBrowserOrigin(origin)
 		if err != nil {
-			errs = append(errs, configIssue(field, ConfigInvalid, "browser: allowed_origins %v", err))
+			errs = append(errs, configIssue(field, ConfigInvalid, "%v, e.g. \"https://app.example.com\"", err))
 		} else if !dev && parsed.Scheme != "https" {
 			errs = append(errs, configIssue(field, ConfigInsecure,
-				"browser: allowed_origins requires HTTPS outside EnvironmentDev"))
+				"must use https:// outside EnvironmentDev"))
 		}
 	}
 	b := c.browser.Cookies
@@ -164,10 +168,10 @@ func (c *Config) validateBrowser() []error {
 	for index, name := range []string{b.Name, b.RefreshName, b.ChallengeName, b.AdminName, b.AdminRefreshName, b.AdminChallengeName} {
 		field := "Browser.Cookies." + fields[index]
 		if err := (&http.Cookie{Name: name, Value: "valid", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}).Valid(); err != nil {
-			errs = append(errs, configIssue(field, ConfigInvalid, "browser: invalid cookie name"))
+			errs = append(errs, configIssue(field, ConfigInvalid, "is not a valid cookie name"))
 		}
 		if seen[name] {
-			errs = append(errs, configIssue(field, ConfigDuplicate, "browser: conflicting cookie name"))
+			errs = append(errs, configIssue(field, ConfigDuplicate, "duplicates another go-auth cookie name"))
 		}
 		seen[name] = true
 		domain, path := b.Domain, b.Path
@@ -176,20 +180,20 @@ func (c *Config) validateBrowser() []error {
 		}
 		if strings.HasPrefix(name, "__Host-") && (!c.resolved.cookieSecure || domain != "" || path != "/") {
 			errs = append(errs, configIssue(field, ConfigConflict,
-				"browser: __Host- cookie requires Secure, Path=/, and no Domain"))
+				"a __Host- name requires Secure cookies, Path \"/\" and no Domain"))
 		}
 		if strings.HasPrefix(name, "__Secure-") && !c.resolved.cookieSecure {
-			errs = append(errs, configIssue(field, ConfigConflict, "browser: __Secure- cookie requires Secure"))
+			errs = append(errs, configIssue(field, ConfigConflict, "a __Secure- name requires Secure cookies"))
 		}
 	}
 	if b.Path != "/" {
 		errs = append(errs, configIssue(
 			"Browser.Cookies.Path", ConfigInvalid,
-			"browser: cookie path must be / to cover the built-in /auth and /admin routes",
+			"must be \"/\" to cover the built-in /auth and /admin routes",
 		))
 	}
 	if err := (&http.Cookie{Name: b.Name, Value: "valid", Domain: b.Domain, Path: b.Path, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}).Valid(); err != nil {
-		errs = append(errs, configIssue("Browser.Cookies", ConfigInvalid, "browser: invalid cookie scope"))
+		errs = append(errs, configIssue("Browser.Cookies", ConfigInvalid, "Domain and Path do not form a valid cookie scope"))
 	}
 	if b.Domain != "" && u != nil {
 		domain := strings.TrimPrefix(b.Domain, ".")
@@ -197,26 +201,26 @@ func (c *Config) validateBrowser() []error {
 		if !strings.EqualFold(host, domain) && !strings.HasSuffix(strings.ToLower(host), "."+strings.ToLower(domain)) {
 			errs = append(errs, configIssue(
 				"Browser.Cookies.Domain", ConfigConflict,
-				"browser: cookie domain must match the public API host or a parent domain",
+				"must be the Browser.APIURL host or a parent domain of it",
 			))
 		}
 	}
 	if b.SameSite != http.SameSiteLaxMode && b.SameSite != http.SameSiteStrictMode && b.SameSite != http.SameSiteNoneMode {
 		errs = append(errs, configIssue(
 			"Browser.Cookies.SameSite", ConfigUnsupported,
-			"browser: same_site must be Lax, Strict, or None",
+			"must be http.SameSiteLaxMode, http.SameSiteStrictMode or http.SameSiteNoneMode",
 		))
 	}
 	if b.SameSite == http.SameSiteNoneMode && !c.resolved.cookieSecure {
 		errs = append(errs, configIssue(
 			"Browser.Cookies.SameSite", ConfigConflict,
-			"browser: same_site=None requires Secure cookies, including in development",
+			"http.SameSiteNoneMode requires Secure cookies, including in EnvironmentDev",
 		))
 	}
 	if !dev && !c.resolved.cookieSecure {
 		errs = append(errs, configIssue(
 			"Browser.Cookies.Secure", ConfigInsecure,
-			"browser: insecure cookies are only allowed in EnvironmentDev",
+			"insecure cookies are only allowed in EnvironmentDev; use SecureAlways() or HTTPS origins",
 		))
 	}
 	return errs
@@ -226,12 +230,11 @@ func (c *Config) validateCORS() []error {
 	var errs []error
 	for _, group := range []struct {
 		field  string
-		name   string
 		values []string
 	}{
-		{"AllowedHeaders", "allowed_headers", c.browser.CORS.AllowedHeaders},
-		{"ExposedHeaders", "exposed_headers", c.browser.CORS.ExposedHeaders},
-		{"AllowedMethods", "allowed_methods", c.browser.CORS.AllowedMethods},
+		{"AllowedHeaders", c.browser.CORS.AllowedHeaders},
+		{"ExposedHeaders", c.browser.CORS.ExposedHeaders},
+		{"AllowedMethods", c.browser.CORS.AllowedMethods},
 	} {
 		for index, value := range group.values {
 			var candidate CORSConfig
@@ -246,12 +249,12 @@ func (c *Config) validateCORS() []error {
 			if candidate.Validate() != nil {
 				// Child validation can echo submitted text. Report only its field
 				// and rule, including when a malformed name contains a credential.
-				message := "browser: cors: %s contains invalid name; use explicit HTTP tokens"
+				message := "is not a valid header name; use an explicit HTTP token"
 				if group.field == "AllowedMethods" {
-					message = "browser: cors: %s contains invalid or browser-forbidden method"
+					message = "is not a valid method or is forbidden by browsers"
 				}
 				errs = append(errs, configIssue(
-					fmt.Sprintf("Browser.CORS.%s[%d]", group.field, index), ConfigInvalid, message, group.name,
+					fmt.Sprintf("Browser.CORS.%s[%d]", group.field, index), ConfigInvalid, message,
 				))
 			}
 		}

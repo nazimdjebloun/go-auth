@@ -60,8 +60,8 @@ func (c *Config) validateCoherence() []error {
 	if _, isLog := c.mailer.(*mailer.Log); isLog && c.app.Environment.normalize() != EnvironmentDev {
 		errs = append(errs, configIssue(
 			"Mailer", ConfigInsecure,
-			"mailer: mailer.Log cannot be used outside EnvironmentDev — codes and reset links would be "+
-				"written to application logs instead of delivered",
+			"mailer.Log is only allowed in EnvironmentDev; it writes codes and reset links to "+
+				"application logs instead of delivering them",
 		))
 	}
 
@@ -73,7 +73,7 @@ func (c *Config) validateCoherence() []error {
 	if c.mailer == nil && c.email == nil {
 		if reasons := c.mailerReasons(); len(reasons) > 0 {
 			errs = append(errs, configIssue("Email", ConfigDependency,
-				"email: Mailer or Email config required — enabled features need it: %s", strings.Join(reasons, ", ")))
+				"requires WithMailer or WithEmail; these enabled features send email: %s", strings.Join(reasons, ", ")))
 		}
 	}
 
@@ -81,31 +81,31 @@ func (c *Config) validateCoherence() []error {
 	// rather than a danger, but a consumer who set one believes it is doing
 	// something.
 	if !c.authentication.EmailPassword && !c.authentication.OAuth {
-		errs = append(errs, configIssue("Authentication", ConfigRequired, "authentication: enable EmailPassword or OAuth"))
+		errs = append(errs, configIssue("Authentication", ConfigRequired, "enable at least one sign-in method, e.g. goauth.WithAuthentication(goauth.AuthenticationConfig{EmailPassword: true})"))
 	}
 	if c.registration.EmailPassword && !c.authentication.EmailPassword {
 		errs = append(errs, configIssue(
 			"Registration.EmailPassword", ConfigDependency,
-			"registration: EmailPassword requires authentication.EmailPassword",
+			"requires Authentication.EmailPassword",
 		))
 	}
 	if c.registration.OAuth && !c.authentication.OAuth {
 		errs = append(errs, configIssue(
 			"Registration.OAuth", ConfigDependency,
-			"registration: OAuth requires authentication.OAuth",
+			"requires Authentication.OAuth",
 		))
 	}
 	if c.authentication.OAuth && len(c.providers) == 0 {
 		errs = append(errs, configIssue(
 			"Authentication.OAuth", ConfigDependency,
-			"authentication: OAuth requires at least one WithProvider",
+			"requires at least one WithProvider",
 		))
 	}
 	if (c.registration.AllowPublic || c.registration.InviteSignup) && !c.registration.EmailPassword && !c.registration.OAuth {
 		errs = append(errs, configIssue(
 			"Registration", ConfigDependency,
-			"registration: AllowPublic or InviteSignup is true but no registration method is enabled "+
-				"(EmailPassword or OAuth)",
+			"AllowPublic or InviteSignup is set but no registration method is enabled; "+
+				"set Registration.EmailPassword or Registration.OAuth",
 		))
 	}
 
@@ -116,8 +116,8 @@ func (c *Config) validateCoherence() []error {
 		c.rateLimit.IPAddressHeader != "" && len(c.rateLimit.TrustedIPs) == 0 {
 		errs = append(errs, configIssue(
 			"RateLimit.IPAddressHeader", ConfigDependency,
-			"rate_limit: ip_address_header is set but trusted_ips is empty - client-supplied header can"+
-				" be spoofed to bypass rate limiting",
+			"requires RateLimit.TrustedIPs; without trusted proxies any client can spoof the header "+
+				"to bypass rate limiting",
 		))
 	}
 

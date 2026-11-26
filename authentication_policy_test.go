@@ -29,10 +29,10 @@ func TestAuthenticationRegistrationDefaultsAndValidation(t *testing.T) {
 		options []Option
 		want    string
 	}{
-		{"no authentication", []Option{WithAuthentication(AuthenticationConfig{})}, "authentication"},
+		{"no authentication", []Option{WithAuthentication(AuthenticationConfig{})}, "enable at least one sign-in method"},
 		{"OAuth without provider", []Option{WithAuthentication(AuthenticationConfig{OAuth: true})}, "WithProvider"},
-		{"password signup disabled authentication", []Option{provider, WithAuthentication(AuthenticationConfig{OAuth: true}), WithRegistration(RegistrationConfig{EmailPassword: true})}, "authentication.EmailPassword"},
-		{"OAuth signup disabled authentication", []Option{WithRegistration(RegistrationConfig{OAuth: true})}, "authentication.OAuth"},
+		{"password signup disabled authentication", []Option{provider, WithAuthentication(AuthenticationConfig{OAuth: true}), WithRegistration(RegistrationConfig{EmailPassword: true})}, "Registration.EmailPassword: requires Authentication.EmailPassword"},
+		{"OAuth signup disabled authentication", []Option{WithRegistration(RegistrationConfig{OAuth: true})}, "Registration.OAuth: requires Authentication.OAuth"},
 		{"public signup without method", []Option{WithRegistration(RegistrationConfig{AllowPublic: true})}, "registration method"},
 		{"invitation signup without method", []Option{WithRegistration(RegistrationConfig{InviteSignup: true})}, "registration method"},
 	} {

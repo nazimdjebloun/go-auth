@@ -33,14 +33,13 @@ func prepareConfig(in *Config) (Config, keyring.Keys, error) {
 func resolveConfig(in *Config) (Config, error) {
 	if in == nil {
 		return Config{}, joinConfigIssues(configIssue("Config", ConfigRequired,
-			"goauth: nil config — build one with goauth.NewConfig(goauth.WithApp(...), ...)"))
+			"is nil; build one with goauth.NewConfig(goauth.WithApp(...), ...)"))
 	}
 	cfg := in.clone()
 	if !cfg.resolved.validated {
 		return Config{}, joinConfigIssues(configIssue("Config", ConfigInvalid,
-			"goauth: config was not built via NewConfig(opts...) — "+
-				"construct it with goauth.NewConfig(goauth.WithApp(...), ...) so "+
-				"required fields and security settings are validated",
+			"was not built by NewConfig; construct it with goauth.NewConfig(goauth.WithApp(...), ...) "+
+				"so required fields and security settings are validated",
 		))
 	}
 	// Exported options remain callable after NewConfig. Resolve intent fields

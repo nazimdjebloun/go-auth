@@ -1,6 +1,8 @@
 package goauth
 
 import (
+	"strings"
+
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/permission"
 )
@@ -20,15 +22,15 @@ func WithOrgPermissions(cfg OrgPermissionsConfig) Option {
 func (c *Config) validateOrgPermissions() []error {
 	var errs []error
 	if _, err := permissioncatalog.NewOrg(c.orgPermissions.Permissions); err != nil {
-		errs = append(errs, configIssue("OrgPermissions.Permissions", ConfigInvalid, "%s", err))
+		errs = append(errs, configIssue("OrgPermissions.Permissions", ConfigInvalid, "%s", strings.TrimPrefix(err.Error(), "permissions: ")))
 	}
 	if c.orgPermissions.Enable && !c.organizations.Enable {
-		errs = append(errs, configIssue("OrgPermissions.Enable", ConfigDependency, "org_permissions: requires organizations"))
+		errs = append(errs, configIssue("OrgPermissions.Enable", ConfigDependency, "requires Organizations.Enable"))
 	}
 	if c.browserEnabled() && c.orgPermissions.EnableManagementHTTP && !c.orgPermissions.Enable {
 		errs = append(errs, configIssue(
 			"OrgPermissions.EnableManagementHTTP", ConfigDependency,
-			"org_permissions: management HTTP requires Enable",
+			"requires OrgPermissions.Enable",
 		))
 	}
 	return errs

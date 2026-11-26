@@ -51,23 +51,23 @@ func WithLogger(logger *slog.Logger) Option {
 func (c *Config) validateApp() []error {
 	var errs []error
 	if c.app.Name == "" {
-		errs = append(errs, configIssue("App.Name", ConfigRequired, "app_name cannot be empty"))
+		errs = append(errs, configIssue("App.Name", ConfigRequired, "required; the application name shown in emails, e.g. goauth.AppConfig{Name: \"Acme\"}"))
 	}
 	needsBaseURL := c.browserEnabled() || c.mailer != nil || c.email != nil || len(c.providers) > 0
 	if c.app.BaseURL == "" && needsBaseURL {
-		errs = append(errs, configIssue("App.BaseURL", ConfigRequired, "base_url is required"))
+		errs = append(errs, configIssue("App.BaseURL", ConfigRequired, "required for browser mode, email and OAuth providers; the application URL used to build links, e.g. goauth.AppConfig{BaseURL: \"http://localhost:3000\"}"))
 	} else if c.app.BaseURL != "" {
 		if parsedURL, err := url.Parse(c.app.BaseURL); err != nil ||
 			(parsedURL.Scheme != "http" && parsedURL.Scheme != "https") || parsedURL.Hostname() == "" ||
 			parsedURL.User != nil || parsedURL.RawQuery != "" || parsedURL.Fragment != "" {
-			errs = append(errs, configIssue("App.BaseURL", ConfigInvalid, "base_url must be a valid HTTP or HTTPS URL"))
+			errs = append(errs, configIssue("App.BaseURL", ConfigInvalid, "must be an http:// or https:// URL with a host, e.g. \"https://app.example.com\""))
 		}
 	}
 	switch c.app.Environment.normalize() {
 	case EnvironmentDev, EnvironmentStaging, EnvironmentProd:
 	default:
 		errs = append(errs, configIssue("App.Environment", ConfigUnsupported,
-			"environment must be one of dev, staging, or prod"))
+			"must be EnvironmentDev, EnvironmentStaging or EnvironmentProd"))
 	}
 	return errs
 }

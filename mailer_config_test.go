@@ -17,7 +17,7 @@ func TestNewConfig_LogMailerRejectedOutsideDev(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error when mailer.Log is used outside EnvironmentDev")
 	}
-	if !strings.Contains(err.Error(), "mailer.Log cannot be used outside EnvironmentDev") {
+	if !strings.Contains(err.Error(), "Mailer: mailer.Log is only allowed in EnvironmentDev") {
 		t.Fatalf("expected Log env error, got: %v", err)
 	}
 }
@@ -119,7 +119,7 @@ func TestNewConfig_ProdOrStagingWithNoMailer_Rejected(t *testing.T) {
 			if err == nil {
 				t.Fatalf("expected error for %s config with no mailer configured", env)
 			}
-			if !strings.Contains(err.Error(), "Mailer or Email config required") {
+			if !strings.Contains(err.Error(), "Email: requires WithMailer or WithEmail") {
 				t.Fatalf("expected mailer-required error, got: %v", err)
 			}
 		})

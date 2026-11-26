@@ -117,32 +117,31 @@ func (c *Config) validateMailer() []error {
 	if c.email != nil && c.mailer == nil {
 		e := c.email
 		if e.Host == "" {
-			errs = append(errs, configIssue("Email.Host", ConfigRequired, "email: host is required"))
+			errs = append(errs, configIssue("Email.Host", ConfigRequired, "required; the SMTP server host"))
 		}
 		if e.Port <= 0 || e.Port > 65535 {
 			errs = append(errs, configIssue("Email.Port", ConfigRange,
-				"email: port must be between 1 and 65535, got %d", e.Port))
+				"must be between 1 and 65535, got %d", e.Port))
 		}
 		if e.From == "" {
-			errs = append(errs, configIssue("Email.From", ConfigRequired, "email: from address is required"))
+			errs = append(errs, configIssue("Email.From", ConfigRequired, "required, e.g. \"Acme <no-reply@example.com>\""))
 		} else if _, err := mail.ParseAddress(e.From); err != nil {
-			errs = append(errs, configIssue("Email.From", ConfigInvalid, "email: from address is not valid"))
+			errs = append(errs, configIssue("Email.From", ConfigInvalid, "is not a valid address, e.g. \"Acme <no-reply@example.com>\""))
 		}
 		if (e.User == "") != (e.Pass == "") {
-			errs = append(errs, configIssue("Email", ConfigConflict, "email: user and pass must both be set or both be empty"))
+			errs = append(errs, configIssue("Email", ConfigConflict, "User and Pass must both be set or both be empty"))
 		}
 		if e.TLS < TLSStart || e.TLS > TLSNone {
 			errs = append(
 				errs,
 				configIssue("Email.TLS", ConfigUnsupported,
-					"email: tls mode must be one of TLSNone, TLSStart, or TLSImplicit, got %d", e.TLS),
+					"must be TLSStart, TLSImplicit or TLSNone, got %d", e.TLS),
 			)
 		}
 		if e.TLS == TLSNone && c.app.Environment.normalize() != EnvironmentDev {
 			errs = append(errs, configIssue(
 				"Email.TLS", ConfigInsecure,
-				"email: TLSNone is only allowed in EnvironmentDev — use TLSStart or TLSImplicit outside "+
-					"development",
+				"TLSNone is only allowed in EnvironmentDev; use TLSStart or TLSImplicit",
 			))
 		}
 	}
@@ -155,29 +154,29 @@ func (c *Config) validateProviders() []error {
 	for index, p := range c.providers {
 		field := fmt.Sprintf("Providers[%d]", index)
 		if nilConfigIntegration(p) {
-			errs = append(errs, configIssue(field, ConfigRequired, "provider: nil provider registered via WithProvider"))
+			errs = append(errs, configIssue(field, ConfigRequired, "is nil; WithProvider received a nil provider"))
 			continue
 		}
 		name := p.Name()
 		if name == "" {
-			errs = append(errs, configIssue(field+".Name", ConfigRequired, "provider: provider with empty name"))
+			errs = append(errs, configIssue(field+".Name", ConfigRequired, "required; the provider's Name() returned an empty string"))
 			continue
 		}
 		if seen[name] {
-			errs = append(errs, configIssue(field+".Name", ConfigDuplicate, "provider: duplicate provider name"))
+			errs = append(errs, configIssue(field+".Name", ConfigDuplicate, "duplicates another provider's name"))
 		}
 		seen[name] = true
 		if cfg, ok := p.(interface{ OAuth2Config() *oauth2.Config }); ok {
 			c := cfg.OAuth2Config()
 			if c == nil {
-				errs = append(errs, configIssue(field, ConfigRequired, "provider: OAuth2Config must not be nil"))
+				errs = append(errs, configIssue(field, ConfigRequired, "OAuth2Config() returned nil"))
 				continue
 			}
 			if c.ClientID == "" {
-				errs = append(errs, configIssue(field+".ClientID", ConfigRequired, "provider: client_id is required"))
+				errs = append(errs, configIssue(field+".ClientID", ConfigRequired, "required; the OAuth client ID issued by the provider"))
 			}
 			if c.ClientSecret == "" {
-				errs = append(errs, configIssue(field+".ClientSecret", ConfigRequired, "provider: client_secret is required"))
+				errs = append(errs, configIssue(field+".ClientSecret", ConfigRequired, "required; the OAuth client secret issued by the provider"))
 			}
 		}
 	}

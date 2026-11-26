@@ -12,10 +12,10 @@ func TestNewRejectsSecurityOptionsAppliedAfterValidation(t *testing.T) {
 		option Option
 		want   string
 	}{
-		{"empty root secret", WithSecret(""), "secret"},
-		{"short root secret", WithSecret("too short"), "secret"},
-		{"wildcard browser origin", WithBrowser(BrowserConfig{AllowedOrigins: []string{"*"}}), "allowed_origins"},
-		{"negative session lifetime", WithSession(SessionConfig{TTL: -time.Second}), "session"},
+		{"empty root secret", WithSecret(""), "Secret: required"},
+		{"short root secret", WithSecret("too short"), "Secret: must be at least 32 bytes"},
+		{"wildcard browser origin", WithBrowser(BrowserConfig{AllowedOrigins: []string{"*"}}), "Browser.AllowedOrigins[0]:"},
+		{"negative session lifetime", WithSession(SessionConfig{TTL: -time.Second}), "Session.TTL:"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg, err := NewConfig(validConfigOpts()...)

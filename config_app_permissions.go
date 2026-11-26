@@ -2,6 +2,7 @@ package goauth
 
 import (
 	"regexp"
+	"strings"
 
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/permission"
@@ -33,18 +34,18 @@ var appRoleSlugPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,79}$`)
 func (c *Config) validateAppPermissions() []error {
 	var errs []error
 	if _, err := permissioncatalog.NewApp(c.appPermissions.Permissions); err != nil {
-		errs = append(errs, configIssue("AppPermissions.Permissions", ConfigInvalid, "%s", err))
+		errs = append(errs, configIssue("AppPermissions.Permissions", ConfigInvalid, "%s", strings.TrimPrefix(err.Error(), "permissions: ")))
 	}
 	if c.browserEnabled() && c.appPermissions.EnableManagementHTTP && !c.appPermissions.Enable {
 		errs = append(errs, configIssue(
 			"AppPermissions.EnableManagementHTTP", ConfigDependency,
-			"app_permissions: management HTTP requires Enable",
+			"requires AppPermissions.Enable",
 		))
 	}
 	if c.appPermissions.DefaultRoleSlug != "" && (!appRoleSlugPattern.MatchString(c.appPermissions.DefaultRoleSlug) || c.appPermissions.DefaultRoleSlug == "admin") {
 		errs = append(errs, configIssue(
 			"AppPermissions.DefaultRoleSlug", ConfigInvalid,
-			"app_permissions: DefaultRoleSlug must be a canonical non-admin role slug",
+			"must be a canonical non-admin role slug",
 		))
 	}
 	return errs

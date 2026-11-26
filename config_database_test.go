@@ -19,8 +19,8 @@ func TestNewConfigDatabaseValidation(t *testing.T) {
 	// value that exists only in this run.
 	password := "dummy-" + uuid.NewString()
 	dsn := "postgres://fixture:" + password + "@localhost/app"
-	const sourceConflict = "database: exactly one of URL, DB, or Pool must be set"
-	const poolDriver = "database: Pool requires DriverPostgres"
+	const sourceConflict = "App.Database: must set exactly one of URL, DB or Pool"
+	const poolDriver = "App.Database.Pool: requires Driver: DriverPostgres"
 	for _, tc := range []struct {
 		name     string
 		database DatabaseConfig
@@ -36,7 +36,7 @@ func TestNewConfigDatabaseValidation(t *testing.T) {
 		{
 			name:     "no source",
 			database: DatabaseConfig{Driver: DriverPostgres},
-			want:     "database: one of URL, DB, or Pool is required",
+			want:     "App.Database: requires one of URL, DB or Pool",
 		},
 		{
 			name:     "URL and DB",
@@ -61,17 +61,17 @@ func TestNewConfigDatabaseValidation(t *testing.T) {
 		{
 			name:     "empty driver",
 			database: DatabaseConfig{DB: db},
-			want:     "database: driver cannot be empty",
+			want:     "App.Database.Driver: required",
 		},
 		{
 			name:     "unsupported driver",
 			database: DatabaseConfig{Driver: "mongo", DB: db},
-			want:     `database: unsupported driver`,
+			want:     `App.Database.Driver: is not supported`,
 		},
 		{
 			name:     "sqlite CLI alias",
 			database: DatabaseConfig{Driver: "sqlite", DB: db},
-			want:     `database: unsupported driver`,
+			want:     `App.Database.Driver: is not supported`,
 		},
 		{
 			name:     "sqlite Pool",
@@ -118,19 +118,19 @@ func TestNewRevalidatesDatabaseOptions(t *testing.T) {
 		{
 			name:     "multiple sources",
 			database: DatabaseConfig{Driver: DriverPostgres, URL: "fixture", DB: &sql.DB{}},
-			want:     "database: exactly one of URL, DB, or Pool must be set",
+			want:     "App.Database: must set exactly one of URL, DB or Pool",
 			field:    "App.Database", code: ConfigConflict,
 		},
 		{
 			name:     "unsupported driver",
 			database: DatabaseConfig{Driver: "mongo", DB: &sql.DB{}},
-			want:     `database: unsupported driver`,
+			want:     `App.Database.Driver: is not supported`,
 			field:    "App.Database.Driver", code: ConfigUnsupported,
 		},
 		{
 			name:     "incompatible Pool",
 			database: DatabaseConfig{Driver: DriverSQLite, Pool: &pgxpool.Pool{}},
-			want:     "database: Pool requires DriverPostgres",
+			want:     "App.Database.Pool: requires Driver: DriverPostgres",
 			field:    "App.Database.Pool", code: ConfigConflict,
 		},
 	} {

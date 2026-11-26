@@ -134,8 +134,11 @@ target reaches the first individual issue through normal error traversal; use
 
 Each `ConfigIssue` has `Field`, `Code` and `Message`, serialized as `field`,
 `code` and `message`. Match `Field` and `Code`; `Message` is explanatory prose
-and may change. `Error()` joins field-prefixed messages with newlines. The
-reference's expected-error examples below show message text. The issue list is
+and may change. `Error()` joins field-prefixed messages with newlines. Messages
+name Go fields, constants and options rather than snake_case keys, and the
+required first-run settings include a copyable example. The expected-error
+examples below show `Error()` lines, `Field: message`; `...` abbreviates a
+longer example. The issue list is
 sorted lexicographically by field, code and message for deterministic display;
 do not depend on an issue's position as its identity.
 
@@ -343,15 +346,15 @@ Run [auth migrations](./migrations.mdx) explicitly with deployment credentials. 
 
 **Expected errors**
 
-- `app_name cannot be empty`: `Name` was left blank.
-- `base_url is required`: `BaseURL` was left blank.
-- `base_url must be a valid HTTP or HTTPS URL`: `BaseURL` does not parse as `http://` or `https://`.
-- `database: driver cannot be empty`: `Driver` was left blank.
-- `database: unsupported driver; use DriverPostgres, DriverSQLite, or DriverMySQL`: `Driver` is not a supported Go driver constant.
-- `database: one of URL, DB, or Pool is required`: none of the three connection fields were set.
-- `database: exactly one of URL, DB, or Pool must be set`: multiple connection sources were supplied; remove the unused ones.
-- `database: Pool requires DriverPostgres`: a pgx pool was paired with another driver.
-- `environment must be one of dev, staging, or prod`: `Environment` was set to something other than the recognized values. Leaving it blank is fine (`prod` default).
+- `App.Name: required; the application name shown in emails, e.g. goauth.AppConfig{Name: "Acme"}`
+- `App.BaseURL: required for browser mode, email and OAuth providers; ...`: `BaseURL` was left blank while a browser, mail or provider integration needs it.
+- `App.BaseURL: must be an http:// or https:// URL with a host, ...`: `BaseURL` does not parse as `http://` or `https://` with a host.
+- `App.Database.Driver: required; use DriverPostgres, DriverSQLite or DriverMySQL`
+- `App.Database.Driver: is not supported; use DriverPostgres, DriverSQLite or DriverMySQL`: `Driver` is not a supported Go driver constant.
+- `App.Database: requires one of URL, DB or Pool, ...`: none of the three connection fields were set.
+- `App.Database: must set exactly one of URL, DB or Pool`: multiple connection sources were supplied; remove the unused ones.
+- `App.Database.Pool: requires Driver: DriverPostgres`: a pgx pool was paired with another driver.
+- `App.Environment: must be EnvironmentDev, EnvironmentStaging or EnvironmentProd`: `Environment` was set to something other than the recognized values. Leaving it blank is fine (`prod` default).
 
 ### `WithSecret`: Required
 
@@ -373,8 +376,8 @@ When rotating the root secret, set `SecretRotatedAt` in your existing [WithSecur
 
 **Expected errors**
 
-- `secret: signing secret is required`: nothing was passed.
-- `secret: signing secret must be at least 32 bytes for HMAC-SHA256`: shorter than 32 bytes.
+- `Secret: required; at least 32 random bytes, ...`: nothing was passed.
+- `Secret: must be at least 32 bytes for HMAC-SHA256; generate one with openssl rand -base64 32`: shorter than 32 bytes.
 
 ### `WithBrowser`: Required (`AllowedOrigins`)
 
@@ -531,15 +534,15 @@ Public password-reset and verification-resend requests are delivered by the dura
 
 **Expected errors**
 
-- `email: Mailer or Email config required — enabled features need it: <reasons>`: reachable in any environment except `EnvironmentDev`, where the log-mailer default fills this in automatically. Empty only when no configured feature actually sends email, in which case there is no error at all.
-- `email: host is required`
-- `email: port must be between 1 and 65535, got N`
-- `email: from address is required`
-- `email: from address is not valid`
-- `email: user and pass must both be set or both be empty`
-- `email: tls mode must be one of TLSNone, TLSStart, or TLSImplicit, got N`
-- `email: TLSNone is only allowed in EnvironmentDev — use TLSStart or TLSImplicit outside development`
-- `mailer: mailer.Log cannot be used outside EnvironmentDev — codes and reset links would be written to application logs instead of delivered`: an explicit log mailer was configured in a non-dev environment.
+- `Email: requires WithMailer or WithEmail; these enabled features send email: <reasons>`: reachable in any environment except `EnvironmentDev`, where the log-mailer default fills this in automatically. Empty only when no configured feature actually sends email, in which case there is no error at all.
+- `Email.Host: required; the SMTP server host`
+- `Email.Port: must be between 1 and 65535, got N`
+- `Email.From: required, e.g. "Acme <no-reply@example.com>"`
+- `Email.From: is not a valid address, ...`
+- `Email: User and Pass must both be set or both be empty`
+- `Email.TLS: must be TLSStart, TLSImplicit or TLSNone, got N`
+- `Email.TLS: TLSNone is only allowed in EnvironmentDev; use TLSStart or TLSImplicit`
+- `Mailer: mailer.Log is only allowed in EnvironmentDev; it writes codes and reset links to application logs instead of delivering them`: an explicit log mailer was configured in a non-dev environment.
 
 ## Authentication and sessions
 
@@ -631,14 +634,15 @@ to verify again. Page loads do not automatically send another email.
 
 **Expected startup errors**
 
-- `authentication: enable EmailPassword or OAuth`.
-- `authentication: OAuth requires at least one WithProvider`.
-- `registration: EmailPassword requires authentication.EmailPassword`.
-- `registration: OAuth requires authentication.OAuth`.
-- Public or invitation signup without any registration method.
-- `registration: invite_ttl must be positive` and
-  `registration: verification_code_ttl must be positive` for negative values.
-- `email: Mailer or Email config required — enabled features need it: <reasons>`.
+- `Authentication: enable at least one sign-in method, e.g. goauth.WithAuthentication(goauth.AuthenticationConfig{EmailPassword: true})`.
+- `Authentication.OAuth: requires at least one WithProvider`.
+- `Registration.EmailPassword: requires Authentication.EmailPassword`.
+- `Registration.OAuth: requires Authentication.OAuth`.
+- `Registration: AllowPublic or InviteSignup is set but no registration method is enabled; ...`:
+  public or invitation signup without any registration method.
+- `Registration.InviteTTL: must be positive` and
+  `Registration.VerificationCodeTTL: must be positive` for negative values.
+- `Email: requires WithMailer or WithEmail; these enabled features send email: <reasons>`.
   The reasons identify `InviteSignup`, `RequireEmailVerification`,
   `RequireEmail2FA`, `DefaultEnabled`, or default admin two-factor policy.
   Development supplies the log mailer when no mailer or SMTP is configured.
@@ -665,11 +669,14 @@ goauth.WithProvider(github.New(github.Config{
 
 **Expected errors**
 
-- `provider: nil provider registered via WithProvider`.
-- `provider: provider with empty name`.
-- `provider: duplicate provider "..."`.
-- `provider "...": client_id is required`: the provider's OAuth2 config has no client ID.
-- `provider "...": client_secret is required`: the provider's OAuth2 config has no client secret.
+Provider issues use the provider's registration index, such as `Providers[0]`.
+
+- `Providers[N]: is nil; WithProvider received a nil provider`.
+- `Providers[N].Name: required; the provider's Name() returned an empty string`.
+- `Providers[N].Name: duplicates another provider's name`.
+- `Providers[N]: OAuth2Config() returned nil`.
+- `Providers[N].ClientID: required; the OAuth client ID issued by the provider`.
+- `Providers[N].ClientSecret: required; the OAuth client secret issued by the provider`.
 
 ### `WithSession`: Optional
 
@@ -701,16 +708,16 @@ goauth.WithSession(goauth.SessionConfig{
 
 **Expected errors**
 
-- `session_ttl must be positive`
-- `session_idle_ttl must be positive`
-- `session_idle_ttl must not exceed session_ttl`
-- `refresh_token_ttl must be positive`
-- `refresh_token_ttl must not be less than session_ttl`
-- `session token_ttl must be positive`: only reachable via an explicit negative value; an omitted one defaults to `1h`.
-- `session grace_window must not be negative (use goauth.Duration(0) to turn it off)`: a negative duration was passed.
-- `session touch_debounce must not be negative (use goauth.Duration(0) to turn it off)`: same.
-- `session max_lifetime must not be negative (0 = no limit)`
-- `session max_lifetime must not be less than session_ttl`: only checked when `MaxLifetime` is set above zero.
+- `Session.TTL: must be positive`
+- `Session.IdleTTL: must be positive`
+- `Session.IdleTTL: must not exceed Session.TTL`
+- `Session.RefreshTokenTTL: must be positive`
+- `Session.RefreshTokenTTL: must not be less than Session.TTL`
+- `Session.TokenTTL: must be positive`: only reachable via an explicit negative value; an omitted one defaults to `1h`.
+- `Session.GraceWindow: must not be negative (use goauth.Duration(0) to turn it off)`: a negative duration was passed.
+- `Session.TouchDebounce: must not be negative (use goauth.Duration(0) to turn it off)`: same.
+- `Session.MaxLifetime: must not be negative (0 means no limit)`
+- `Session.MaxLifetime: must not be less than Session.TTL`: only checked when `MaxLifetime` is set above zero.
 
 ### `WithTwoFactor`: Optional
 
@@ -739,7 +746,7 @@ also require session assurance for their library administrative actions.
 
 **Expected errors**
 
-- `two_factor: code_ttl must be positive`: only reachable via an explicit negative value; an omitted one defaults to `5m`.
+- `TwoFactor.CodeTTL: must be positive`: only reachable via an explicit negative value; an omitted one defaults to `5m`.
 
 ## Passwords and security
 
@@ -955,9 +962,9 @@ Never replace a secret in place under the same version. Add a new version instea
 
 **Expected errors**
 
-- `password_pepper: current version N has no configured key`: the active version is missing, commonly because a map entry was omitted.
-- `password_pepper: key version N must be at least 32 bytes`: an empty or short environment value was supplied. This fails during `NewConfig`, and `New()` revalidates after cloning; there is no runtime fallback to unpeppered hashing.
-- `password_pepper: key version 0 is reserved for unpeppered passwords`: use `CurrentVersion: 0`, not a key at index zero, to keep new writes unpeppered.
+- `PasswordHashing.Pepper.CurrentVersion: version N has no key in PasswordHashing.Pepper.Keys`: the active version is missing, commonly because a map entry was omitted.
+- `PasswordHashing.Pepper.Keys[N]: key version N must be at least 32 bytes`: an empty or short environment value was supplied. This fails during `NewConfig`, and `New()` revalidates after cloning; there is no runtime fallback to unpeppered hashing.
+- `PasswordHashing.Pepper.Keys[0]: version 0 is reserved for unpeppered passwords`: use `CurrentVersion: 0`, not a key at index zero, to keep new writes unpeppered.
 - `database contains password pepper versions with no configured key`: startup found a stored version the configured keyring cannot verify.
 
 ## Request protection
@@ -1019,10 +1026,11 @@ goauth.WithRateLimitRoute("POST /auth/login", ratelimit.Rate{
 
 **Expected errors** (only reachable when `Enabled: true`)
 
-- `rate_limit: route "..." requests must be positive, got N` / `... window must be positive, got ...`: from `Default` or any entry in `Routes`. A `Routes` entry may be exactly `0` (the per-route opt-out); `Default` may not.
-- `rate_limit: ipv6_subnet must be between 1 and 128, got N`.
-- `rate_limit: trusted_ips contains invalid IP/CIDR "..."`.
-- `rate_limit: ip_address_header is set but trusted_ips is empty - client-supplied header can be spoofed to bypass rate limiting`: call `WithTrustedIPs` alongside `WithIPAddressHeader`.
+- `RateLimit.Default.Requests: must be positive, got N` / `RateLimit.Default.Window: must be positive, got ...`, or the same messages under `RateLimit.Routes` for a route entry. A `Routes` entry may be exactly `0` (the per-route opt-out); `Default` may not.
+- `RateLimit.Routes: contains an invalid or conflicting ServeMux pattern` (and the same under `RateLimit.DisabledRoutes`).
+- `RateLimit.IPv6Subnet: must be between 1 and 128, got N`.
+- `RateLimit.TrustedIPs[N]: is not a valid IP address or CIDR`.
+- `RateLimit.IPAddressHeader: requires RateLimit.TrustedIPs; without trusted proxies any client can spoof the header to bypass rate limiting`: call `WithTrustedIPs` alongside `WithIPAddressHeader`.
 
 Route keys and exemptions use Go ServeMux patterns: `POST /widgets/{id}`, `GET /files/{rest...}`, and methodless paths for all methods. Invalid or ambiguous patterns fail configuration validation. Replace old `*` globs with named parameters and rename `DisabledPaths` to `DisabledRoutes`. See [rate matching](./guides/rate-limiting.mdx#how-a-request-is-matched-to-a-limit).
 
@@ -1048,8 +1056,8 @@ goauth.WithOrganizations(goauth.OrganizationConfig{
 
 **Expected errors** (only reachable when `Enable: true`)
 
-- `organizations.max_orgs_per_user must be between 0 and 100 (0 = default 100)`.
-- `organizations.invite_ttl must be positive`: only reachable via an explicit negative value.
+- `Organizations.MaxOrgsPerUser: must be between 0 and 100 (0 selects the default of 100)`.
+- `Organizations.InviteTTL: must be positive`: only reachable via an explicit negative value.
 
 ### `WithAppPermissions`: Optional
 
@@ -1097,8 +1105,8 @@ route are available with `Enable` alone. App permissions are configured separate
 Disabling enforcement preserves assignments; subsequent fixed-role changes still
 reset affected assignments to their selected built-in roles before re-enabling.
 
-Validation errors are `org_permissions: requires organizations` and
-`org_permissions: management HTTP requires Enable`. Apply migration revision 2
+Validation errors are `OrgPermissions.Enable: requires Organizations.Enable` and
+`OrgPermissions.EnableManagementHTTP: requires OrgPermissions.Enable`. Apply migration revision 2
 before enabling on historical releases; this redesign requires revision 6. Startup synchronizes definitions without initializing privileged identities. New organizations
 initialize protected roles in their creation transaction. Existing organizations
 require owner-authorized `InitializeOrgPermissions` before permission-protected
@@ -1201,9 +1209,9 @@ goauth.WithMaintenance(goauth.MaintenanceConfig{
 | `Logger` | `slog.Default()` | Cleanup diagnostics. |
 
 Zero tuning values select these defaults; they do not disable a limit. Negative
-values are rejected even when `Disable` is true, with `maintenance interval must
-not be negative`, `maintenance batch_size must not be negative`, `maintenance
-grace must not be negative`, or `maintenance timeout must not be negative`.
+values are rejected even when `Disable` is true, with `Maintenance.Interval: must
+not be negative` and the same message under `Maintenance.BatchSize`,
+`Maintenance.Grace` or `Maintenance.Timeout`.
 `Auth.Close` stops the worker.
 
 ### Custom email templates

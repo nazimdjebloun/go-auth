@@ -47,11 +47,11 @@ func (c *Config) validateDatabase() []error {
 	}
 	switch db.Driver {
 	case "":
-		errs = append(errs, configIssue("App.Database.Driver", ConfigRequired, "database: driver cannot be empty"))
+		errs = append(errs, configIssue("App.Database.Driver", ConfigRequired, "required; use DriverPostgres, DriverSQLite or DriverMySQL"))
 	case DriverPostgres, DriverSQLite, DriverMySQL:
 	default:
 		errs = append(errs, configIssue("App.Database.Driver", ConfigUnsupported,
-			"database: unsupported driver; use DriverPostgres, DriverSQLite, or DriverMySQL",
+			"is not supported; use DriverPostgres, DriverSQLite or DriverMySQL",
 		))
 	}
 	var sources int
@@ -66,16 +66,16 @@ func (c *Config) validateDatabase() []error {
 	}
 	switch sources {
 	case 0:
-		errs = append(errs, configIssue("App.Database", ConfigRequired, "database: one of URL, DB, or Pool is required"))
+		errs = append(errs, configIssue("App.Database", ConfigRequired, "requires one of URL, DB or Pool, e.g. goauth.DatabaseConfig{Driver: goauth.DriverSQLite, URL: \"file:app.db\"}"))
 	case 1:
 	default:
 		errs = append(errs, configIssue(
 			"App.Database", ConfigConflict,
-			"database: exactly one of URL, DB, or Pool must be set",
+			"must set exactly one of URL, DB or Pool",
 		))
 	}
 	if db.Pool != nil && db.Driver != DriverPostgres {
-		errs = append(errs, configIssue("App.Database.Pool", ConfigConflict, "database: Pool requires DriverPostgres"))
+		errs = append(errs, configIssue("App.Database.Pool", ConfigConflict, "requires Driver: DriverPostgres"))
 	}
 	return errs
 }
@@ -96,19 +96,19 @@ func (c DatabaseConfig) connectionLimits() (int, int, error) {
 	}
 	if open < 1 {
 		errs = append(errs, configIssue("App.Database.MaxOpenConns", ConfigRange,
-			"database: max_open_conns must not be negative"))
+			"must not be negative"))
 	}
 	if c.MaxIdleConns != nil && (idle < 0 || (open > 0 && idle > open)) {
 		errs = append(errs, configIssue("App.Database.MaxIdleConns", ConfigRange,
-			"database: max_idle_conns must be between 0 and max_open_conns"))
+			"must be between 0 and MaxOpenConns"))
 	}
 	if c.ConnMaxLifetime < 0 {
 		errs = append(errs, configIssue("App.Database.ConnMaxLifetime", ConfigRange,
-			"database: connection lifetimes must not be negative"))
+			"must not be negative"))
 	}
 	if c.ConnMaxIdleTime < 0 {
 		errs = append(errs, configIssue("App.Database.ConnMaxIdleTime", ConfigRange,
-			"database: connection lifetimes must not be negative"))
+			"must not be negative"))
 	}
 	if err := joinConfigIssues(errs...); err != nil {
 		return 0, 0, err

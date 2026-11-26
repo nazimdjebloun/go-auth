@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -159,6 +160,7 @@ func TestConfigIssuePublicPathsAndCodes(t *testing.T) {
 				if issue.Field == "Config" || issue.Field == "" || issue.Message == "" {
 					t.Fatalf("validator lost its field or explanation: %+v", issue)
 				}
+				requireGoNamedIssueMessage(t, issue)
 				found = found || (issue.Field == tc.field && issue.Code == tc.code)
 			}
 			if !found {
@@ -352,5 +354,53 @@ func TestConfigErrorsDoNotClassifyConnectivityOrSchemaFailures(t *testing.T) {
 		if closed && !errors.Is(err, sql.ErrConnDone) && !strings.Contains(err.Error(), "database is closed") {
 			t.Fatalf("connectivity failure lost its cause: %v", err)
 		}
+	}
+}
+
+var (
+	snakeCaseConfigKey   = regexp.MustCompile(`\b[a-z][a-z0-9]*_[a-z0-9_]+\b`)
+	sectionMessagePrefix = regexp.MustCompile(`^[a-z][a-z_ ]*: `)
+)
+
+// Issue messages follow the Go field path, so they must name Go identifiers,
+// never a snake_case key or a section prefix the path already states.
+func requireGoNamedIssueMessage(t *testing.T, issue ConfigIssue) {
+	t.Helper()
+	if key := snakeCaseConfigKey.FindString(issue.Message); key != "" {
+		t.Errorf("%s message names snake_case key %q: %s", issue.Field, key, issue.Message)
+	}
+	if prefix := sectionMessagePrefix.FindString(issue.Message); prefix != "" {
+		t.Errorf("%s message repeats section prefix %q: %s", issue.Field, prefix, issue.Message)
+	}
+}
+
+func TestNewConfigWithoutOptionsExplainsFirstRunFields(t *testing.T) {
+	_, err := NewConfig()
+	var failure *ConfigError
+	if !errors.As(err, &failure) {
+		t.Fatalf("expected structured configuration failure, got %v", err)
+	}
+	want := map[string]string{
+		"App.Name":               `goauth.AppConfig{Name: "Acme"}`,
+		"App.BaseURL":            `goauth.AppConfig{BaseURL: "http://localhost:3000"}`,
+		"App.Database":           `goauth.DatabaseConfig{Driver: goauth.DriverSQLite`,
+		"App.Database.Driver":    "DriverPostgres, DriverSQLite or DriverMySQL",
+		"Browser.AllowedOrigins": `goauth.BrowserConfig{AllowedOrigins:`,
+		"Secret":                 `goauth.WithSecret(os.Getenv("GOAUTH_SECRET"))`,
+	}
+	for _, issue := range failure.Issues {
+		requireGoNamedIssueMessage(t, issue)
+		if issue.Field == "Browser.APIURL" {
+			t.Errorf("unset APIURL repeated the missing BaseURL: %s", issue.Message)
+		}
+		if example, ok := want[issue.Field]; ok {
+			if !strings.Contains(issue.Message, example) {
+				t.Errorf("%s message lacks %q: %s", issue.Field, example, issue.Message)
+			}
+			delete(want, issue.Field)
+		}
+	}
+	for field := range want {
+		t.Errorf("missing first-run issue for %s in %v", field, err)
 	}
 }

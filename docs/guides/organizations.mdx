@@ -44,8 +44,8 @@ goauth.WithOrganizations(goauth.OrganizationConfig{
 
 **Expected errors**
 
-- `organizations.max_orgs_per_user must be between 0 and 100 (0 = default 100)`
-- `organizations.invite_ttl must be positive` — hint: only reachable via an explicit negative value.
+- `Organizations.MaxOrgsPerUser: must be between 0 and 100 (0 selects the default of 100)`
+- `Organizations.InviteTTL: must be positive` — hint: only reachable via an explicit negative value.
 
 Full reference: [Configuration → WithOrganizations](../configuration.mdx#withorganizations-optional).
 
