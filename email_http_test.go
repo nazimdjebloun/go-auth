@@ -60,6 +60,14 @@ func TestEmailChangeHTTPContract(t *testing.T) {
 	for _, raw := range []string{`null`, `[]`, `{}`, `{"NewEmail":"new@example.com"}`, `{"newEmail":null}`, `{"newEmail":1}`, `{"newEmail":"new@example.com","userId":"injected"}`, `{"newEmail":"new@example.com","actor":{"userId":"injected"}}`, `{"newEmail":"a@example.com","newEmail":"b@example.com"}`, `{"newEmail":"new@example.com"} {}`, `{"newEmail":"new@example.com","password":"` + strings.Repeat("x", 5000) + `"}`} {
 		t.Run("invalid input "+raw[:min(len(raw), 45)], func(t *testing.T) { f.request(t, "POST", "/auth/email/change/request", raw, created.SessionToken, 400) })
 	}
+	for raw, want := range map[string]string{
+		`{"newEmail":"new@example.com","userId":"injected"}`:      `Unknown field \"userId\"`,
+		`{"newEmail":"a@example.com","newEmail":"b@example.com"}`: `Duplicate field \"newEmail\"`,
+	} {
+		if w := f.request(t, "POST", "/auth/email/change/request", raw, created.SessionToken, 400); !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("%s: %s", raw, w.Body.String())
+		}
+	}
 	f.request(t, "POST", "/auth/email/change/request", `{"newEmail":"not-email","password":"Passw0rd!"}`, created.SessionToken, 400)
 	f.request(t, "POST", "/auth/email/change/request", `{"newEmail":"new@example.com","password":"wrong"}`, created.SessionToken, 401)
 	for _, test := range []struct {

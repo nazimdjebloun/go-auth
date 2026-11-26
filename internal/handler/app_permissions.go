@@ -1,8 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
-	"io"
 	"net/http"
 	"strconv"
 
@@ -31,22 +29,6 @@ func appRequestActor(r *http.Request) api.AppPermissionActor {
 		actor.UserID = u.ID
 	}
 	return actor
-}
-
-// Management input is bounded, strict, and never contains a trusted actor.
-func (h *Handler) decodeAppJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
-	d := json.NewDecoder(r.Body)
-	d.DisallowUnknownFields()
-	if err := d.Decode(v); err != nil {
-		h.writeError(w, domain.NewError("invalid_json", "Invalid request body"))
-		return false
-	}
-	if err := d.Decode(new(any)); err != io.EOF {
-		h.writeError(w, domain.NewError("invalid_json", "Expected one JSON object"))
-		return false
-	}
-	return true
 }
 
 func (h *Handler) appPage(w http.ResponseWriter, r *http.Request) (int, int, bool) {
@@ -109,7 +91,7 @@ func (h *Handler) CreateAppRole(w http.ResponseWriter, r *http.Request) {
 		Description    string   `json:"description"`
 		PermissionKeys []string `json:"permissionKeys"`
 	}
-	if !h.decodeAppJSON(w, r, &body) {
+	if !h.decodeJSON(w, r, &body) {
 		return
 	}
 	result, err := h.services.AppPermissions.CreateRole(r.Context(), api.CreateAppRoleInput{Actor: appRequestActor(r), Slug: body.Slug, Name: body.Name, Description: body.Description, PermissionKeys: body.PermissionKeys})
@@ -132,7 +114,7 @@ func (h *Handler) UpdateAppRole(w http.ResponseWriter, r *http.Request) {
 		Description *string `json:"description"`
 		IsEnabled   *bool   `json:"isEnabled"`
 	}
-	if !h.decodeAppJSON(w, r, &body) {
+	if !h.decodeJSON(w, r, &body) {
 		return
 	}
 	result, err := h.services.AppPermissions.UpdateRole(r.Context(), api.UpdateAppRoleInput{Actor: appRequestActor(r), RoleID: r.PathValue("roleID"), ExpectedRevision: revision, Name: body.Name, Description: body.Description, IsEnabled: body.IsEnabled})
@@ -153,7 +135,7 @@ func (h *Handler) SetAppRolePermissions(w http.ResponseWriter, r *http.Request) 
 	var body struct {
 		PermissionKeys *[]string `json:"permissionKeys"`
 	}
-	if !h.decodeAppJSON(w, r, &body) {
+	if !h.decodeJSON(w, r, &body) {
 		return
 	}
 	if body.PermissionKeys == nil {
@@ -211,7 +193,7 @@ func (h *Handler) SetAppUserRole(w http.ResponseWriter, r *http.Request) {
 		ExpectedRoleRevision       uint64 `json:"expectedRoleRevision"`
 		ExpectedAssignmentRevision uint64 `json:"expectedAssignmentRevision"`
 	}
-	if !h.decodeAppJSON(w, r, &body) {
+	if !h.decodeJSON(w, r, &body) {
 		return
 	}
 	result, err := h.services.AppPermissions.SetUserRole(r.Context(), api.SetAppUserRoleInput{Actor: appRequestActor(r), UserID: r.PathValue("id"), RoleID: body.RoleID, ExpectedRoleRevision: body.ExpectedRoleRevision, ExpectedAssignmentRevision: body.ExpectedAssignmentRevision})

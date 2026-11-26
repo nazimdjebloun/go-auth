@@ -101,15 +101,6 @@ func (h *Handler) writeTwoFactorChallenge(w http.ResponseWriter, r *http.Request
 	})
 }
 
-func (h *Handler) decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxBodySize)
-	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json", "message": "Invalid request body"})
-		return false
-	}
-	return true
-}
-
 // writeJSONTo is the one place a handler response is serialized. It takes
 // the logger explicitly because the encode failure it reports is a server
 // fault the consumer needs in their own log, not slog's default sink —

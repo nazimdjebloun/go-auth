@@ -70,7 +70,7 @@ func (h *Handler) CreateOrgRole(w http.ResponseWriter, r *http.Request) {
 		Description    string   `json:"description"`
 		PermissionKeys []string `json:"permissionKeys"`
 	}
-	if !h.decodeAppJSON(w, r, &body) {
+	if !h.decodeJSON(w, r, &body) {
 		return
 	}
 	result, err := h.services.OrgPermissions.CreateRole(r.Context(), api.CreateOrgRoleInput{Actor: orgRequestActor(r), Slug: body.Slug, Name: body.Name, Description: body.Description, PermissionKeys: body.PermissionKeys})
@@ -93,7 +93,7 @@ func (h *Handler) UpdateOrgRole(w http.ResponseWriter, r *http.Request) {
 		Description *string `json:"description"`
 		IsEnabled   *bool   `json:"isEnabled"`
 	}
-	if !h.decodeAppJSON(w, r, &body) {
+	if !h.decodeJSON(w, r, &body) {
 		return
 	}
 	result, err := h.services.OrgPermissions.UpdateRole(r.Context(), api.UpdateOrgRoleInput{Actor: orgRequestActor(r), RoleID: r.PathValue("roleID"), ExpectedRevision: revision, Name: body.Name, Description: body.Description, IsEnabled: body.IsEnabled})
@@ -114,7 +114,7 @@ func (h *Handler) SetOrgRolePermissions(w http.ResponseWriter, r *http.Request) 
 	var body struct {
 		PermissionKeys *[]string `json:"permissionKeys"`
 	}
-	if !h.decodeAppJSON(w, r, &body) {
+	if !h.decodeJSON(w, r, &body) {
 		return
 	}
 	if body.PermissionKeys == nil {
@@ -172,7 +172,7 @@ func (h *Handler) SetOrgMemberRole(w http.ResponseWriter, r *http.Request) {
 		ExpectedRoleRevision       uint64 `json:"expectedRoleRevision"`
 		ExpectedAssignmentRevision uint64 `json:"expectedAssignmentRevision"`
 	}
-	if !h.decodeAppJSON(w, r, &body) {
+	if !h.decodeJSON(w, r, &body) {
 		return
 	}
 	result, err := h.services.OrgPermissions.SetMemberRole(r.Context(), api.SetOrgMemberRoleInput{Actor: orgRequestActor(r), UserID: r.PathValue("userID"), RoleID: body.RoleID, ExpectedRoleRevision: body.ExpectedRoleRevision, ExpectedAssignmentRevision: body.ExpectedAssignmentRevision})

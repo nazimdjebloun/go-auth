@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 
@@ -40,8 +41,12 @@ func (h *Handler) decodeEmailJSON(w http.ResponseWriter, r *http.Request, v any,
 			return false
 		}
 		key, ok := t.(string)
-		if !ok || !keys[key] || values[key] != nil {
-			h.writeError(w, domain.NewError("invalid_json", "Unknown or duplicate field"))
+		if !ok || !keys[key] {
+			h.writeError(w, domain.NewError("invalid_json", fmt.Sprintf("Unknown field %q", key)))
+			return false
+		}
+		if values[key] != nil {
+			h.writeError(w, domain.NewError("invalid_json", fmt.Sprintf("Duplicate field %q", key)))
 			return false
 		}
 		var value string

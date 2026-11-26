@@ -49,7 +49,7 @@ with `TransportServices`. Such middleware does not run the application handler.
 Permission denials and delegation violations use `forbidden` (403). Privileged
 calls without required session assurance use `two_factor_required` (403).
 Malformed batches/pagination/metadata use `invalid_input` (400); invalid JSON or
-unknown management fields use `invalid_json` (400). Last usable admin reduction
+unknown fields use `invalid_json` (400). Last usable admin reduction
 uses `last_admin` (400). Refresh data after a revision conflict; do not blindly
 overwrite concurrent changes. Missing or disabled business keys deny through
 `RequirePermission`, including for admin.
@@ -95,7 +95,7 @@ Organization membership middleware returns `org_member_not_found` (404) for a no
 |---|---|---|
 | `internal_error` | 500 | Internal server error |
 | `password_work_busy` | 503 | Password processing is busy; try again later |
-| `invalid_json` | 400 | Invalid request body (malformed JSON on any endpoint that decodes one) |
+| `invalid_json` | 400 | The body is not one JSON object with only the route's fields: malformed, empty, too large (64 KiB, or 4 KiB on email-change routes), followed by more data, or with an unknown or wrongly typed field. Email-change routes also reject duplicate fields. The message names the problem, e.g. `Unknown field "username"`. |
 | `invalid_input` | 400 | Generic input validation failure (exact message varies, e.g. `sessionIds must not be empty`) |
 | `forbidden` | 403 | You do not have permission |
 | `rate_limit_exceeded` | 429 | Too many requests, please try again later |
