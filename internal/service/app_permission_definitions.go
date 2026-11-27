@@ -19,7 +19,7 @@ func (s *AppPermissionsService) ListPermissions(ctx context.Context, input api.L
 	}
 	rows, err := s.permissions.ListAppPermissions(ctx, limit, input.Offset)
 	for i := range rows {
-		_, rows[i].IsDeclared = s.config.Catalog.Lookup(permission.AppScope, rows[i].Key)
+		_, rows[i].IsDeclared = s.config.Catalog.Lookup(permission.ScopeApp, rows[i].Key)
 	}
 	return rows, err
 }

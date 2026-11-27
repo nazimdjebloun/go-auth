@@ -320,6 +320,16 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   and guards that mix the two sources on one route panic at setup, as do nil
   guards and invalid roles. Permission keys are still checked against the
   catalog at setup. The `middleware` package functions are unchanged.
+- Default roles are typed per scope, so `permission.Org(...).DefaultFor(permission.AppUser)`
+  no longer compiles; before, it failed only when the configuration loaded.
+  `AppPermission.DefaultFor` takes `permission.AppDefaultRole` (`AppUser`) and
+  `OrgPermission.DefaultFor` takes `permission.OrgDefaultRole` (`OrgAdmin`,
+  `OrgMember`). The shared `permission.Role` type is removed; application code
+  that only passes the constants needs no change. The scope constants are renamed
+  `permission.AppScope` → `permission.ScopeApp` and `permission.OrgScope` →
+  `permission.ScopeOrg`, so `permission.OrgScope` no longer shares a name with
+  the `goauth.OrgScope` tenant struct. `Describe()` still reports `defaultFor`
+  as strings such as `"org:member"`.
 - A route guard for a feature that is turned off now panics at setup instead of
   answering `503` on every request: `AppPermission` without `WithAppPermissions`,
   `OrgRole` or `ActiveOrgRole` without `WithOrganizations`, and `OrgPermission`

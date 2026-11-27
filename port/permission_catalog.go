@@ -23,7 +23,7 @@ type PermissionCatalogStatus struct {
 	Scope           permission.Scope
 	Key             string
 	IsEnabled       bool
-	InitialDefaults []permission.Role
+	InitialDefaults []permissioncatalog.Role
 }
 
 // PermissionDefaults applies current code defaults only during built-in role creation.

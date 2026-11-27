@@ -24,37 +24,37 @@ func permissionGuardBuilders() []permissionGuardBuilder {
 	scoped := func(w http.ResponseWriter, _ *http.Request, _ OrgScope) { w.WriteHeader(http.StatusNoContent) }
 	return []permissionGuardBuilder{
 		{
-			name: "app", scope: permission.AppScope, builtin: "goauth.app.users.read",
+			name: "app", scope: permission.ScopeApp, builtin: "goauth.app.users.read",
 			build: func(a *Auth, key string) http.Handler {
 				return a.Require(AppPermission(permission.App(key, "", "")))(next)
 			},
 		},
 		{
-			name: "org", scope: permission.OrgScope, builtin: "goauth.org.members.read",
+			name: "org", scope: permission.ScopeOrg, builtin: "goauth.org.members.read",
 			build: func(a *Auth, key string) http.Handler {
 				return a.Require(OrgPermission(permission.Org(key, "", "")))(next)
 			},
 		},
 		{
-			name: "active org", scope: permission.OrgScope, builtin: "goauth.org.members.read",
+			name: "active org", scope: permission.ScopeOrg, builtin: "goauth.org.members.read",
 			build: func(a *Auth, key string) http.Handler {
 				return a.Require(ActiveOrgPermission(permission.Org(key, "", "")))(next)
 			},
 		},
 		{
-			name: "protected app", scope: permission.AppScope, builtin: "goauth.app.users.read",
+			name: "protected app", scope: permission.ScopeApp, builtin: "goauth.app.users.read",
 			build: func(a *Auth, key string) http.Handler {
 				return a.Protect("GET /orgs/{orgID}/exports", next, AppPermission(permission.App(key, "", "")))
 			},
 		},
 		{
-			name: "protected org scope", scope: permission.OrgScope, builtin: "goauth.org.members.read",
+			name: "protected org scope", scope: permission.ScopeOrg, builtin: "goauth.org.members.read",
 			build: func(a *Auth, key string) http.Handler {
 				return a.ProtectOrg("GET /orgs/{orgID}/exports", scoped, OrgPermission(permission.Org(key, "", "")))
 			},
 		},
 		{
-			name: "protected active org scope", scope: permission.OrgScope,
+			name: "protected active org scope", scope: permission.ScopeOrg,
 			builtin: "goauth.org.members.read", path: "/exports",
 			build: func(a *Auth, key string) http.Handler {
 				return a.ProtectOrg("GET /exports", scoped, ActiveOrgPermission(permission.Org(key, "", "")))
@@ -72,7 +72,7 @@ func TestPermissionGuardSetupRejectsUndeclaredKeys(t *testing.T) {
 		t.Run(guard.name, func(t *testing.T) {
 			wrongScope := "org.projects.read"
 			wrongReserved := "goauth.org.members.read"
-			if guard.scope == permission.OrgScope {
+			if guard.scope == permission.ScopeOrg {
 				wrongScope = "app.posts.read"
 				wrongReserved = "goauth.app.users.read"
 			}
@@ -265,7 +265,7 @@ func TestPermissionGuardSetupDoesNotAuthorizeMissingDefinitions(t *testing.T) {
 	for _, guard := range permissionGuardBuilders() {
 		t.Run(guard.name, func(t *testing.T) {
 			key, table := "app.posts.read", "app_permissions"
-			if guard.scope == permission.OrgScope {
+			if guard.scope == permission.ScopeOrg {
 				key, table = "org.tasks.read", "org_permissions"
 			}
 			// Reconcile between cases, so each guard sees an enabled row before

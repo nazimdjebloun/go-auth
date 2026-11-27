@@ -25,6 +25,8 @@ The optional default applies only to the existing built-in role named above. It 
 
 `permission.App(...)` declares one permission. `DefaultFor(...)` optionally grants
 that permission to an existing built-in role; it does not create or select a role.
+App permissions take `permission.AppUser`; an org role such as
+`permission.OrgMember` does not compile there.
 `WithAppPermissions(...)` packages the whole app section as one `NewConfig` option.
 Group declarations by feature and concatenate the slices once:
 

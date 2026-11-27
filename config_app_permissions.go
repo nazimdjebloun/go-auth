@@ -54,7 +54,7 @@ func (c *Config) validateAppPermissions() []error {
 func cloneAppPermissions(cfg AppPermissionsConfig) AppPermissionsConfig {
 	cfg.Permissions = append([]permission.AppPermission(nil), cfg.Permissions...)
 	for i := range cfg.Permissions {
-		cfg.Permissions[i].DefaultRoles = append([]permission.Role(nil), cfg.Permissions[i].DefaultRoles...)
+		cfg.Permissions[i].DefaultRoles = append([]permission.AppDefaultRole(nil), cfg.Permissions[i].DefaultRoles...)
 	}
 	return cfg
 }

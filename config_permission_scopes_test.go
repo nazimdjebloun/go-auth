@@ -15,7 +15,10 @@ func TestPermissionScopePlacementIsCompileTimeError(t *testing.T) {
 	if err == nil {
 		t.Fatal("wrong-scope config literals compiled")
 	}
-	for _, expected := range []string{"cannot use permission.Org(", "as permission.AppPermission", "cannot use permission.App(", "as permission.OrgPermission"} {
+	for _, expected := range []string{
+		"cannot use permission.Org(", "as permission.AppPermission", "cannot use permission.App(", "as permission.OrgPermission",
+		"cannot use permission.OrgMember", "as permission.AppDefaultRole", "cannot use permission.AppUser", "as permission.OrgDefaultRole",
+	} {
 		if !strings.Contains(string(output), expected) {
 			t.Fatalf("missing expected type error %q: %s", expected, output)
 		}
@@ -35,8 +38,8 @@ func TestPermissionScopedConfigValidation(t *testing.T) {
 		{"org key format", "OrgPermissions.Permissions", []Option{WithOrgPermissions(OrgPermissionsConfig{Permissions: []permission.OrgPermission{permission.Org("Bad.key", "Bad", "")}})}},
 		{"app unknown default", "AppPermissions.Permissions", []Option{WithAppPermissions(AppPermissionsConfig{Permissions: []permission.AppPermission{permission.App("projects.read", "Read", "").DefaultFor("app:unknown")}})}},
 		{"org unknown default", "OrgPermissions.Permissions", []Option{WithOrgPermissions(OrgPermissionsConfig{Permissions: []permission.OrgPermission{permission.Org("projects.read", "Read", "").DefaultFor("org:unknown")}})}},
-		{"app cross-scope default", "AppPermissions.Permissions", []Option{WithAppPermissions(AppPermissionsConfig{Permissions: []permission.AppPermission{permission.App("projects.read", "Read", "").DefaultFor(permission.OrgMember)}})}},
-		{"org cross-scope default", "OrgPermissions.Permissions", []Option{WithOrgPermissions(OrgPermissionsConfig{Permissions: []permission.OrgPermission{permission.Org("projects.read", "Read", "").DefaultFor(permission.AppUser)}})}},
+		{"app cross-scope default", "AppPermissions.Permissions", []Option{WithAppPermissions(AppPermissionsConfig{Permissions: []permission.AppPermission{permission.App("projects.read", "Read", "").DefaultFor("org:member")}})}},
+		{"org cross-scope default", "OrgPermissions.Permissions", []Option{WithOrgPermissions(OrgPermissionsConfig{Permissions: []permission.OrgPermission{permission.Org("projects.read", "Read", "").DefaultFor("app:user")}})}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := NewConfig(minimalOpts(test.options...)...)
@@ -54,10 +57,10 @@ func TestPermissionScopedConfigValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := catalog.Lookup(permission.AppScope, "app.projects.read"); !ok {
+	if _, ok := catalog.Lookup(permission.ScopeApp, "app.projects.read"); !ok {
 		t.Fatal("app declaration absent")
 	}
-	if _, ok := catalog.Lookup(permission.OrgScope, "app.projects.read"); !ok {
+	if _, ok := catalog.Lookup(permission.ScopeOrg, "app.projects.read"); !ok {
 		t.Fatal("org declaration absent")
 	}
 }
@@ -128,10 +131,10 @@ func TestPermissionLargeFeatureCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(c.DefaultKeys(permission.AppUser), ","); got != "projects.create,projects.read" {
+	if got := strings.Join(c.DefaultKeys(permissioncatalog.RoleAppUser), ","); got != "projects.create,projects.read" {
 		t.Fatalf("app defaults: %s", got)
 	}
-	if _, ok := c.Lookup(permission.OrgScope, "projects.read"); !ok {
+	if _, ok := c.Lookup(permission.ScopeOrg, "projects.read"); !ok {
 		t.Fatal("org catalog missing")
 	}
 }

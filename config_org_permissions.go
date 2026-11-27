@@ -39,7 +39,7 @@ func (c *Config) validateOrgPermissions() []error {
 func cloneOrgPermissions(cfg OrgPermissionsConfig) OrgPermissionsConfig {
 	cfg.Permissions = append([]permission.OrgPermission(nil), cfg.Permissions...)
 	for i := range cfg.Permissions {
-		cfg.Permissions[i].DefaultRoles = append([]permission.Role(nil), cfg.Permissions[i].DefaultRoles...)
+		cfg.Permissions[i].DefaultRoles = append([]permission.OrgDefaultRole(nil), cfg.Permissions[i].DefaultRoles...)
 	}
 	return cfg
 }

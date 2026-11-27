@@ -22,7 +22,7 @@ func TestPermissionBuiltinForbiddenGrants(t *testing.T) {
 		f := newOrgPermissionFixture(t)
 		for _, slug := range []string{"admin", "member"} {
 			for _, p := range permissioncatalog.Builtins() {
-				if p.Scope != permission.OrgScope {
+				if p.Scope != permission.ScopeOrg {
 					continue
 				}
 				// Expectations are independent of the production policy helper.
@@ -52,7 +52,7 @@ func TestPermissionBuiltinForbiddenGrants(t *testing.T) {
 	t.Run("app user", func(t *testing.T) {
 		f := newAppFixture(t)
 		for _, p := range permissioncatalog.Builtins() {
-			if p.Scope != permission.AppScope {
+			if p.Scope != permission.ScopeApp {
 				continue
 			}
 			t.Run(p.Key, func(t *testing.T) {
@@ -300,7 +300,7 @@ func TestPermissionLegacyBaselineGrantsRemainInert(t *testing.T) {
 		}
 		ids := []string{}
 		for _, p := range permissioncatalog.Builtins() {
-			if p.Scope != permission.AppScope {
+			if p.Scope != permission.ScopeApp {
 				continue
 			}
 			row, err := f.repo.PermissionByKey(t.Context(), p.Key)
@@ -315,7 +315,7 @@ func TestPermissionLegacyBaselineGrantsRemainInert(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, p := range permissioncatalog.Builtins() {
-			if p.Scope == permission.AppScope {
+			if p.Scope == permission.ScopeApp {
 				f.allowed(t, actor, p.Key, false)
 			}
 		}
@@ -336,7 +336,7 @@ func TestPermissionLegacyBaselineGrantsRemainInert(t *testing.T) {
 		}
 		ids := []string{}
 		for _, p := range permissioncatalog.Builtins() {
-			if p.Scope != permission.OrgScope {
+			if p.Scope != permission.ScopeOrg {
 				continue
 			}
 			row, err := f.repo.PermissionByKey(t.Context(), actor.OrgID, p.Key)
@@ -351,7 +351,7 @@ func TestPermissionLegacyBaselineGrantsRemainInert(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, p := range permissioncatalog.Builtins() {
-			if p.Scope == permission.OrgScope {
+			if p.Scope == permission.ScopeOrg {
 				f.allowed(t, actor, p.Key, p.Key == "goauth.org.organization.read" || p.Key == "goauth.org.members.read")
 			}
 		}

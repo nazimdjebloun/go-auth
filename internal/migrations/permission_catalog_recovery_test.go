@@ -33,7 +33,7 @@ func TestPermissionMigrationDefaultPolicyMatchesBuiltins(t *testing.T) {
 	current := []string{}
 	for _, p := range permissioncatalog.Builtins() {
 		for _, role := range p.DefaultRoles {
-			if p.Scope != permission.OrgScope {
+			if p.Scope != permission.ScopeOrg {
 				t.Fatalf("unexpected app preset: %s", p.Key)
 			}
 			_, slug, _ := strings.Cut(string(role), ":")
@@ -117,11 +117,11 @@ func newPermissionCopyFixture(t *testing.T) permissionCopyFixture {
 		}
 		definitions := []permissioncatalog.Definition{}
 		for _, p := range permissioncatalog.Builtins() {
-			if p.Scope == permission.OrgScope {
+			if p.Scope == permission.ScopeOrg {
 				definitions = append(definitions, p)
 			}
 		}
-		definitions = append(definitions, permissioncatalog.Definition{Scope: permission.OrgScope, Key: "projects.read", Name: "Read projects"})
+		definitions = append(definitions, permissioncatalog.Definition{Scope: permission.ScopeOrg, Key: "projects.read", Name: "Read projects"})
 		for j, p := range definitions {
 			id := fmt.Sprintf("%08x-0000-4000-8000-%012x", (i+1)*0x10000000, j+1)
 			if i == 0 {

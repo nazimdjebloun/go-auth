@@ -9,7 +9,7 @@ import (
 var appLibraryCatalog = func() []domain.AppLibraryPermissionDefinition {
 	out := []domain.AppLibraryPermissionDefinition{}
 	for _, p := range permissioncatalog.Builtins() {
-		if p.Scope == permission.AppScope {
+		if p.Scope == permission.ScopeApp {
 			out = append(out, domain.AppLibraryPermissionDefinition{Key: p.Key, Name: p.Name, Description: p.Description})
 		}
 	}

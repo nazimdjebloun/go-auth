@@ -19,7 +19,7 @@ func (s *OrgPermissionsService) ListPermissions(ctx context.Context, input api.L
 	}
 	rows, err := s.permissions.ListOrgPermissions(ctx, input.Actor.OrgID, limit, input.Offset)
 	for i := range rows {
-		_, rows[i].IsDeclared = s.config.Catalog.Lookup(permission.OrgScope, rows[i].Key)
+		_, rows[i].IsDeclared = s.config.Catalog.Lookup(permission.ScopeOrg, rows[i].Key)
 	}
 	return rows, err
 }

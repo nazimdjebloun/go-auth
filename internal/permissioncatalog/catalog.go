@@ -16,23 +16,44 @@ import (
 
 var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 
+// Role is a built-in role identity as stored in SQL and the catalog
+// fingerprint: "app:user", "org:admin" or "org:member". The public
+// permission.AppDefaultRole and permission.OrgDefaultRole values convert to it.
+type Role string
+
+const (
+	RoleAppUser   = Role(permission.AppUser)
+	RoleOrgAdmin  = Role(permission.OrgAdmin)
+	RoleOrgMember = Role(permission.OrgMember)
+)
+
 // Definition is the internal, scope-bearing catalog/storage record.
 // Public configuration and check helpers accept only the two scoped types.
 type Definition struct {
 	Scope                  permission.Scope
 	Key, Name, Description string
-	DefaultRoles           []permission.Role
+	DefaultRoles           []Role
 }
 
-func (p Definition) DefaultFor(roles ...permission.Role) Definition {
-	p.DefaultRoles = append([]permission.Role(nil), roles...)
+func (p Definition) DefaultFor(roles ...Role) Definition {
+	p.DefaultRoles = append([]Role(nil), roles...)
 	return p
 }
 func FromApp(p permission.AppPermission) Definition {
-	return Definition{Scope: permission.AppScope, Key: p.Key, Name: p.Name, Description: p.Description, DefaultRoles: append([]permission.Role(nil), p.DefaultRoles...)}
+	return Definition{Scope: permission.ScopeApp, Key: p.Key, Name: p.Name, Description: p.Description, DefaultRoles: roles(p.DefaultRoles)}
 }
 func FromOrg(p permission.OrgPermission) Definition {
-	return Definition{Scope: permission.OrgScope, Key: p.Key, Name: p.Name, Description: p.Description, DefaultRoles: append([]permission.Role(nil), p.DefaultRoles...)}
+	return Definition{Scope: permission.ScopeOrg, Key: p.Key, Name: p.Name, Description: p.Description, DefaultRoles: roles(p.DefaultRoles)}
+}
+func roles[R permission.AppDefaultRole | permission.OrgDefaultRole](in []R) []Role {
+	if in == nil {
+		return nil
+	}
+	out := make([]Role, len(in))
+	for i, role := range in {
+		out[i] = Role(role)
+	}
+	return out
 }
 func app(key, name, description string) Definition {
 	return FromApp(permission.App(key, name, description))
@@ -47,7 +68,7 @@ func NewApp(declarations []permission.AppPermission) (*Catalog, error) {
 	for _, p := range declarations {
 		definitions = append(definitions, FromApp(p))
 	}
-	return newScope(permission.AppScope, definitions)
+	return newScope(permission.ScopeApp, definitions)
 }
 
 // NewOrg validates org declarations and merges the internal org built-ins.
@@ -56,7 +77,7 @@ func NewOrg(declarations []permission.OrgPermission) (*Catalog, error) {
 	for _, p := range declarations {
 		definitions = append(definitions, FromOrg(p))
 	}
-	return newScope(permission.OrgScope, definitions)
+	return newScope(permission.ScopeOrg, definitions)
 }
 
 // FromConfig combines the same per-scope paths used by config validation.
@@ -120,13 +141,13 @@ func newScope(scope permission.Scope, declarations []Definition) (*Catalog, erro
 }
 
 func (c *Catalog) add(p Definition) error {
-	if p.Scope != permission.AppScope && p.Scope != permission.OrgScope {
+	if p.Scope != permission.ScopeApp && p.Scope != permission.ScopeOrg {
 		return fmt.Errorf("permissions: invalid scope for %q", p.Key)
 	}
 	if len(p.Key) > 160 || !keyPattern.MatchString(p.Key) {
 		return fmt.Errorf("permissions: invalid key %q", p.Key)
 	}
-	if strings.HasPrefix(p.Key, "goauth.app.") && p.Scope != permission.AppScope || strings.HasPrefix(p.Key, "goauth.org.") && p.Scope != permission.OrgScope {
+	if strings.HasPrefix(p.Key, "goauth.app.") && p.Scope != permission.ScopeApp || strings.HasPrefix(p.Key, "goauth.org.") && p.Scope != permission.ScopeOrg {
 		return fmt.Errorf("permissions: wrong scope for %q", p.Key)
 	}
 	if !utf8.ValidString(p.Name) || !utf8.ValidString(p.Description) || strings.TrimSpace(p.Name) == "" || utf8.RuneCountInString(p.Name) > 120 || len(p.Description) > 4096 {
@@ -136,14 +157,14 @@ func (c *Catalog) add(p Definition) error {
 	if _, ok := c.byKey[id]; ok {
 		return fmt.Errorf("permissions: duplicate key %q in %s scope", p.Key, p.Scope)
 	}
-	seen := map[permission.Role]bool{}
+	seen := map[Role]bool{}
 	for _, role := range p.DefaultRoles {
 		if seen[role] || !DefaultRoleAllowed(p, role) {
 			return fmt.Errorf("permissions: invalid default role %q for %q", role, p.Key)
 		}
 		seen[role] = true
 	}
-	p.DefaultRoles = append([]permission.Role(nil), p.DefaultRoles...)
+	p.DefaultRoles = append([]Role(nil), p.DefaultRoles...)
 	c.entries = append(c.entries, p)
 	c.byKey[id] = p
 	return nil
@@ -151,15 +172,15 @@ func (c *Catalog) add(p Definition) error {
 
 // DefaultRoleAllowed defines the baseline grant boundary. New library permissions
 // are denied to user/member until explicitly added to their read allow-list.
-func DefaultRoleAllowed(p Definition, role permission.Role) bool {
+func DefaultRoleAllowed(p Definition, role Role) bool {
 	business := !strings.HasPrefix(p.Key, "goauth.")
 	switch role {
-	case permission.AppUser:
-		return p.Scope == permission.AppScope && business
-	case permission.OrgAdmin:
-		return p.Scope == permission.OrgScope && !OwnerOnlyOrg(p.Key)
-	case permission.OrgMember:
-		return p.Scope == permission.OrgScope && (business || p.Key == "goauth.org.organization.read" || p.Key == "goauth.org.members.read")
+	case RoleAppUser:
+		return p.Scope == permission.ScopeApp && business
+	case RoleOrgAdmin:
+		return p.Scope == permission.ScopeOrg && !OwnerOnlyOrg(p.Key)
+	case RoleOrgMember:
+		return p.Scope == permission.ScopeOrg && (business || p.Key == "goauth.org.organization.read" || p.Key == "goauth.org.members.read")
 	}
 	return false
 }
@@ -170,7 +191,7 @@ func (c *Catalog) Lookup(scope permission.Scope, key string) (Definition, bool) 
 		return Definition{}, false
 	}
 	p, ok := c.byKey[identity(scope, key)]
-	p.DefaultRoles = append([]permission.Role(nil), p.DefaultRoles...)
+	p.DefaultRoles = append([]Role(nil), p.DefaultRoles...)
 	return p, ok
 }
 
@@ -204,7 +225,7 @@ func (c *Catalog) Fingerprint() string {
 	type entry struct {
 		Scope                  permission.Scope
 		Key, Name, Description string
-		Defaults               []permission.Role
+		Defaults               []Role
 	}
 	entries := []entry{}
 	for _, p := range c.Entries() {
@@ -219,7 +240,7 @@ func (c *Catalog) Fingerprint() string {
 }
 
 // DefaultKeys reads the current binary, never a historical SQL policy.
-func (c *Catalog) DefaultKeys(role permission.Role) []string {
+func (c *Catalog) DefaultKeys(role Role) []string {
 	keys := []string{}
 	for _, p := range c.entries {
 		if slices.Contains(p.DefaultRoles, role) {

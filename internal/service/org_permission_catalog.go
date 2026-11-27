@@ -9,7 +9,7 @@ import (
 var orgLibraryCatalog = func() []domain.OrgLibraryPermissionDefinition {
 	out := []domain.OrgLibraryPermissionDefinition{}
 	for _, p := range permissioncatalog.Builtins() {
-		if p.Scope == permission.OrgScope {
+		if p.Scope == permission.ScopeOrg {
 			out = append(out, domain.OrgLibraryPermissionDefinition{Key: p.Key, Name: p.Name, Description: p.Description})
 		}
 	}

@@ -1,4 +1,5 @@
-// Intentionally fails compilation: each config accepts only its scope's type.
+// Intentionally fails compilation: each config accepts only its scope's type,
+// and each scope's DefaultFor accepts only its scope's roles.
 package permission_scope
 
 import (
@@ -12,3 +13,5 @@ var wrongApp = goauth.AppPermissionsConfig{Permissions: []permission.AppPermissi
 var wrongOrg = goauth.OrgPermissionsConfig{Permissions: []permission.OrgPermission{
 	permission.App("projects.read", "App", ""),
 }}
+var wrongAppDefault = permission.App("projects.read", "App", "").DefaultFor(permission.OrgMember)
+var wrongOrgDefault = permission.Org("projects.read", "Org", "").DefaultFor(permission.AppUser)

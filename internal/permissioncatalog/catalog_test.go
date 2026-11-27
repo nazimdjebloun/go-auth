@@ -19,8 +19,8 @@ func TestCatalogValidation(t *testing.T) {
 		{"bad key", []Definition{app("app.Bad.read", "Read", "")}},
 		{"empty name", []Definition{app("app.projects.read", "", "")}},
 		{"unknown role", []Definition{valid.DefaultFor("app:unknown")}},
-		{"cross scope role", []Definition{valid.DefaultFor(permission.OrgMember)}},
-		{"privileged member default", []Definition{org("org.projects.read", "Read", "").DefaultFor(permission.AppUser)}},
+		{"cross scope role", []Definition{valid.DefaultFor(RoleOrgMember)}},
+		{"privileged member default", []Definition{org("org.projects.read", "Read", "").DefaultFor(RoleAppUser)}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if _, err := New(test.entries); err == nil {
@@ -28,7 +28,7 @@ func TestCatalogValidation(t *testing.T) {
 			}
 		})
 	}
-	c, err := New([]Definition{valid.DefaultFor(permission.AppUser)})
+	c, err := New([]Definition{valid.DefaultFor(RoleAppUser)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,31 +39,31 @@ func TestCatalogValidation(t *testing.T) {
 			entries[i].DefaultRoles[0] = "changed"
 		}
 	}
-	if p, ok := c.Lookup(permission.AppScope, valid.Key); !ok || p.DefaultRoles[0] != permission.AppUser {
+	if p, ok := c.Lookup(permission.ScopeApp, valid.Key); !ok || p.DefaultRoles[0] != RoleAppUser {
 		t.Fatal("catalog aliased caller memory")
 	}
 }
 
 func TestBaselineRoleBoundaries(t *testing.T) {
 	for _, key := range []string{"goauth.org.roles.assign", "goauth.org.permissions.read", "goauth.org.organization.delete"} {
-		if DefaultRoleAllowed(org(key, "Read", ""), permission.OrgMember) {
+		if DefaultRoleAllowed(org(key, "Read", ""), RoleOrgMember) {
 			t.Fatalf("member may receive %s", key)
 		}
 	}
 	for _, key := range []string{"goauth.app.roles.assign", "goauth.app.permissions.read"} {
-		if DefaultRoleAllowed(app(key, "Read", ""), permission.AppUser) {
+		if DefaultRoleAllowed(app(key, "Read", ""), RoleAppUser) {
 			t.Fatalf("user may receive %s", key)
 		}
 	}
 }
 
 func TestCatalogFingerprintTracksDeclarations(t *testing.T) {
-	p := org("projects.read", "Read", "").DefaultFor(permission.OrgAdmin, permission.OrgMember)
+	p := org("projects.read", "Read", "").DefaultFor(RoleOrgAdmin, RoleOrgMember)
 	a, err := New([]Definition{p})
 	if err != nil {
 		t.Fatal(err)
 	}
-	reordered, err := New([]Definition{p.DefaultFor(permission.OrgMember, permission.OrgAdmin)})
+	reordered, err := New([]Definition{p.DefaultFor(RoleOrgMember, RoleOrgAdmin)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,9 +74,9 @@ func TestCatalogFingerprintTracksDeclarations(t *testing.T) {
 		name        string
 		declaration Definition
 	}{
-		{"metadata", org(p.Key, "Renamed", "").DefaultFor(permission.OrgAdmin, permission.OrgMember)},
+		{"metadata", org(p.Key, "Renamed", "").DefaultFor(RoleOrgAdmin, RoleOrgMember)},
 		{"add default", p.DefaultFor()},
-		{"key", org("projects.view", "Read", "").DefaultFor(permission.OrgAdmin, permission.OrgMember)},
+		{"key", org("projects.view", "Read", "").DefaultFor(RoleOrgAdmin, RoleOrgMember)},
 		{"scope", app(p.Key, "Read", "")},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -123,11 +123,11 @@ func TestCatalogFingerprintTracksLibraryVersionAndBuiltins(t *testing.T) {
 
 func TestBaselineAllowListRejectsFutureLibraryKeys(t *testing.T) {
 	for _, key := range []string{"goauth.app.future.read", "goauth.org.future.read", "goauth.future.read"} {
-		if DefaultRoleAllowed(app(key, "Future", ""), permission.AppUser) || DefaultRoleAllowed(org(key, "Future", ""), permission.OrgMember) {
+		if DefaultRoleAllowed(app(key, "Future", ""), RoleAppUser) || DefaultRoleAllowed(org(key, "Future", ""), RoleOrgMember) {
 			t.Fatalf("new library key silently grantable: %s", key)
 		}
 	}
-	if !DefaultRoleAllowed(app("billing.invoices.read", "Read", ""), permission.AppUser) || !DefaultRoleAllowed(org("billing.invoices.read", "Read", ""), permission.OrgMember) {
+	if !DefaultRoleAllowed(app("billing.invoices.read", "Read", ""), RoleAppUser) || !DefaultRoleAllowed(org("billing.invoices.read", "Read", ""), RoleOrgMember) {
 		t.Fatal("business key rejected")
 	}
 }

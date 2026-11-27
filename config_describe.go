@@ -32,10 +32,10 @@ type ConfigDescription struct {
 // PermissionDescription is a detached developer declaration, with scope given
 // by its enclosing app/org section. Internal built-ins are not configuration.
 type PermissionDescription struct {
-	Key         string            `json:"key"`
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	DefaultFor  []permission.Role `json:"defaultFor"`
+	Key         string   `json:"key"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	DefaultFor  []string `json:"defaultFor"`
 }
 
 // AppPermissionsDescription reports app policy and developer declarations.
@@ -218,11 +218,11 @@ func describeConfig(c *Config) ConfigDescription {
 	rate := describeRateLimit(c, redis)
 	appDeclarations := make([]PermissionDescription, 0, len(c.appPermissions.Permissions))
 	for _, p := range c.appPermissions.Permissions {
-		appDeclarations = append(appDeclarations, PermissionDescription{Key: p.Key, Name: p.Name, Description: p.Description, DefaultFor: append([]permission.Role(nil), p.DefaultRoles...)})
+		appDeclarations = append(appDeclarations, PermissionDescription{Key: p.Key, Name: p.Name, Description: p.Description, DefaultFor: roleNames(p.DefaultRoles)})
 	}
 	orgDeclarations := make([]PermissionDescription, 0, len(c.orgPermissions.Permissions))
 	for _, p := range c.orgPermissions.Permissions {
-		orgDeclarations = append(orgDeclarations, PermissionDescription{Key: p.Key, Name: p.Name, Description: p.Description, DefaultFor: append([]permission.Role(nil), p.DefaultRoles...)})
+		orgDeclarations = append(orgDeclarations, PermissionDescription{Key: p.Key, Name: p.Name, Description: p.Description, DefaultFor: roleNames(p.DefaultRoles)})
 	}
 	return ConfigDescription{
 		StartupTimeout: c.startupTimeout.String(),
@@ -327,4 +327,15 @@ func describeRateLimit(c *Config, redis RedisDescription) RateLimitDescription {
 		}
 	}
 	return d
+}
+
+func roleNames[R permission.AppDefaultRole | permission.OrgDefaultRole](roles []R) []string {
+	if roles == nil {
+		return nil
+	}
+	out := make([]string, len(roles))
+	for i, role := range roles {
+		out[i] = string(role)
+	}
+	return out
 }

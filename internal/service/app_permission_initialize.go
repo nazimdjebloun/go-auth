@@ -10,6 +10,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/permission"
 	"github.com/nazimdjebloun/go-auth/port"
 )
@@ -50,7 +51,7 @@ func (s *AppPermissionsService) Initialize(ctx context.Context, input api.Initia
 				return err
 			}
 			if s.defaults != nil {
-				if err := s.defaults.ApplyPermissionDefaults(ctx, permission.AppScope, "", role.ID, s.config.Catalog.DefaultKeys(permission.Role("app:"+identity))); err != nil {
+				if err := s.defaults.ApplyPermissionDefaults(ctx, permission.ScopeApp, "", role.ID, s.config.Catalog.DefaultKeys(permissioncatalog.Role("app:"+identity))); err != nil {
 					return err
 				}
 			}

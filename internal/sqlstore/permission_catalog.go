@@ -39,9 +39,9 @@ func (r *PermissionCatalogRepository) LockPermissionCatalog(ctx context.Context)
 
 func permissionTable(scope permission.Scope) (string, error) {
 	switch scope {
-	case permission.AppScope:
+	case permission.ScopeApp:
 		return "app", nil
-	case permission.OrgScope:
+	case permission.ScopeOrg:
 		return "org", nil
 	}
 	return "", errors.New("invalid permission scope")
@@ -139,7 +139,7 @@ func (r *PermissionCatalogRepository) SetCatalogFingerprint(ctx context.Context,
 }
 func (r *PermissionCatalogRepository) PermissionCatalogStatus(ctx context.Context) ([]port.PermissionCatalogStatus, error) {
 	out := []port.PermissionCatalogStatus{}
-	for _, scope := range []permission.Scope{permission.AppScope, permission.OrgScope} {
+	for _, scope := range []permission.Scope{permission.ScopeApp, permission.ScopeOrg} {
 		prefix, _ := permissionTable(scope)
 		rows, err := r.db.QueryContext(ctx, `SELECT p.permission_key,p.is_enabled,d.system_key FROM `+prefix+`_permissions p LEFT JOIN `+prefix+`_permission_defaults d ON d.permission_id=p.id ORDER BY p.permission_key,d.system_key`)
 		if err != nil {
@@ -157,7 +157,7 @@ func (r *PermissionCatalogRepository) PermissionCatalogStatus(ctx context.Contex
 				out = append(out, port.PermissionCatalogStatus{Scope: scope, Key: key, IsEnabled: enabled})
 			}
 			if role.Valid {
-				out[len(out)-1].InitialDefaults = append(out[len(out)-1].InitialDefaults, permission.Role(prefix+":"+role.String))
+				out[len(out)-1].InitialDefaults = append(out[len(out)-1].InitialDefaults, permissioncatalog.Role(prefix+":"+role.String))
 			}
 		}
 		if err := rows.Err(); err != nil {

@@ -1,7 +1,5 @@
 package permissioncatalog
 
-import "github.com/nazimdjebloun/go-auth/permission"
-
 // Builtins uses the same declarations as application code.
 func Builtins() []Definition {
 	return []Definition{
@@ -26,20 +24,20 @@ func Builtins() []Definition {
 		app("goauth.app.users.read", "Read accounts", "Inspect and list application accounts"),
 		app("goauth.app.users.unban", "Unban accounts", "Unban application accounts"),
 		org("goauth.org.organization.delete", "Delete organization", "Delete organization within this organization"),
-		org("goauth.org.invites.create", "Create invitations", "Create invitations within this organization").DefaultFor(permission.OrgAdmin),
-		org("goauth.org.invites.delete", "Delete invitations", "Delete invitations within this organization").DefaultFor(permission.OrgAdmin),
-		org("goauth.org.invites.read", "Read invitations", "Read invitations within this organization").DefaultFor(permission.OrgAdmin),
-		org("goauth.org.invites.resend", "Resend invitations", "Resend invitations within this organization").DefaultFor(permission.OrgAdmin),
-		org("goauth.org.members.create", "Add members", "Add members within this organization").DefaultFor(permission.OrgAdmin),
-		org("goauth.org.members.read", "Read members", "Read members within this organization").DefaultFor(permission.OrgAdmin, permission.OrgMember),
-		org("goauth.org.members.remove", "Remove members", "Remove members within this organization").DefaultFor(permission.OrgAdmin),
-		org("goauth.org.permissions.read", "Read permissions", "Read permissions within this organization").DefaultFor(permission.OrgAdmin),
-		org("goauth.org.organization.read", "Read organization", "Read organization within this organization").DefaultFor(permission.OrgAdmin, permission.OrgMember),
-		org("goauth.org.roles.assign", "Assign roles", "Assign roles within this organization").DefaultFor(permission.OrgAdmin),
+		org("goauth.org.invites.create", "Create invitations", "Create invitations within this organization").DefaultFor(RoleOrgAdmin),
+		org("goauth.org.invites.delete", "Delete invitations", "Delete invitations within this organization").DefaultFor(RoleOrgAdmin),
+		org("goauth.org.invites.read", "Read invitations", "Read invitations within this organization").DefaultFor(RoleOrgAdmin),
+		org("goauth.org.invites.resend", "Resend invitations", "Resend invitations within this organization").DefaultFor(RoleOrgAdmin),
+		org("goauth.org.members.create", "Add members", "Add members within this organization").DefaultFor(RoleOrgAdmin),
+		org("goauth.org.members.read", "Read members", "Read members within this organization").DefaultFor(RoleOrgAdmin, RoleOrgMember),
+		org("goauth.org.members.remove", "Remove members", "Remove members within this organization").DefaultFor(RoleOrgAdmin),
+		org("goauth.org.permissions.read", "Read permissions", "Read permissions within this organization").DefaultFor(RoleOrgAdmin),
+		org("goauth.org.organization.read", "Read organization", "Read organization within this organization").DefaultFor(RoleOrgAdmin, RoleOrgMember),
+		org("goauth.org.roles.assign", "Assign roles", "Assign roles within this organization").DefaultFor(RoleOrgAdmin),
 		org("goauth.org.roles.create", "Create roles", "Create roles within this organization"),
 		org("goauth.org.roles.delete", "Delete roles", "Delete roles within this organization"),
-		org("goauth.org.roles.read", "Read roles", "Read roles within this organization").DefaultFor(permission.OrgAdmin),
+		org("goauth.org.roles.read", "Read roles", "Read roles within this organization").DefaultFor(RoleOrgAdmin),
 		org("goauth.org.roles.update", "Update roles", "Update roles within this organization"),
-		org("goauth.org.organization.update", "Update organization", "Update organization within this organization").DefaultFor(permission.OrgAdmin),
+		org("goauth.org.organization.update", "Update organization", "Update organization within this organization").DefaultFor(RoleOrgAdmin),
 	}
 }

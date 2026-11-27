@@ -75,7 +75,7 @@ func (s *OrgPermissionsService) grantIDs(ctx context.Context, orgID string, keys
 			return nil, orgInvalid("Duplicate permission keys")
 		}
 		seen[key] = true
-		if _, declared := s.config.Catalog.Lookup(permission.OrgScope, key); !declared {
+		if _, declared := s.config.Catalog.Lookup(permission.ScopeOrg, key); !declared {
 			keep := false
 			for _, old := range retained {
 				keep = keep || slices.Contains(old, key)
@@ -202,12 +202,12 @@ func (s *OrgPermissionsService) SetRolePermissions(ctx context.Context, input ap
 			return err
 		}
 		if role.SystemKey != nil {
-			roleType := permission.OrgMember
+			roleType := permissioncatalog.RoleOrgMember
 			if *role.SystemKey == "admin" {
-				roleType = permission.OrgAdmin
+				roleType = permissioncatalog.RoleOrgAdmin
 			}
 			for _, key := range input.PermissionKeys {
-				if !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.OrgScope, Key: key}, roleType) {
+				if !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.ScopeOrg, Key: key}, roleType) {
 					return domain.ErrOrgForbidden
 				}
 			}

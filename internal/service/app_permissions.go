@@ -180,7 +180,7 @@ func (s *AppPermissionsService) CheckPermission(ctx context.Context, input api.C
 		key = input.Permission.Key
 	}
 	input.PermissionKey = key
-	if _, known := s.config.Catalog.Lookup(permission.AppScope, key); !known {
+	if _, known := s.config.Catalog.Lookup(permission.ScopeApp, key); !known {
 		s.config.Logger.Error("permission denied: key is not registered in the running binary", "scope", "app", "key", key)
 		return &api.AppPermissionDecision{}, nil
 	}
@@ -208,7 +208,7 @@ func (s *AppPermissionsService) CheckPermission(ctx context.Context, input api.C
 	if p == nil || !p.IsEnabled || p.IsSystem != library {
 		return &api.AppPermissionDecision{}, nil
 	}
-	if role.SystemKey != nil && *role.SystemKey == "user" && !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.AppScope, Key: key}, permission.AppUser) {
+	if role.SystemKey != nil && *role.SystemKey == "user" && !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.ScopeApp, Key: key}, permissioncatalog.RoleAppUser) {
 		return &api.AppPermissionDecision{}, nil
 	}
 	if role.IsAdmin() {
@@ -350,7 +350,7 @@ func (s *AppPermissionsService) ListEffectivePermissions(ctx context.Context, in
 func (s *AppPermissionsService) registeredKeys(keys []string) []string {
 	out := []string{}
 	for _, key := range keys {
-		if _, ok := s.config.Catalog.Lookup(permission.AppScope, key); ok {
+		if _, ok := s.config.Catalog.Lookup(permission.ScopeApp, key); ok {
 			out = append(out, key)
 		}
 	}
@@ -362,7 +362,7 @@ func (s *AppPermissionsService) roleKeys(role *domain.AppRole, keys []string) []
 	keys = s.registeredKeys(keys)
 	if role.SystemKey != nil && *role.SystemKey == "user" {
 		keys = slices.DeleteFunc(keys, func(key string) bool {
-			return !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.AppScope, Key: key}, permission.AppUser)
+			return !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.ScopeApp, Key: key}, permissioncatalog.RoleAppUser)
 		})
 	}
 	return keys

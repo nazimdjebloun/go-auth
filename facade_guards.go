@@ -64,7 +64,7 @@ func AppPermission(key permission.AppPermission) Guard {
 		if a.services.AppPermissions == nil {
 			panicFeatureDisabled(fmt.Sprintf("AppPermission(%q)", key.Key), "app permissions", "WithAppPermissions")
 		}
-		a.requireDeclaredPermission(permission.AppScope, key.Key)
+		a.requireDeclaredPermission(permission.ScopeApp, key.Key)
 		return middleware.RequireAppPermission(a.services.AppPermissions, key)
 	}}
 }
@@ -103,7 +103,7 @@ func OrgPermission(key permission.OrgPermission) OrgGuard {
 		if a.services.OrgPermissions == nil {
 			panicFeatureDisabled(fmt.Sprintf("OrgPermission(%q)", key.Key), "org permissions", "WithOrgPermissions")
 		}
-		a.requireDeclaredPermission(permission.OrgScope, key.Key)
+		a.requireDeclaredPermission(permission.ScopeOrg, key.Key)
 		return middleware.RequireOrgPermission(a.services.OrgPermissions, key)
 	}}}
 }
@@ -114,7 +114,7 @@ func ActiveOrgPermission(key permission.OrgPermission) OrgGuard {
 		if a.services.OrgPermissions == nil {
 			panicFeatureDisabled(fmt.Sprintf("ActiveOrgPermission(%q)", key.Key), "org permissions", "WithOrgPermissions")
 		}
-		a.requireDeclaredPermission(permission.OrgScope, key.Key)
+		a.requireDeclaredPermission(permission.ScopeOrg, key.Key)
 		return middleware.RequireActiveOrgPermission(a.services.OrgPermissions, key)
 	}}}
 }

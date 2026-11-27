@@ -73,7 +73,7 @@ func (s *AppPermissionsService) grantIDs(ctx context.Context, keys []string, ret
 			return nil, appInvalid("Duplicate permission keys")
 		}
 		seen[key] = true
-		if _, declared := s.config.Catalog.Lookup(permission.AppScope, key); !declared {
+		if _, declared := s.config.Catalog.Lookup(permission.ScopeApp, key); !declared {
 			keep := false
 			for _, old := range retained {
 				keep = keep || slices.Contains(old, key)
@@ -203,9 +203,9 @@ func (s *AppPermissionsService) SetRolePermissions(ctx context.Context, input ap
 			return err
 		}
 		if role.SystemKey != nil {
-			roleType := permission.AppUser
+			roleType := permissioncatalog.RoleAppUser
 			for _, key := range input.PermissionKeys {
-				if !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.AppScope, Key: key}, roleType) {
+				if !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.ScopeApp, Key: key}, roleType) {
 					return domain.ErrForbidden
 				}
 			}

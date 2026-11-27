@@ -164,7 +164,7 @@ func (s *OrgPermissionsService) CheckPermission(ctx context.Context, input api.C
 		key = input.Permission.Key
 	}
 	input.PermissionKey = key
-	if _, known := s.config.Catalog.Lookup(permission.OrgScope, key); !known {
+	if _, known := s.config.Catalog.Lookup(permission.ScopeOrg, key); !known {
 		s.config.Logger.Error("permission denied: key is not registered in the running binary", "scope", "org", "key", key)
 		return &api.OrgPermissionDecision{}, nil
 	}
@@ -195,7 +195,7 @@ func (s *OrgPermissionsService) CheckPermission(ctx context.Context, input api.C
 	if p == nil || !p.IsEnabled || p.IsSystem != library {
 		return &api.OrgPermissionDecision{}, nil
 	}
-	if role.SystemKey != nil && *role.SystemKey == "member" && !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.OrgScope, Key: key}, permission.OrgMember) {
+	if role.SystemKey != nil && *role.SystemKey == "member" && !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.ScopeOrg, Key: key}, permissioncatalog.RoleOrgMember) {
 		return &api.OrgPermissionDecision{}, nil
 	}
 	if role.IsOwner() {
@@ -284,7 +284,7 @@ func (s *OrgPermissionsService) effectiveKeys(ctx context.Context, orgID string,
 	if !role.IsOwner() {
 		keys, err := s.permissions.RolePermissionKeys(ctx, orgID, role.ID)
 		keys = slices.DeleteFunc(keys, func(key string) bool {
-			return permissioncatalog.OwnerOnlyOrg(key) || (role.SystemKey != nil && *role.SystemKey == "member" && !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.OrgScope, Key: key}, permission.OrgMember))
+			return permissioncatalog.OwnerOnlyOrg(key) || (role.SystemKey != nil && *role.SystemKey == "member" && !permissioncatalog.DefaultRoleAllowed(permissioncatalog.Definition{Scope: permission.ScopeOrg, Key: key}, permissioncatalog.RoleOrgMember))
 		})
 		return s.registeredKeys(keys), err
 	}
@@ -353,7 +353,7 @@ func (s *OrgPermissionsService) initializeNew(ctx context.Context, actor api.Org
 			return err
 		}
 		if s.defaults != nil {
-			if err := s.defaults.ApplyPermissionDefaults(ctx, permission.OrgScope, actor.OrgID, role.ID, s.config.Catalog.DefaultKeys(permission.Role("org:"+identity))); err != nil {
+			if err := s.defaults.ApplyPermissionDefaults(ctx, permission.ScopeOrg, actor.OrgID, role.ID, s.config.Catalog.DefaultKeys(permissioncatalog.Role("org:"+identity))); err != nil {
 				return err
 			}
 		}
@@ -436,7 +436,7 @@ func (s *OrgPermissionsService) ListEffectivePermissions(ctx context.Context, in
 func (s *OrgPermissionsService) registeredKeys(keys []string) []string {
 	out := []string{}
 	for _, key := range keys {
-		if _, ok := s.config.Catalog.Lookup(permission.OrgScope, key); ok {
+		if _, ok := s.config.Catalog.Lookup(permission.ScopeOrg, key); ok {
 			out = append(out, key)
 		}
 	}
