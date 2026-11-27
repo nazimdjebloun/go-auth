@@ -77,9 +77,24 @@ respective operations.
 | `Account(actor).Email` | Request, confirm, resend and cancel an email change | Bound live account and its requesting session; password and both mailbox codes still apply |
 | `Trusted()` | Raw backend service operations and audit repository | Explicit trusted backend wiring; caller owns all prior identity/authorization assumptions |
 
-OAuth, organization and email account capabilities are nil when unavailable. Optional email, organization and permission management capabilities are
-available when their features are enabled. Do not dereference an optional capability without
-checking it or enabling its feature during application setup.
+No capability field is nil. When a feature is off, its capability in
+`Services()`, `Account(actor)` and `Trusted()` returns that feature's error from
+every method: `email_change_disabled`, `oauth_disabled`,
+`organizations_disabled`, `app_permissions_disabled` or
+`org_permissions_disabled`, each a `domain.Err*Disabled` value for `errors.Is`.
+A method with no error result, such as `LibraryPermissionCatalog`, returns an
+empty value. To check whether a feature is on, read
+`auth.Describe().Capabilities` instead of comparing a field with nil.
+
+```go
+_, err := auth.Services().Org.GetByID(ctx, input)
+if errors.Is(err, domain.ErrOrganizationsDisabled) {
+    // organizations are off in this deployment
+}
+if auth.Describe().Capabilities.Organizations {
+    // register organization features
+}
+```
 
 Root `Register`, `Login`, `GetActor`, `GetSession` and `CheckSession` perform credential/proof-based operations. `AuthorizeOrg`
 requires a session-bound actor and a current action check. Root

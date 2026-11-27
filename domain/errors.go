@@ -41,6 +41,7 @@ var (
 	ErrInternal                     = NewError("internal_error", "Internal server error")
 	ErrAppPermissionsDisabled       = NewError("app_permissions_disabled", "Application permissions are disabled")
 	ErrOrganizationsDisabled        = NewError("organizations_disabled", "Organizations are disabled")
+	ErrOAuthDisabled                = NewError("oauth_disabled", "No OAuth provider is configured")
 	ErrAppPermissionsNotInitialized = NewError("app_permissions_not_initialized", "Initialize application permissions first")
 	ErrAppPermissionsInitialized    = NewError("app_permissions_already_initialized", "Application permissions are already initialized")
 	ErrInvalidPermissionKey         = NewError("invalid_permission_key", "Invalid permission key")

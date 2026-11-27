@@ -633,8 +633,8 @@ func TestAppPermissionsDisabledCapabilityFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(a.Close)
-	if a.Trusted().AppPermissions != nil {
-		t.Fatal("disabled capability is typed nil")
+	if !isDisabledCapability(a.Trusted().AppPermissions) {
+		t.Fatal("disabled capability is live")
 	}
 	for _, pattern := range []string{routes.AppAccess, routes.AppLibraryPermissions, routes.ListAppRoles, routes.GetAppUserAccess} {
 		if _, ok := a.Handler(pattern); ok {

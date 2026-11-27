@@ -103,8 +103,8 @@ func TestOrgPermissionsOptionalManagementAndDisabledMiddleware(t *testing.T) {
 	f.request(t, "GET", "/auth/orgs/"+org.ID+"/access", "", f.token, 200)
 	f.request(t, "GET", "/auth/orgs/"+org.ID+"/authorization/roles", "", f.token, 404)
 	disabled := &Auth{}
-	if disabled.Trusted().OrgPermissions != nil {
-		t.Fatal("disabled capability exposed a typed nil")
+	if !isDisabledCapability(disabled.Trusted().OrgPermissions) {
+		t.Fatal("disabled capability is live")
 	}
 	if _, err = NewConfig(minimalOpts(WithOrgPermissions(OrgPermissionsConfig{Enable: true}))...); err == nil {
 		t.Fatal("org permissions accepted without organizations")
@@ -120,7 +120,7 @@ func TestOrgPermissionsWithoutAppPermissions(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	if a.Trusted().AppPermissions != nil || a.Trusted().OrgPermissions == nil {
+	if !isDisabledCapability(a.Trusted().AppPermissions) || isDisabledCapability(a.Trusted().OrgPermissions) {
 		t.Fatal("org capability depends on app permissions")
 	}
 	org, err := a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: f.admin.UserID, Name: "Independent", Slug: uuid.NewString()})

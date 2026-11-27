@@ -8,6 +8,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/service"
 )
 
+//go:generate go run ./internal/gendisabled
+
 // Services exposes authentication flows and actor-attributed management.
 // Account binds self-service to an authenticated actor; Trusted exposes primitives.
 type Services struct {
@@ -28,7 +30,8 @@ type Services struct {
 	OrgPermissions OrgPermissionsOperations
 }
 
-// EmailOperations is available only when SecurityConfig.AllowEmailChange is enabled.
+// EmailOperations works when SecurityConfig.AllowEmailChange is enabled; otherwise
+// every call returns domain.ErrEmailChangeDisabled.
 // Transports supply trusted account/session attribution in every input.
 type EmailOperations interface {
 	RequestEmailChange(context.Context, api.RequestEmailChangeInput) (*api.EmailChangeResult, error)
@@ -39,7 +42,8 @@ type EmailOperations interface {
 
 var _ EmailOperations = (*service.EmailService)(nil)
 
-// AppPermissionsOperations is available only with WithAppPermissions enabled.
+// AppPermissionsOperations works with WithAppPermissions enabled; otherwise every
+// call returns domain.ErrAppPermissionsDisabled.
 // Actor identity must come from trusted backend authentication.
 type AppPermissionsOperations interface {
 	ListPermissions(context.Context, api.ListAppPermissionsInput) ([]domain.AppPermission, error)
@@ -58,7 +62,8 @@ type AppPermissionsOperations interface {
 
 var _ AppPermissionsOperations = (*service.AppPermissionsService)(nil)
 
-// OrgPermissionsOperations is available only with WithOrgPermissions enabled.
+// OrgPermissionsOperations works with WithOrgPermissions enabled; otherwise every
+// call returns domain.ErrOrgPermissionsDisabled.
 // Actor identity must come from trusted backend authentication.
 type OrgPermissionsOperations interface {
 	Initialize(context.Context, api.InitializeOrgPermissionsInput) error

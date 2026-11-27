@@ -37,13 +37,15 @@ A feature that is turned off answers the same way everywhere: `503` with a
 `*_disabled` code and a matching `domain.Err*Disabled` value for Go callers.
 The codes are `http_disabled`, `organizations_disabled`,
 `app_permissions_disabled`, `org_permissions_disabled`,
-`email_change_disabled`, and `method_disabled` for a sign-in method turned off
-in configuration (password sign-in, email/password registration, invite signup
-or OAuth sign-in). `Mount` registers no routes for a disabled feature, such
+`email_change_disabled`, `oauth_disabled` (no OAuth provider configured), and
+`method_disabled` for a sign-in method turned off in configuration (password
+sign-in, email/password registration, invite signup or OAuth sign-in). `Mount` registers no routes for a disabled feature, such
 as organizations or email changes, so its paths get ServeMux's 404 (or
 `not_found` with [`auth.JSONErrors`](./guides/application-routes.mdx)). The
-`503` comes from `middleware` package functions and Go calls that name the
-feature directly, such as `AuthorizeOrg`, and from sign-in routes that stay mounted while their method
+`503` comes from `middleware` package functions, from Go calls on a disabled
+capability (`Services()`, `Account(actor)` and `Trusted()` fields are never nil;
+a disabled one returns its feature's error from every method) and `AuthorizeOrg`,
+and from sign-in routes that stay mounted while their method
 is off, such as `POST /auth/login` with password sign-in disabled.
 
 ## App authorization

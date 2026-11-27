@@ -217,10 +217,10 @@ func TestDescribeMatchesConstructedCapabilitiesAndReusableConfig(t *testing.T) {
 					t.Fatalf("startup and config report differ: %+v / %+v", d, before)
 				}
 				s := a.Services()
-				if d.Capabilities.EmailChange != (s.Email != nil) || d.Capabilities.OAuth != (s.OAuth != nil) ||
-					d.Capabilities.Organizations != (s.Org != nil) ||
-					d.Capabilities.AppPermissions != (s.AppPermissions != nil) ||
-					d.Capabilities.OrgPermissions != (s.OrgPermissions != nil) ||
+				if d.Capabilities.EmailChange != !isDisabledCapability(s.Email) || d.Capabilities.OAuth != !isDisabledCapability(s.OAuth) ||
+					d.Capabilities.Organizations != !isDisabledCapability(s.Org) ||
+					d.Capabilities.AppPermissions != !isDisabledCapability(s.AppPermissions) ||
+					d.Capabilities.OrgPermissions != !isDisabledCapability(s.OrgPermissions) ||
 					d.Capabilities.Audit != (a.auditService != nil) {
 					t.Fatalf("report does not match wired services: %+v", d.Capabilities)
 				}

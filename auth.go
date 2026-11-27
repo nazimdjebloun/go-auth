@@ -77,14 +77,19 @@ type serviceSet struct {
 }
 
 // Services returns authentication flows and authorized management capabilities.
-// Optional capabilities remain nil. For self-service use Account(actor); use
-// Trusted only when the caller deliberately owns authentication/authorization.
+// No field is nil: an optional capability whose feature is off answers every
+// call with that feature's error, such as domain.ErrOrganizationsDisabled. For
+// self-service use Account(actor); use Trusted only when the caller
+// deliberately owns authentication/authorization.
 func (a *Auth) Services() Services {
 	s := Services{
 		Auth: authOperations{a.services.Auth}, Password: passwordOperations{a.services.Password},
 		Session: sessionOperations{a.services.Session}, Verify: verifyOperations{a.services.Verify},
 		Invite: inviteOperations{a.services.Invite}, AdminInvite: adminInviteOperations{a.services.Invite},
 		Admin: adminOperations{a.services.Admin}, TwoFactor: twoFactorOperations{a.services.TwoFactor},
+		Email: disabledEmailOperations{}, OAuth: disabledOAuthOperations{},
+		Org: disabledOrgOperations{}, AdminOrg: disabledAdminOrgOperations{}, OrgInvite: disabledOrgInviteOperations{},
+		AppPermissions: disabledAppPermissionsOperations{}, OrgPermissions: disabledOrgPermissionsOperations{},
 	}
 	if a.services.Email != nil {
 		s.Email = emailOperations{a.services.Email}
@@ -129,13 +134,17 @@ type orgPermissionsOperations struct{ OrgPermissionsOperations }
 // Trusted returns primitives for explicitly trusted backend integration.
 // Session.Create does not authenticate a password, enforce verification or complete MFA.
 // Reassigning a field on the returned value does not change this Auth instance.
-// Optional capabilities remain nil when their features are unavailable.
+// No field is nil: an optional capability whose feature is off answers every
+// call with that feature's error.
 func (a *Auth) Trusted() TrustedServices {
 	s := TrustedServices{
 		Auth: a.services.Auth, Password: a.services.Password,
 		Session: a.services.Session, Verify: a.services.Verify,
 		Invite: a.services.Invite, Admin: a.services.Admin,
 		TwoFactor: a.services.TwoFactor, AuditLog: a.services.AuditLog,
+		Email: disabledEmailOperations{}, OAuth: disabledTrustedOAuthOperations{},
+		Org: disabledTrustedOrgOperations{}, OrgInvite: disabledTrustedOrgInviteOperations{},
+		AppPermissions: disabledAppPermissionsOperations{}, OrgPermissions: disabledOrgPermissionsOperations{},
 	}
 	if a.services.Email != nil {
 		s.Email = a.services.Email

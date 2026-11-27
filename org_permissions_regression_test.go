@@ -156,7 +156,7 @@ func TestOrgPermissionsDisabledFixedRoleWritesPreserveOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(legacy.Close)
-	if legacy.Trusted().OrgPermissions != nil {
+	if !isDisabledCapability(legacy.Trusted().OrgPermissions) {
 		t.Fatal("disabled capability is exposed")
 	}
 	// A same-classification write explicitly resets the retained custom role.

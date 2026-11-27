@@ -1,0 +1,190 @@
+// Command gendisabled writes services_disabled.go: one stand-in per optional
+// capability interface whose every method returns that feature's disabled
+// error (or its zero value when it has no error result), so a capability field
+// is never nil. Run it from the module root with
+// go generate; -check fails instead of writing when the file is out of date.
+package main
+
+import (
+	"bytes"
+	"flag"
+	"fmt"
+	"go/ast"
+	"go/format"
+	"go/parser"
+	"go/printer"
+	"go/token"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+const output = "services_disabled.go"
+
+var sources = []string{"services.go", "services_trusted.go", "services_account.go"}
+
+// capabilities maps each optional interface to the error its stand-in returns.
+var capabilities = []struct{ iface, err string }{
+	{"EmailOperations", "ErrEmailChangeDisabled"},
+	{"AccountEmailOperations", "ErrEmailChangeDisabled"},
+	{"OAuthOperations", "ErrOAuthDisabled"},
+	{"TrustedOAuthOperations", "ErrOAuthDisabled"},
+	{"AccountOAuthOperations", "ErrOAuthDisabled"},
+	{"OrgOperations", "ErrOrganizationsDisabled"},
+	{"AdminOrgOperations", "ErrOrganizationsDisabled"},
+	{"OrgInviteOperations", "ErrOrganizationsDisabled"},
+	{"TrustedOrgOperations", "ErrOrganizationsDisabled"},
+	{"TrustedOrgInviteOperations", "ErrOrganizationsDisabled"},
+	{"AccountOrgOperations", "ErrOrganizationsDisabled"},
+	{"AccountOrgInviteOperations", "ErrOrganizationsDisabled"},
+	{"AppPermissionsOperations", "ErrAppPermissionsDisabled"},
+	{"OrgPermissionsOperations", "ErrOrgPermissionsDisabled"},
+}
+
+func main() {
+	check := flag.Bool("check", false, "fail if "+output+" is out of date instead of writing it")
+	flag.Parse()
+	src, err := generate()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gendisabled:", err)
+		os.Exit(1)
+	}
+	if *check {
+		current, err := os.ReadFile(output)
+		if err != nil || !bytes.Equal(bytes.ReplaceAll(current, []byte("\r\n"), []byte("\n")), src) {
+			fmt.Fprintln(os.Stderr, "gendisabled: "+output+" is out of date; run go generate")
+			os.Exit(1)
+		}
+		return
+	}
+	if err := os.WriteFile(output, src, 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, "gendisabled:", err)
+		os.Exit(1)
+	}
+}
+
+func generate() ([]byte, error) {
+	fset := token.NewFileSet()
+	interfaces := map[string]*ast.InterfaceType{}
+	importPaths := map[string]string{}
+	for _, name := range sources {
+		file, err := parser.ParseFile(fset, name, nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		for _, spec := range file.Imports {
+			path, _ := strconv.Unquote(spec.Path.Value)
+			local := path[strings.LastIndex(path, "/")+1:]
+			if spec.Name != nil {
+				local = spec.Name.Name
+			}
+			importPaths[local] = path
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			if spec, ok := n.(*ast.TypeSpec); ok {
+				if it, ok := spec.Type.(*ast.InterfaceType); ok {
+					interfaces[spec.Name.Name] = it
+				}
+			}
+			return true
+		})
+	}
+
+	used := map[string]bool{"domain": true}
+	var body bytes.Buffer
+	expr := func(e ast.Expr) string {
+		ast.Inspect(e, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok {
+				if pkg, ok := sel.X.(*ast.Ident); ok {
+					used[pkg.Name] = true
+				}
+			}
+			return true
+		})
+		var b bytes.Buffer
+		_ = printer.Fprint(&b, fset, e)
+		return b.String()
+	}
+	for _, c := range capabilities {
+		it, ok := interfaces[c.iface]
+		if !ok {
+			return nil, fmt.Errorf("interface %s not found in %v", c.iface, sources)
+		}
+		typ := "disabled" + c.iface
+		fmt.Fprintf(&body, "\n// %s answers every call with domain.%s.\ntype %s struct{}\n\nvar _ %s = %s{}\n", typ, c.err, typ, c.iface, typ)
+		for _, m := range it.Methods.List {
+			fn, ok := m.Type.(*ast.FuncType)
+			if !ok || len(m.Names) != 1 {
+				return nil, fmt.Errorf("%s: embedded interfaces are not supported", c.iface)
+			}
+			var params []string
+			for _, p := range fn.Params.List {
+				for range max(1, len(p.Names)) {
+					params = append(params, "_ "+expr(p.Type))
+				}
+			}
+			var results, returns []string
+			if fn.Results != nil {
+				for _, r := range fn.Results.List {
+					for range max(1, len(r.Names)) {
+						results = append(results, expr(r.Type))
+					}
+				}
+			}
+			// A method without an error result, such as a static catalog
+			// listing, returns its zero value: the feature has nothing to list.
+			withErr := len(results) > 0 && results[len(results)-1] == "error"
+			values := results
+			if withErr {
+				values = results[:len(results)-1]
+			}
+			for i := range values {
+				name := fmt.Sprintf("r%d", i)
+				results[i] = name + " " + results[i]
+				returns = append(returns, name)
+			}
+			if withErr {
+				results[len(results)-1] = "_ error"
+				returns = append(returns, "domain."+c.err)
+			}
+			sig := "(" + strings.Join(results, ", ") + ")"
+			if sig == "(_ error)" {
+				sig = "error"
+			}
+			fmt.Fprintf(&body, "\nfunc (%s) %s(%s) %s {\n\treturn %s\n}\n", typ, m.Names[0].Name, strings.Join(params, ", "), sig, strings.Join(returns, ", "))
+		}
+	}
+
+	var out bytes.Buffer
+	out.WriteString("// Code generated by internal/gendisabled; DO NOT EDIT.\n\npackage goauth\n\nimport (\n")
+	names := make([]string, 0, len(used))
+	for name := range used {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var std, module []string
+	for _, name := range names {
+		path, ok := importPaths[name]
+		if !ok {
+			return nil, fmt.Errorf("no import path for package %q", name)
+		}
+		if strings.Contains(path, ".") {
+			module = append(module, path)
+		} else {
+			std = append(std, path)
+		}
+	}
+	for _, path := range std {
+		fmt.Fprintf(&out, "\t%q\n", path)
+	}
+	if len(std) > 0 && len(module) > 0 {
+		out.WriteString("\n")
+	}
+	for _, path := range module {
+		fmt.Fprintf(&out, "\t%q\n", path)
+	}
+	out.WriteString(")\n")
+	out.Write(body.Bytes())
+	return format.Source(out.Bytes())
+}

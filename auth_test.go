@@ -44,8 +44,8 @@ func TestServicesPreservesDisabledCapabilities(t *testing.T) {
 	defer a.Close()
 
 	services := a.Services()
-	if services.OAuth != nil || services.Org != nil || services.OrgInvite != nil {
-		t.Fatalf("disabled capabilities must be nil: OAuth=%v Org=%v OrgInvite=%v", services.OAuth, services.Org, services.OrgInvite)
+	if !isDisabledCapability(services.OAuth) || !isDisabledCapability(services.Org) || !isDisabledCapability(services.OrgInvite) {
+		t.Fatalf("disabled capabilities must be stand-ins: OAuth=%T Org=%T OrgInvite=%T", services.OAuth, services.Org, services.OrgInvite)
 	}
 	if services.Auth == nil || services.Session == nil {
 		t.Fatal("enabled capabilities are nil")

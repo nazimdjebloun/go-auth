@@ -9,7 +9,8 @@ import (
 
 // AccountServices binds self-service capabilities to one authenticated actor.
 // Every call checks current session ownership, liveness and account access.
-// Optional OAuth/organization capabilities are nil when disabled. Holding this
+// No field is nil: an optional capability whose feature is off answers every
+// call with that feature's error, such as domain.ErrOAuthDisabled. Holding this
 // value does not authenticate a client or preserve access after revocation.
 type AccountServices struct {
 	Profile   AccountProfileOperations
@@ -81,8 +82,8 @@ type AccountOrgOperations interface {
 
 // AccountEmailOperations changes the bound account's address. The change stays
 // bound to the actor's session: confirming, resending and cancelling must use
-// the session that requested it. It is nil unless
-// SecurityConfig.AllowEmailChange is enabled.
+// the session that requested it. Unless SecurityConfig.AllowEmailChange is
+// enabled, every call returns domain.ErrEmailChangeDisabled.
 type AccountEmailOperations interface {
 	RequestChange(ctx context.Context, input api.RequestOwnEmailChangeInput) (*api.EmailChangeResult, error)
 	ConfirmChange(ctx context.Context, input api.ConfirmOwnEmailChangeInput) error
@@ -104,6 +105,8 @@ func (a *Auth) Account(actor api.Actor) AccountServices {
 	s := AccountServices{
 		Profile: accountProfile{b}, Session: accountSession{b}, Password: accountPassword{b},
 		Verify: accountVerification{b}, TwoFactor: accountTwoFactor{b},
+		OAuth: disabledAccountOAuthOperations{}, Org: disabledAccountOrgOperations{},
+		OrgInvite: disabledAccountOrgInviteOperations{}, Email: disabledAccountEmailOperations{},
 	}
 	if a.services.OAuth != nil {
 		s.OAuth = accountOAuth{b}

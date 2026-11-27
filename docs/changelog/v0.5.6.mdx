@@ -319,6 +319,15 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   and guards that mix the two sources on one route panic at setup, as do nil
   guards and invalid roles. Permission keys are still checked against the
   catalog at setup. The `middleware` package functions are unchanged.
+- A capability whose feature is off is no longer nil, so calling it can no
+  longer panic. Every field of `Services()`, `Account(actor)` and `Trusted()` is
+  set; a disabled one returns its feature's error from every method:
+  `domain.ErrEmailChangeDisabled`, `ErrOrganizationsDisabled`,
+  `ErrAppPermissionsDisabled`, `ErrOrgPermissionsDisabled`, or the new
+  `ErrOAuthDisabled` (`oauth_disabled`, 503) when no OAuth provider is
+  configured. Code that detected a feature with `auth.Services().Org == nil`
+  must use `auth.Describe().Capabilities.Organizations` (or `errors.Is` on the
+  call's error) instead, because the comparison is now always false.
 - Self-service email changes moved to `auth.Account(actor).Email`
   (`RequestChange`, `ConfirmChange`, `ResendChange`, `CancelChange`), next to
   the other self-service operations. The `Auth` shortcuts `RequestEmailChange`,

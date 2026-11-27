@@ -802,8 +802,8 @@ goauth.WithSecurity(goauth.SecurityConfig{AllowEmailChange: true})
 ```
 
 `AllowEmailChange` defaults to false. Enabling requires a configured mailer and mounts
-four authenticated email-change routes. The `Services().Email` capability is
-nil when disabled; facade calls return `email_change_disabled`.
+four authenticated email-change routes. When disabled, `Services().Email` and
+`Account(actor).Email` return `email_change_disabled` from every call.
 
 Include this field alongside your other settings in the same `WithSecurity`
 call. Each call replaces the whole `SecurityConfig` section.

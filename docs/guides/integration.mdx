@@ -178,7 +178,8 @@ Password and OAuth login apply the same global and per-account email-2FA require
 ## Optional application authorization
 
 `WithAppPermissions(AppPermissionsConfig{Enable:true})` exposes
-`Services.AppPermissions`. It is nil when disabled. Enabled mode authorizes
+`Services.AppPermissions`. When disabled, every call returns
+`app_permissions_disabled`. Enabled mode authorizes
 through the account's single `appRoleId`. Enabled-mode returned users have an
 empty Go `User.Role` and omit the account `role` JSON field. Disabled mode
 supports the fixed `admin` and `user` roles and returns `role` in account JSON.

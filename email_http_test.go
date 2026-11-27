@@ -3,6 +3,7 @@ package goauth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/nazimdjebloun/go-auth/api"
+	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 )
@@ -53,7 +55,7 @@ func TestEmailChangeHTTPContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.a.Trusted().Email == nil {
+	if isDisabledCapability(f.a.Trusted().Email) {
 		t.Fatal("missing public capability")
 	}
 	for _, raw := range []string{`null`, `[]`, `{}`, `{"NewEmail":"new@example.com"}`, `{"newEmail":null}`, `{"newEmail":1}`, `{"newEmail":"new@example.com","userId":"injected"}`, `{"newEmail":"new@example.com","actor":{"userId":"injected"}}`, `{"newEmail":"a@example.com","newEmail":"b@example.com"}`, `{"newEmail":"new@example.com"} {}`, `{"newEmail":"new@example.com","password":"` + strings.Repeat("x", 5000) + `"}`} {
@@ -129,16 +131,16 @@ func TestEmailChangeHTTPContract(t *testing.T) {
 
 func TestEmailChangeDisabledAndConfig(t *testing.T) {
 	f := newAppHTTPFixture(t, true, false)
-	if f.a.Trusted().Email != nil {
-		t.Fatal("disabled capability is non-nil")
+	if !isDisabledCapability(f.a.Trusted().Email) {
+		t.Fatal("disabled capability is live")
 	}
 	for _, pattern := range []string{routes.RequestEmailChange, routes.ConfirmEmailChange, routes.ResendEmailChange, routes.CancelEmailChange} {
 		if _, ok := f.a.Handler(pattern); ok {
 			t.Fatalf("disabled route: %s", pattern)
 		}
 	}
-	if f.a.Account(api.Actor{}).Email != nil {
-		t.Fatal("disabled account capability is non-nil")
+	if err := f.a.Account(api.Actor{}).Email.CancelChange(t.Context(), "request"); !errors.Is(err, domain.ErrEmailChangeDisabled) {
+		t.Fatalf("disabled account capability: %v", err)
 	}
 	cfg := f.a.cfg.clone()
 	cfg.mailer = nil

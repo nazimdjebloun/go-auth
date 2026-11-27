@@ -189,7 +189,7 @@ func TestAccountSessionOperationsKeepOwnershipAndCurrentSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	account := f.a.Account(actor)
-	if account.OAuth != nil || f.a.Account(actor).Org == nil {
+	if !isDisabledCapability(account.OAuth) || isDisabledCapability(account.Org) {
 		t.Fatal("optional account capabilities incorrect")
 	}
 	other, err := f.a.Trusted().Session.Create(t.Context(), api.CreateSessionInput{UserID: actor.UserID})
