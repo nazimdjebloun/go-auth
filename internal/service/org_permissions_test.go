@@ -292,7 +292,7 @@ func TestOrgPermissionsInviteRevisionAndClaimRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = f.invites.AcceptInvite(t.Context(), api.AcceptInviteInput{UserID: account.UserID, RawCode: invite.RawCode}); !errors.Is(err, domain.ErrOrgInviteRoleChanged) {
+	if err = f.invites.AcceptInvite(t.Context(), api.AcceptOrgInviteInput{UserID: account.UserID, RawCode: invite.RawCode}); !errors.Is(err, domain.ErrOrgInviteRoleChanged) {
 		t.Fatalf("stale invite role: %v", err)
 	}
 	if existing, err := f.invites.orgInvites.GetByID(t.Context(), invite.ID); err != nil || existing == nil {
@@ -306,11 +306,11 @@ func TestOrgPermissionsInviteRevisionAndClaimRollback(t *testing.T) {
 	}
 	role = updated
 	invite = create()
-	if err = f.invites.AcceptInvite(t.Context(), api.AcceptInviteInput{UserID: account.UserID, RawCode: invite.RawCode}); err != nil {
+	if err = f.invites.AcceptInvite(t.Context(), api.AcceptOrgInviteInput{UserID: account.UserID, RawCode: invite.RawCode}); err != nil {
 		t.Fatal(err)
 	}
 	f.allowed(t, account, "org.invoices.read", true)
-	if err = f.invites.AcceptInvite(t.Context(), api.AcceptInviteInput{UserID: account.UserID, RawCode: invite.RawCode}); !errors.Is(err, domain.ErrOrgInviteExpired) {
+	if err = f.invites.AcceptInvite(t.Context(), api.AcceptOrgInviteInput{UserID: account.UserID, RawCode: invite.RawCode}); !errors.Is(err, domain.ErrOrgInviteExpired) {
 		t.Fatalf("invite reused: %v", err)
 	}
 }

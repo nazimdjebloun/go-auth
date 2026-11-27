@@ -47,7 +47,7 @@ func (s *TwoFactorService) settingsSession(ctx context.Context, userID, sessionI
 
 // RequestSettingsChallenge sends a confirmation only for optional settings.
 // A live challenge is reused without another email or a fresh guessing budget.
-func (s *TwoFactorService) RequestSettingsChallenge(ctx context.Context, input api.TwoFactorSettingsChallengeInput) (*api.ChallengeResult, error) {
+func (s *TwoFactorService) RequestSettingsChallenge(ctx context.Context, input api.RequestTwoFactorChallengeInput) (*api.ChallengeResult, error) {
 	kind, err := settingsTokenType(input.Action)
 	if err != nil {
 		return nil, err

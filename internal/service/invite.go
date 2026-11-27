@@ -208,7 +208,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 }
 
 // CompleteInviteRegistration registers a user from an invitation.
-func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input api.CompleteInviteInput) (*api.CompleteInviteResult, error) {
+func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input api.CompleteInviteRegistrationInput) (*api.CompleteInviteRegistrationResult, error) {
 	if !s.config.InviteSignup || !s.config.EmailPassword || s.config.PasswordAuthenticationDisabled {
 		return nil, domain.ErrMethodDisabled
 	}
@@ -357,7 +357,7 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 			return nil, aerr
 		}
 		s.log.Info("invite registered, two-factor required", "user_id", user.ID, "invite_id", invite.ID)
-		return api.NewCompleteInviteResult(api.CompleteInviteResult{
+		return api.NewCompleteInviteRegistrationResult(api.CompleteInviteRegistrationResult{
 			User:               user,
 			RequiresTwoFactor:  true,
 			CodeSent:           challenge.Sent,
@@ -389,7 +389,7 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 
 	s.log.Info("invite registered", "user_id", user.ID, "email", user.Email, "invite_id", invite.ID)
 
-	return &api.CompleteInviteResult{
+	return &api.CompleteInviteRegistrationResult{
 		User:         user,
 		Session:      sessResult.Session,
 		SessionToken: sessResult.SessionToken,
@@ -748,7 +748,7 @@ func runBulkEmail(ctx context.Context, items []string, work func(context.Context
 // BulkSendInvites creates and emails one invite per address. Addresses that
 // already have an account, or already have a live invite, come back in Failed
 // with the same codes a single CreateInvite would have returned.
-func (s *InviteService) BulkSendInvites(ctx context.Context, input api.BulkInviteEmailsInput) (*api.BulkInviteResult, error) {
+func (s *InviteService) BulkSendInvites(ctx context.Context, input api.BulkSendInvitesInput) (*api.BulkInviteResult, error) {
 	if err := s.requireOperation(ctx, input.ActorID, input.ActorSessionID, "goauth.app.invites.create"); err != nil {
 		return nil, err
 	}

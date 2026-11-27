@@ -249,7 +249,7 @@ func TestServiceLookupsPreserveInfrastructureErrors(t *testing.T) {
 					return err
 				}},
 				{"verify 2fa token", "token", func(f *lookupErrorFixture) error {
-					_, err := f.twoFactor.Verify(t.Context(), api.TwoFactorVerifyInput{
+					_, err := f.twoFactor.Verify(t.Context(), api.VerifyTwoFactorInput{
 						ChallengeID:  "challenge",
 						BindingToken: "",
 						Code:         "123456",
@@ -259,14 +259,14 @@ func TestServiceLookupsPreserveInfrastructureErrors(t *testing.T) {
 					return err
 				}},
 				{"resend 2fa token", "token", func(f *lookupErrorFixture) error {
-					_, err := f.twoFactor.Resend(t.Context(), api.TwoFactorResendInput{
+					_, err := f.twoFactor.Resend(t.Context(), api.ResendTwoFactorInput{
 						ChallengeID:  "challenge",
 						BindingToken: "",
 					})
 					return err
 				}},
 				{"resend 2fa user", "user", func(f *lookupErrorFixture) error {
-					_, err := f.twoFactor.Resend(t.Context(), api.TwoFactorResendInput{
+					_, err := f.twoFactor.Resend(t.Context(), api.ResendTwoFactorInput{
 						ChallengeID:  "challenge",
 						BindingToken: "",
 					})
@@ -277,7 +277,7 @@ func TestServiceLookupsPreserveInfrastructureErrors(t *testing.T) {
 					return err
 				}},
 				{"oauth state", "token", func(f *lookupErrorFixture) error {
-					_, err := f.oauth.Callback(t.Context(), api.OAuthCallbackInput{
+					_, err := f.oauth.Callback(t.Context(), api.CompleteOAuthCallbackInput{
 						Provider:     "github",
 						Code:         "code",
 						State:        "state",
@@ -295,7 +295,7 @@ func TestServiceLookupsPreserveInfrastructureErrors(t *testing.T) {
 					}
 					userID := "user"
 					state.UserID, state.Email = &userID, hashToken("session")
-					_, err = f.oauth.Callback(t.Context(), api.OAuthCallbackInput{
+					_, err = f.oauth.Callback(t.Context(), api.CompleteOAuthCallbackInput{
 						Provider:     "github",
 						Code:         "code",
 						State:        "state",
@@ -307,7 +307,7 @@ func TestServiceLookupsPreserveInfrastructureErrors(t *testing.T) {
 					return err
 				}},
 				{"oauth email", "user", func(f *lookupErrorFixture) error {
-					_, err := f.oauth.Callback(t.Context(), api.OAuthCallbackInput{
+					_, err := f.oauth.Callback(t.Context(), api.CompleteOAuthCallbackInput{
 						Provider:     "github",
 						Code:         "code",
 						State:        "state",
@@ -325,16 +325,16 @@ func TestServiceLookupsPreserveInfrastructureErrors(t *testing.T) {
 				}},
 				{"invite registration", "", func(_ *lookupErrorFixture) error {
 					svc := &InviteService{config: defaultTestConfig(), invites: &lookupFaultInvites{err: failure.err}}
-					_, err := svc.CompleteInviteRegistration(t.Context(), api.CompleteInviteInput{Code: "code"})
+					_, err := svc.CompleteInviteRegistration(t.Context(), api.CompleteInviteRegistrationInput{Code: "code"})
 					return err
 				}},
 				{"org invite token", "", func(f *lookupErrorFixture) error {
 					svc := &OrgInviteService{users: f.users, orgInvites: &lookupFaultOrgInvites{err: failure.err}}
-					return svc.AcceptInvite(t.Context(), api.AcceptInviteInput{UserID: "user", RawCode: "code"})
+					return svc.AcceptInvite(t.Context(), api.AcceptOrgInviteInput{UserID: "user", RawCode: "code"})
 				}},
 				{"org invite user", "user", func(f *lookupErrorFixture) error {
 					svc := &OrgInviteService{users: f.users}
-					return svc.AcceptInvite(t.Context(), api.AcceptInviteInput{UserID: "user"})
+					return svc.AcceptInvite(t.Context(), api.AcceptOrgInviteInput{UserID: "user"})
 				}},
 			} {
 				t.Run(tc.name, func(t *testing.T) {

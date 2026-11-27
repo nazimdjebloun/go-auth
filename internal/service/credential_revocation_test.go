@@ -72,7 +72,7 @@ func TestEnableTwoFactor_RevocationFailureRollsBackFlagAndSessions(t *testing.T)
 	sessions := &failingAfterDeleteSessions{SessionRepository: f.sessions}
 	svc := NewTwoFactorService(f.db, f.users, sessions, f.tokens, f.hasher, nil, nil, defaultTestConfig(), nil)
 
-	if err := svc.Enable(ctx, api.TwoFactorEnableInput{
+	if err := svc.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            f.userID,
 		Password:          "OldPass1!",
 		KeepOtherSessions: false,
@@ -147,7 +147,7 @@ func TestDisableTwoFactor_AuditFailureRollsBackFlag(t *testing.T) {
 	cfg.Audit = failingAuditPublisher{}
 	svc := NewTwoFactorService(f.db, f.users, f.sessions, f.tokens, f.hasher, nil, nil, cfg, nil)
 
-	if err := svc.Disable(ctx, api.TwoFactorDisableInput{
+	if err := svc.Disable(ctx, api.DisableTwoFactorInput{
 		UserID:   f.userID,
 		Password: "OldPass1!",
 	}); !errors.Is(err, domain.ErrInternal) {

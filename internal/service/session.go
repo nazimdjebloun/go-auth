@@ -420,7 +420,7 @@ func (s *SessionService) RevokeAllExcept(ctx context.Context, input api.RevokeAl
 
 // List returns a page of sessions for a user.
 func (s *SessionService) List(ctx context.Context, input api.ListSessionsInput) ([]domain.Session, int, error) {
-	page := NormalizeSessionPage(api.SessionPageInput{Offset: input.Offset, Limit: input.Limit})
+	page := NormalizeSessionPage(api.ListOwnSessionsInput{Offset: input.Offset, Limit: input.Limit})
 	return s.repo.ListByUserID(
 		ctx,
 		input.UserID,

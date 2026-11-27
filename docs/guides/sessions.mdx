@@ -93,7 +93,7 @@ func myLoginHandler(a *goauth.Auth) http.HandlerFunc {
 }
 ```
 
-- `SetSessionCookies(w, r, result) error` atomically prepares session-bound CSRF protection before writing authentication cookies. Pass the result that issued the session: `*api.SessionResult`, `*api.LoginResult`, `*api.RegisterResult`, `*api.CompleteInviteResult`, `*api.TwoFactorVerifyResult` or `*api.OAuthCallbackResult`, or an `api.SessionCredentials{SessionID, SessionToken, RefreshToken}` for credentials from elsewhere. A result that issued no session returns `goauth.ErrNoSessionIssued` and writes nothing. Handle the error before writing a success response.
+- `SetSessionCookies(w, r, result) error` atomically prepares session-bound CSRF protection before writing authentication cookies. Pass the result that issued the session: `*api.SessionResult`, `*api.LoginResult`, `*api.RegisterResult`, `*api.CompleteInviteRegistrationResult`, `*api.VerifyTwoFactorResult` or `*api.OAuthCallbackResult`, or an `api.SessionCredentials{SessionID, SessionToken, RefreshToken}` for credentials from elsewhere. A result that issued no session returns `goauth.ErrNoSessionIssued` and writes nothing. Handle the error before writing a success response.
 - `ClearSessionCookies(w, r) error` expires credentials and issues fresh anonymous CSRF protection. Call after successful server-side revocation, and handle errors.
 - `RotateCSRFToken(w, r) error` replaces CSRF protection for credential changes that keep the session. It is request-aware and cannot be disabled.
 
@@ -349,7 +349,7 @@ curl "https://api.myapp.com/auth/sessions?offset=0&limit=20" -b cookies.txt -c c
 #### Programmatic (Go)
 
 ```go
-sessions, total, err := auth.Account(actor).Session.List(ctx, api.SessionPageInput{Offset: 0, Limit: 20})
+sessions, total, err := auth.Account(actor).Session.List(ctx, api.ListOwnSessionsInput{Offset: 0, Limit: 20})
 ```
 
 ---

@@ -107,7 +107,7 @@ preconditions.
 
 ```go
 account := auth.Account(actor)
-sessions, total, err := account.Session.List(ctx, api.SessionPageInput{Limit: 20})
+sessions, total, err := account.Session.List(ctx, api.ListOwnSessionsInput{Limit: 20})
 revoked, err := account.Session.RevokeByID(ctx, selectedSessionID)
 err = account.Session.RevokeOthers(ctx)
 ```

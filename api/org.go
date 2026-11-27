@@ -22,8 +22,8 @@ type ResendOrgInviteEmailInput struct {
 	ActorSessionID string `json:"-"`
 }
 
-// AcceptInviteInput contains values used to accept an organization invitation.
-type AcceptInviteInput struct {
+// AcceptOrgInviteInput contains values used to accept an organization invitation.
+type AcceptOrgInviteInput struct {
 	UserID  string
 	RawCode string
 }

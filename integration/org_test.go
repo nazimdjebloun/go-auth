@@ -875,7 +875,7 @@ func TestOrg_AcceptInvite_AndBecomesMember(t *testing.T) {
 	}
 
 	// Accept the invite
-	if err := a.Trusted().OrgInvite.AcceptInvite(ctx, api.AcceptInviteInput{
+	if err := a.Trusted().OrgInvite.AcceptInvite(ctx, api.AcceptOrgInviteInput{
 		UserID: invitee.User.ID, RawCode: invite.RawCode,
 	}); err != nil {
 		t.Fatalf("AcceptInvite failed: %v", err)
@@ -943,7 +943,7 @@ func TestOrg_AcceptInvite_WrongEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = a.Trusted().OrgInvite.AcceptInvite(ctx, api.AcceptInviteInput{
+	err = a.Trusted().OrgInvite.AcceptInvite(ctx, api.AcceptOrgInviteInput{
 		UserID: invitee.User.ID, RawCode: invite.RawCode,
 	})
 	if err == nil {

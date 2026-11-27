@@ -38,7 +38,7 @@ func TestTwoFactorSettingsProofIsBoundAndOneTime(t *testing.T) {
 	f := newPasswordTransactionFixture(t)
 	svc, mailer, sessionID := policyTwoFactor(t, f)
 	ctx := t.Context()
-	request := api.TwoFactorSettingsChallengeInput{UserID: f.userID, CallerSessionID: sessionID, Action: "enable"}
+	request := api.RequestTwoFactorChallengeInput{UserID: f.userID, CallerSessionID: sessionID, Action: "enable"}
 	proof, err := svc.RequestSettingsChallenge(ctx, request)
 	if err != nil {
 		t.Fatal(err)
@@ -48,27 +48,27 @@ func TestTwoFactorSettingsProofIsBoundAndOneTime(t *testing.T) {
 	if err != nil || again.ID != proof.ID || again.Sent || mailer.SentCount() != 1 {
 		t.Fatalf("challenge was resent/reset: %+v %v", again, err)
 	}
-	if err := svc.Disable(ctx, api.TwoFactorDisableInput{UserID: f.userID, CallerSessionID: sessionID, ChallengeID: proof.ID, Code: code}); !errors.Is(err, domain.ErrTwoFactorCodeInvalid) {
+	if err := svc.Disable(ctx, api.DisableTwoFactorInput{UserID: f.userID, CallerSessionID: sessionID, ChallengeID: proof.ID, Code: code}); !errors.Is(err, domain.ErrTwoFactorCodeInvalid) {
 		t.Fatalf("cross-action proof accepted: %v", err)
 	}
 	other, err := svc.sessionSvc.Create(ctx, api.CreateSessionInput{UserID: f.userID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Enable(ctx, api.TwoFactorEnableInput{UserID: f.userID, CallerSessionID: other.Session.ID, ChallengeID: proof.ID, Code: code}); !errors.Is(err, domain.ErrTwoFactorCodeInvalid) {
+	if err := svc.Enable(ctx, api.EnableTwoFactorInput{UserID: f.userID, CallerSessionID: other.Session.ID, ChallengeID: proof.ID, Code: code}); !errors.Is(err, domain.ErrTwoFactorCodeInvalid) {
 		t.Fatalf("cross-session proof accepted: %v", err)
 	}
-	if err := svc.Enable(ctx, api.TwoFactorEnableInput{UserID: f.userID, Password: "OldPass1!", CallerSessionID: sessionID}); !errors.Is(err, domain.ErrMethodDisabled) {
+	if err := svc.Enable(ctx, api.EnableTwoFactorInput{UserID: f.userID, Password: "OldPass1!", CallerSessionID: sessionID}); !errors.Is(err, domain.ErrMethodDisabled) {
 		t.Fatalf("disabled password method authorized settings: %v", err)
 	}
-	if err := svc.Enable(ctx, api.TwoFactorEnableInput{UserID: f.userID, CallerSessionID: sessionID, ChallengeID: proof.ID, Code: code}); err != nil {
+	if err := svc.Enable(ctx, api.EnableTwoFactorInput{UserID: f.userID, CallerSessionID: sessionID, ChallengeID: proof.ID, Code: code}); err != nil {
 		t.Fatal(err)
 	}
 	user, err := f.users.GetByID(ctx, f.userID)
 	if err != nil || !user.TwoFactorEnabled {
 		t.Fatalf("setting not applied: %+v %v", user, err)
 	}
-	if err := svc.Enable(ctx, api.TwoFactorEnableInput{UserID: f.userID, CallerSessionID: sessionID, ChallengeID: proof.ID, Code: code}); !errors.Is(err, domain.ErrTwoFactorCodeInvalid) {
+	if err := svc.Enable(ctx, api.EnableTwoFactorInput{UserID: f.userID, CallerSessionID: sessionID, ChallengeID: proof.ID, Code: code}); !errors.Is(err, domain.ErrTwoFactorCodeInvalid) {
 		t.Fatalf("proof reused: %v", err)
 	}
 }
@@ -79,12 +79,12 @@ func TestTwoFactorSettingsProofCapsRevocationAndPolicy(t *testing.T) {
 			f := newPasswordTransactionFixture(t)
 			svc, mailer, sessionID := policyTwoFactor(t, f)
 			ctx := t.Context()
-			proof, err := svc.RequestSettingsChallenge(ctx, api.TwoFactorSettingsChallengeInput{UserID: f.userID, CallerSessionID: sessionID, Action: "enable"})
+			proof, err := svc.RequestSettingsChallenge(ctx, api.RequestTwoFactorChallengeInput{UserID: f.userID, CallerSessionID: sessionID, Action: "enable"})
 			if err != nil {
 				t.Fatal(err)
 			}
 			code := testutil.GetLastVerificationCode(mailer)
-			input := api.TwoFactorEnableInput{UserID: f.userID, CallerSessionID: sessionID, ChallengeID: proof.ID, Code: code}
+			input := api.EnableTwoFactorInput{UserID: f.userID, CallerSessionID: sessionID, ChallengeID: proof.ID, Code: code}
 			switch name {
 			case "attempt cap":
 				for range maxAttemptsPerChallenge {
@@ -160,11 +160,11 @@ func newOAuthInviteFixture(t *testing.T, verified bool) oauthInviteFixture {
 
 func (f oauthInviteFixture) callback(t *testing.T) (*api.OAuthCallbackResult, error) {
 	t.Helper()
-	flow, err := f.svc.InitiateInvite(t.Context(), api.OAuthInviteInput{Provider: "test", InviteToken: f.raw})
+	flow, err := f.svc.InitiateInvite(t.Context(), api.InitiateOAuthInviteInput{Provider: "test", InviteToken: f.raw})
 	if err != nil {
 		return nil, err
 	}
-	return f.svc.Callback(t.Context(), api.OAuthCallbackInput{Provider: "test", State: flow.State, BrowserState: flow.State, Code: "provider-code"})
+	return f.svc.Callback(t.Context(), api.CompleteOAuthCallbackInput{Provider: "test", State: flow.State, BrowserState: flow.State, Code: "provider-code"})
 }
 
 func TestOAuthInvitationCreatesAccountOnlyAfterEmailProof(t *testing.T) {
@@ -194,7 +194,7 @@ func TestOAuthInvitationCreatesAccountOnlyAfterEmailProof(t *testing.T) {
 				if strings.Contains(token.EncryptedPayload, f.provider.profile.AccessToken) {
 					t.Fatal("pending provider token stored in plaintext")
 				}
-				input := api.OAuthInviteVerifyInput{ChallengeID: result.InviteChallengeID, BindingToken: result.BindingToken(), Code: testutil.GetLastVerificationCode(f.mailer)}
+				input := api.VerifyOAuthInviteEmailInput{ChallengeID: result.InviteChallengeID, BindingToken: result.BindingToken(), Code: testutil.GetLastVerificationCode(f.mailer)}
 				bad := input
 				bad.BindingToken = "wrong"
 				if _, err := f.svc.VerifyInviteEmail(t.Context(), bad); !errors.Is(err, domain.ErrVerificationCodeInvalid) {
@@ -230,7 +230,7 @@ func TestOAuthInvitationRejectsWrongRecipientAndChangedPolicy(t *testing.T) {
 	for _, name := range []string{"wrong recipient", "revoked", "rotated", "expired", "signup disabled", "OAuth disabled", "public still closed"} {
 		t.Run(name, func(t *testing.T) {
 			f := newOAuthInviteFixture(t, true)
-			flow, err := f.svc.InitiateInvite(t.Context(), api.OAuthInviteInput{Provider: "test", InviteToken: f.raw})
+			flow, err := f.svc.InitiateInvite(t.Context(), api.InitiateOAuthInviteInput{Provider: "test", InviteToken: f.raw})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -259,7 +259,7 @@ func TestOAuthInvitationRejectsWrongRecipientAndChangedPolicy(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := f.svc.Callback(t.Context(), api.OAuthCallbackInput{Provider: "test", State: flow.State, BrowserState: flow.State, Code: "code"}); err == nil {
+			if _, err := f.svc.Callback(t.Context(), api.CompleteOAuthCallbackInput{Provider: "test", State: flow.State, BrowserState: flow.State, Code: "code"}); err == nil {
 				t.Fatal("invalid invitation signup succeeded")
 			}
 			user, err := f.f.users.GetByEmail(t.Context(), "invited@example.com")
@@ -283,7 +283,7 @@ func TestOAuthInvitationProviderFailureRollsBackProofAndClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := api.OAuthInviteVerifyInput{ChallengeID: result.InviteChallengeID, BindingToken: result.BindingToken(), Code: testutil.GetLastVerificationCode(f.mailer)}
+	input := api.VerifyOAuthInviteEmailInput{ChallengeID: result.InviteChallengeID, BindingToken: result.BindingToken(), Code: testutil.GetLastVerificationCode(f.mailer)}
 	original := f.svc.providerRepo
 	f.svc.providerRepo = failingSQLProviderInsert{original}
 	if _, err := f.svc.VerifyInviteEmail(t.Context(), input); err == nil {
@@ -331,7 +331,7 @@ func TestTwoFactorLoginChallengeRechecksAuthenticationMethod(t *testing.T) {
 			} else {
 				svc.config.OAuthAuthenticationDisabled = true
 			}
-			_, err = svc.Verify(t.Context(), api.TwoFactorVerifyInput{ChallengeID: challenge.ID, BindingToken: challenge.BindingToken, Code: testutil.GetLastVerificationCode(mailer)})
+			_, err = svc.Verify(t.Context(), api.VerifyTwoFactorInput{ChallengeID: challenge.ID, BindingToken: challenge.BindingToken, Code: testutil.GetLastVerificationCode(mailer)})
 			if !errors.Is(err, domain.ErrMethodDisabled) {
 				t.Fatalf("disabled first factor completed login: %v", err)
 			}
@@ -346,7 +346,7 @@ func TestOAuthInvitationNormalizesEmailAndRejectsWrongProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.VerifyInviteEmail(t.Context(), api.OAuthInviteVerifyInput{ChallengeID: result.InviteChallengeID, BindingToken: result.BindingToken(), Code: testutil.GetLastVerificationCode(f.mailer)}); err != nil {
+	if _, err := f.svc.VerifyInviteEmail(t.Context(), api.VerifyOAuthInviteEmailInput{ChallengeID: result.InviteChallengeID, BindingToken: result.BindingToken(), Code: testutil.GetLastVerificationCode(f.mailer)}); err != nil {
 		t.Fatalf("matching address normalization: %v", err)
 	}
 	g := newOAuthInviteFixture(t, true)
@@ -355,7 +355,7 @@ func TestOAuthInvitationNormalizesEmailAndRejectsWrongProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.svc.providers["other"] = &stubOAuthProvider{name: "other", profile: oauthTestProfile("other", "other-subject", "other@example.test")}
-	if _, err := g.svc.Callback(t.Context(), api.OAuthCallbackInput{Provider: "other", State: flow.State, BrowserState: flow.State, Code: "code"}); !errors.Is(err, domain.ErrInvalidCredentials) {
+	if _, err := g.svc.Callback(t.Context(), api.CompleteOAuthCallbackInput{Provider: "other", State: flow.State, BrowserState: flow.State, Code: "code"}); !errors.Is(err, domain.ErrInvalidCredentials) {
 		t.Fatalf("OAuth state crossed providers: %v", err)
 	}
 }

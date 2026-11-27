@@ -86,7 +86,7 @@ func (h *OAuthHandlers) InitiateLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	provider := r.PathValue("provider")
-	flow, err := h.oauth.InitiateLink(r.Context(), api.OAuthLinkInput{
+	flow, err := h.oauth.InitiateLink(r.Context(), api.InitiateOAuthLinkInput{
 		Provider:         provider,
 		UserID:           user.ID,
 		SessionTokenHash: session.TokenHash,
@@ -169,7 +169,7 @@ func (h *OAuthHandlers) Callback(w http.ResponseWriter, r *http.Request) {
 		sessionToken = sessionCookie.Value
 	}
 
-	result, err := h.oauth.Callback(r.Context(), api.OAuthCallbackInput{
+	result, err := h.oauth.Callback(r.Context(), api.CompleteOAuthCallbackInput{
 		Provider:     provider,
 		Code:         code,
 		State:        state,
@@ -279,7 +279,7 @@ func (h *OAuthHandlers) Unlink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	provider := r.PathValue("provider")
-	if err := h.oauth.Unlink(r.Context(), api.OAuthUnlinkInput{
+	if err := h.oauth.Unlink(r.Context(), api.UnlinkOAuthInput{
 		UserID:   user.ID,
 		Provider: provider,
 	}); err != nil {

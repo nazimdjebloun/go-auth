@@ -20,7 +20,7 @@ func TestOperationInputsDoNotSerializeTransportCredentials(t *testing.T) {
 		},
 		{
 			name: "oauth callback",
-			input: OAuthCallbackInput{
+			input: CompleteOAuthCallbackInput{
 				Provider: "provider", Code: "code", State: "state",
 				BrowserState: "cookie-state", SessionToken: "secret-token", IP: "127.0.0.1", UserAgent: "client",
 			},
@@ -28,26 +28,26 @@ func TestOperationInputsDoNotSerializeTransportCredentials(t *testing.T) {
 		},
 		{
 			name: "oauth link",
-			input: OAuthLinkInput{
+			input: InitiateOAuthLinkInput{
 				Provider: "provider", UserID: "user", SessionTokenHash: "secret-hash",
 			},
 			want: `{"provider":"provider"}`,
 		},
 		{
 			name: "two factor verify",
-			input: TwoFactorVerifyInput{
+			input: VerifyTwoFactorInput{
 				ChallengeID: "challenge", Code: "123456", BindingToken: "secret-binding", IP: "127.0.0.1", UserAgent: "client",
 			},
 			want: `{"challengeId":"challenge","code":"123456"}`,
 		},
 		{
 			name:  "two factor resend",
-			input: TwoFactorResendInput{ChallengeID: "challenge", BindingToken: "secret-binding"},
+			input: ResendTwoFactorInput{ChallengeID: "challenge", BindingToken: "secret-binding"},
 			want:  `{"challengeId":"challenge"}`,
 		},
 		{
 			name: "two factor enable",
-			input: TwoFactorEnableInput{
+			input: EnableTwoFactorInput{
 				UserID: "user", Password: "password", CallerSessionID: "session", KeepOtherSessions: false,
 			},
 			want: `{"password":"password","keepOtherSessions":false}`,
@@ -88,8 +88,8 @@ func TestOperationInputsDoNotAcceptTrustedContextFromJSON(t *testing.T) {
 	inputs := []any{
 		ChangeNameInput{}, DeleteAccountInput{}, CreateSessionInput{}, TouchSessionInput{},
 		RevokeSessionForUserInput{}, RevokeSessionsForUserInput{}, RevokeAllSessionsExceptInput{}, ListSessionsInput{},
-		OAuthLinkInput{}, OAuthCallbackInput{}, OAuthUnlinkInput{},
-		TwoFactorVerifyInput{}, TwoFactorResendInput{}, TwoFactorEnableInput{}, TwoFactorDisableInput{},
+		InitiateOAuthLinkInput{}, CompleteOAuthCallbackInput{}, UnlinkOAuthInput{},
+		VerifyTwoFactorInput{}, ResendTwoFactorInput{}, EnableTwoFactorInput{}, DisableTwoFactorInput{},
 		HardDeleteInviteInput{}, RevokeInviteInput{}, ResendInviteEmailInput{},
 		DeleteOrgInviteInput{}, ResendOrgInviteEmailInput{},
 	}

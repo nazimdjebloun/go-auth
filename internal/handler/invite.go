@@ -44,7 +44,7 @@ func (h *Handler) InviteRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.services.Invite.CompleteInviteRegistration(r.Context(), api.CompleteInviteInput{
+	result, err := h.services.Invite.CompleteInviteRegistration(r.Context(), api.CompleteInviteRegistrationInput{
 		Code:            body.Code,
 		Name:            body.Name,
 		Password:        body.Password,
@@ -222,7 +222,7 @@ func (h *Handler) BulkSendInvites(w http.ResponseWriter, r *http.Request) {
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
-	result, err := h.services.Invite.BulkSendInvites(r.Context(), api.BulkInviteEmailsInput{
+	result, err := h.services.Invite.BulkSendInvites(r.Context(), api.BulkSendInvitesInput{
 		Emails: body.Emails, ActorID: actor.ID, ActorSessionID: actorSessionID(r),
 	})
 	if err != nil {

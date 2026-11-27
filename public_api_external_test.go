@@ -42,22 +42,22 @@ func publicTypesCompile(ctx context.Context, a *goauth.Auth) {
 	_, _ = services.Session.RevokeManyForUser(ctx, api.RevokeSessionsForUserInput{SessionIDs: []string{"session"}, UserID: "user"})
 	_ = services.Session.RevokeAllExcept(ctx, api.RevokeAllSessionsExceptInput{UserID: "user", ExceptSessionID: "session"})
 	_, _, _ = services.Session.List(ctx, api.ListSessionsInput{UserID: "user", Offset: 0, Limit: 10})
-	_, _ = services.OAuth.InitiateLink(ctx, api.OAuthLinkInput{
+	_, _ = services.OAuth.InitiateLink(ctx, api.InitiateOAuthLinkInput{
 		Provider: "provider", UserID: "user", SessionTokenHash: "session-hash",
 	})
-	_, _ = services.OAuth.Callback(ctx, api.OAuthCallbackInput{
+	_, _ = services.OAuth.Callback(ctx, api.CompleteOAuthCallbackInput{
 		Provider: "provider", Code: "code", State: "state", BrowserState: "cookie-state",
 		SessionToken: "session-token", IP: "127.0.0.1", UserAgent: "client",
 	})
-	_ = services.OAuth.Unlink(ctx, api.OAuthUnlinkInput{UserID: "user", Provider: "provider"})
-	_, _ = services.TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	_ = services.OAuth.Unlink(ctx, api.UnlinkOAuthInput{UserID: "user", Provider: "provider"})
+	_, _ = services.TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID: "challenge", BindingToken: "binding", Code: "123456", IP: "127.0.0.1", UserAgent: "client",
 	})
-	_, _ = services.TwoFactor.Resend(ctx, api.TwoFactorResendInput{ChallengeID: "challenge", BindingToken: "binding"})
-	_ = services.TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	_, _ = services.TwoFactor.Resend(ctx, api.ResendTwoFactorInput{ChallengeID: "challenge", BindingToken: "binding"})
+	_ = services.TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID: "user", Password: "password", KeepOtherSessions: false, CallerSessionID: "session",
 	})
-	_ = services.TwoFactor.Disable(ctx, api.TwoFactorDisableInput{UserID: "user", Password: "password"})
+	_ = services.TwoFactor.Disable(ctx, api.DisableTwoFactorInput{UserID: "user", Password: "password"})
 	_ = services.Invite.HardDeleteInvite(ctx, api.HardDeleteInviteInput{InviteID: "invite", ActorID: "admin"})
 	_ = services.Invite.RevokeInvite(ctx, api.RevokeInviteInput{InviteID: "invite", ActorID: "admin"})
 	_ = services.Invite.ResendInviteEmail(ctx, api.ResendInviteEmailInput{InviteID: "invite", ActorID: "admin"})
@@ -80,7 +80,7 @@ func publicAccountTypesCompile(ctx context.Context, a *goauth.Auth, actor api.Ac
 	account := a.Account(actor)
 	_ = account.Profile.ChangeName(ctx, "New name")
 	_ = account.Password.ChangePassword(ctx, api.ChangeOwnPasswordInput{})
-	_, _, _ = account.Session.List(ctx, api.SessionPageInput{})
+	_, _, _ = account.Session.List(ctx, api.ListOwnSessionsInput{})
 	_, _ = account.Session.ListAll(ctx)
 	_, _ = account.Session.RevokeByID(ctx, "session-id")
 	_ = account.Session.RevokeOthers(ctx)

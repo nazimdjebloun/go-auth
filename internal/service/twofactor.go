@@ -332,7 +332,7 @@ func (s *TwoFactorService) checkBinding(challengeID, supplied string) bool {
 // branch would let a concurrent burst all observe the same pre-increment count
 // and all pass the check before any write landed. One consequence is that a
 // correct code arriving on an already-capped lineage is rejected too.
-func (s *TwoFactorService) Verify(ctx context.Context, input api.TwoFactorVerifyInput) (*api.TwoFactorVerifyResult, error) {
+func (s *TwoFactorService) Verify(ctx context.Context, input api.VerifyTwoFactorInput) (*api.VerifyTwoFactorResult, error) {
 	if !s.checkBinding(input.ChallengeID, input.BindingToken) {
 		return nil, domain.ErrTwoFactorCodeInvalid
 	}
@@ -435,7 +435,7 @@ func (s *TwoFactorService) Verify(ctx context.Context, input api.TwoFactorVerify
 		return nil, domain.ErrInternal
 	}
 
-	return &api.TwoFactorVerifyResult{
+	return &api.VerifyTwoFactorResult{
 		User:         user,
 		Session:      sessResult.Session,
 		SessionToken: sessResult.SessionToken,
@@ -530,7 +530,7 @@ func (s *TwoFactorService) notifySuspicious(ctx context.Context, email string, c
 // is reached the same guard that blocks Verify also blocks further resends.
 // The separate resend ceiling bounds how many times one lineage's code can be
 // refreshed, which also stops this being an email-bombing amplifier.
-func (s *TwoFactorService) Resend(ctx context.Context, input api.TwoFactorResendInput) (*api.ChallengeResult, error) {
+func (s *TwoFactorService) Resend(ctx context.Context, input api.ResendTwoFactorInput) (*api.ChallengeResult, error) {
 	vague := domain.NewError("challenge_not_found", "If the challenge is valid, a new code has been sent")
 
 	if !s.checkBinding(input.ChallengeID, input.BindingToken) {
@@ -616,7 +616,7 @@ func (s *TwoFactorService) Resend(ctx context.Context, input api.TwoFactorResend
 // JSON bool decodes to false, so "revokeOtherSessions" documented as defaulting
 // to true would in fact default to false and silently skip revocation for every
 // client that didn't send it.
-func (s *TwoFactorService) Enable(ctx context.Context, input api.TwoFactorEnableInput) error {
+func (s *TwoFactorService) Enable(ctx context.Context, input api.EnableTwoFactorInput) error {
 	return s.settingsTransaction(ctx, func(txCtx context.Context) error {
 		user, err := s.authorizeSettingChange(txCtx, input.UserID, input.Password, input.ChallengeID, input.Code, input.CallerSessionID, domain.TokenTwoFactorEnable)
 		if err != nil {
@@ -646,7 +646,7 @@ func (s *TwoFactorService) Enable(ctx context.Context, input api.TwoFactorEnable
 }
 
 // Disable changes only the personal preference, never a mandatory requirement.
-func (s *TwoFactorService) Disable(ctx context.Context, input api.TwoFactorDisableInput) error {
+func (s *TwoFactorService) Disable(ctx context.Context, input api.DisableTwoFactorInput) error {
 	return s.settingsTransaction(ctx, func(txCtx context.Context) error {
 		user, err := s.authorizeSettingChange(txCtx, input.UserID, input.Password, input.ChallengeID, input.Code, input.CallerSessionID, domain.TokenTwoFactorDisable)
 		if err != nil {

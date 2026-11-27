@@ -65,7 +65,7 @@ func appSignupAction(t *testing.T, f appFixture, mode, email string) func(contex
 			f.db, cfg, f.s.sessionSvc, nil,
 		)
 		return func(ctx context.Context) error {
-			_, err := svc.CompleteInviteRegistration(ctx, api.CompleteInviteInput{
+			_, err := svc.CompleteInviteRegistration(ctx, api.CompleteInviteRegistrationInput{
 				Code: raw, Name: "Signup", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!",
 			})
 			return err
@@ -89,7 +89,7 @@ func appSignupAction(t *testing.T, f appFixture, mode, email string) func(contex
 			OAuthServiceConfig{OAuth: true, DisableAdminTwoFactor: true, AppPermissions: f.s},
 		)
 		return func(ctx context.Context) error {
-			_, err := svc.Callback(ctx, api.OAuthCallbackInput{
+			_, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{
 				Provider: "test", Code: "code", State: raw, BrowserState: raw,
 			})
 			return err
@@ -226,7 +226,7 @@ func TestAppSignupInviteDuplicatePreservesClaimError(t *testing.T) {
 				signupStaleInviteReader{InviteRepository: invites, snapshot: snapshot},
 				&testutil.MockHasher{}, token.New(), nil, f.db, cfg, f.s.sessionSvc, nil,
 			)
-			_, err = svc.CompleteInviteRegistration(t.Context(), api.CompleteInviteInput{
+			_, err = svc.CompleteInviteRegistration(t.Context(), api.CompleteInviteRegistrationInput{
 				Code: raw, Name: "Signup", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!",
 			})
 			want := domain.ErrEmailAlreadyExists
@@ -272,7 +272,7 @@ func TestAppSignupInviteClaimFailureRollsBack(t *testing.T) {
 		signupStaleInviteReader{InviteRepository: invites, snapshot: snapshot},
 		&testutil.MockHasher{}, token.New(), nil, f.db, cfg, f.s.sessionSvc, nil,
 	)
-	_, err := svc.CompleteInviteRegistration(t.Context(), api.CompleteInviteInput{
+	_, err := svc.CompleteInviteRegistration(t.Context(), api.CompleteInviteRegistrationInput{
 		Code: raw, Name: "Signup", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!",
 	})
 	if !errors.Is(err, domain.ErrInviteAlreadyUsed) {

@@ -38,7 +38,7 @@ func TestOAuthVerificationDeliveryPreservesAccountAndProvider(t *testing.T) {
 			for attempt := range 2 {
 				state := fmt.Sprintf("verification-state-%d", attempt)
 				seedOAuthState(t, tokens, state, state)
-				result, err := svc.Callback(t.Context(), api.OAuthCallbackInput{
+				result, err := svc.Callback(t.Context(), api.CompleteOAuthCallbackInput{
 					Provider: "test", Code: "code", State: state, BrowserState: state,
 				})
 				if err != nil || result == nil {
@@ -86,7 +86,7 @@ func TestOAuthVerificationDeliveryPreservesAccountAndProvider(t *testing.T) {
 				t.Fatal(err)
 			}
 			seedOAuthState(t, tokens, "verified-state", "verified-state")
-			result, err := svc.Callback(t.Context(), api.OAuthCallbackInput{
+			result, err := svc.Callback(t.Context(), api.CompleteOAuthCallbackInput{
 				Provider: "test", Code: "code", State: "verified-state", BrowserState: "verified-state",
 			})
 			if err != nil || result == nil || result.IsNewUser || result.SessionToken == "" || result.VerificationDelivery != "" {

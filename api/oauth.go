@@ -2,18 +2,18 @@ package api
 
 import "time"
 
-// OAuthLinkInput binds provider linking to an authenticated user and session.
+// InitiateOAuthLinkInput binds provider linking to an authenticated user and session.
 // UserID and SessionTokenHash must come from the validated initiating session.
-type OAuthLinkInput struct {
+type InitiateOAuthLinkInput struct {
 	Provider         string `json:"provider"`
 	UserID           string `json:"-"`
 	SessionTokenHash string `json:"-"`
 }
 
-// OAuthCallbackInput completes provider login or linking.
+// CompleteOAuthCallbackInput completes provider login or linking.
 // State comes from the callback query; BrowserState and SessionToken come from
 // their respective cookies. IP and UserAgent are supplied by the transport.
-type OAuthCallbackInput struct {
+type CompleteOAuthCallbackInput struct {
 	Provider     string `json:"provider"`
 	Code         string `json:"code"`
 	State        string `json:"state"`
@@ -23,8 +23,8 @@ type OAuthCallbackInput struct {
 	UserAgent    string `json:"-"`
 }
 
-// OAuthUnlinkInput removes a provider from the authenticated user's account.
-type OAuthUnlinkInput struct {
+// UnlinkOAuthInput removes a provider from the authenticated user's account.
+type UnlinkOAuthInput struct {
 	UserID   string `json:"-"`
 	Provider string `json:"provider"`
 }
@@ -57,15 +57,15 @@ type OAuthCallbackResult struct {
 	bindingToken               string
 }
 
-// OAuthInviteInput starts provider signup using a raw account invitation token.
-type OAuthInviteInput struct {
+// InitiateOAuthInviteInput starts provider signup using a raw account invitation token.
+type InitiateOAuthInviteInput struct {
 	Provider    string `json:"provider"`
 	InviteToken string `json:"inviteToken"`
 }
 
-// OAuthInviteVerifyInput completes email proof before an invited OAuth account
+// VerifyOAuthInviteEmailInput completes email proof before an invited OAuth account
 // is created. BindingToken comes from the initiating browser's HttpOnly cookie.
-type OAuthInviteVerifyInput struct {
+type VerifyOAuthInviteEmailInput struct {
 	ChallengeID  string `json:"challengeId"`
 	Code         string `json:"code"`
 	BindingToken string `json:"-"`

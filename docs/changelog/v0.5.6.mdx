@@ -319,6 +319,36 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   and guards that mix the two sources on one route panic at setup, as do nil
   guards and invalid roles. Permission keys are still checked against the
   catalog at setup. The `middleware` package functions are unchanged.
+- Twenty `api` types are renamed so every input name starts with its verb and
+  matches the method it feeds. `Own` still marks the
+  `Account(actor)` version and `Admin` the platform-admin twin of an
+  operation. The fields are unchanged.
+
+  | Before | After |
+  |---|---|
+  | `TwoFactorVerifyInput` | `VerifyTwoFactorInput` |
+  | `TwoFactorResendInput` | `ResendTwoFactorInput` |
+  | `TwoFactorEnableInput` | `EnableTwoFactorInput` |
+  | `TwoFactorDisableInput` | `DisableTwoFactorInput` |
+  | `TwoFactorSettingsChallengeInput` | `RequestTwoFactorChallengeInput` |
+  | `SessionPageInput` | `ListOwnSessionsInput` |
+  | `RevokeUserSessionInput` | `AdminRevokeUserSessionInput` |
+  | `RevokeUserSessionsInput` | `AdminRevokeUserSessionsInput` |
+  | `StatsRangeInput` | `GetRegistrationTrendInput` |
+  | `LoginActivityInput` | `GetLoginActivityInput` |
+  | `OAuthCallbackInput` | `CompleteOAuthCallbackInput` |
+  | `OAuthLinkInput` | `InitiateOAuthLinkInput` |
+  | `OAuthUnlinkInput` | `UnlinkOAuthInput` |
+  | `OAuthInviteInput` | `InitiateOAuthInviteInput` |
+  | `OAuthInviteVerifyInput` | `VerifyOAuthInviteEmailInput` |
+  | `TwoFactorVerifyResult` | `VerifyTwoFactorResult` |
+  | `AcceptInviteInput` | `AcceptOrgInviteInput` |
+  | `BulkInviteEmailsInput` | `BulkSendInvitesInput` |
+  | `CompleteInviteInput` | `CompleteInviteRegistrationInput` |
+  | `CompleteInviteResult` | `CompleteInviteRegistrationResult` |
+
+  `NewCompleteInviteResult` is now `NewCompleteInviteRegistrationResult`, and the
+  unused `ListSessionsResult` type is removed.
 - `Trusted().Session.Create` refuses a banned user with `domain.ErrUserBanned`
   and a missing one with `domain.ErrUserNotFound`. Before, it issued a session
   for a banned account; the ban still held because every session validation
@@ -343,8 +373,8 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
 - `SetSessionCookies` takes the result that issued the session instead of
   three strings, which compiled in any order:
   `auth.SetSessionCookies(w, r, result)`. It accepts `*api.SessionResult`,
-  `*api.LoginResult`, `*api.RegisterResult`, `*api.CompleteInviteResult`,
-  `*api.TwoFactorVerifyResult` and `*api.OAuthCallbackResult`, each of which
+  `*api.LoginResult`, `*api.RegisterResult`, `*api.CompleteInviteRegistrationResult`,
+  `*api.VerifyTwoFactorResult` and `*api.OAuthCallbackResult`, each of which
   now has a `Credentials()` method, or an `api.SessionCredentials` with named
   fields. A result that issued no session, such as a login waiting for a second
   factor, returns the new `goauth.ErrNoSessionIssued` and writes nothing.
@@ -354,8 +384,8 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   | `auth.SetSessionCookies(w, r, res.Session.ID, res.SessionToken, res.RefreshToken)` | `auth.SetSessionCookies(w, r, res)` |
   | `auth.SetSessionCookies(w, r, id, token, refresh)` | `auth.SetSessionCookies(w, r, api.SessionCredentials{SessionID: id, SessionToken: token, RefreshToken: refresh})` |
 - Result types no longer serialize raw credentials. `SessionToken` and
-  `RefreshToken` on `LoginResult`, `RegisterResult`, `CompleteInviteResult`,
-  `OAuthCallbackResult`, `SessionResult` and `TwoFactorVerifyResult`,
+  `RefreshToken` on `LoginResult`, `RegisterResult`, `CompleteInviteRegistrationResult`,
+  `OAuthCallbackResult`, `SessionResult` and `VerifyTwoFactorResult`,
   `ChallengeResult.BindingToken` and `OAuthInitiation.State` are tagged
   `json:"-"`. Before, encoding one of these results put the tokens in the body,
   and the untagged types also used PascalCase keys. Those types now have
@@ -369,7 +399,7 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   `ConfirmDeleteAccount(ctx, code string)` and `LeaveOrg(ctx, orgID string)`.
   The two-factor settings action is typed: `RequestSettingsChallenge` takes
   `api.TwoFactorEnable` or `api.TwoFactorDisable`, and
-  `TwoFactorSettingsChallengeInput.Action` is an `api.TwoFactorAction`. A
+  `RequestTwoFactorChallengeInput.Action` is an `api.TwoFactorAction`. A
   string literal such as `"enable"` still compiles; a `string` variable needs
   a conversion. The JSON body of `POST /auth/2fa/settings/challenge` is unchanged.
 - A capability whose feature is off is no longer nil, so calling it can no

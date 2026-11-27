@@ -44,11 +44,6 @@ type ListSessionsInput struct {
 	Limit  int    `json:"limit"`
 }
 
-// ListSessionsResult contains sessions and the matching total.
-type ListSessionsResult struct {
-	Sessions []domain.Session
-}
-
 // SessionResult bundles a session with the raw tokens issued alongside it.
 // Only the hashes are ever persisted, so session creation and refresh are the
 // only places raw SessionToken and RefreshToken values exist.

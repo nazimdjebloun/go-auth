@@ -8,7 +8,7 @@ import (
 // NormalizeSessionPage supplies one pagination policy for session services and
 // HTTP response metadata: nonpositive limits use 20, limits cap at 100, and
 // negative offsets start at the first row.
-func NormalizeSessionPage(input api.SessionPageInput) api.SessionPageInput {
+func NormalizeSessionPage(input api.ListOwnSessionsInput) api.ListOwnSessionsInput {
 	input.Offset = max(input.Offset, 0)
 	if input.Limit <= 0 {
 		input.Limit = 20

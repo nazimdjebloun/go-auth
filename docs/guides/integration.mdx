@@ -123,7 +123,7 @@ named input structs from `api`; single-value operations take their direct value.
 user, err := auth.Account(actor).Profile.Get(ctx) // the account as it is now
 err = auth.Account(actor).Profile.ChangeName(ctx, name)
 
-verified, err := auth.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+verified, err := auth.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
     ChallengeID:  challengeID,
     BindingToken: bindingCookie,
     Code:         code,

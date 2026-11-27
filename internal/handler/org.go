@@ -454,7 +454,7 @@ func (h *Handler) AcceptOrgInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.services.OrgInvite.AcceptInvite(r.Context(), api.AcceptInviteInput{
+	if err := h.services.OrgInvite.AcceptInvite(r.Context(), api.AcceptOrgInviteInput{
 		UserID:  user.ID,
 		RawCode: body.Code,
 	}); err != nil {

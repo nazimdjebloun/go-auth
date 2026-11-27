@@ -115,19 +115,19 @@ type VerifyOperations interface {
 // InviteOperations inspects or consumes signup invitation credentials.
 type InviteOperations interface {
 	GetInviteByToken(ctx context.Context, rawToken string) (*domain.Invite, error)
-	CompleteInviteRegistration(ctx context.Context, input api.CompleteInviteInput) (*api.CompleteInviteResult, error)
+	CompleteInviteRegistration(ctx context.Context, input api.CompleteInviteRegistrationInput) (*api.CompleteInviteRegistrationResult, error)
 }
 
 // AdminOperations exposes the admin service methods available to callers.
 type AdminOperations interface {
 	GetStats(ctx context.Context, input api.GetAdminStatsInput) (*api.AdminStats, error)
-	GetRegistrationTrend(ctx context.Context, input api.StatsRangeInput) ([]api.DailyCount, error)
-	GetLoginActivity(ctx context.Context, input api.LoginActivityInput) ([]api.DailyCount, error)
-	RevokeUserSessions(ctx context.Context, input api.RevokeUserSessionsInput) error
+	GetRegistrationTrend(ctx context.Context, input api.GetRegistrationTrendInput) ([]api.DailyCount, error)
+	GetLoginActivity(ctx context.Context, input api.GetLoginActivityInput) ([]api.DailyCount, error)
+	RevokeUserSessions(ctx context.Context, input api.AdminRevokeUserSessionsInput) error
 	ListSessions(ctx context.Context, input api.AdminListSessionsInput) (*api.AdminListSessionsResult, error)
 	CountSessions(ctx context.Context, input api.AdminListSessionsInput) (int, error)
 	ListUserSessions(ctx context.Context, input api.AdminListUserSessionsInput) ([]domain.Session, int, error)
-	RevokeUserSession(ctx context.Context, input api.RevokeUserSessionInput) error
+	RevokeUserSession(ctx context.Context, input api.AdminRevokeUserSessionInput) error
 	BulkBanUsers(ctx context.Context, input api.BulkUserActionInput) (*api.BulkUserActionResult, error)
 	BulkUnbanUsers(ctx context.Context, input api.BulkUserActionInput) (*api.BulkUserActionResult, error)
 	BulkDeleteUsers(ctx context.Context, input api.BulkUserActionInput) (*api.BulkUserActionResult, error)
@@ -147,10 +147,10 @@ type AdminOperations interface {
 // OAuthOperations performs provider authentication and invitation signup flows.
 // Account(actor).OAuth supplies actor-bound provider linking and removal.
 type OAuthOperations interface {
-	InitiateInvite(ctx context.Context, input api.OAuthInviteInput) (*api.OAuthInitiation, error)
-	VerifyInviteEmail(ctx context.Context, input api.OAuthInviteVerifyInput) (*api.OAuthCallbackResult, error)
+	InitiateInvite(ctx context.Context, input api.InitiateOAuthInviteInput) (*api.OAuthInitiation, error)
+	VerifyInviteEmail(ctx context.Context, input api.VerifyOAuthInviteEmailInput) (*api.OAuthCallbackResult, error)
 	Initiate(ctx context.Context, providerName string) (*api.OAuthInitiation, error)
-	Callback(ctx context.Context, input api.OAuthCallbackInput) (*api.OAuthCallbackResult, error)
+	Callback(ctx context.Context, input api.CompleteOAuthCallbackInput) (*api.OAuthCallbackResult, error)
 }
 
 // OrgOperations manages tenant resources using trusted actor attribution and
@@ -181,8 +181,8 @@ type OrgInviteOperations interface {
 // TwoFactorOperations verifies or resends an existing browser-bound login challenge.
 // Start login through Auth.Login/AdminLogin; arbitrary-ID Challenge is trusted.
 type TwoFactorOperations interface {
-	Verify(ctx context.Context, input api.TwoFactorVerifyInput) (*api.TwoFactorVerifyResult, error)
-	Resend(ctx context.Context, input api.TwoFactorResendInput) (*api.ChallengeResult, error)
+	Verify(ctx context.Context, input api.VerifyTwoFactorInput) (*api.VerifyTwoFactorResult, error)
+	Resend(ctx context.Context, input api.ResendTwoFactorInput) (*api.ChallengeResult, error)
 }
 
 // IsSessionError reports whether err is a session lookup failure.
@@ -211,7 +211,7 @@ type AdminInviteOperations interface {
 	ResendInviteEmail(ctx context.Context, input api.ResendInviteEmailInput) error
 	BulkRevokeInvites(ctx context.Context, input api.BulkInviteIDsInput) (*api.BulkInviteResult, error)
 	BulkDeleteInvites(ctx context.Context, input api.BulkInviteIDsInput) (*api.BulkInviteResult, error)
-	BulkSendInvites(ctx context.Context, input api.BulkInviteEmailsInput) (*api.BulkInviteResult, error)
+	BulkSendInvites(ctx context.Context, input api.BulkSendInvitesInput) (*api.BulkInviteResult, error)
 	BulkResendInvites(ctx context.Context, input api.BulkInviteIDsInput) (*api.BulkInviteResult, error)
 }
 

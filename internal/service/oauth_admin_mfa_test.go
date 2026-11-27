@@ -38,7 +38,7 @@ func TestOAuthAdminLoginRequiresSecondFactorBeforeSession(t *testing.T) {
 				oauth.config.DisableAdminTwoFactor = optOut
 				oauth.AttachTwoFactor(twoFactor)
 				seedOAuthState(t, tokens, "state", "raw-state")
-				result, err := oauth.Callback(ctx, api.OAuthCallbackInput{
+				result, err := oauth.Callback(ctx, api.CompleteOAuthCallbackInput{
 					Provider:     "test",
 					Code:         "code",
 					State:        "raw-state",
@@ -63,7 +63,7 @@ func TestOAuthAdminLoginRequiresSecondFactorBeforeSession(t *testing.T) {
 				if err != nil || len(live) != 0 {
 					t.Fatalf("callback issued a session before verification: %v, %v", live, err)
 				}
-				verified, err := twoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+				verified, err := twoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 					ChallengeID:  result.TwoFactorChallenge,
 					BindingToken: result.BindingToken(),
 					Code:         testutil.GetLastVerificationCode(mailer),
@@ -115,7 +115,7 @@ func TestOAuthNonAdminLoginEnforcesConfiguredTwoFactor(t *testing.T) {
 				&testutil.MockHasher{}, &testutil.MockMailer{}, nil, cfg, oauth.sessionSvc)
 			oauth.AttachTwoFactor(twoFactor)
 			seedOAuthState(t, tokens, "state", "raw-state")
-			result, err := oauth.Callback(ctx, api.OAuthCallbackInput{
+			result, err := oauth.Callback(ctx, api.CompleteOAuthCallbackInput{
 				Provider: "test", Code: "code", State: "raw-state", BrowserState: "raw-state",
 			})
 			if err != nil {

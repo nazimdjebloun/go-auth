@@ -20,7 +20,7 @@ func (h *Handler) VerifyTwoFactor(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := h.services.TwoFactor.Verify(
-		r.Context(), api.TwoFactorVerifyInput{
+		r.Context(), api.VerifyTwoFactorInput{
 			ChallengeID:  body.ChallengeID,
 			BindingToken: h.twoFactorBindingCookieValue(r),
 			Code:         body.Code,
@@ -53,7 +53,7 @@ func (h *Handler) ResendTwoFactor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.services.TwoFactor.Resend(r.Context(), api.TwoFactorResendInput{
+	result, err := h.services.TwoFactor.Resend(r.Context(), api.ResendTwoFactorInput{
 		ChallengeID:  body.ChallengeID,
 		BindingToken: h.twoFactorBindingCookieValue(r),
 	})
@@ -97,7 +97,7 @@ func (h *Handler) Enable2FA(w http.ResponseWriter, r *http.Request) {
 		callerSessionID = currentSession.ID
 	}
 
-	if err := h.services.TwoFactor.Enable(r.Context(), api.TwoFactorEnableInput{
+	if err := h.services.TwoFactor.Enable(r.Context(), api.EnableTwoFactorInput{
 		ChallengeID: body.ChallengeID, Code: body.Code,
 		UserID:            user.ID,
 		Password:          body.Password,
@@ -135,7 +135,7 @@ func (h *Handler) Disable2FA(w http.ResponseWriter, r *http.Request) {
 	if session := middleware.GetSessionFromContext(r.Context()); session != nil {
 		sessionID = session.ID
 	}
-	if err := h.services.TwoFactor.Disable(r.Context(), api.TwoFactorDisableInput{
+	if err := h.services.TwoFactor.Disable(r.Context(), api.DisableTwoFactorInput{
 		ChallengeID: body.ChallengeID, Code: body.Code, CallerSessionID: sessionID,
 		UserID:   user.ID,
 		Password: body.Password,
@@ -163,7 +163,7 @@ func (h *Handler) RequestTwoFactorSettingsChallenge(w http.ResponseWriter, r *ht
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
-	result, err := h.services.TwoFactor.RequestSettingsChallenge(r.Context(), api.TwoFactorSettingsChallengeInput{UserID: user.ID, CallerSessionID: session.ID, Action: body.Action})
+	result, err := h.services.TwoFactor.RequestSettingsChallenge(r.Context(), api.RequestTwoFactorChallengeInput{UserID: user.ID, CallerSessionID: session.ID, Action: body.Action})
 	if err != nil {
 		h.writeError(w, err)
 		return

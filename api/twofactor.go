@@ -6,10 +6,10 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 )
 
-// TwoFactorVerifyInput completes a challenge using its code and client binding.
+// VerifyTwoFactorInput completes a challenge using its code and client binding.
 // Browser transports read BindingToken from the binding cookie, never the JSON
 // body. Nonbrowser transports preserve it in protected per-client flow storage.
-type TwoFactorVerifyInput struct {
+type VerifyTwoFactorInput struct {
 	ChallengeID  string `json:"challengeId"`
 	BindingToken string `json:"-"`
 	Code         string `json:"code"`
@@ -17,16 +17,16 @@ type TwoFactorVerifyInput struct {
 	UserAgent    string `json:"-"`
 }
 
-// TwoFactorResendInput identifies a challenge bound to its initiating client.
-type TwoFactorResendInput struct {
+// ResendTwoFactorInput identifies a challenge bound to its initiating client.
+type ResendTwoFactorInput struct {
 	ChallengeID  string `json:"challengeId"`
 	BindingToken string `json:"-"`
 }
 
-// TwoFactorEnableInput enables two-factor authentication for the authenticated user.
+// EnableTwoFactorInput enables two-factor authentication for the authenticated user.
 // UserID and CallerSessionID come from the validated session. With CallerSessionID
 // supplied, the zero value of KeepOtherSessions revokes the user's other sessions.
-type TwoFactorEnableInput struct {
+type EnableTwoFactorInput struct {
 	ChallengeID       string `json:"challengeId,omitempty"`
 	Code              string `json:"code,omitempty"`
 	UserID            string `json:"-"`
@@ -35,8 +35,8 @@ type TwoFactorEnableInput struct {
 	CallerSessionID   string `json:"-"`
 }
 
-// TwoFactorDisableInput authenticates disabling the user's two-factor setting.
-type TwoFactorDisableInput struct {
+// DisableTwoFactorInput authenticates disabling the user's two-factor setting.
+type DisableTwoFactorInput struct {
 	ChallengeID     string `json:"challengeId,omitempty"`
 	Code            string `json:"code,omitempty"`
 	CallerSessionID string `json:"-"`
@@ -57,9 +57,9 @@ type ChallengeResult struct {
 	BindingToken string    `json:"-"`
 }
 
-// TwoFactorVerifyResult is Verify's outcome — the authenticated user, the
+// VerifyTwoFactorResult is Verify's outcome — the authenticated user, the
 // newly issued session, and the raw tokens that go with it.
-type TwoFactorVerifyResult struct {
+type VerifyTwoFactorResult struct {
 	User         *domain.User    `json:"user"`
 	Session      *domain.Session `json:"session"`
 	SessionToken string          `json:"-"`
@@ -74,9 +74,9 @@ const (
 	TwoFactorDisable TwoFactorAction = "disable"
 )
 
-// TwoFactorSettingsChallengeInput requests a one-time email confirmation for
+// RequestTwoFactorChallengeInput requests a one-time email confirmation for
 // an optional 2FA preference change, bound to the authenticated caller session.
-type TwoFactorSettingsChallengeInput struct {
+type RequestTwoFactorChallengeInput struct {
 	UserID          string          `json:"-"`
 	CallerSessionID string          `json:"-"`
 	Action          TwoFactorAction `json:"action"`

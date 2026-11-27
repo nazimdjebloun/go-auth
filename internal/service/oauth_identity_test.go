@@ -38,7 +38,7 @@ func TestOAuthCallbackRejectsInvalidIdentityBeforeLookup(t *testing.T) {
 				"test": &stubOAuthProvider{name: "test", profile: tc.profile},
 			}, repo, users, tokens)
 			seedOAuthState(t, tokens, "state", "raw-state")
-			result, err := svc.Callback(context.Background(), api.OAuthCallbackInput{
+			result, err := svc.Callback(context.Background(), api.CompleteOAuthCallbackInput{
 				Provider:     "test",
 				Code:         "code",
 				State:        "raw-state",
@@ -63,7 +63,7 @@ func TestOAuthCallbackRejectsInvalidRegistrationEmail(t *testing.T) {
 				"test": &stubOAuthProvider{name: "test", profile: oauthTestProfile("test", "subject", email)},
 			}, testutil.NewMockProviderAccountRepo(), users, tokens)
 			seedOAuthState(t, tokens, "state", "raw-state")
-			result, err := svc.Callback(context.Background(), api.OAuthCallbackInput{
+			result, err := svc.Callback(context.Background(), api.CompleteOAuthCallbackInput{
 				Provider:     "test",
 				Code:         "code",
 				State:        "raw-state",
@@ -101,7 +101,7 @@ func TestOAuthCallbackLinkedIdentityDoesNotRequireCurrentEmail(t *testing.T) {
 		"test": &stubOAuthProvider{name: "test", profile: oauthTestProfile("test", "subject", "")},
 	}, repo, users, tokens)
 	seedOAuthState(t, tokens, "state", "raw-state")
-	result, err := svc.Callback(ctx, api.OAuthCallbackInput{
+	result, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{
 		Provider:     "test",
 		Code:         "code",
 		State:        "raw-state",

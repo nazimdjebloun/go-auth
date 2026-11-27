@@ -85,7 +85,7 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	page := service.NormalizeSessionPage(api.SessionPageInput{Offset: offset, Limit: limit})
+	page := service.NormalizeSessionPage(api.ListOwnSessionsInput{Offset: offset, Limit: limit})
 
 	sessions, total, err := h.services.Session.List(r.Context(), api.ListSessionsInput{
 		UserID: user.ID,

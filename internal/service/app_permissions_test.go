@@ -41,7 +41,7 @@ func TestAppPermissionsOAuthCreationAndMissingDefaultRollback(t *testing.T) {
 		if err := tokens.Create(t.Context(), &domain.VerificationToken{ID: uuid.NewString(), TokenHash: hashToken(raw), Type: domain.TokenOAuthState, ExpiresAt: now.Add(time.Minute), CodeVerifier: &verifier, CreatedAt: now}); err != nil {
 			t.Fatal(err)
 		}
-		return s.Callback(t.Context(), api.OAuthCallbackInput{Provider: "test", Code: "code", State: raw, BrowserState: raw})
+		return s.Callback(t.Context(), api.CompleteOAuthCallbackInput{Provider: "test", Code: "code", State: raw, BrowserState: raw})
 	}
 	result, err := callback("first-state")
 	if err != nil || !result.IsNewUser || result.SessionToken == "" {
@@ -76,14 +76,14 @@ func TestAppPermissionsInviteCreationAndMissingDefaultRollback(t *testing.T) {
 	cfg := defaultTestConfig()
 	cfg.InviteSignup, cfg.AppPermissions = true, f.s
 	s := NewInviteService(f.users, sessionRepo, invites, &testutil.MockHasher{}, token.New(), nil, f.db, cfg, sessions, nil)
-	complete := func(raw, email string) (*api.CompleteInviteResult, string, error) {
+	complete := func(raw, email string) (*api.CompleteInviteRegistrationResult, string, error) {
 		t.Helper()
 		now := time.Now().UTC()
 		id := uuid.NewString()
 		if err := invites.Create(t.Context(), &domain.Invite{ID: id, Email: email, Code: hashToken(raw), Status: domain.InvitePending, CreatedBy: f.admin.UserID, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
-		result, err := s.CompleteInviteRegistration(t.Context(), api.CompleteInviteInput{Code: raw, Name: "Invited", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!"})
+		result, err := s.CompleteInviteRegistration(t.Context(), api.CompleteInviteRegistrationInput{Code: raw, Name: "Invited", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!"})
 		return result, id, err
 	}
 	result, _, err := complete("invite-first", "invite-app@example.com")
@@ -138,7 +138,7 @@ func TestAppPermissionsSignupLibraryGrantUsesUserMFA(t *testing.T) {
 						t.Fatal(err)
 					}
 					s := NewInviteService(f.users, sessionRepo, invites, &testutil.MockHasher{}, token.New(), mailer, f.db, cfg, f.s.sessionSvc, twoFactor)
-					result, err := s.CompleteInviteRegistration(ctx, api.CompleteInviteInput{Code: "invite-code", Name: "Signup", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!"})
+					result, err := s.CompleteInviteRegistration(ctx, api.CompleteInviteRegistrationInput{Code: "invite-code", Name: "Signup", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!"})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -179,7 +179,7 @@ func TestAppPermissionsOAuthMFAUsesProtectedAdminIdentity(t *testing.T) {
 				if err := tokens.Create(ctx, &domain.VerificationToken{ID: uuid.NewString(), TokenHash: hashToken(raw), Type: domain.TokenOAuthState, ExpiresAt: now.Add(time.Minute), CodeVerifier: &verifier, CreatedAt: now}); err != nil {
 					t.Fatal(err)
 				}
-				result, err := s.Callback(ctx, api.OAuthCallbackInput{Provider: "test", Code: "code", State: raw, BrowserState: raw})
+				result, err := s.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", Code: "code", State: raw, BrowserState: raw})
 				if err != nil {
 					t.Fatal(err)
 				}

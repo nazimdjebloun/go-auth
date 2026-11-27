@@ -31,7 +31,7 @@ func (h *OAuthHandlers) InitiateInvite(w http.ResponseWriter, r *http.Request) {
 	if !(&Handler{log: h.log}).decodeJSON(w, r, &body) {
 		return
 	}
-	flow, err := h.oauth.InitiateInvite(r.Context(), api.OAuthInviteInput{Provider: r.PathValue("provider"), InviteToken: body.InviteToken})
+	flow, err := h.oauth.InitiateInvite(r.Context(), api.InitiateOAuthInviteInput{Provider: r.PathValue("provider"), InviteToken: body.InviteToken})
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -57,7 +57,7 @@ func (h *OAuthHandlers) VerifyInviteEmail(w http.ResponseWriter, r *http.Request
 	if cookie, err := r.Cookie(h.inviteBindingCookie("", 0).Name); err == nil {
 		binding = cookie.Value
 	}
-	result, err := h.oauth.VerifyInviteEmail(r.Context(), api.OAuthInviteVerifyInput{ChallengeID: body.ChallengeID, Code: body.Code, BindingToken: binding, IP: middleware.ClientIP(r, h.clientIP), UserAgent: r.UserAgent()})
+	result, err := h.oauth.VerifyInviteEmail(r.Context(), api.VerifyOAuthInviteEmailInput{ChallengeID: body.ChallengeID, Code: body.Code, BindingToken: binding, IP: middleware.ClientIP(r, h.clientIP), UserAgent: r.UserAgent()})
 	if err != nil {
 		h.writeError(w, err)
 		return

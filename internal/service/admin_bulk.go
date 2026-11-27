@@ -109,7 +109,7 @@ func (s *AdminService) BulkRevokeUserSessions(ctx context.Context, input api.Bul
 	}
 	result := &api.BulkUserActionResult{Succeeded: []string{}, Failed: []api.BulkActionFailure{}}
 	for _, id := range input.UserIDs {
-		if err := s.RevokeUserSessions(ctx, api.RevokeUserSessionsInput{UserID: id, ActorID: input.ActorID,
+		if err := s.RevokeUserSessions(ctx, api.AdminRevokeUserSessionsInput{UserID: id, ActorID: input.ActorID,
 			ActorSessionID: input.ActorSessionID}); err != nil {
 			result.Failed = append(result.Failed, bulkFailure(id, err))
 			continue

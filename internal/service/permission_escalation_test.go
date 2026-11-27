@@ -181,7 +181,7 @@ func TestPermissionOrgEscalationPaths(t *testing.T) {
 	if _, err := f.s.SetRolePermissions(ctx, api.SetOrgRolePermissionsInput{Actor: f.owner, RoleID: held.ID, ExpectedRevision: held.Revision, PermissionKeys: []string{"goauth.org.invites.create", "goauth.org.roles.assign"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.invites.AcceptInvite(ctx, api.AcceptInviteInput{UserID: invitee.UserID, RawCode: raw}); !errors.Is(err, domain.ErrOrgForbidden) {
+	if err := f.invites.AcceptInvite(ctx, api.AcceptOrgInviteInput{UserID: invitee.UserID, RawCode: raw}); !errors.Is(err, domain.ErrOrgForbidden) {
 		t.Fatalf("revoked issuer ceiling accepted invite: %v", err)
 	}
 }
@@ -278,7 +278,7 @@ func TestPermissionAppEscalationPaths(t *testing.T) {
 	if err := svc.ResendInviteEmail(ctx, api.ResendInviteEmailInput{ActorID: f.admin.UserID, InviteID: id}); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("resend bypassed issuer ceiling: %v", err)
 	}
-	if _, err := svc.CompleteInviteRegistration(ctx, api.CompleteInviteInput{Code: raw, Name: "Pending", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!"}); !errors.Is(err, domain.ErrForbidden) {
+	if _, err := svc.CompleteInviteRegistration(ctx, api.CompleteInviteRegistrationInput{Code: raw, Name: "Pending", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!"}); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("redemption bypassed issuer ceiling: %v", err)
 	}
 	pending, err := invites.GetByID(ctx, id)

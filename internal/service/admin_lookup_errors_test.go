@@ -68,14 +68,14 @@ func TestAdminTargetLookupErrors(t *testing.T) {
 			return err
 		}},
 		{"revoke all", func(s *AdminService, a string) error {
-			return s.RevokeUserSessions(t.Context(), api.RevokeUserSessionsInput{UserID: "target", ActorID: a})
+			return s.RevokeUserSessions(t.Context(), api.AdminRevokeUserSessionsInput{UserID: "target", ActorID: a})
 		}},
 		{"list sessions", func(s *AdminService, a string) error {
 			_, _, err := s.ListUserSessions(t.Context(), api.AdminListUserSessionsInput{UserID: "target", ActorID: a})
 			return err
 		}},
 		{"revoke session", func(s *AdminService, a string) error {
-			return s.RevokeUserSession(t.Context(), api.RevokeUserSessionInput{UserID: "target", ActorID: a, SessionID: "session"})
+			return s.RevokeUserSession(t.Context(), api.AdminRevokeUserSessionInput{UserID: "target", ActorID: a, SessionID: "session"})
 		}},
 	}
 	backend := errors.New("database unavailable")

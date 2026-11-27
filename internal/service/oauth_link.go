@@ -15,7 +15,7 @@ import (
 // Exchange runs before this short transaction. Lock user -> session so reset,
 // email replacement and revocation cannot invalidate the final authority check
 // between that check and installing a new authentication method.
-func (s *OAuthService) finalizeLink(ctx context.Context, input api.OAuthCallbackInput, state *domain.VerificationToken, sessionID string, profile *port.OAuthProfile) error {
+func (s *OAuthService) finalizeLink(ctx context.Context, input api.CompleteOAuthCallbackInput, state *domain.VerificationToken, sessionID string, profile *port.OAuthProfile) error {
 	return s.txManager.WithTx(ctx, func(ctx context.Context) error {
 		user, err := s.userRepo.GetByIDForUpdate(ctx, *state.UserID)
 		if err != nil {

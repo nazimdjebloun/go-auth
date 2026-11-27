@@ -69,24 +69,24 @@ func TestBrowserSessionContexts_TwoFactorLineages(t *testing.T) {
 		}
 	}
 	// A matching binding cookie and correct code still cannot cross contexts.
-	if _, err := svc.Verify(app, api.TwoFactorVerifyInput{ChallengeID: second.ID, BindingToken: second.BindingToken, Code: adminCode}); err != domain.ErrTwoFactorCodeInvalid {
+	if _, err := svc.Verify(app, api.VerifyTwoFactorInput{ChallengeID: second.ID, BindingToken: second.BindingToken, Code: adminCode}); err != domain.ErrTwoFactorCodeInvalid {
 		t.Fatalf("wrong-context verify: %v", err)
 	}
-	if _, err := svc.Resend(app, api.TwoFactorResendInput{ChallengeID: second.ID, BindingToken: second.BindingToken}); err == nil {
+	if _, err := svc.Resend(app, api.ResendTwoFactorInput{ChallengeID: second.ID, BindingToken: second.BindingToken}); err == nil {
 		t.Fatal("resend crossed contexts")
 	}
-	if _, err := svc.Resend(app, api.TwoFactorResendInput{ChallengeID: first.ID, BindingToken: first.BindingToken}); err != nil {
+	if _, err := svc.Resend(app, api.ResendTwoFactorInput{ChallengeID: first.ID, BindingToken: first.BindingToken}); err != nil {
 		t.Fatal(err)
 	}
 	appCode := mailer.last(t)
-	verified, err := svc.Verify(admin, api.TwoFactorVerifyInput{ChallengeID: second.ID, BindingToken: second.BindingToken, Code: adminCode})
+	verified, err := svc.Verify(admin, api.VerifyTwoFactorInput{ChallengeID: second.ID, BindingToken: second.BindingToken, Code: adminCode})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if sessioncontext.Of(verified.SessionToken) != sessioncontext.Admin {
 		t.Fatal("admin 2FA issued app credentials")
 	}
-	if _, err := svc.Verify(app, api.TwoFactorVerifyInput{ChallengeID: first.ID, BindingToken: first.BindingToken, Code: appCode}); err != nil {
+	if _, err := svc.Verify(app, api.VerifyTwoFactorInput{ChallengeID: first.ID, BindingToken: first.BindingToken, Code: appCode}); err != nil {
 		t.Fatalf("admin verification consumed app challenge: %v", err)
 	}
 	// Cleanup replaces only the selected lineage, including expired/capped rows.

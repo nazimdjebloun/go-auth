@@ -51,7 +51,7 @@ func TestOAuthLinkRechecksAuthorityAfterExchange(t *testing.T) {
 			accounts := sqlstore.NewProviderAccountRepository(f.db)
 			svc := NewOAuthService(map[string]port.OAuthProvider{"test": provider}, accounts, f.users, f.tokens,
 				f.hasher, gen, sessions, nil, f.db, OAuthServiceConfig{OAuth: true, RequireEmailVerification: true})
-			flow, err := svc.InitiateLink(ctx, api.OAuthLinkInput{Provider: "test", UserID: f.userID, SessionTokenHash: origin.Session.TokenHash})
+			flow, err := svc.InitiateLink(ctx, api.InitiateOAuthLinkInput{Provider: "test", UserID: f.userID, SessionTokenHash: origin.Session.TokenHash})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -77,7 +77,7 @@ func TestOAuthLinkRechecksAuthorityAfterExchange(t *testing.T) {
 				}
 			}()
 			go func() {
-				result, err := svc.Callback(ctx, api.OAuthCallbackInput{Provider: "test", Code: "dummy-code",
+				result, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", Code: "dummy-code",
 					State: flow.State, BrowserState: flow.State, SessionToken: origin.SessionToken})
 				done <- outcome{result, err}
 			}()
@@ -170,11 +170,11 @@ func TestOAuthLinkInsertFailureRollsBack(t *testing.T) {
 	provider := &stubOAuthProvider{name: "test", profile: oauthTestProfile("test", "rollback-subject", "provider@example.com")}
 	svc := NewOAuthService(map[string]port.OAuthProvider{"test": provider}, insertThenFailProvider{accounts}, f.users, f.tokens,
 		f.hasher, gen, sessions, nil, f.db, OAuthServiceConfig{OAuth: true})
-	flow, err := svc.InitiateLink(ctx, api.OAuthLinkInput{Provider: "test", UserID: f.userID, SessionTokenHash: origin.Session.TokenHash})
+	flow, err := svc.InitiateLink(ctx, api.InitiateOAuthLinkInput{Provider: "test", UserID: f.userID, SessionTokenHash: origin.Session.TokenHash})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Callback(ctx, api.OAuthCallbackInput{Provider: "test", Code: "dummy-code", State: flow.State,
+	if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", Code: "dummy-code", State: flow.State,
 		BrowserState: flow.State, SessionToken: origin.SessionToken}); err == nil {
 		t.Fatal("expected provider insert failure")
 	}

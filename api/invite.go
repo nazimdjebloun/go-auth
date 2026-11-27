@@ -27,9 +27,9 @@ type ResendInviteEmailInput struct {
 	ActorSessionID string `json:"-"`
 }
 
-// BulkInviteEmailsInput is the input for bulk send, which is keyed by address
+// BulkSendInvitesInput is the input for bulk send, which is keyed by address
 // rather than by ID — the invites don't exist yet.
-type BulkInviteEmailsInput struct {
+type BulkSendInvitesInput struct {
 	Emails         []string
 	ActorID        string
 	ActorSessionID string `json:"-"`
@@ -57,8 +57,8 @@ type BulkInviteResult struct {
 	Failed    []BulkInviteFailure `json:"failed"`
 }
 
-// CompleteInviteInput contains values used to register from an invitation.
-type CompleteInviteInput struct {
+// CompleteInviteRegistrationInput contains values used to register from an invitation.
+type CompleteInviteRegistrationInput struct {
 	Code            string
 	Name            string
 	Password        string
@@ -67,8 +67,8 @@ type CompleteInviteInput struct {
 	UserAgent       string
 }
 
-// CompleteInviteResult contains the registered user and session.
-type CompleteInviteResult struct {
+// CompleteInviteRegistrationResult contains the registered user and session.
+type CompleteInviteRegistrationResult struct {
 	User         *domain.User    `json:"user"`
 	Session      *domain.Session `json:"session,omitempty"`
 	SessionToken string          `json:"-"`
@@ -84,7 +84,7 @@ type CompleteInviteResult struct {
 
 // BindingToken returns the challenge binding token for the handler to set as a
 // cookie. Not serialized — see RegisterResult.bindingToken.
-func (r *CompleteInviteResult) BindingToken() string { return r.bindingToken }
+func (r *CompleteInviteRegistrationResult) BindingToken() string { return r.bindingToken }
 
 // CreateInviteInput contains values used to create an account invitation.
 type CreateInviteInput struct {
@@ -105,8 +105,8 @@ type ListInvitesInput struct {
 	OrderDirection SortDirection
 }
 
-// NewCompleteInviteResult attaches the challenge binding token without serializing it.
-func NewCompleteInviteResult(result CompleteInviteResult, bindingToken string) *CompleteInviteResult {
+// NewCompleteInviteRegistrationResult attaches the challenge binding token without serializing it.
+func NewCompleteInviteRegistrationResult(result CompleteInviteRegistrationResult, bindingToken string) *CompleteInviteRegistrationResult {
 	result.bindingToken = bindingToken
 	return &result
 }

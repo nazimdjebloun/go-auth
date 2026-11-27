@@ -40,7 +40,7 @@ type AccountProfileOperations interface {
 // AccountSessionOperations cannot issue credentials or target another account.
 type AccountSessionOperations interface {
 	Logout(ctx context.Context) error
-	List(ctx context.Context, input api.SessionPageInput) ([]domain.Session, int, error)
+	List(ctx context.Context, input api.ListOwnSessionsInput) ([]domain.Session, int, error)
 	ListAll(ctx context.Context) ([]domain.Session, error)
 	RevokeByID(ctx context.Context, sessionID string) (bool, error)
 	RevokeMany(ctx context.Context, sessionIDs []string) (int, error)
@@ -202,7 +202,7 @@ func (s accountSession) Logout(ctx context.Context) error {
 	return s.bound.auth.services.Auth.Logout(ctx, s.bound.actor.SessionID)
 }
 
-func (s accountSession) List(ctx context.Context, input api.SessionPageInput) ([]domain.Session, int, error) {
+func (s accountSession) List(ctx context.Context, input api.ListOwnSessionsInput) ([]domain.Session, int, error) {
 	if _, _, err := s.bound.check(ctx); err != nil {
 		return nil, 0, err
 	}
@@ -318,7 +318,7 @@ func (s accountTwoFactor) RequestSettingsChallenge(ctx context.Context, action a
 	}
 	return s.bound.auth.services.TwoFactor.RequestSettingsChallenge(
 		ctx,
-		api.TwoFactorSettingsChallengeInput{
+		api.RequestTwoFactorChallengeInput{
 			UserID:          s.bound.actor.UserID,
 			CallerSessionID: s.bound.actor.SessionID,
 			Action:          action,
@@ -332,7 +332,7 @@ func (s accountTwoFactor) Enable(ctx context.Context, input api.EnableOwnTwoFact
 	}
 	return s.bound.auth.services.TwoFactor.Enable(
 		ctx,
-		api.TwoFactorEnableInput{
+		api.EnableTwoFactorInput{
 			UserID:            s.bound.actor.UserID,
 			CallerSessionID:   s.bound.actor.SessionID,
 			Password:          input.Password,
@@ -349,7 +349,7 @@ func (s accountTwoFactor) Disable(ctx context.Context, input api.DisableOwnTwoFa
 	}
 	return s.bound.auth.services.TwoFactor.Disable(
 		ctx,
-		api.TwoFactorDisableInput{
+		api.DisableTwoFactorInput{
 			UserID:          s.bound.actor.UserID,
 			CallerSessionID: s.bound.actor.SessionID,
 			Password:        input.Password,
@@ -366,7 +366,7 @@ func (s accountOAuth) InitiateLink(ctx context.Context, provider string) (*api.O
 	}
 	return s.bound.auth.services.OAuth.InitiateLink(
 		ctx,
-		api.OAuthLinkInput{
+		api.InitiateOAuthLinkInput{
 			UserID:           s.bound.actor.UserID,
 			SessionTokenHash: session.TokenHash,
 			Provider:         provider,
@@ -378,7 +378,7 @@ func (s accountOAuth) Unlink(ctx context.Context, provider string) error {
 	if _, _, err := s.bound.check(ctx); err != nil {
 		return err
 	}
-	return s.bound.auth.services.OAuth.Unlink(ctx, api.OAuthUnlinkInput{UserID: s.bound.actor.UserID, Provider: provider})
+	return s.bound.auth.services.OAuth.Unlink(ctx, api.UnlinkOAuthInput{UserID: s.bound.actor.UserID, Provider: provider})
 }
 
 func (s accountOAuth) ListConnected(ctx context.Context) ([]domain.ProviderAccount, error) {
@@ -463,7 +463,7 @@ func (s accountOrgInvite) AcceptInvite(ctx context.Context, code string) error {
 	}
 	return s.bound.auth.services.OrgInvite.AcceptInvite(
 		ctx,
-		api.AcceptInviteInput{
+		api.AcceptOrgInviteInput{
 			UserID:  s.bound.actor.UserID,
 			RawCode: code,
 		},

@@ -38,7 +38,7 @@ func TestOAuthUnlinkCountsMethodsRemainingAfterProviderDeletion(t *testing.T) {
 				}
 			}
 			svc := NewOAuthService(map[string]port.OAuthProvider{"github": &stubOAuthProvider{name: "github"}}, repo, f.users, f.tokens, f.hasher, nil, nil, nil, f.db, OAuthServiceConfig{})
-			err := svc.Unlink(ctx, api.OAuthUnlinkInput{
+			err := svc.Unlink(ctx, api.UnlinkOAuthInput{
 				UserID:   f.userID,
 				Provider: "google",
 			})

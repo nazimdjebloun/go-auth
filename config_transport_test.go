@@ -240,7 +240,7 @@ func TestServiceOnlyKeepsTwoFactorAndBinding(t *testing.T) {
 		registered.BindingToken() == "" || a.Trusted().TwoFactor.BindingDisabled() {
 		t.Fatalf("MFA or binding policy changed: %+v %v", registered, err)
 	}
-	proof := api.TwoFactorVerifyInput{ChallengeID: registered.TwoFactorChallenge, Code: mailer.last(t)}
+	proof := api.VerifyTwoFactorInput{ChallengeID: registered.TwoFactorChallenge, Code: mailer.last(t)}
 	if _, err := a.Services().TwoFactor.Verify(t.Context(), proof); !errors.Is(err, domain.ErrTwoFactorCodeInvalid) {
 		t.Fatalf("unbound challenge verified: %v", err)
 	}
@@ -268,7 +268,7 @@ func TestServiceOnlyKeepsDefaultAdminMFA(t *testing.T) {
 	if err != nil || !login.RequiresTwoFactor || login.SessionToken != "" {
 		t.Fatalf("default administrator MFA was bypassed: %+v %v", login, err)
 	}
-	verified, err := a.Services().TwoFactor.Verify(t.Context(), api.TwoFactorVerifyInput{
+	verified, err := a.Services().TwoFactor.Verify(t.Context(), api.VerifyTwoFactorInput{
 		ChallengeID: login.TwoFactorChallenge, Code: mailer.last(t), BindingToken: login.BindingToken(),
 	})
 	if err != nil || verified.Session == nil || verified.Session.TwoFactorVerifiedAt == nil {
@@ -288,7 +288,7 @@ func TestServiceOnlyKeepsOAuthStateBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := api.OAuthCallbackInput{Provider: "mock", Code: "provider-code", State: flow.State}
+	input := api.CompleteOAuthCallbackInput{Provider: "mock", Code: "provider-code", State: flow.State}
 	if result, err := a.Services().OAuth.Callback(t.Context(), input); err == nil || result != nil {
 		t.Fatal("OAuth callback accepted no initiating-client state proof")
 	}

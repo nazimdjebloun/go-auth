@@ -57,7 +57,7 @@ func TestOAuthInvitationBindingPolicy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			input := api.OAuthInviteVerifyInput{ChallengeID: proof.InviteChallengeID, Code: testutil.GetLastVerificationCode(f.mailer)}
+			input := api.VerifyOAuthInviteEmailInput{ChallengeID: proof.InviteChallengeID, Code: testutil.GetLastVerificationCode(f.mailer)}
 			switch tc.binding {
 			case "matching":
 				input.BindingToken = proof.BindingToken()

@@ -373,7 +373,7 @@ curl -X POST https://api.myapp.com/auth/invite/register \
 invite, err := auth.Services().Invite.GetInviteByToken(ctx, rawToken)
 // invite.Email — pre-fill the form with this
 
-result, err := auth.Services().Invite.CompleteInviteRegistration(ctx, api.CompleteInviteInput{
+result, err := auth.Services().Invite.CompleteInviteRegistration(ctx, api.CompleteInviteRegistrationInput{
     Code:            rawToken,
     Name:            "Ada Lovelace",
     Password:        "correct horse battery staple 1",
@@ -567,7 +567,7 @@ curl -X POST https://api.myapp.com/auth/2fa/verify \
 #### Programmatic (Go)
 
 ```go
-result, err := auth.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+result, err := auth.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
     ChallengeID: challengeID, BindingToken: bindingToken, Code: code,
     IP: r.RemoteAddr, UserAgent: r.UserAgent(),
 })
@@ -617,7 +617,7 @@ curl -X POST https://api.myapp.com/auth/2fa/resend \
 #### Programmatic (Go)
 
 ```go
-result, err := auth.Services().TwoFactor.Resend(ctx, api.TwoFactorResendInput{ChallengeID: challengeID, BindingToken: bindingToken})
+result, err := auth.Services().TwoFactor.Resend(ctx, api.ResendTwoFactorInput{ChallengeID: challengeID, BindingToken: bindingToken})
 ```
 
 ---

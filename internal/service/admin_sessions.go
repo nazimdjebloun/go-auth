@@ -10,7 +10,7 @@ import (
 )
 
 // RevokeUserSessions revokes every session for a user.
-func (s *AdminService) RevokeUserSessions(ctx context.Context, input api.RevokeUserSessionsInput) error {
+func (s *AdminService) RevokeUserSessions(ctx context.Context, input api.AdminRevokeUserSessionsInput) error {
 	if s.config.AppPermissions != nil && ctx.Value(appManagementContextKey{}) == nil {
 		return runAppMutationVoid(ctx, s.config.AppPermissions, appActor(input.ActorID, input.ActorSessionID), "goauth.app.sessions.revoke", func(txCtx context.Context) error { return s.RevokeUserSessions(txCtx, input) })
 	}
@@ -116,7 +116,7 @@ func (s *AdminService) ListUserSessions(ctx context.Context, input api.AdminList
 }
 
 // RevokeUserSession revokes one session for a user.
-func (s *AdminService) RevokeUserSession(ctx context.Context, input api.RevokeUserSessionInput) error {
+func (s *AdminService) RevokeUserSession(ctx context.Context, input api.AdminRevokeUserSessionInput) error {
 	if s.config.AppPermissions != nil && ctx.Value(appManagementContextKey{}) == nil {
 		return runAppMutationVoid(ctx, s.config.AppPermissions, appActor(input.ActorID, input.ActorSessionID), "goauth.app.sessions.revoke", func(txCtx context.Context) error { return s.RevokeUserSession(txCtx, input) })
 	}

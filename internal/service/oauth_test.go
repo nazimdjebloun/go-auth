@@ -93,7 +93,7 @@ func TestOAuthCallback_RegistersUserAndLinksProvider(t *testing.T) {
 	)
 	seedOAuthState(t, tokens, "state-1", "raw-state-1")
 
-	res, err := svc.Callback(context.Background(), api.OAuthCallbackInput{
+	res, err := svc.Callback(context.Background(), api.CompleteOAuthCallbackInput{
 		Provider:     "test",
 		Code:         "code",
 		State:        "raw-state-1",
@@ -127,7 +127,7 @@ func TestOAuthCallback_RejectsStateWithoutBrowserBinding(t *testing.T) {
 	}, testutil.NewMockProviderAccountRepo(), users, tokens)
 	seedOAuthState(t, tokens, "state-1", "raw-state-1")
 
-	if _, err := svc.Callback(context.Background(), api.OAuthCallbackInput{
+	if _, err := svc.Callback(context.Background(), api.CompleteOAuthCallbackInput{
 		Provider:     "test",
 		Code:         "code",
 		State:        "raw-state-1",
@@ -171,7 +171,7 @@ func TestOAuthCallback_LinkRequiresOriginatingLiveSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	flow, err := svc.InitiateLink(ctx, api.OAuthLinkInput{
+	flow, err := svc.InitiateLink(ctx, api.InitiateOAuthLinkInput{
 		Provider:         "test",
 		UserID:           user.ID,
 		SessionTokenHash: origin.Session.TokenHash,
@@ -180,7 +180,7 @@ func TestOAuthCallback_LinkRequiresOriginatingLiveSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, token := range []string{"", other.SessionToken} {
-		if _, err := svc.Callback(ctx, api.OAuthCallbackInput{
+		if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{
 			Provider:     "test",
 			Code:         "code",
 			State:        flow.State,
@@ -195,7 +195,7 @@ func TestOAuthCallback_LinkRequiresOriginatingLiveSession(t *testing.T) {
 	if err := svc.sessionSvc.Revoke(ctx, origin.SessionToken); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Callback(ctx, api.OAuthCallbackInput{
+	if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{
 		Provider:     "test",
 		Code:         "code",
 		State:        flow.State,
@@ -223,7 +223,7 @@ func TestOAuthCallback_ProviderLinkFailureSurfaces(t *testing.T) {
 	)
 	seedOAuthState(t, tokens, "state-1", "raw-state-1")
 
-	if _, err := svc.Callback(context.Background(), api.OAuthCallbackInput{
+	if _, err := svc.Callback(context.Background(), api.CompleteOAuthCallbackInput{
 		Provider:     "test",
 		Code:         "code",
 		State:        "raw-state-1",
@@ -260,7 +260,7 @@ func TestOAuthUnlink_LastProviderRefusedThenAllowed(t *testing.T) {
 	ctx := context.Background()
 
 	seedOAuthState(t, tokens, "state-1", "raw-state-1")
-	if _, err := svc.Callback(ctx, api.OAuthCallbackInput{
+	if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{
 		Provider:     "test",
 		Code:         "code",
 		State:        "raw-state-1",
@@ -289,7 +289,7 @@ func TestOAuthUnlink_LastProviderRefusedThenAllowed(t *testing.T) {
 		t.Fatal(err)
 	}
 	linkState.Email = linkSession.Session.TokenHash
-	if _, err := svc.Callback(ctx, api.OAuthCallbackInput{
+	if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{
 		Provider:     "github",
 		Code:         "code",
 		State:        "raw-link-1",
@@ -301,13 +301,13 @@ func TestOAuthUnlink_LastProviderRefusedThenAllowed(t *testing.T) {
 		t.Fatalf("link failed: %v", err)
 	}
 
-	if err := svc.Unlink(ctx, api.OAuthUnlinkInput{
+	if err := svc.Unlink(ctx, api.UnlinkOAuthInput{
 		UserID:   user.ID,
 		Provider: "test",
 	}); err != nil {
 		t.Fatalf("unlink of one of two providers failed: %v", err)
 	}
-	if err := svc.Unlink(ctx, api.OAuthUnlinkInput{
+	if err := svc.Unlink(ctx, api.UnlinkOAuthInput{
 		UserID:   user.ID,
 		Provider: "github",
 	}); authErrCode(err) != "cannot_unlink_last_provider" {
@@ -333,7 +333,7 @@ func TestOAuthUnlink_PasswordHolderMayUnlinkLast(t *testing.T) {
 	ctx := context.Background()
 
 	seedOAuthState(t, tokens, "state-1", "raw-state-1")
-	if _, err := svc.Callback(ctx, api.OAuthCallbackInput{
+	if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{
 		Provider:     "test",
 		Code:         "code",
 		State:        "raw-state-1",
@@ -351,7 +351,7 @@ func TestOAuthUnlink_PasswordHolderMayUnlinkLast(t *testing.T) {
 	if err := users.Update(ctx, user); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.Unlink(ctx, api.OAuthUnlinkInput{
+	if err := svc.Unlink(ctx, api.UnlinkOAuthInput{
 		UserID:   user.ID,
 		Provider: "test",
 	}); err != nil {
@@ -370,7 +370,7 @@ func TestOAuthUnlink_UnknownUser(t *testing.T) {
 		providerRepo, users, tokens,
 	)
 
-	if err := svc.Unlink(context.Background(), api.OAuthUnlinkInput{
+	if err := svc.Unlink(context.Background(), api.UnlinkOAuthInput{
 		UserID:   "missing",
 		Provider: "test",
 	}); err != domain.ErrUserNotFound {

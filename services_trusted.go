@@ -102,7 +102,7 @@ var _ TrustedVerifyOperations = (*service.VerificationService)(nil)
 type TrustedInviteOperations interface {
 	GetInviteByToken(ctx context.Context, rawToken string) (*domain.Invite, error)
 	CreateInvite(ctx context.Context, input api.CreateInviteInput) (*domain.Invite, error)
-	CompleteInviteRegistration(ctx context.Context, input api.CompleteInviteInput) (*api.CompleteInviteResult, error)
+	CompleteInviteRegistration(ctx context.Context, input api.CompleteInviteRegistrationInput) (*api.CompleteInviteRegistrationResult, error)
 	ListInvites(ctx context.Context, input api.ListInvitesInput) ([]domain.Invite, error)
 	CountInvites(ctx context.Context, input api.ListInvitesInput) (int, error)
 	HardDeleteInvite(ctx context.Context, input api.HardDeleteInviteInput) error
@@ -110,7 +110,7 @@ type TrustedInviteOperations interface {
 	ResendInviteEmail(ctx context.Context, input api.ResendInviteEmailInput) error
 	BulkRevokeInvites(ctx context.Context, input api.BulkInviteIDsInput) (*api.BulkInviteResult, error)
 	BulkDeleteInvites(ctx context.Context, input api.BulkInviteIDsInput) (*api.BulkInviteResult, error)
-	BulkSendInvites(ctx context.Context, input api.BulkInviteEmailsInput) (*api.BulkInviteResult, error)
+	BulkSendInvites(ctx context.Context, input api.BulkSendInvitesInput) (*api.BulkInviteResult, error)
 	BulkResendInvites(ctx context.Context, input api.BulkInviteIDsInput) (*api.BulkInviteResult, error)
 }
 
@@ -119,12 +119,12 @@ var _ TrustedInviteOperations = (*service.InviteService)(nil)
 // TrustedOAuthOperations exposes backend integration primitives.
 // Inputs attributed only by IDs require prior authentication/authorization by the caller.
 type TrustedOAuthOperations interface {
-	InitiateInvite(ctx context.Context, input api.OAuthInviteInput) (*api.OAuthInitiation, error)
-	VerifyInviteEmail(ctx context.Context, input api.OAuthInviteVerifyInput) (*api.OAuthCallbackResult, error)
+	InitiateInvite(ctx context.Context, input api.InitiateOAuthInviteInput) (*api.OAuthInitiation, error)
+	VerifyInviteEmail(ctx context.Context, input api.VerifyOAuthInviteEmailInput) (*api.OAuthCallbackResult, error)
 	Initiate(ctx context.Context, providerName string) (*api.OAuthInitiation, error)
-	InitiateLink(ctx context.Context, input api.OAuthLinkInput) (*api.OAuthInitiation, error)
-	Callback(ctx context.Context, input api.OAuthCallbackInput) (*api.OAuthCallbackResult, error)
-	Unlink(ctx context.Context, input api.OAuthUnlinkInput) error
+	InitiateLink(ctx context.Context, input api.InitiateOAuthLinkInput) (*api.OAuthInitiation, error)
+	Callback(ctx context.Context, input api.CompleteOAuthCallbackInput) (*api.OAuthCallbackResult, error)
+	Unlink(ctx context.Context, input api.UnlinkOAuthInput) error
 	ListConnected(ctx context.Context, userID string) ([]domain.ProviderAccount, error)
 }
 
@@ -168,7 +168,7 @@ var _ TrustedOrgOperations = (*service.OrgService)(nil)
 // Inputs attributed only by IDs require prior authentication/authorization by the caller.
 type TrustedOrgInviteOperations interface {
 	CreateOrgInvite(ctx context.Context, input api.CreateOrgInviteInput) (*domain.OrgInvite, error)
-	AcceptInvite(ctx context.Context, input api.AcceptInviteInput) error
+	AcceptInvite(ctx context.Context, input api.AcceptOrgInviteInput) error
 	ListOrgInvites(ctx context.Context, input api.ListOrgInvitesInput) (*api.ListOrgInvitesResult, error)
 	CountOrgInvites(ctx context.Context, input api.ListOrgInvitesInput) (int, error)
 	DeleteOrgInvite(ctx context.Context, input api.DeleteOrgInviteInput) error
@@ -180,16 +180,16 @@ var _ TrustedOrgInviteOperations = (*service.OrgInviteService)(nil)
 // TrustedTwoFactorOperations exposes backend integration primitives.
 // Inputs attributed only by IDs require prior authentication/authorization by the caller.
 type TrustedTwoFactorOperations interface {
-	RequestSettingsChallenge(ctx context.Context, input api.TwoFactorSettingsChallengeInput) (*api.ChallengeResult, error)
+	RequestSettingsChallenge(ctx context.Context, input api.RequestTwoFactorChallengeInput) (*api.ChallengeResult, error)
 	CookieName() string
 	CookieTTL() time.Duration
 	BindingDisabled() bool
 	Enforce(u *domain.User) bool
 	Challenge(ctx context.Context, userID string) (*api.ChallengeResult, error)
-	Verify(ctx context.Context, input api.TwoFactorVerifyInput) (*api.TwoFactorVerifyResult, error)
-	Resend(ctx context.Context, input api.TwoFactorResendInput) (*api.ChallengeResult, error)
-	Enable(ctx context.Context, input api.TwoFactorEnableInput) error
-	Disable(ctx context.Context, input api.TwoFactorDisableInput) error
+	Verify(ctx context.Context, input api.VerifyTwoFactorInput) (*api.VerifyTwoFactorResult, error)
+	Resend(ctx context.Context, input api.ResendTwoFactorInput) (*api.ChallengeResult, error)
+	Enable(ctx context.Context, input api.EnableTwoFactorInput) error
+	Disable(ctx context.Context, input api.DisableTwoFactorInput) error
 }
 
 var _ TrustedTwoFactorOperations = (*service.TwoFactorService)(nil)

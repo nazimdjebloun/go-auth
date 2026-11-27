@@ -56,11 +56,11 @@ type disabledOAuthOperations struct{}
 
 var _ OAuthOperations = disabledOAuthOperations{}
 
-func (disabledOAuthOperations) InitiateInvite(_ context.Context, _ api.OAuthInviteInput) (r0 *api.OAuthInitiation, _ error) {
+func (disabledOAuthOperations) InitiateInvite(_ context.Context, _ api.InitiateOAuthInviteInput) (r0 *api.OAuthInitiation, _ error) {
 	return r0, domain.ErrOAuthDisabled
 }
 
-func (disabledOAuthOperations) VerifyInviteEmail(_ context.Context, _ api.OAuthInviteVerifyInput) (r0 *api.OAuthCallbackResult, _ error) {
+func (disabledOAuthOperations) VerifyInviteEmail(_ context.Context, _ api.VerifyOAuthInviteEmailInput) (r0 *api.OAuthCallbackResult, _ error) {
 	return r0, domain.ErrOAuthDisabled
 }
 
@@ -68,7 +68,7 @@ func (disabledOAuthOperations) Initiate(_ context.Context, _ string) (r0 *api.OA
 	return r0, domain.ErrOAuthDisabled
 }
 
-func (disabledOAuthOperations) Callback(_ context.Context, _ api.OAuthCallbackInput) (r0 *api.OAuthCallbackResult, _ error) {
+func (disabledOAuthOperations) Callback(_ context.Context, _ api.CompleteOAuthCallbackInput) (r0 *api.OAuthCallbackResult, _ error) {
 	return r0, domain.ErrOAuthDisabled
 }
 
@@ -77,11 +77,11 @@ type disabledTrustedOAuthOperations struct{}
 
 var _ TrustedOAuthOperations = disabledTrustedOAuthOperations{}
 
-func (disabledTrustedOAuthOperations) InitiateInvite(_ context.Context, _ api.OAuthInviteInput) (r0 *api.OAuthInitiation, _ error) {
+func (disabledTrustedOAuthOperations) InitiateInvite(_ context.Context, _ api.InitiateOAuthInviteInput) (r0 *api.OAuthInitiation, _ error) {
 	return r0, domain.ErrOAuthDisabled
 }
 
-func (disabledTrustedOAuthOperations) VerifyInviteEmail(_ context.Context, _ api.OAuthInviteVerifyInput) (r0 *api.OAuthCallbackResult, _ error) {
+func (disabledTrustedOAuthOperations) VerifyInviteEmail(_ context.Context, _ api.VerifyOAuthInviteEmailInput) (r0 *api.OAuthCallbackResult, _ error) {
 	return r0, domain.ErrOAuthDisabled
 }
 
@@ -89,15 +89,15 @@ func (disabledTrustedOAuthOperations) Initiate(_ context.Context, _ string) (r0 
 	return r0, domain.ErrOAuthDisabled
 }
 
-func (disabledTrustedOAuthOperations) InitiateLink(_ context.Context, _ api.OAuthLinkInput) (r0 *api.OAuthInitiation, _ error) {
+func (disabledTrustedOAuthOperations) InitiateLink(_ context.Context, _ api.InitiateOAuthLinkInput) (r0 *api.OAuthInitiation, _ error) {
 	return r0, domain.ErrOAuthDisabled
 }
 
-func (disabledTrustedOAuthOperations) Callback(_ context.Context, _ api.OAuthCallbackInput) (r0 *api.OAuthCallbackResult, _ error) {
+func (disabledTrustedOAuthOperations) Callback(_ context.Context, _ api.CompleteOAuthCallbackInput) (r0 *api.OAuthCallbackResult, _ error) {
 	return r0, domain.ErrOAuthDisabled
 }
 
-func (disabledTrustedOAuthOperations) Unlink(_ context.Context, _ api.OAuthUnlinkInput) error {
+func (disabledTrustedOAuthOperations) Unlink(_ context.Context, _ api.UnlinkOAuthInput) error {
 	return domain.ErrOAuthDisabled
 }
 
@@ -359,7 +359,7 @@ func (disabledTrustedOrgInviteOperations) CreateOrgInvite(_ context.Context, _ a
 	return r0, domain.ErrOrganizationsDisabled
 }
 
-func (disabledTrustedOrgInviteOperations) AcceptInvite(_ context.Context, _ api.AcceptInviteInput) error {
+func (disabledTrustedOrgInviteOperations) AcceptInvite(_ context.Context, _ api.AcceptOrgInviteInput) error {
 	return domain.ErrOrganizationsDisabled
 }
 

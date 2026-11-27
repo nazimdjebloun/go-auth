@@ -37,7 +37,7 @@ func seedTwoFactorUser(t *testing.T, th *testHarness, id, email, password string
 		t.Fatal(err)
 	}
 	if enabled {
-		if aerr := th.twoFactor.Enable(context.Background(), api.TwoFactorEnableInput{
+		if aerr := th.twoFactor.Enable(context.Background(), api.EnableTwoFactorInput{
 			UserID:            user.ID,
 			Password:          password,
 			KeepOtherSessions: true,

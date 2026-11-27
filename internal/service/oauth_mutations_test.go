@@ -41,7 +41,7 @@ func TestOAuthCallback_VerificationMutation(t *testing.T) {
 				svc.userRepo = failingEmailVerifier{UserRepository: users}
 			}
 			seedOAuthState(t, tokens, "state", "raw-state")
-			result, err := svc.Callback(ctx, api.OAuthCallbackInput{
+			result, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{
 				Provider:     "test",
 				Code:         "code",
 				State:        "raw-state",

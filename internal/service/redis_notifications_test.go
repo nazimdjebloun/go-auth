@@ -45,7 +45,7 @@ func TestRedisTwoFactorSharedNotifications(t *testing.T) {
 	}
 	wrong := wrongTwoFactorCode(lastTwoFactorCode(t, mail))
 	for i := range 24 {
-		if _, err = services[i%2].Verify(t.Context(), api.TwoFactorVerifyInput{ChallengeID: challenge.ID, Code: wrong}); err == nil {
+		if _, err = services[i%2].Verify(t.Context(), api.VerifyTwoFactorInput{ChallengeID: challenge.ID, Code: wrong}); err == nil {
 			t.Fatal("wrong code issued a session")
 		}
 	}

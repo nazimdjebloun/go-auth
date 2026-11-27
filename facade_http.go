@@ -85,7 +85,7 @@ func (a *Auth) RequireCSRF(next http.Handler) http.Handler {
 // SetSessionCookies issues session/refresh cookies and a session-bound CSRF
 // token together for a result that issued a session, such as the
 // *api.SessionResult from Trusted().Session.Create, a *api.LoginResult or a
-// *api.TwoFactorVerifyResult. Pass an api.SessionCredentials for credentials
+// *api.VerifyTwoFactorResult. Pass an api.SessionCredentials for credentials
 // from elsewhere. It writes nothing and returns an error when the result issued
 // no session, for example while a second factor is still required.
 // Service-only instances return ErrHTTPDisabled without writing response headers.

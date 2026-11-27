@@ -66,7 +66,7 @@ func (s *AdminService) GetStats(ctx context.Context, input api.GetAdminStatsInpu
 	return stats, nil
 }
 
-func validateStatsRangeInput(input api.StatsRangeInput) error {
+func validateStatsRangeInput(input api.GetRegistrationTrendInput) error {
 	if input.From.IsZero() || input.To.IsZero() {
 		return domain.NewError("invalid_input", "from and to are required")
 	}
@@ -81,7 +81,7 @@ func validateStatsRangeInput(input api.StatsRangeInput) error {
 
 // GetRegistrationTrend returns registrations per day over [From, To], for a
 // registrations-over-time chart.
-func (s *AdminService) GetRegistrationTrend(ctx context.Context, input api.StatsRangeInput) ([]api.DailyCount, error) {
+func (s *AdminService) GetRegistrationTrend(ctx context.Context, input api.GetRegistrationTrendInput) ([]api.DailyCount, error) {
 	if err := s.requireOperation(ctx, input.ActorID, input.ActorSessionID, "goauth.app.stats.read"); err != nil {
 		return nil, err
 	}
@@ -100,11 +100,11 @@ func (s *AdminService) GetRegistrationTrend(ctx context.Context, input api.Stats
 // the data behind a GitHub-commit-style login heatmap, global or per-user.
 // Counts domain.EventLoginSuccess only (email/password logins); OAuth and
 // admin logins are a separate audit event type and aren't folded in here.
-func (s *AdminService) GetLoginActivity(ctx context.Context, input api.LoginActivityInput) ([]api.DailyCount, error) {
+func (s *AdminService) GetLoginActivity(ctx context.Context, input api.GetLoginActivityInput) ([]api.DailyCount, error) {
 	if err := s.requireOperation(ctx, input.ActorID, input.ActorSessionID, "goauth.app.stats.read"); err != nil {
 		return nil, err
 	}
-	rangeInput := api.StatsRangeInput{ActorID: input.ActorID, From: input.From, To: input.To}
+	rangeInput := api.GetRegistrationTrendInput{ActorID: input.ActorID, From: input.From, To: input.To}
 	if err := validateStatsRangeInput(rangeInput); err != nil {
 		return nil, err
 	}

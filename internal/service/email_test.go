@@ -586,10 +586,10 @@ func TestEmailChangeSettingsCannotReviveProofs(t *testing.T) {
 					t.Fatal(err)
 				}
 			} else {
-				if err := f.svc.twoFactor.Enable(t.Context(), api.TwoFactorEnableInput{UserID: f.userID, Password: "OldPass1!", CallerSessionID: f.actor.SessionID, KeepOtherSessions: true}); err != nil {
+				if err := f.svc.twoFactor.Enable(t.Context(), api.EnableTwoFactorInput{UserID: f.userID, Password: "OldPass1!", CallerSessionID: f.actor.SessionID, KeepOtherSessions: true}); err != nil {
 					t.Fatal(err)
 				}
-				if err := f.svc.twoFactor.Disable(t.Context(), api.TwoFactorDisableInput{UserID: f.userID, Password: "OldPass1!", CallerSessionID: f.actor.SessionID}); err != nil {
+				if err := f.svc.twoFactor.Disable(t.Context(), api.DisableTwoFactorInput{UserID: f.userID, Password: "OldPass1!", CallerSessionID: f.actor.SessionID}); err != nil {
 					t.Fatal(err)
 				}
 			}

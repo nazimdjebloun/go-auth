@@ -90,7 +90,7 @@ func TestAccountEveryCapabilityRejectsRevokedActor(t *testing.T) {
 		{name: "confirm delete", call: func(ctx context.Context) error { return account.Profile.ConfirmDeleteAccount(ctx, "code") }},
 		{name: "logout", call: account.Session.Logout},
 		{name: "list sessions", call: func(ctx context.Context) error {
-			_, _, err := account.Session.List(ctx, api.SessionPageInput{})
+			_, _, err := account.Session.List(ctx, api.ListOwnSessionsInput{})
 			return err
 		}},
 		{name: "list all sessions", call: func(ctx context.Context) error { _, err := account.Session.ListAll(ctx); return err }},
@@ -196,7 +196,7 @@ func TestAccountSessionOperationsKeepOwnershipAndCurrentSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, total, err := account.Session.List(t.Context(), api.SessionPageInput{})
+	rows, total, err := account.Session.List(t.Context(), api.ListOwnSessionsInput{})
 	if err != nil || total != 2 || len(rows) != 2 {
 		t.Fatalf("list: %d %d %v", len(rows), total, err)
 	}
@@ -347,7 +347,7 @@ func TestAccountOAuthLinkUsesTheBoundSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := f.a.Services().OAuth.Callback(t.Context(), api.OAuthCallbackInput{Provider: "mock", Code: "code", State: flow.State, BrowserState: flow.State, SessionToken: alice.SessionToken})
+	result, err := f.a.Services().OAuth.Callback(t.Context(), api.CompleteOAuthCallbackInput{Provider: "mock", Code: "code", State: flow.State, BrowserState: flow.State, SessionToken: alice.SessionToken})
 	if err != nil || !result.IsLink || result.SessionToken != "" {
 		t.Fatalf("link outcome: %+v %v", result, err)
 	}
@@ -406,21 +406,21 @@ func TestAccountAndHTTPSessionPaginationSharePolicy(t *testing.T) {
 	}
 	for _, test := range []struct {
 		name                             string
-		input                            api.SessionPageInput
+		input                            api.ListOwnSessionsInput
 		wantLimit, wantOffset, wantCount int
 	}{
 		{name: "default", wantLimit: 20, wantCount: 20},
-		{name: "negative limit", input: api.SessionPageInput{Limit: -1}, wantLimit: 20, wantCount: 20},
-		{name: "negative offset", input: api.SessionPageInput{Offset: -1, Limit: 5}, wantLimit: 5, wantCount: 5},
+		{name: "negative limit", input: api.ListOwnSessionsInput{Limit: -1}, wantLimit: 20, wantCount: 20},
+		{name: "negative offset", input: api.ListOwnSessionsInput{Offset: -1, Limit: 5}, wantLimit: 5, wantCount: 5},
 		{
 			name:       "normal page",
-			input:      api.SessionPageInput{Offset: 100, Limit: 10},
+			input:      api.ListOwnSessionsInput{Offset: 100, Limit: 10},
 			wantLimit:  10,
 			wantOffset: 100,
 			wantCount:  5,
 		},
-		{name: "maximum", input: api.SessionPageInput{Limit: 100}, wantLimit: 100, wantCount: 100},
-		{name: "above maximum", input: api.SessionPageInput{Limit: 101}, wantLimit: 100, wantCount: 100},
+		{name: "maximum", input: api.ListOwnSessionsInput{Limit: 100}, wantLimit: 100, wantCount: 100},
+		{name: "above maximum", input: api.ListOwnSessionsInput{Limit: 101}, wantLimit: 100, wantCount: 100},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			rows, total, err := account.Session.List(t.Context(), test.input)

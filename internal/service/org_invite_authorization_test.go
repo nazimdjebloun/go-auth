@@ -99,7 +99,7 @@ func TestFixedOrgInvitesRequireCurrentAuthority(t *testing.T) {
 				t.Fatalf("read persisted invitation before request: %+v, %v", beforeInvite, err)
 			}
 			if tc.accept {
-				err = svc.AcceptInvite(ctx, api.AcceptInviteInput{UserID: ids["recipient"], RawCode: invite.RawCode})
+				err = svc.AcceptInvite(ctx, api.AcceptOrgInviteInput{UserID: ids["recipient"], RawCode: invite.RawCode})
 			} else {
 				err = svc.ResendOrgInviteEmail(ctx, api.ResendOrgInviteEmailInput{OrgID: org.ID, InviteID: invite.ID, ActorID: ids[tc.actor]})
 			}

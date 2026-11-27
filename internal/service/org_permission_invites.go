@@ -97,7 +97,7 @@ func (s *OrgPermissionsService) authorizeInviteRole(ctx context.Context, actor a
 
 // acceptPermissionInvite reads the proposed role before the claim cascades its
 // snapshot away. Changes to the role or inviter revoke the pending delegation.
-func (s *OrgInviteService) acceptPermissionInvite(ctx context.Context, input api.AcceptInviteInput, invite *domain.OrgInvite, codeHash string) error {
+func (s *OrgInviteService) acceptPermissionInvite(ctx context.Context, input api.AcceptOrgInviteInput, invite *domain.OrgInvite, codeHash string) error {
 	return s.users.WithAdminGuard(ctx, func(ctx context.Context) error {
 		if err := s.orgPermissions.state.LockOrg(ctx, invite.OrgID); err != nil {
 			return err

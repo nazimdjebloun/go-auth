@@ -81,7 +81,7 @@ func TestAdminAccessRequiresVerifiedSessionAcrossLoginAndRefresh(t *testing.T) {
 				t.Fatalf("ordinary admin login bypassed MFA: %+v", login)
 			}
 			code := extractCodeAfter(mailer.lastBody(), "Your code: ")
-			verified, err := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+			verified, err := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 				ChallengeID:  login.TwoFactorChallenge,
 				BindingToken: login.BindingToken(),
 				Code:         code,

@@ -157,7 +157,7 @@ func TestAdmin_GetRegistrationTrend(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	counts, err := a.Services().Admin.GetRegistrationTrend(ctx, api.StatsRangeInput{
+	counts, err := a.Services().Admin.GetRegistrationTrend(ctx, api.GetRegistrationTrendInput{
 		ActorID: admin.User.ID,
 		From:    twoDaysAgo.Add(-time.Hour),
 		To:      today.Add(time.Hour),
@@ -207,7 +207,7 @@ func TestAdmin_GetLoginActivity(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 
 	now := time.Now().UTC()
-	perUser, err := a.Services().Admin.GetLoginActivity(ctx, api.LoginActivityInput{
+	perUser, err := a.Services().Admin.GetLoginActivity(ctx, api.GetLoginActivityInput{
 		ActorID: admin.User.ID,
 		UserID:  &u1.User.ID,
 		From:    now.Add(-time.Hour),
@@ -224,7 +224,7 @@ func TestAdmin_GetLoginActivity(t *testing.T) {
 		t.Fatalf("expected 1 login for u1, got %d: %+v", perUserTotal, perUser)
 	}
 
-	global, err := a.Services().Admin.GetLoginActivity(ctx, api.LoginActivityInput{
+	global, err := a.Services().Admin.GetLoginActivity(ctx, api.GetLoginActivityInput{
 		ActorID: admin.User.ID,
 		From:    now.Add(-time.Hour),
 		To:      now.Add(time.Hour),

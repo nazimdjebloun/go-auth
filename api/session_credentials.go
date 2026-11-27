@@ -12,8 +12,8 @@ type SessionCredentials struct {
 }
 
 // IssuedSession is a result that may carry a newly issued session:
-// SessionResult, LoginResult, RegisterResult, CompleteInviteResult,
-// TwoFactorVerifyResult, OAuthCallbackResult, or SessionCredentials itself.
+// SessionResult, LoginResult, RegisterResult, CompleteInviteRegistrationResult,
+// VerifyTwoFactorResult, OAuthCallbackResult, or SessionCredentials itself.
 // Credentials returns the zero value when no session was issued, for example
 // while email verification or a second factor is still required.
 type IssuedSession interface {
@@ -58,7 +58,7 @@ func (r *RegisterResult) Credentials() SessionCredentials {
 
 // Credentials returns the issued session's credentials, or the zero value
 // while a second factor is still required.
-func (r *CompleteInviteResult) Credentials() SessionCredentials {
+func (r *CompleteInviteRegistrationResult) Credentials() SessionCredentials {
 	if r == nil {
 		return SessionCredentials{}
 	}
@@ -66,7 +66,7 @@ func (r *CompleteInviteResult) Credentials() SessionCredentials {
 }
 
 // Credentials returns the session the verified second factor issued.
-func (r *TwoFactorVerifyResult) Credentials() SessionCredentials {
+func (r *VerifyTwoFactorResult) Credentials() SessionCredentials {
 	if r == nil {
 		return SessionCredentials{}
 	}

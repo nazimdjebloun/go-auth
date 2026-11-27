@@ -197,7 +197,7 @@ func (s *OrgInviteService) CreateOrgInvite(ctx context.Context, input api.Create
 // ─── AcceptInvite ───────────────────────────────────────────────────
 
 // AcceptInvite accepts an organization invitation.
-func (s *OrgInviteService) AcceptInvite(ctx context.Context, input api.AcceptInviteInput) error {
+func (s *OrgInviteService) AcceptInvite(ctx context.Context, input api.AcceptOrgInviteInput) error {
 	user, err := s.users.GetByID(ctx, input.UserID)
 	if err != nil {
 		return fmt.Errorf("accept invite: lookup: %w", err)

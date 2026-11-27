@@ -180,7 +180,7 @@ func (s *OAuthService) initiate(ctx context.Context, providerName, inviteHash st
 // The state stores the initiating session's token hash in its otherwise unused
 // Email field, so callback must present that same live session. OAuth state
 // rows never represent an email address.
-func (s *OAuthService) InitiateLink(ctx context.Context, input api.OAuthLinkInput) (*api.OAuthInitiation, error) {
+func (s *OAuthService) InitiateLink(ctx context.Context, input api.InitiateOAuthLinkInput) (*api.OAuthInitiation, error) {
 	if s.config.OAuthAuthenticationDisabled {
 		return nil, domain.ErrMethodDisabled
 	}
@@ -222,7 +222,7 @@ func (s *OAuthService) InitiateLink(ctx context.Context, input api.OAuthLinkInpu
 }
 
 // Callback completes an OAuth login or account link.
-func (s *OAuthService) Callback(ctx context.Context, input api.OAuthCallbackInput) (*api.OAuthCallbackResult, error) {
+func (s *OAuthService) Callback(ctx context.Context, input api.CompleteOAuthCallbackInput) (*api.OAuthCallbackResult, error) {
 	if s.config.OAuthAuthenticationDisabled {
 		return nil, domain.ErrMethodDisabled
 	}
@@ -413,7 +413,7 @@ func (s *OAuthService) Callback(ctx context.Context, input api.OAuthCallbackInpu
 	return s.registerOAuth(ctx, input, info, invite)
 }
 
-func (s *OAuthService) registerOAuth(ctx context.Context, input api.OAuthCallbackInput, info *port.OAuthProfile, invite *domain.Invite) (*api.OAuthCallbackResult, error) {
+func (s *OAuthService) registerOAuth(ctx context.Context, input api.CompleteOAuthCallbackInput, info *port.OAuthProfile, invite *domain.Invite) (*api.OAuthCallbackResult, error) {
 	newUser, err := s.createOAuthAccount(ctx, input, info, invite)
 	if err != nil {
 		return nil, err
@@ -437,7 +437,7 @@ func (s *OAuthService) registerOAuth(ctx context.Context, input api.OAuthCallbac
 	return result, err
 }
 
-func (s *OAuthService) createOAuthAccount(ctx context.Context, input api.OAuthCallbackInput, info *port.OAuthProfile, invite *domain.Invite) (*domain.User, error) {
+func (s *OAuthService) createOAuthAccount(ctx context.Context, input api.CompleteOAuthCallbackInput, info *port.OAuthProfile, invite *domain.Invite) (*domain.User, error) {
 	if err := validateEmail(info.Email); err != nil {
 		return nil, domain.NewError("provider_error", "Failed to authenticate with provider")
 	}
@@ -509,7 +509,7 @@ func (s *OAuthService) createOAuthAccount(ctx context.Context, input api.OAuthCa
 }
 
 // Unlink removes a linked OAuth provider.
-func (s *OAuthService) Unlink(ctx context.Context, input api.OAuthUnlinkInput) error {
+func (s *OAuthService) Unlink(ctx context.Context, input api.UnlinkOAuthInput) error {
 	err := s.txManager.WithTx(ctx, func(txCtx context.Context) error {
 		// Serialize concurrent unlinks on this user's provider rows before
 		// reading them: without the lock, two parallel requests can each

@@ -209,7 +209,7 @@ func (h *Handler) RevokeUserSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := r.PathValue("userID")
-	if err := h.services.Admin.RevokeUserSessions(r.Context(), api.RevokeUserSessionsInput{UserID: userID, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); err != nil {
+	if err := h.services.Admin.RevokeUserSessions(r.Context(), api.AdminRevokeUserSessionsInput{UserID: userID, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); err != nil {
 		h.writeError(w, err)
 		return
 	}
@@ -307,7 +307,7 @@ func (h *Handler) AdminRevokeUserSession(w http.ResponseWriter, r *http.Request)
 	userID := r.PathValue("userID")
 	sessionID := r.PathValue("sessionID")
 
-	if aerr := h.services.Admin.RevokeUserSession(r.Context(), api.RevokeUserSessionInput{UserID: userID, SessionID: sessionID, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); aerr != nil {
+	if aerr := h.services.Admin.RevokeUserSession(r.Context(), api.AdminRevokeUserSessionInput{UserID: userID, SessionID: sessionID, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); aerr != nil {
 		h.writeError(w, aerr)
 		return
 	}

@@ -61,7 +61,7 @@ func (h *Handler) GetRegistrationTrend(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	counts, err := h.services.Admin.GetRegistrationTrend(r.Context(), api.StatsRangeInput{
+	counts, err := h.services.Admin.GetRegistrationTrend(r.Context(), api.GetRegistrationTrendInput{
 		ActorID: actor.ID, ActorSessionID: actorSessionID(r), From: from, To: to,
 	})
 	if err != nil {
@@ -88,7 +88,7 @@ func (h *Handler) GetLoginActivity(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("userId"); v != "" {
 		userID = &v
 	}
-	counts, err := h.services.Admin.GetLoginActivity(r.Context(), api.LoginActivityInput{
+	counts, err := h.services.Admin.GetLoginActivity(r.Context(), api.GetLoginActivityInput{
 		ActorID: actor.ID, ActorSessionID: actorSessionID(r), UserID: userID, From: from, To: to,
 	})
 	if err != nil {

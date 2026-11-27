@@ -134,7 +134,7 @@ func TestTwoFactorVerifyAuditFailureRollsBackClaimAndSession(t *testing.T) {
 	}
 	code := testutil.GetLastVerificationCode(mail)
 	svc.audit = failingAuditPublisher{}
-	if _, err := svc.Verify(ctx, api.TwoFactorVerifyInput{
+	if _, err := svc.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  challenge.ID,
 		BindingToken: "",
 		Code:         code,

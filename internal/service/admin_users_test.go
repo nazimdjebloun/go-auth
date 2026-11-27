@@ -543,7 +543,7 @@ func TestAdminRevokeUserSession_HappyPath(t *testing.T) {
 	checkTestErrors(t).noError(users.Create(context.Background(), user))
 	checkTestErrors(t).noError(sessions.Create(context.Background(), &domain.Session{ID: "sess-1", UserID: "user-1"}))
 
-	err := svc.RevokeUserSession(context.Background(), api.RevokeUserSessionInput{UserID: "user-1", SessionID: "sess-1", ActorID: actorID})
+	err := svc.RevokeUserSession(context.Background(), api.AdminRevokeUserSessionInput{UserID: "user-1", SessionID: "sess-1", ActorID: actorID})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -562,7 +562,7 @@ func TestAdminRevokeUserSession_NotFound(t *testing.T) {
 	user := &domain.User{ID: "user-1", Email: "test@example.com"}
 	checkTestErrors(t).noError(users.Create(context.Background(), user))
 
-	err := svc.RevokeUserSession(context.Background(), api.RevokeUserSessionInput{UserID: "user-1", SessionID: "nonexistent", ActorID: actorID})
+	err := svc.RevokeUserSession(context.Background(), api.AdminRevokeUserSessionInput{UserID: "user-1", SessionID: "nonexistent", ActorID: actorID})
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -576,7 +576,7 @@ func TestAdminRevokeUserSession_UserNotFound(t *testing.T) {
 	sessions := testutil.NewMockSessionRepo()
 	svc, actorID := newTestAdminService(users, sessions, &testutil.MockHasher{})
 
-	err := svc.RevokeUserSession(context.Background(), api.RevokeUserSessionInput{UserID: "nonexistent", SessionID: "sess-1", ActorID: actorID})
+	err := svc.RevokeUserSession(context.Background(), api.AdminRevokeUserSessionInput{UserID: "nonexistent", SessionID: "sess-1", ActorID: actorID})
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -597,7 +597,7 @@ func TestAdminRevokeUserSessions_HappyPath(t *testing.T) {
 	checkTestErrors(t).noError(sessions.Create(context.Background(), &domain.Session{ID: "sess-1", UserID: "user-1"}))
 	checkTestErrors(t).noError(sessions.Create(context.Background(), &domain.Session{ID: "sess-2", UserID: "user-1"}))
 
-	err := svc.RevokeUserSessions(context.Background(), api.RevokeUserSessionsInput{UserID: "user-1", ActorID: actorID})
+	err := svc.RevokeUserSessions(context.Background(), api.AdminRevokeUserSessionsInput{UserID: "user-1", ActorID: actorID})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -613,7 +613,7 @@ func TestAdminRevokeUserSessions_NotFound(t *testing.T) {
 	sessions := testutil.NewMockSessionRepo()
 	svc, actorID := newTestAdminService(users, sessions, &testutil.MockHasher{})
 
-	err := svc.RevokeUserSessions(context.Background(), api.RevokeUserSessionsInput{UserID: "nonexistent", ActorID: actorID})
+	err := svc.RevokeUserSessions(context.Background(), api.AdminRevokeUserSessionsInput{UserID: "nonexistent", ActorID: actorID})
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}

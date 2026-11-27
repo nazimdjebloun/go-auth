@@ -40,7 +40,7 @@ func (s *OAuthService) pendingInvite(ctx context.Context, codeHash string) (*dom
 }
 
 // InitiateInvite associates the invitation hash with the server-owned OAuth state.
-func (s *OAuthService) InitiateInvite(ctx context.Context, input api.OAuthInviteInput) (*api.OAuthInitiation, error) {
+func (s *OAuthService) InitiateInvite(ctx context.Context, input api.InitiateOAuthInviteInput) (*api.OAuthInitiation, error) {
 	if sessioncontext.Current(ctx) == sessioncontext.Admin {
 		return nil, domain.ErrInvalidSessionContext
 	}
@@ -102,7 +102,7 @@ func (s *OAuthService) prepareInviteVerification(ctx context.Context, info *port
 // VerifyInviteEmail verifies address ownership before account creation. The
 // profile is encrypted at rest; invite claim, proof claim and account creation
 // share a transaction so neither credential is consumed on a failed creation.
-func (s *OAuthService) VerifyInviteEmail(ctx context.Context, input api.OAuthInviteVerifyInput) (*api.OAuthCallbackResult, error) {
+func (s *OAuthService) VerifyInviteEmail(ctx context.Context, input api.VerifyOAuthInviteEmailInput) (*api.OAuthCallbackResult, error) {
 	if sessioncontext.Current(ctx) == sessioncontext.Admin {
 		return nil, domain.ErrInvalidSessionContext
 	}
@@ -156,7 +156,7 @@ func (s *OAuthService) VerifyInviteEmail(ctx context.Context, input api.OAuthInv
 		if !claimed {
 			return domain.ErrVerificationCodeInvalid
 		}
-		user, err = s.createOAuthAccount(txCtx, api.OAuthCallbackInput{Provider: info.Provider, IP: input.IP, UserAgent: input.UserAgent}, &info, invite)
+		user, err = s.createOAuthAccount(txCtx, api.CompleteOAuthCallbackInput{Provider: info.Provider, IP: input.IP, UserAgent: input.UserAgent}, &info, invite)
 		return err
 	})
 	if err != nil {

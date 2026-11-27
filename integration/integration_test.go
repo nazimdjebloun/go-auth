@@ -670,7 +670,7 @@ func TestInvite_CreateAndCompleteRegistration(t *testing.T) {
 	}
 
 	// Complete registration
-	regResult, aerr := a.Services().Invite.CompleteInviteRegistration(ctx, api.CompleteInviteInput{
+	regResult, aerr := a.Services().Invite.CompleteInviteRegistration(ctx, api.CompleteInviteRegistrationInput{
 		Code:            knownRaw,
 		Name:            "Invitee",
 		Password:        "Inv@lidPwd1",
@@ -1445,7 +1445,7 @@ func TestTwoFactor_VerifyThenEnable_LaterLoginRequiresTwoFactor(t *testing.T) {
 		t.Fatal(aerr)
 	}
 
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            user.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: true,
@@ -1472,7 +1472,7 @@ func TestTwoFactor_VerifyThenEnable_LaterLoginRequiresTwoFactor(t *testing.T) {
 	if twoFACode == "" {
 		t.Fatal("could not extract 2fa code")
 	}
-	verifyResult, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	verifyResult, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  login.TwoFactorChallenge,
 		BindingToken: login.BindingToken(),
 		Code:         twoFACode,
@@ -1517,7 +1517,7 @@ func TestTwoFactor_RegisterWithRequireEmail2FA_ChallengeThenVerify(t *testing.T)
 	if code == "" {
 		t.Fatal("could not extract 2fa code")
 	}
-	verifyResult, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	verifyResult, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  reg.TwoFactorChallenge,
 		BindingToken: reg.BindingToken(),
 		Code:         code,
@@ -1556,7 +1556,7 @@ func TestTwoFactor_EnableDisable_PersistsToDB(t *testing.T) {
 		t.Fatal("2fa should start disabled")
 	}
 
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            reg.User.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: true,
@@ -1568,7 +1568,7 @@ func TestTwoFactor_EnableDisable_PersistsToDB(t *testing.T) {
 		t.Error("Enable did not persist two_factor_enabled=true")
 	}
 
-	if aerr := a.Trusted().TwoFactor.Disable(ctx, api.TwoFactorDisableInput{
+	if aerr := a.Trusted().TwoFactor.Disable(ctx, api.DisableTwoFactorInput{
 		UserID:   reg.User.ID,
 		Password: validTestPassword(),
 	}); aerr != nil {
@@ -1595,7 +1595,7 @@ func TestTwoFactor_AttemptCap_ResendFails_FreshLoginIssuesNewCode(t *testing.T) 
 	if aerr != nil {
 		t.Fatal(aerr)
 	}
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            reg.User.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: true,
@@ -1615,7 +1615,7 @@ func TestTwoFactor_AttemptCap_ResendFails_FreshLoginIssuesNewCode(t *testing.T) 
 	wrong := wrongTwoFactorCode(realCode)
 
 	for i := 0; i < 5; i++ {
-		if _, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+		if _, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 			ChallengeID:  login.TwoFactorChallenge,
 			BindingToken: login.BindingToken(),
 			Code:         wrong,
@@ -1627,7 +1627,7 @@ func TestTwoFactor_AttemptCap_ResendFails_FreshLoginIssuesNewCode(t *testing.T) 
 	}
 
 	// The cap is real: even the correct code is now rejected.
-	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  login.TwoFactorChallenge,
 		BindingToken: login.BindingToken(),
 		Code:         realCode,
@@ -1638,7 +1638,7 @@ func TestTwoFactor_AttemptCap_ResendFails_FreshLoginIssuesNewCode(t *testing.T) 
 	}
 
 	// Resend on a capped lineage does not hand out a fresh guess budget.
-	if _, aerr := a.Services().TwoFactor.Resend(ctx, api.TwoFactorResendInput{
+	if _, aerr := a.Services().TwoFactor.Resend(ctx, api.ResendTwoFactorInput{
 		ChallengeID:  login.TwoFactorChallenge,
 		BindingToken: login.BindingToken(),
 	}); aerr == nil {
@@ -1661,7 +1661,7 @@ func TestTwoFactor_AttemptCap_ResendFails_FreshLoginIssuesNewCode(t *testing.T) 
 	if newCode == "" {
 		t.Fatal("could not extract new 2fa code")
 	}
-	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  login2.TwoFactorChallenge,
 		BindingToken: login2.BindingToken(),
 		Code:         newCode,
@@ -1695,7 +1695,7 @@ func TestTwoFactor_NoAccountLevelRefusal_AcrossManyLineages(t *testing.T) {
 	if aerr != nil {
 		t.Fatal(aerr)
 	}
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            reg.User.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: true,
@@ -1722,7 +1722,7 @@ func TestTwoFactor_NoAccountLevelRefusal_AcrossManyLineages(t *testing.T) {
 		realCode := extractCodeAfter(mailer.lastBody(), "Your code: ")
 		wrong := wrongTwoFactorCode(realCode)
 		for j := 0; j < 5; j++ {
-			if _, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+			if _, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 				ChallengeID:  login.TwoFactorChallenge,
 				BindingToken: login.BindingToken(),
 				Code:         wrong,
@@ -1751,7 +1751,7 @@ func TestTwoFactor_ResendCeiling(t *testing.T) {
 	if aerr != nil {
 		t.Fatal(aerr)
 	}
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            reg.User.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: true,
@@ -1765,14 +1765,14 @@ func TestTwoFactor_ResendCeiling(t *testing.T) {
 	}
 
 	for i := 0; i < 3; i++ {
-		if _, aerr := a.Services().TwoFactor.Resend(ctx, api.TwoFactorResendInput{
+		if _, aerr := a.Services().TwoFactor.Resend(ctx, api.ResendTwoFactorInput{
 			ChallengeID:  login.TwoFactorChallenge,
 			BindingToken: login.BindingToken(),
 		}); aerr != nil {
 			t.Fatalf("resend %d should succeed: %v", i+1, aerr)
 		}
 	}
-	if _, aerr := a.Services().TwoFactor.Resend(ctx, api.TwoFactorResendInput{
+	if _, aerr := a.Services().TwoFactor.Resend(ctx, api.ResendTwoFactorInput{
 		ChallengeID:  login.TwoFactorChallenge,
 		BindingToken: login.BindingToken(),
 	}); aerr == nil {
@@ -1796,7 +1796,7 @@ func TestTwoFactor_ConcurrentGuesses_NeverExceedCap(t *testing.T) {
 	if aerr != nil {
 		t.Fatal(aerr)
 	}
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            reg.User.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: true,
@@ -1818,7 +1818,7 @@ func TestTwoFactor_ConcurrentGuesses_NeverExceedCap(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+			_, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 				ChallengeID:  login.TwoFactorChallenge,
 				BindingToken: login.BindingToken(),
 				Code:         wrong,
@@ -1913,7 +1913,7 @@ func TestTwoFactor_ChallengeBinding_RequiredByDefault(t *testing.T) {
 	if aerr != nil {
 		t.Fatal(aerr)
 	}
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            regA.User.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: true,
@@ -1925,7 +1925,7 @@ func TestTwoFactor_ChallengeBinding_RequiredByDefault(t *testing.T) {
 	if aerr != nil {
 		t.Fatal(aerr)
 	}
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            regB.User.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: true,
@@ -1950,7 +1950,7 @@ func TestTwoFactor_ChallengeBinding_RequiredByDefault(t *testing.T) {
 	}
 
 	// Missing binding cookie.
-	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  loginA.TwoFactorChallenge,
 		BindingToken: "",
 		Code:         codeA,
@@ -1960,7 +1960,7 @@ func TestTwoFactor_ChallengeBinding_RequiredByDefault(t *testing.T) {
 		t.Fatal("expected verify to fail with a missing binding token")
 	}
 	// Binding token from a different challenge.
-	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  loginA.TwoFactorChallenge,
 		BindingToken: loginB.BindingToken(),
 		Code:         codeA,
@@ -1970,7 +1970,7 @@ func TestTwoFactor_ChallengeBinding_RequiredByDefault(t *testing.T) {
 		t.Fatal("expected verify to fail with a mismatched binding token")
 	}
 	// The correct binding token still works.
-	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  loginA.TwoFactorChallenge,
 		BindingToken: loginA.BindingToken(),
 		Code:         codeA,
@@ -1993,7 +1993,7 @@ func TestTwoFactor_ChallengeBinding_CannotBeDisabled(t *testing.T) {
 	if aerr != nil {
 		t.Fatal(aerr)
 	}
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            reg.User.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: true,
@@ -2009,7 +2009,7 @@ func TestTwoFactor_ChallengeBinding_CannotBeDisabled(t *testing.T) {
 		t.Error("expected mandatory browser binding")
 	}
 	code := extractCodeAfter(mailer.lastBody(), "Your code: ")
-	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  login.TwoFactorChallenge,
 		BindingToken: "",
 		Code:         code,
@@ -2052,7 +2052,7 @@ func TestTwoFactor_DefaultTwoFactorEnabled_GatedUntilDisabled(t *testing.T) {
 		t.Fatal("expected the next login to require two-factor")
 	}
 	code := extractCodeAfter(mailer.lastBody(), "Your code: ")
-	verifyResult, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	verifyResult, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  login.TwoFactorChallenge,
 		BindingToken: login.BindingToken(),
 		Code:         code,
@@ -2064,7 +2064,7 @@ func TestTwoFactor_DefaultTwoFactorEnabled_GatedUntilDisabled(t *testing.T) {
 	}
 	user := verifyResult.User
 
-	if aerr := a.Trusted().TwoFactor.Disable(ctx, api.TwoFactorDisableInput{
+	if aerr := a.Trusted().TwoFactor.Disable(ctx, api.DisableTwoFactorInput{
 		UserID:   user.ID,
 		Password: validTestPassword(),
 	}); aerr != nil {
@@ -2101,7 +2101,7 @@ func TestTwoFactor_RequireEmail2FA_GatesAdminLoginAndInvite(t *testing.T) {
 		t.Fatal("expected registration to require two-factor under RequireEmail2FA")
 	}
 	code := extractCodeAfter(mailer.lastBody(), "Your code: ")
-	verifyResult, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	verifyResult, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  reg.TwoFactorChallenge,
 		BindingToken: reg.BindingToken(),
 		Code:         code,
@@ -2127,7 +2127,7 @@ func TestTwoFactor_RequireEmail2FA_GatesAdminLoginAndInvite(t *testing.T) {
 		t.Error("gated admin login must not issue a session")
 	}
 	adminCode := extractCodeAfter(mailer.lastBody(), "Your code: ")
-	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  adminLogin.TwoFactorChallenge,
 		BindingToken: adminLogin.BindingToken(),
 		Code:         adminCode,
@@ -2148,7 +2148,7 @@ func TestTwoFactor_RequireEmail2FA_GatesAdminLoginAndInvite(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	inviteResult, aerr := a.Services().Invite.CompleteInviteRegistration(ctx, api.CompleteInviteInput{
+	inviteResult, aerr := a.Services().Invite.CompleteInviteRegistration(ctx, api.CompleteInviteRegistrationInput{
 		Code:            knownRaw,
 		Name:            "Pat",
 		Password:        "Inv@lidPwd1",
@@ -2164,7 +2164,7 @@ func TestTwoFactor_RequireEmail2FA_GatesAdminLoginAndInvite(t *testing.T) {
 		t.Error("gated invite registration must not issue a session")
 	}
 	inviteCode := extractCodeAfter(mailer.lastBody(), "Your code: ")
-	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+	if _, aerr := a.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
 		ChallengeID:  inviteResult.TwoFactorChallenge,
 		BindingToken: inviteResult.BindingToken(),
 		Code:         inviteCode,
@@ -2200,7 +2200,7 @@ func TestTwoFactor_Enable_RevokesOtherSessionsByDefault(t *testing.T) {
 		t.Fatalf("expected 2 sessions before Enable, got %d", len(sessions))
 	}
 
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            reg.User.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: false,
@@ -2237,7 +2237,7 @@ func TestTwoFactor_Enable_KeepOtherSessionsLeavesBoth(t *testing.T) {
 		t.Fatal(aerr)
 	}
 
-	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.TwoFactorEnableInput{
+	if aerr := a.Trusted().TwoFactor.Enable(ctx, api.EnableTwoFactorInput{
 		UserID:            reg.User.ID,
 		Password:          validTestPassword(),
 		KeepOtherSessions: true,

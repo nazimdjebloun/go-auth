@@ -22,7 +22,7 @@ func TestOAuthCallback_PreservesSessionContext(t *testing.T) {
 			}, testutil.NewMockProviderAccountRepo(), users, tokens)
 			// Establish an existing provider identity through the ordinary signup flow.
 			seedOAuthState(t, tokens, "signup", "signup-state")
-			if _, err := svc.Callback(ctx, api.OAuthCallbackInput{Provider: "test", State: "signup-state", BrowserState: "signup-state"}); err != nil {
+			if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", State: "signup-state", BrowserState: "signup-state"}); err != nil {
 				t.Fatal(err)
 			}
 			user, err := users.GetByEmail(ctx, "oauth@example.com")
@@ -46,11 +46,11 @@ func TestOAuthCallback_PreservesSessionContext(t *testing.T) {
 			if scope == sessioncontext.Admin {
 				tampered = strings.TrimPrefix(initiation.State, "ga-admin.")
 			}
-			if _, err := svc.Callback(ctx, api.OAuthCallbackInput{Provider: "test", State: tampered, BrowserState: tampered}); authErrCode(err) != "invalid_state" {
+			if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", State: tampered, BrowserState: tampered}); authErrCode(err) != "invalid_state" {
 				t.Fatalf("modified state label accepted: %v", err)
 			}
 			// Provider callbacks have no selector header; verified state restores it.
-			result, err := svc.Callback(ctx, api.OAuthCallbackInput{Provider: "test", State: initiation.State, BrowserState: initiation.State})
+			result, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", State: initiation.State, BrowserState: initiation.State})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -64,7 +64,7 @@ func TestOAuthCallback_PreservesSessionContext(t *testing.T) {
 			if _, err := svc.sessionSvc.Validate(sessioncontext.With(ctx, other), result.SessionToken); err == nil {
 				t.Fatal("credential accepted in the other context")
 			}
-			if _, err := svc.Callback(ctx, api.OAuthCallbackInput{Provider: "test", State: initiation.State, BrowserState: initiation.State}); authErrCode(err) != "state_used" {
+			if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", State: initiation.State, BrowserState: initiation.State}); authErrCode(err) != "state_used" {
 				t.Fatalf("state replay accepted: %v", err)
 			}
 		})

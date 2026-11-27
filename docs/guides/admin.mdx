@@ -167,7 +167,7 @@ if err != nil {
 if result.RequiresTwoFactor {
     // Retain result.TwoFactorChallenge and securely bind result.BindingToken()
     // to this client before accepting its emailed code.
-    verified, err := auth.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
+    verified, err := auth.Services().TwoFactor.Verify(ctx, api.VerifyTwoFactorInput{
         ChallengeID: result.TwoFactorChallenge, BindingToken: result.BindingToken(), Code: code,
         IP: r.RemoteAddr, UserAgent: r.UserAgent(),
     })
@@ -653,10 +653,10 @@ curl -H "X-GoAuth-Session: admin" -X DELETE https://api.myapp.com/admin/users/b3
 #### Programmatic (Go)
 
 ```go
-err := auth.Services().Admin.RevokeUserSession(ctx, api.RevokeUserSessionInput{
+err := auth.Services().Admin.RevokeUserSession(ctx, api.AdminRevokeUserSessionInput{
     UserID: userID, SessionID: sessionID, ActorID: adminID,
 })
-err  = auth.Services().Admin.RevokeUserSessions(ctx, api.RevokeUserSessionsInput{
+err  = auth.Services().Admin.RevokeUserSessions(ctx, api.AdminRevokeUserSessionsInput{
     UserID: userID, ActorID: adminID,
 }) // all of them
 ```
@@ -856,7 +856,7 @@ curl -H "X-GoAuth-Session: admin" "https://api.myapp.com/admin/stats/registratio
 #### Programmatic (Go)
 
 ```go
-counts, err := auth.Services().Admin.GetRegistrationTrend(ctx, api.StatsRangeInput{
+counts, err := auth.Services().Admin.GetRegistrationTrend(ctx, api.GetRegistrationTrendInput{
     ActorID: adminID, From: from, To: to,
 })
 ```
@@ -901,11 +901,11 @@ curl -H "X-GoAuth-Session: admin" "https://api.myapp.com/admin/stats/logins?from
 
 ```go
 // Global
-counts, err := auth.Services().Admin.GetLoginActivity(ctx, api.LoginActivityInput{
+counts, err := auth.Services().Admin.GetLoginActivity(ctx, api.GetLoginActivityInput{
     ActorID: adminID, From: from, To: to,
 })
 // One user
-counts, err = auth.Services().Admin.GetLoginActivity(ctx, api.LoginActivityInput{
+counts, err = auth.Services().Admin.GetLoginActivity(ctx, api.GetLoginActivityInput{
     ActorID: adminID, UserID: &userID, From: from, To: to,
 })
 ```

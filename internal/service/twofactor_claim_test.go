@@ -65,7 +65,7 @@ func TestTwoFactorVerifyReassertsCodeAndExpiryAtClaim(t *testing.T) {
 				}
 				return nil
 			}
-			if result, err := svc.Verify(ctx, api.TwoFactorVerifyInput{
+			if result, err := svc.Verify(ctx, api.VerifyTwoFactorInput{
 				ChallengeID:  challenge.ID,
 				BindingToken: "",
 				Code:         code,

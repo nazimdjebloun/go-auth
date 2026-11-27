@@ -34,7 +34,7 @@ func TestInviteRegister(t *testing.T) {
 	}
 	checkTestErrors(t).noError(invites.Create(context.Background(), invite))
 
-	result, err := svc.CompleteInviteRegistration(context.Background(), api.CompleteInviteInput{
+	result, err := svc.CompleteInviteRegistration(context.Background(), api.CompleteInviteRegistrationInput{
 		Code:            raw,
 		Name:            "Invited User",
 		Password:        "Passw0rd!",
@@ -83,7 +83,7 @@ func TestInviteRegisterExpired(t *testing.T) {
 	}
 	checkTestErrors(t).noError(invites.Create(context.Background(), invite))
 
-	_, err := svc.CompleteInviteRegistration(context.Background(), api.CompleteInviteInput{
+	_, err := svc.CompleteInviteRegistration(context.Background(), api.CompleteInviteRegistrationInput{
 		Code:            raw,
 		Name:            "Invited User",
 		Password:        "Passw0rd!",
@@ -132,7 +132,7 @@ func TestCompleteInviteRegistration_DuplicateEmail(t *testing.T) {
 		CreatedAt: now,
 	}))
 
-	_, err := svc.CompleteInviteRegistration(context.Background(), api.CompleteInviteInput{
+	_, err := svc.CompleteInviteRegistration(context.Background(), api.CompleteInviteRegistrationInput{
 		Code:            raw,
 		Name:            "Invited User",
 		Password:        "Passw0rd!",
@@ -165,7 +165,7 @@ func TestInviteRegisterPasswordMismatch(t *testing.T) {
 	}
 	checkTestErrors(t).noError(invites.Create(context.Background(), invite))
 
-	_, err := svc.CompleteInviteRegistration(context.Background(), api.CompleteInviteInput{
+	_, err := svc.CompleteInviteRegistration(context.Background(), api.CompleteInviteRegistrationInput{
 		Code:            raw,
 		Name:            "Invited User",
 		Password:        "Passw0rd!",
@@ -432,7 +432,7 @@ func TestBulkSendInvites_SendsEachAndReportsRejections(t *testing.T) {
 	}))
 	seedPendingInvite(t, invites, "inv-live", "pending@example.com")
 
-	res, err := svc.BulkSendInvites(context.Background(), api.BulkInviteEmailsInput{
+	res, err := svc.BulkSendInvites(context.Background(), api.BulkSendInvitesInput{
 		Emails:  []string{"new1@example.com", "new2@example.com", "taken@example.com", "pending@example.com"},
 		ActorID: adminID,
 	})
@@ -479,7 +479,7 @@ func TestBulkInvites_CapsRejectOversizedRequests(t *testing.T) {
 	for i := range tooManyEmails {
 		tooManyEmails[i] = "a@example.com"
 	}
-	if _, err := svc.BulkSendInvites(context.Background(), api.BulkInviteEmailsInput{
+	if _, err := svc.BulkSendInvites(context.Background(), api.BulkSendInvitesInput{
 		Emails: tooManyEmails, ActorID: adminID,
 	}); authErrCode(err) != "invalid_input" {
 		t.Errorf("send cap: code = %q, want invalid_input", authErrCode(err))
@@ -502,7 +502,7 @@ func TestBulkInvites_NonAdminForbidden(t *testing.T) {
 
 	checks := map[string]error{
 		"send": func() error {
-			_, e := svc.BulkSendInvites(ctx, api.BulkInviteEmailsInput{Emails: []string{"a@b.co"}, ActorID: "plain"})
+			_, e := svc.BulkSendInvites(ctx, api.BulkSendInvitesInput{Emails: []string{"a@b.co"}, ActorID: "plain"})
 			return e
 		}(),
 		"resend": func() error {

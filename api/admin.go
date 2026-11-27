@@ -203,9 +203,9 @@ type GetUserDetailInput struct {
 	ActorSessionID string `json:"-"`
 }
 
-// LoginActivityInput scopes a login-activity heatmap query. UserID nil means
+// GetLoginActivityInput scopes a login-activity heatmap query. UserID nil means
 // a global heatmap (every user's successful logins); set, it's one user's.
-type LoginActivityInput struct {
+type GetLoginActivityInput struct {
 	ActorID        string
 	ActorSessionID string `json:"-"`
 	UserID         *string
@@ -213,23 +213,23 @@ type LoginActivityInput struct {
 	To             time.Time
 }
 
-// RevokeUserSessionInput identifies one user session to revoke.
-type RevokeUserSessionInput struct {
+// AdminRevokeUserSessionInput identifies one user session to revoke.
+type AdminRevokeUserSessionInput struct {
 	UserID         string
 	SessionID      string
 	ActorID        string
 	ActorSessionID string `json:"-"`
 }
 
-// RevokeUserSessionsInput identifies the user whose sessions to revoke.
-type RevokeUserSessionsInput struct {
+// AdminRevokeUserSessionsInput identifies the user whose sessions to revoke.
+type AdminRevokeUserSessionsInput struct {
 	UserID         string
 	ActorID        string
 	ActorSessionID string `json:"-"`
 }
 
-// StatsRangeInput scopes a day-bucketed analytics query to [From, To].
-type StatsRangeInput struct {
+// GetRegistrationTrendInput scopes a day-bucketed analytics query to [From, To].
+type GetRegistrationTrendInput struct {
 	ActorID        string
 	ActorSessionID string `json:"-"`
 	From           time.Time

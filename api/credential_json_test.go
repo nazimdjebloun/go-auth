@@ -78,14 +78,14 @@ func TestResultJSONOmitsCredentialsAndZeroTimes(t *testing.T) {
 	// result types' fields.
 	var session *domain.Session
 	for name, value := range map[string]any{
-		"LoginResult":           LoginResult{Session: session, SessionToken: secret, RefreshToken: secret},
-		"RegisterResult":        RegisterResult{Session: session, SessionToken: secret, RefreshToken: secret},
-		"CompleteInviteResult":  CompleteInviteResult{Session: session, SessionToken: secret, RefreshToken: secret},
-		"OAuthCallbackResult":   OAuthCallbackResult{SessionID: "session", SessionToken: secret, RefreshToken: secret},
-		"SessionResult":         SessionResult{Session: session, SessionToken: secret, RefreshToken: secret},
-		"TwoFactorVerifyResult": TwoFactorVerifyResult{Session: session, SessionToken: secret, RefreshToken: secret},
-		"ChallengeResult":       ChallengeResult{ID: "challenge", ExpiresAt: time.Now(), BindingToken: secret},
-		"OAuthInitiation":       OAuthInitiation{URL: "https://provider.example/authorize", State: secret},
+		"LoginResult":                      LoginResult{Session: session, SessionToken: secret, RefreshToken: secret},
+		"RegisterResult":                   RegisterResult{Session: session, SessionToken: secret, RefreshToken: secret},
+		"CompleteInviteRegistrationResult": CompleteInviteRegistrationResult{Session: session, SessionToken: secret, RefreshToken: secret},
+		"OAuthCallbackResult":              OAuthCallbackResult{SessionID: "session", SessionToken: secret, RefreshToken: secret},
+		"SessionResult":                    SessionResult{Session: session, SessionToken: secret, RefreshToken: secret},
+		"VerifyTwoFactorResult":            VerifyTwoFactorResult{Session: session, SessionToken: secret, RefreshToken: secret},
+		"ChallengeResult":                  ChallengeResult{ID: "challenge", ExpiresAt: time.Now(), BindingToken: secret},
+		"OAuthInitiation":                  OAuthInitiation{URL: "https://provider.example/authorize", State: secret},
 	} {
 		t.Run(name, func(t *testing.T) {
 			data, err := json.Marshal(value)

@@ -15,9 +15,9 @@ type ConfirmOwnSetPasswordInput struct {
 	NewPassword string `json:"newPassword"`
 }
 
-// SessionPageInput bounds an account's session listing. Nonpositive Limit uses
+// ListOwnSessionsInput bounds an account's session listing. Nonpositive Limit uses
 // 20, Limit caps at 100, and negative Offset starts at the first row.
-type SessionPageInput struct {
+type ListOwnSessionsInput struct {
 	Offset int `json:"offset"`
 	Limit  int `json:"limit"`
 }

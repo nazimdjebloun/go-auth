@@ -103,7 +103,7 @@ func TestVerify_StalePepperReturnsExpiredWithoutBurningAttempts(t *testing.T) {
 	backdateLineage(t, tokens, time.Hour)
 	code := lastTwoFactorCode(t, mailer)
 
-	_, err = svc.Verify(context.Background(), api.TwoFactorVerifyInput{
+	_, err = svc.Verify(context.Background(), api.VerifyTwoFactorInput{
 		ChallengeID:  ch.ID,
 		BindingToken: "",
 		Code:         code,
@@ -139,7 +139,7 @@ func TestVerify_StalePepperWrongCodeAlsoExpired(t *testing.T) {
 
 	// The old pepper is gone, so right vs wrong is unknowable — both answer
 	// expired, and no guess information leaks through distinct errors.
-	_, err = svc.Verify(context.Background(), api.TwoFactorVerifyInput{
+	_, err = svc.Verify(context.Background(), api.VerifyTwoFactorInput{
 		ChallengeID:  ch.ID,
 		BindingToken: "",
 		Code:         wrongTwoFactorCode(code),
@@ -197,7 +197,7 @@ func TestResend_RecoversStaleLineage(t *testing.T) {
 	}
 	backdateLineage(t, tokens, time.Hour)
 
-	resent, err := svc.Resend(context.Background(), api.TwoFactorResendInput{
+	resent, err := svc.Resend(context.Background(), api.ResendTwoFactorInput{
 		ChallengeID:  ch.ID,
 		BindingToken: "",
 	})
@@ -211,7 +211,7 @@ func TestResend_RecoversStaleLineage(t *testing.T) {
 
 	// The resent code is hashed under the live pepper with a refreshed
 	// created_at, so it verifies — this is the "please resend" recovery path.
-	result, err := svc.Verify(context.Background(), api.TwoFactorVerifyInput{
+	result, err := svc.Verify(context.Background(), api.VerifyTwoFactorInput{
 		ChallengeID:  ch.ID,
 		BindingToken: "",
 		Code:         newCode,
