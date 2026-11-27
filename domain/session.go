@@ -49,11 +49,11 @@ type Session struct {
 	ParsedUA            *UserAgentInfo `json:"parsedUA,omitempty"`
 	IsRevoked           bool           `json:"isRevoked"`
 	ExpiresAt           time.Time      `json:"expiresAt"`
-	RefreshExpiresAt    time.Time      `json:"refreshExpiresAt,omitempty"`
+	RefreshExpiresAt    time.Time      `json:"refreshExpiresAt,omitzero"`
 	RefreshRotatedAt    *time.Time     `json:"refreshRotatedAt,omitempty"`
 	CreatedAt           time.Time      `json:"createdAt"`
 	RevokedAt           *time.Time     `json:"revokedAt,omitempty"`
-	LastActiveAt        time.Time      `json:"lastActiveAt,omitempty"`
+	LastActiveAt        time.Time      `json:"lastActiveAt,omitzero"`
 	// Set only when the session is created after a successful 2FA claim.
 	TwoFactorVerifiedAt *time.Time `json:"-"`
 

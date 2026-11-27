@@ -178,6 +178,12 @@ See [service capabilities](../guides/service-capabilities.mdx) and
   context deadlines and driver causes, including expiry during connection
   preparation. Caller cancellation remains distinguishable. Deterministic and
   parallel-load regressions cover the original timeout-classification failure.
+- `GET /admin/orgs/{orgID}/members` returns each member's complete account.
+  Its query loaded only part of the user, so `twoFactorEnabled` was always
+  `false`, `orgOwnerCount` always `0`, and `verifiedAt`, `bannedAt` and
+  `lastLoginAt` were always missing.
+- A session's `refreshExpiresAt` and `lastActiveAt` are omitted when unset
+  instead of encoding as `0001-01-01T00:00:00Z`.
 
 ## Session refresh fixes
 
@@ -393,6 +399,19 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   `omitzero`, so they are left out instead of encoded as
   `0001-01-01T00:00:00Z`. The built-in handlers already sent
   `api.AuthenticationResponse`, so their responses are unchanged.
+- `GET /auth/orgs/{orgID}/members` no longer shows fellow members each
+  other's accounts. Each member's `user` is now only `id`, `email` and
+  `name`. Before, any member holding `goauth.org.members.read`, which the
+  member role has by default, received every member's platform role or
+  `appRoleId`, ban and verification status, `twoFactorEnabled`,
+  `orgOwnerCount` and account timestamps. The membership fields (`role`,
+  `orgRoleId`, `joinedAt`, ...) are unchanged, and
+  `GET /admin/orgs/{orgID}/members` still returns full accounts.
+  In Go, `Services().Org.ListMembers` and `Trusted().Org.ListMembers` return
+  `api.ListMembersResult` with `[]api.OrgMemberView`, whose `User` is an
+  `*api.MemberProfile`; `api.NewOrgMemberView` builds one from a
+  `domain.OrgMemberDetail`. `AdminListOrgMembers` returns the new
+  `api.AdminListOrgMembersResult`, which keeps `[]domain.OrgMemberDetail`.
 - Every parameter of the `Services()`, `Account(actor)` and `Trusted()`
   capability interfaces is named, so godoc and editor hints show what a bare
   string is, for example `DeleteAccount(ctx, password string)`,
@@ -481,3 +500,7 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   A `minimum-go` job builds and vets with exactly Go 1.26.0 to keep the declared
   minimum accurate.
   Backend tooling records required-test, race, coverage and skip evidence.
+- `domain/testdata/json_fields.golden` pins the JSON keys of every `domain`
+  type. Domain types are also response bodies, so a new storage field fails
+  `TestJSONContract` until it is tagged `json:"-"` or accepted with
+  `go test ./domain -run JSONContract -update`.

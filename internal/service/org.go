@@ -847,7 +847,8 @@ func (s *OrgService) LeaveOrg(ctx context.Context, input api.LeaveOrgInput) erro
 	return s.RemoveMember(ctx, api.RemoveMemberInput{OrgID: input.OrgID, UserID: input.UserID, ActorID: input.UserID})
 }
 
-// ListMembers returns an organization's members.
+// ListMembers returns an organization's members as fellow members see them:
+// each membership with the member's api.MemberProfile, not the full account.
 func (s *OrgService) ListMembers(ctx context.Context, input api.ListMembersInput) (*api.ListMembersResult, error) {
 	if s.orgPermissions != nil && !orgOperationAuthorized(ctx, input.OrgID) {
 		return runOrgRead(ctx, s.orgPermissions, orgActor(input.OrgID, input.ActorID, input.ActorSessionID), "goauth.org.members.read", func(ctx context.Context) (*api.ListMembersResult, error) { return s.ListMembers(ctx, input) })
@@ -877,10 +878,11 @@ func (s *OrgService) ListMembers(ctx context.Context, input api.ListMembersInput
 	if err != nil {
 		return nil, err
 	}
-	if members == nil {
-		members = []domain.OrgMemberDetail{}
+	views := make([]api.OrgMemberView, len(members))
+	for i, member := range members {
+		views[i] = api.NewOrgMemberView(member)
 	}
-	return &api.ListMembersResult{Members: members, Limit: limit, Offset: input.Offset}, nil
+	return &api.ListMembersResult{Members: views, Limit: limit, Offset: input.Offset}, nil
 }
 
 // SetActiveOrg selects a session's active organization.

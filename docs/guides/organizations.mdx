@@ -357,13 +357,15 @@ Auth: org member. Query params, all optional:
       "userId": "b3f1...",
       "role": "owner",
       "joinedAt": "2026-08-01T09:00:00Z",
-      "user": { "...": "the full domain.User for this member" }
+      "user": { "id": "b3f1...", "email": "ada@example.com", "name": "Ada" }
     }
   ],
   "limit": 20,
   "offset": 0
 }
 ```
+
+`user` is the member's profile as fellow members see it: `id`, `email` and `name`, nothing else. The account's platform role, ban and verification status, two-factor status and login times belong to the platform rather than the organization, so only [`GET /admin/orgs/{orgID}/members`](./admin.mdx#list-an-organizations-members--get-adminorgsorgidmembers) returns them. In Go, `Services().Org.ListMembers` returns `[]api.OrgMemberView`, whose `User` is an `*api.MemberProfile`.
 
 The total lives at `GET /auth/orgs/{orgID}/members/count` (accepts `role` and `search`, ignores pagination) so the list doesn't run a `COUNT(*)` per page.
 

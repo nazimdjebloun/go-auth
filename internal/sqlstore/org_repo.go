@@ -292,11 +292,8 @@ func (r *OrgRepository) ListMembers(ctx context.Context, orgID string, filter po
 	for rows.Next() {
 		var md domain.OrgMemberDetail
 		u := &domain.User{}
-		dest := []any{
-			&md.OrgID, &md.UserID, &md.Role, &md.JoinedAt,
-			&u.ID, &u.Email, &u.Name, &u.Role, &u.IsVerified, &u.IsBanned, &u.CreatedAt, &u.UpdatedAt,
-			&u.AppRoleID, &u.AppRoleAssignmentRevision,
-		}
+		var n userNullables
+		dest := append([]any{&md.OrgID, &md.UserID, &md.Role, &md.JoinedAt}, userScanDest(u, &n)...)
 		if filter.IncludeOrgRole {
 			dest = append(dest, &md.OrgRoleID, &md.OrgRoleAssignmentRevision)
 		}
@@ -304,6 +301,7 @@ func (r *OrgRepository) ListMembers(ctx context.Context, orgID string, filter po
 			_ = rows.Close()
 			return nil, err
 		}
+		finishUser(u, &n)
 		if r.appPermissions {
 			u.Role = ""
 		}

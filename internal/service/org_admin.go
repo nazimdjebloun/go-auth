@@ -173,7 +173,7 @@ func (s *OrgService) AdminGetOrg(ctx context.Context, input api.AdminGetOrgInput
 // requires the caller to already be a member. Publishes EventAdminOrgViewed
 // for the same reason as AdminGetOrg: this is cross-tenant member data
 // (emails, roles) being exposed to platform staff.
-func (s *OrgService) AdminListOrgMembers(ctx context.Context, input api.AdminListOrgMembersInput) (*api.ListMembersResult, error) {
+func (s *OrgService) AdminListOrgMembers(ctx context.Context, input api.AdminListOrgMembersInput) (*api.AdminListOrgMembersResult, error) {
 	if err := s.requirePlatformAdmin(ctx, input.ActorID, input.ActorSessionID); err != nil {
 		return nil, err
 	}
@@ -207,7 +207,7 @@ func (s *OrgService) AdminListOrgMembers(ctx context.Context, input api.AdminLis
 		}
 	}
 
-	return &api.ListMembersResult{Members: members, Limit: limit, Offset: input.Offset}, nil
+	return &api.AdminListOrgMembersResult{Members: members, Limit: limit, Offset: input.Offset}, nil
 }
 
 // AdminCountOrgMembers returns how many of orgID's members match the input's

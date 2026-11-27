@@ -1016,7 +1016,7 @@ const org = await apiRequest("GET", "/admin/orgs/org-123");
 
 ### List an organization's members — `GET /admin/orgs/{orgID}/members`
 
-Same query params as the self-service `GET /auth/orgs/{orgID}/members` (see [Organizations](./organizations.mdx)), but bypasses the membership check that endpoint applies — the caller doesn't need to be a member of `orgID`. Publishes `admin.org.viewed`. The response carries no total — use `GET /admin/orgs/{orgID}/members/count` below.
+Same query params as the self-service `GET /auth/orgs/{orgID}/members` (see [Organizations](./organizations.mdx)), but bypasses the membership check that endpoint applies — the caller doesn't need to be a member of `orgID`. Each member's `user` is the full account (`domain.User`), where the self-service list shows fellow members only `id`, `email` and `name`; in Go the result is `*api.AdminListOrgMembersResult`. Publishes `admin.org.viewed`. The response carries no total — use `GET /admin/orgs/{orgID}/members/count` below.
 
 #### curl
 

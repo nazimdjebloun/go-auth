@@ -601,7 +601,7 @@ Returns the org regardless of the caller's membership. Publishes `admin.org.view
 
 GET /admin/orgs/\{orgID\}/members
 
-Same params as the self-service members list, without the membership check. Publishes `admin.org.viewed`.
+Same params as the self-service members list, without the membership check. Publishes `admin.org.viewed`. Unlike the self-service list, each member's `user` is the full account (`domain.User`).
 
 **Path params:**
 

@@ -148,7 +148,7 @@ Deletes the org. `Auth:` Session, org owner.
 
 GET /auth/orgs/\{orgID\}/members
 
-Lists members with embedded user objects. `Auth:` Session, member.
+Lists members, each with the member's `user` profile: `id`, `email` and `name` only. Account details such as the platform role, ban, verification and two-factor status are on the [admin members list](./admin.mdx#list-org-members). `Auth:` Session, member.
 
 **Path params:**
 

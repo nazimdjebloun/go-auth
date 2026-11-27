@@ -188,7 +188,7 @@ func (disabledAdminOrgOperations) AdminGetOrg(_ context.Context, _ api.AdminGetO
 	return r0, domain.ErrOrganizationsDisabled
 }
 
-func (disabledAdminOrgOperations) AdminListOrgMembers(_ context.Context, _ api.AdminListOrgMembersInput) (r0 *api.ListMembersResult, _ error) {
+func (disabledAdminOrgOperations) AdminListOrgMembers(_ context.Context, _ api.AdminListOrgMembersInput) (r0 *api.AdminListOrgMembersResult, _ error) {
 	return r0, domain.ErrOrganizationsDisabled
 }
 
@@ -326,7 +326,7 @@ func (disabledTrustedOrgOperations) AdminGetOrg(_ context.Context, _ api.AdminGe
 	return r0, domain.ErrOrganizationsDisabled
 }
 
-func (disabledTrustedOrgOperations) AdminListOrgMembers(_ context.Context, _ api.AdminListOrgMembersInput) (r0 *api.ListMembersResult, _ error) {
+func (disabledTrustedOrgOperations) AdminListOrgMembers(_ context.Context, _ api.AdminListOrgMembersInput) (r0 *api.AdminListOrgMembersResult, _ error) {
 	return r0, domain.ErrOrganizationsDisabled
 }
 

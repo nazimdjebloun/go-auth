@@ -192,8 +192,44 @@ type ListMembersInput struct {
 	Limit          *int // nil = default 20; explicit 0 = unlimited; else capped at 100
 }
 
-// ListMembersResult contains members and the matching total.
+// MemberProfile is the part of an account that fellow organization members
+// see: enough to name and contact a member. It leaves out everything about
+// the account's security and platform standing (role, ban, verification, 2FA,
+// login times), which belongs to the platform, not the organization.
+type MemberProfile struct {
+	ID    string `json:"id"`
+	Email string `json:"email"`
+	Name  string `json:"name"`
+}
+
+// OrgMemberView is a membership as fellow members see it: the membership
+// itself plus the member's MemberProfile.
+type OrgMemberView struct {
+	domain.OrgMember
+	User *MemberProfile `json:"user"`
+}
+
+// NewOrgMemberView reduces a membership with its full user to what fellow
+// members see. A detail without a user keeps a nil profile.
+func NewOrgMemberView(detail domain.OrgMemberDetail) OrgMemberView {
+	view := OrgMemberView{OrgMember: detail.OrgMember}
+	if detail.User != nil {
+		view.User = &MemberProfile{ID: detail.User.ID, Email: detail.User.Email, Name: detail.User.Name}
+	}
+	return view
+}
+
+// ListMembersResult contains an organization's members as fellow members see
+// them. AdminListOrgMembersResult carries each member's full account instead.
 type ListMembersResult struct {
+	Members []OrgMemberView `json:"members"`
+	Limit   int             `json:"limit"`
+	Offset  int             `json:"offset"`
+}
+
+// AdminListOrgMembersResult contains an organization's members with each
+// member's full account, for platform administration.
+type AdminListOrgMembersResult struct {
 	Members []domain.OrgMemberDetail `json:"members"`
 	Limit   int                      `json:"limit"`
 	Offset  int                      `json:"offset"`

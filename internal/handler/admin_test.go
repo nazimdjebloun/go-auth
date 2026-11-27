@@ -1083,7 +1083,7 @@ func TestAdminListOrgMembers_HappyPath(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200, got %d", res.StatusCode)
 	}
-	var body api.ListMembersResult
+	var body api.AdminListOrgMembersResult
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}

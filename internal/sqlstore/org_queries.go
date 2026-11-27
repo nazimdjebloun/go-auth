@@ -24,14 +24,9 @@ const (
 	orgLockMembershipSQLiteQuery = `UPDATE organization_members SET role = role WHERE org_id = $1 AND user_id = $2`
 	orgUserMembershipsQuery      = `SELECT org_id, role FROM organization_members WHERE user_id = $1 ORDER BY joined_at`
 
-	// orgMemberSelectCols and orgSelectColsAliased back ListMembers and
-	// ListUserOrgs respectively — both build their WHERE/ORDER BY/LIMIT
-	// dynamically in org_repo.go (filter/search/sort are runtime-chosen), so
-	// only the fixed SELECT column lists live here as consts.
-	orgMemberSelectCols = `om.org_id, om.user_id, om.role, om.joined_at,
-		u.id, u.email, u.name, u.role, u.is_verified, u.is_banned, u.created_at, u.updated_at,
-		u.app_role_id, u.app_role_assignment_revision`
-
+	// orgSelectColsAliased backs ListUserOrgs, which builds its WHERE/ORDER
+	// BY/LIMIT dynamically in org_repo.go (filter/search/sort are
+	// runtime-chosen), so only the fixed SELECT column list lives here.
 	orgSelectColsAliased = `o.id, o.name, o.slug, o.created_by, o.owner_count, o.member_count,
 		o.metadata, o.created_at, o.updated_at`
 
@@ -65,3 +60,9 @@ const (
 
 	orgInviteClaimQuery = `DELETE FROM organization_invites WHERE id = $1 AND code_hash = $2 AND expires_at > $3`
 )
+
+// orgMemberSelectCols backs ListMembers. The user half is the full
+// userSelectColumns list, scanned with userScanDest, so every member's
+// domain.User is as complete as one loaded by ID: a partial list left
+// fields such as twoFactorEnabled and orgOwnerCount at their zero values.
+var orgMemberSelectCols = "om.org_id, om.user_id, om.role, om.joined_at, " + userColsQualified

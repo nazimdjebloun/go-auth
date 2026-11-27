@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/middleware"
 )
@@ -504,8 +505,8 @@ func TestListOrgMembers_HappyPath(t *testing.T) {
 		t.Fatalf("expected 200, got %d", res.StatusCode)
 	}
 	var resp struct {
-		Members []domain.OrgMemberDetail `json:"members"`
-		Total   int                      `json:"total"`
+		Members []api.OrgMemberView `json:"members"`
+		Total   int                 `json:"total"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&resp); err != nil {
 		t.Fatal(err)
@@ -554,8 +555,8 @@ func TestListOrgMembers_RoleFilterParam(t *testing.T) {
 		t.Fatalf("expected 200, got %d", res.StatusCode)
 	}
 	var resp struct {
-		Members []domain.OrgMemberDetail `json:"members"`
-		Total   int                      `json:"total"`
+		Members []api.OrgMemberView `json:"members"`
+		Total   int                 `json:"total"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&resp); err != nil {
 		t.Fatal(err)
@@ -585,9 +586,9 @@ func TestListOrgMembers_ExplicitZeroLimit(t *testing.T) {
 	th.handler.ListOrgMembers(w, req)
 
 	var defaultResp struct {
-		Members []domain.OrgMemberDetail `json:"members"`
-		Total   int                      `json:"total"`
-		Limit   int                      `json:"limit"`
+		Members []api.OrgMemberView `json:"members"`
+		Total   int                 `json:"total"`
+		Limit   int                 `json:"limit"`
 	}
 	if err := json.NewDecoder(w.Result().Body).Decode(&defaultResp); err != nil {
 		t.Fatal(err)
@@ -605,9 +606,9 @@ func TestListOrgMembers_ExplicitZeroLimit(t *testing.T) {
 	th.handler.ListOrgMembers(w, req)
 
 	var unlimitedResp struct {
-		Members []domain.OrgMemberDetail `json:"members"`
-		Total   int                      `json:"total"`
-		Limit   int                      `json:"limit"`
+		Members []api.OrgMemberView `json:"members"`
+		Total   int                 `json:"total"`
+		Limit   int                 `json:"limit"`
 	}
 	if err := json.NewDecoder(w.Result().Body).Decode(&unlimitedResp); err != nil {
 		t.Fatal(err)

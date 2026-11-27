@@ -154,7 +154,7 @@ type TrustedOrgOperations interface {
 	AdminListUserOrgs(ctx context.Context, input api.AdminListUserOrgsInput) (*api.ListUserOrgsResult, error)
 	AdminCountUserOrgs(ctx context.Context, input api.AdminListUserOrgsInput) (int, error)
 	AdminGetOrg(ctx context.Context, input api.AdminGetOrgInput) (*domain.Organization, error)
-	AdminListOrgMembers(ctx context.Context, input api.AdminListOrgMembersInput) (*api.ListMembersResult, error)
+	AdminListOrgMembers(ctx context.Context, input api.AdminListOrgMembersInput) (*api.AdminListOrgMembersResult, error)
 	AdminCountOrgMembers(ctx context.Context, input api.AdminListOrgMembersInput) (int, error)
 	AdminDeleteOrg(ctx context.Context, input api.AdminOrgActionInput) error
 	AdminAddMember(ctx context.Context, input api.AdminAddMemberInput) error

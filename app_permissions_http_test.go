@@ -5,8 +5,10 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -230,7 +232,15 @@ func TestAppPermissionsHTTPUserRoleJSON(t *testing.T) {
 		if members[0].Role != "owner" {
 			t.Fatal("organization role changed")
 		}
-		checkUser(members[0].User)
+		if strings.HasPrefix(path, "/admin/") {
+			checkUser(members[0].User)
+			continue
+		}
+		// Fellow members see only the member profile, not account data.
+		keys := slices.Sorted(maps.Keys(members[0].User))
+		if !slices.Equal(keys, []string{"email", "id", "name"}) {
+			t.Fatalf("tenant member user keys = %v, want [email id name]", keys)
+		}
 	}
 }
 

@@ -1,0 +1,18 @@
+AppLibraryPermissionDefinition: description key name
+AppPermission: createdAt description id isDeclared isEnabled isSystem key name revision updatedAt
+AppRole: createdAt description id isEnabled name permissionKeys revision slug systemKey updatedAt
+AuthError: error message
+Invite: acceptedAt createdAt createdBy email expiresAt id rawCode status
+OrgInvite: createdAt email expiresAt id invitedBy orgId orgRoleId orgRoleRevision rawCode role
+OrgLibraryPermissionDefinition: description key name
+OrgMember: joinedAt orgId orgRoleAssignmentRevision orgRoleId role userId
+OrgMemberDetail: joinedAt orgId orgRoleAssignmentRevision orgRoleId role user userId
+OrgPermission: createdAt description id isDeclared isEnabled isSystem key name revision updatedAt
+OrgPermissionRole: createdAt description id isEnabled name orgId permissionKeys revision slug systemKey updatedAt
+Organization: createdAt createdBy id memberCount metadata name ownerCount slug updatedAt
+PasswordPolicy: MaxLength MinLength RequireDigit RequireLetter RequireSpecial RequireUppercase
+ProviderAccount: avatarUrl createdAt id provider providerEmail providerName providerUserId tokenExpiresAt updatedAt userId
+Session: activeOrgId activeOrgRole createdAt expiresAt id ipAddress isRevoked lastActiveAt parsedUA refreshExpiresAt refreshRotatedAt revokedAt userAgent userId
+User: appRoleAssignmentRevision appRoleId bannedAt createdAt email id isBanned isVerified lastLoginAt name orgOwnerCount role twoFactorEnabled updatedAt verifiedAt
+UserAgentInfo: browser browserVersion deviceType os osVersion
+VerificationToken: createdAt email expiresAt id type usedAt userId
