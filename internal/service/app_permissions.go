@@ -171,20 +171,12 @@ func (s *AppPermissionsService) IsProtectedAdmin(ctx context.Context, userID str
 
 // CheckPermission distinguishes installed delegation from fixed library admin access.
 func (s *AppPermissionsService) CheckPermission(ctx context.Context, input api.CheckAppPermissionInput) (*api.AppPermissionDecision, error) {
-	key := input.PermissionKey
-	if input.Permission.Key != "" {
-		if key != "" && key != input.Permission.Key {
-			s.config.Logger.Error("permission denied: conflicting permission key", "key", input.Permission.Key)
-			return &api.AppPermissionDecision{}, nil
-		}
-		key = input.Permission.Key
-	}
-	input.PermissionKey = key
+	key := input.Permission.Key
 	if _, known := s.config.Catalog.Lookup(permission.ScopeApp, key); !known {
 		s.config.Logger.Error("permission denied: key is not registered in the running binary", "scope", "app", "key", key)
 		return &api.AppPermissionDecision{}, nil
 	}
-	if err := validateAppKey(input.PermissionKey); err != nil {
+	if err := validateAppKey(key); err != nil {
 		return nil, err
 	}
 	user, role, err := s.current(ctx, input.Actor.UserID)
@@ -194,11 +186,11 @@ func (s *AppPermissionsService) CheckPermission(ctx context.Context, input api.C
 	if err != nil {
 		return nil, err
 	}
-	library := strings.HasPrefix(input.PermissionKey, "goauth.app.")
+	library := strings.HasPrefix(key, "goauth.app.")
 	if err := s.assurance(ctx, input.Actor, user, role, true); err != nil {
 		return nil, err
 	}
-	p, err := s.permissions.PermissionByKey(ctx, input.PermissionKey)
+	p, err := s.permissions.PermissionByKey(ctx, key)
 	if err != nil {
 		return nil, fmt.Errorf("loading permission definition: %w", err)
 	}
@@ -218,7 +210,7 @@ func (s *AppPermissionsService) CheckPermission(ctx context.Context, input api.C
 	if err != nil {
 		return nil, fmt.Errorf("loading role grants: %w", err)
 	}
-	return &api.AppPermissionDecision{Allowed: slices.Contains(keys, input.PermissionKey)}, nil
+	return &api.AppPermissionDecision{Allowed: slices.Contains(keys, key)}, nil
 }
 
 // RequirePermission returns forbidden on denial and preserves infrastructure failures.
@@ -234,7 +226,7 @@ func (s *AppPermissionsService) RequirePermission(ctx context.Context, input api
 }
 
 func (s *AppPermissionsService) require(ctx context.Context, actor api.AppPermissionActor, key string) error {
-	return s.RequirePermission(ctx, api.CheckAppPermissionInput{Actor: actor, PermissionKey: key})
+	return s.RequirePermission(ctx, api.CheckAppPermissionInput{Actor: actor, Permission: permission.App(key, "", "")})
 }
 
 func (s *AppPermissionsService) requireProtectedAdmin(ctx context.Context, actor api.AppPermissionActor, checkAssurance bool) error {

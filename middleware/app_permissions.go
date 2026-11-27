@@ -80,7 +80,7 @@ func RequireAppPermission(checker AppPermissionChecker, key permission.AppPermis
 			if session := GetSessionFromContext(r.Context()); session != nil {
 				actor.SessionID = session.ID
 			}
-			if err := checker.RequirePermission(r.Context(), api.CheckAppPermissionInput{Actor: actor, Permission: key, PermissionKey: key.Key}); err != nil {
+			if err := checker.RequirePermission(r.Context(), api.CheckAppPermissionInput{Actor: actor, Permission: key}); err != nil {
 				writeAppAuthorizationError(w, err)
 				return
 			}

@@ -88,7 +88,7 @@ func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
 	if err = f.a.Trusted().Session.RevokeByID(t.Context(), reg.Session.ID); err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.a.Services().OrgPermissions.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: api.OrgPermissionActor{OrgID: org.ID, UserID: reg.User.ID, SessionID: reg.Session.ID}, PermissionKey: "goauth.org.organization.update"})
+	_, err = f.a.Services().OrgPermissions.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: api.OrgPermissionActor{OrgID: org.ID, UserID: reg.User.ID, SessionID: reg.Session.ID}, Permission: perm.Org("goauth.org.organization.update", "", "")})
 	if !errors.Is(err, domain.ErrOrgForbidden) {
 		t.Fatalf("revoked actor session: %v", err)
 	}

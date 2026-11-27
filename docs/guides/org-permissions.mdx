@@ -59,7 +59,7 @@ err := auth.Services().OrgPermissions.RequirePermission(ctx, api.CheckOrgPermiss
 })
 ```
 
-`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `org_forbidden`. Infrastructure/assurance errors remain errors. The deprecated `PermissionKey` input field still goes through the same registry check. The HTTP guards take `permission.OrgPermission`:
+`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `org_forbidden`. Infrastructure/assurance errors remain errors. Pass the declaration as `CheckOrgPermissionInput.Permission`. The HTTP guards take `permission.OrgPermission`:
 
 ```go
 auth.HandleOrg(mux, "GET /orgs/{orgID}/projects",

@@ -15,6 +15,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
+	"github.com/nazimdjebloun/go-auth/permission"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/token"
 )
@@ -41,12 +42,12 @@ func (r *countingOrgMemberships) GetMembership(ctx context.Context, orgID, userI
 func TestOrgPermissionsDecisionIncludesMembershipClassification(t *testing.T) {
 	f := newOrgPermissionFixture(t)
 	member := f.member(t, domain.OrgRoleMember)
-	permission := f.permission(t, "org.tasks.read")
-	role := f.role(t, "reader", permission.Key)
+	installed := f.permission(t, "org.tasks.read")
+	role := f.role(t, "reader", installed.Key)
 	f.assign(t, member, role)
 	repo := &countingOrgMemberships{OrgRepository: f.s.orgs}
 	f.s.orgs = repo
-	decision, err := f.s.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: member, PermissionKey: permission.Key})
+	decision, err := f.s.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: member, Permission: permission.Org(installed.Key, "", "")})
 	if err != nil || decision == nil || !decision.Allowed || decision.MembershipRole != domain.OrgRoleMember {
 		t.Fatalf("custom role decision=%+v error=%v", decision, err)
 	}
@@ -135,7 +136,7 @@ func (f orgPermissionFixture) assign(t *testing.T, actor api.OrgPermissionActor,
 }
 func (f orgPermissionFixture) allowed(t *testing.T, actor api.OrgPermissionActor, key string, want bool) {
 	t.Helper()
-	d, err := f.s.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: actor, PermissionKey: key})
+	d, err := f.s.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: actor, Permission: permission.Org(key, "", "")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +264,7 @@ func TestOrgPermissionsScopeAndDatabaseConstraints(t *testing.T) {
 	if _, err = f.db.ExecContext(t.Context(), `UPDATE users SET role='admin' WHERE id=$1`, platform.UserID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.s.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: platform, PermissionKey: "org.projects.read"}); !errors.Is(err, domain.ErrOrgMemberNotFound) {
+	if _, err = f.s.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: platform, Permission: permission.Org("org.projects.read", "", "")}); !errors.Is(err, domain.ErrOrgMemberNotFound) {
 		t.Fatalf("platform role bypassed membership: %v", err)
 	}
 	if err = f.org.DeleteOrg(t.Context(), api.DeleteOrgInput{OrgID: f.owner.OrgID, ActorID: f.owner.UserID}); err != nil {
@@ -499,7 +500,7 @@ func TestOrgPermissionsInitializeExistingOrganization(t *testing.T) {
 	if err = legacy.AddMember(t.Context(), api.AddMemberInput{OrgID: org.ID, ActorID: owner.UserID, UserID: member.UserID, Role: domain.OrgRoleMember}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.s.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: owner, PermissionKey: "goauth.org.organization.read"}); !errors.Is(err, domain.ErrOrgPermissionsNotInitialized) {
+	if _, err = f.s.CheckPermission(t.Context(), api.CheckOrgPermissionInput{Actor: owner, Permission: permission.Org("goauth.org.organization.read", "", "")}); !errors.Is(err, domain.ErrOrgPermissionsNotInitialized) {
 		t.Fatalf("existing org initialized implicitly: %v", err)
 	}
 	if err = f.s.Initialize(t.Context(), api.InitializeOrgPermissionsInput{Actor: member}); !errors.Is(err, domain.ErrOrgForbidden) {

@@ -155,20 +155,12 @@ func (s *OrgPermissionsService) assurance(ctx context.Context, actor api.OrgPerm
 
 // CheckPermission separates denial from database and authentication failures.
 func (s *OrgPermissionsService) CheckPermission(ctx context.Context, input api.CheckOrgPermissionInput) (*api.OrgPermissionDecision, error) {
-	key := input.PermissionKey
-	if input.Permission.Key != "" {
-		if key != "" && key != input.Permission.Key {
-			s.config.Logger.Error("permission denied: conflicting permission key", "key", input.Permission.Key)
-			return &api.OrgPermissionDecision{}, nil
-		}
-		key = input.Permission.Key
-	}
-	input.PermissionKey = key
+	key := input.Permission.Key
 	if _, known := s.config.Catalog.Lookup(permission.ScopeOrg, key); !known {
 		s.config.Logger.Error("permission denied: key is not registered in the running binary", "scope", "org", "key", key)
 		return &api.OrgPermissionDecision{}, nil
 	}
-	if err := validateOrgKey(input.PermissionKey); err != nil {
+	if err := validateOrgKey(key); err != nil {
 		return nil, err
 	}
 	user, member, role, err := s.currentMembership(ctx, input.Actor)
@@ -181,11 +173,11 @@ func (s *OrgPermissionsService) CheckPermission(ctx context.Context, input api.C
 	if err := s.assurance(ctx, input.Actor, user); err != nil {
 		return nil, err
 	}
-	library := strings.HasPrefix(input.PermissionKey, "goauth.org.")
+	library := strings.HasPrefix(key, "goauth.org.")
 	if permissioncatalog.OwnerOnlyOrg(key) && !role.IsOwner() {
 		return &api.OrgPermissionDecision{}, nil
 	}
-	p, err := s.permissions.PermissionByKey(ctx, input.Actor.OrgID, input.PermissionKey)
+	p, err := s.permissions.PermissionByKey(ctx, input.Actor.OrgID, key)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +197,7 @@ func (s *OrgPermissionsService) CheckPermission(ctx context.Context, input api.C
 	if err != nil {
 		return nil, err
 	}
-	return &api.OrgPermissionDecision{Allowed: slices.Contains(keys, input.PermissionKey), MembershipRole: member.Role}, nil
+	return &api.OrgPermissionDecision{Allowed: slices.Contains(keys, key), MembershipRole: member.Role}, nil
 }
 
 // RequirePermission fails closed while retaining infrastructure errors.
@@ -220,7 +212,7 @@ func (s *OrgPermissionsService) RequirePermission(ctx context.Context, input api
 	return nil
 }
 func (s *OrgPermissionsService) require(ctx context.Context, actor api.OrgPermissionActor, key string) error {
-	return s.RequirePermission(ctx, api.CheckOrgPermissionInput{Actor: actor, PermissionKey: key})
+	return s.RequirePermission(ctx, api.CheckOrgPermissionInput{Actor: actor, Permission: permission.Org(key, "", "")})
 }
 
 // RequireOwner is non-delegable and never consults the user's application role.

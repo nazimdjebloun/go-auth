@@ -14,6 +14,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
+	"github.com/nazimdjebloun/go-auth/permission"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/token"
 )
@@ -315,7 +316,7 @@ func (f appFixture) assign(t *testing.T, actor api.AppPermissionActor, role *dom
 
 func (f appFixture) allowed(t *testing.T, actor api.AppPermissionActor, key string, want bool) {
 	t.Helper()
-	d, err := f.s.CheckPermission(t.Context(), api.CheckAppPermissionInput{Actor: actor, PermissionKey: key})
+	d, err := f.s.CheckPermission(t.Context(), api.CheckAppPermissionInput{Actor: actor, Permission: permission.App(key, "", "")})
 	if err != nil {
 		t.Fatal(err)
 	}

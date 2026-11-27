@@ -16,8 +16,6 @@ type InitializeAppPermissionsInput struct{ AdministratorUserID string }
 type CheckAppPermissionInput struct {
 	Actor      AppPermissionActor
 	Permission permission.AppPermission
-	// Deprecated: use Permission. This path still checks the binary catalog.
-	PermissionKey string
 }
 
 // AppPermissionDecision separates denial from infrastructure errors.

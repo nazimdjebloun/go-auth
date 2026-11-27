@@ -58,7 +58,7 @@ func requireOrgPermission(checker OrgPermissionChecker, key permission.OrgPermis
 			} else if actor.OrgID == "" {
 				actor.OrgID = GetOrgID(r.Context())
 			}
-			decision, err := checker.CheckPermission(r.Context(), api.CheckOrgPermissionInput{Actor: actor, Permission: key, PermissionKey: key.Key})
+			decision, err := checker.CheckPermission(r.Context(), api.CheckOrgPermissionInput{Actor: actor, Permission: key})
 			if err != nil {
 				writeAppAuthorizationError(w, err)
 				return

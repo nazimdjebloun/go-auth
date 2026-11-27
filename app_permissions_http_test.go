@@ -566,7 +566,7 @@ func TestAppPermissionsHTTPDelegatedRoleMFASettings(t *testing.T) {
 				t.Fatal(err)
 			}
 			actor := api.AppPermissionActor{UserID: account.User.ID, SessionID: session.Session.ID}
-			check := api.CheckAppPermissionInput{Actor: actor, PermissionKey: "goauth.app.users.read"}
+			check := api.CheckAppPermissionInput{Actor: actor, Permission: permission.App("goauth.app.users.read", "", "")}
 			decision, err := permissions.CheckPermission(ctx, check)
 			if required {
 				if !errors.Is(err, domain.ErrTwoFactorRequired) || decision != nil {

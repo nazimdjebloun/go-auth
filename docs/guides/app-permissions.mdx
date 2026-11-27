@@ -144,7 +144,7 @@ err := auth.Services().AppPermissions.RequirePermission(ctx, api.CheckAppPermiss
 })
 ```
 
-`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `forbidden`. Infrastructure/assurance errors remain errors. The deprecated `PermissionKey` input field still goes through the same registry check. The HTTP guard takes `permission.AppPermission`:
+`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `forbidden`. Infrastructure/assurance errors remain errors. Pass the declaration as `CheckAppPermissionInput.Permission`. The HTTP guard takes `permission.AppPermission`:
 
 ```go
 auth.Handle(mux, "GET /projects", handler, goauth.AppPermission(ReadProjects))

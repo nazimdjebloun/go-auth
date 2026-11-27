@@ -17,8 +17,7 @@ Go and HTTP integration changes; review the compatibility section before upgradi
   Names remain required. Library catalogs are merged internally and always installed;
   applications cannot register reserved `goauth.app.*` or `goauth.org.*` keys.
 - Public permission middleware, scope helpers and `AuthorizeOrg` accept typed
-  declarations. The deprecated raw `PermissionKey` input still checks the running
-  binary's registry. Unknown keys deny access and log an error, including for full
+  declarations. Unknown keys deny access and log an error, including for full
   access roles. Business keys do not require an `app.` or `org.` prefix.
 - In browser mode, the permission route guards (`goauth.AppPermission`,
   `goauth.OrgPermission` and `goauth.ActiveOrgPermission`) panic during route
@@ -320,6 +319,10 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   and guards that mix the two sources on one route panic at setup, as do nil
   guards and invalid roles. Permission keys are still checked against the
   catalog at setup. The `middleware` package functions are unchanged.
+- `CheckAppPermissionInput.PermissionKey` and `CheckOrgPermissionInput.PermissionKey`
+  are removed. Pass the declaration instead: replace
+  `PermissionKey: "projects.read"` with `Permission: ReadProjects`, the value
+  declared in the configuration.
 - Default roles are typed per scope, so `permission.Org(...).DefaultFor(permission.AppUser)`
   no longer compiles; before, it failed only when the configuration loaded.
   `AppPermission.DefaultFor` takes `permission.AppDefaultRole` (`AppUser`) and

@@ -30,7 +30,7 @@ func TestRequireOrgPermission_PopulatesResolvedMembershipScope(t *testing.T) {
 			calls := 0
 			checker := orgPermissionCheckFunc(func(_ context.Context, in api.CheckOrgPermissionInput) (*api.OrgPermissionDecision, error) {
 				calls++
-				if in.Actor.OrgID != "authorized" || in.Actor.UserID != "user" || in.Actor.SessionID != "session" || in.PermissionKey != "org.tasks.read" {
+				if in.Actor.OrgID != "authorized" || in.Actor.UserID != "user" || in.Actor.SessionID != "session" || in.Permission.Key != "org.tasks.read" {
 					t.Fatalf("actor=%+v", in)
 				}
 				return &api.OrgPermissionDecision{Allowed: true, MembershipRole: domain.OrgRoleMember}, nil

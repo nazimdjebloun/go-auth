@@ -21,8 +21,6 @@ type InitializeOrgPermissionsInput struct {
 type CheckOrgPermissionInput struct {
 	Actor      OrgPermissionActor `json:"-"`
 	Permission permission.OrgPermission
-	// Deprecated: use Permission. This path still checks the binary catalog.
-	PermissionKey string
 }
 
 // OrgPermissionDecision separates denial from infrastructure errors.

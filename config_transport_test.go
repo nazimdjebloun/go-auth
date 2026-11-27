@@ -173,7 +173,7 @@ func TestServiceOnlyCoreIdentityAndTenantAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	scope, err := a.AuthorizeOrg(t.Context(), api.CheckOrgPermissionInput{
-		Actor: actor.ForOrg(org.ID), PermissionKey: "goauth.org.organization.read",
+		Actor: actor.ForOrg(org.ID), Permission: permission.Org("goauth.org.organization.read", "", ""),
 	})
 	if err != nil || scope.OrgID != org.ID || scope.Actor() != actor {
 		t.Fatalf("tenant authorization: %+v %v", scope, err)
@@ -183,7 +183,7 @@ func TestServiceOnlyCoreIdentityAndTenantAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 	if scope, err := a.AuthorizeOrg(t.Context(), api.CheckOrgPermissionInput{
-		Actor: outsiderActor.ForOrg(org.ID), PermissionKey: "goauth.org.organization.read",
+		Actor: outsiderActor.ForOrg(org.ID), Permission: permission.Org("goauth.org.organization.read", "", ""),
 	}); err == nil || scope != (OrgScope{}) {
 		t.Fatalf("nonmember got a tenant scope: %+v %v", scope, err)
 	}

@@ -79,7 +79,7 @@ type actorRecordService struct {
 }
 
 func (s *actorRecordService) Read(ctx context.Context, actor api.OrgPermissionActor, id string) (string, error) {
-	scope, err := s.auth.AuthorizeOrg(ctx, api.CheckOrgPermissionInput{Actor: actor, PermissionKey: "org.records.read"})
+	scope, err := s.auth.AuthorizeOrg(ctx, api.CheckOrgPermissionInput{Actor: actor, Permission: permission.Org("org.records.read", "", "")})
 	if err != nil {
 		return "", err
 	}
@@ -238,7 +238,7 @@ func TestAuthorizeOrgDisabledAndBackendFailureReturnNoScope(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	scope, err := f.a.AuthorizeOrg(ctx, api.CheckOrgPermissionInput{Actor: f.admin.ForOrg(org.ID), PermissionKey: "goauth.org.organization.read"})
+	scope, err := f.a.AuthorizeOrg(ctx, api.CheckOrgPermissionInput{Actor: f.admin.ForOrg(org.ID), Permission: permission.Org("goauth.org.organization.read", "", "")})
 	if !errors.Is(err, context.Canceled) || scope != (OrgScope{}) {
 		t.Fatalf("backend failure: %+v %v", scope, err)
 	}
@@ -272,7 +272,7 @@ func TestAuthorizeOrgRechecksSessionAssurance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := api.CheckOrgPermissionInput{Actor: actor.ForOrg(org.ID), PermissionKey: "goauth.org.organization.read"}
+	input := api.CheckOrgPermissionInput{Actor: actor.ForOrg(org.ID), Permission: permission.Org("goauth.org.organization.read", "", "")}
 	if _, err := f.a.AuthorizeOrg(t.Context(), input); err != nil {
 		t.Fatal(err)
 	}
