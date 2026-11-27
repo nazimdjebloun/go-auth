@@ -15,7 +15,7 @@ func (h *Handler) CreateOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -47,7 +47,7 @@ func (h *Handler) GetOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -67,7 +67,7 @@ func (h *Handler) UpdateOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -101,7 +101,7 @@ func (h *Handler) DeleteOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -120,7 +120,7 @@ func (h *Handler) ListUserOrgs(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -169,7 +169,7 @@ func (h *Handler) CountUserOrgs(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -201,7 +201,7 @@ func (h *Handler) ListOrgMembers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -250,7 +250,7 @@ func (h *Handler) CountOrgMembers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -283,7 +283,7 @@ func (h *Handler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -303,7 +303,7 @@ func (h *Handler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -336,7 +336,7 @@ func (h *Handler) LeaveOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -355,8 +355,8 @@ func (h *Handler) SetActiveOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
-	session := middleware.GetSessionFromContext(r.Context())
+	user := middleware.User(r.Context())
+	session := middleware.Session(r.Context())
 	if user == nil || session == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -382,7 +382,7 @@ func (h *Handler) ClearActiveOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	session := middleware.GetSessionFromContext(r.Context())
+	session := middleware.Session(r.Context())
 	if session == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -400,7 +400,7 @@ func (h *Handler) CreateOrgInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -437,7 +437,7 @@ func (h *Handler) AcceptOrgInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -470,7 +470,7 @@ func (h *Handler) ListOrgInvites(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -526,7 +526,7 @@ func (h *Handler) CountOrgInvites(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -564,7 +564,7 @@ func (h *Handler) ResendOrgInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -588,7 +588,7 @@ func (h *Handler) DeleteOrgInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

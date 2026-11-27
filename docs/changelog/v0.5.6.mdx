@@ -435,6 +435,20 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   |---|---|
   | `auth, err := goauth.New(cfg)` | `auth, err := goauth.New(ctx, cfg)` |
   | `auth.Close()` | `err := auth.Shutdown(ctx)`, or `err := auth.Close()` for a five-second deadline |
+- The `middleware` context accessors drop their `Get` and `FromContext`
+  affixes; the package name already says where they read from. Behavior is
+  unchanged. `middleware.Actor` is the one to use for services; `User` and
+  `Session` return the records for a handler that needs one of their fields.
+  `CSRFTokenFromContext` keeps its name because `middleware.CSRFToken` is
+  the CSRF middleware.
+
+  | Before | After |
+  |---|---|
+  | `middleware.ActorFromContext(ctx)` | `middleware.Actor(ctx)` |
+  | `middleware.GetUserFromContext(ctx)` | `middleware.User(ctx)` |
+  | `middleware.GetSessionFromContext(ctx)` | `middleware.Session(ctx)` |
+  | `middleware.GetOrgID(ctx)` | `middleware.OrgID(ctx)` |
+  | `middleware.GetOrgRole(ctx)` | `middleware.OrgRole(ctx)` |
 - Every parameter of the `Services()`, `Account(actor)` and `Trusted()`
   capability interfaces is named, so godoc and editor hints show what a bare
   string is, for example `DeleteAccount(ctx, password string)`,

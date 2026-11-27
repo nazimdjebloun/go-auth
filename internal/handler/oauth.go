@@ -78,8 +78,8 @@ func (h *OAuthHandlers) InitiateLink(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrProviderNotFound)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
-	session := middleware.GetSessionFromContext(r.Context())
+	user := middleware.User(r.Context())
+	session := middleware.Session(r.Context())
 	if user == nil || session == nil {
 		h.writeError(w, domain.NewError("unauthorized", "Authentication required"))
 		return
@@ -272,7 +272,7 @@ func (h *OAuthHandlers) Unlink(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrProviderNotFound)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeError(w, domain.NewError("unauthorized", "Authentication required"))
 		return
@@ -299,7 +299,7 @@ func (h *OAuthHandlers) ListConnected(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrProviderNotFound)
 		return
 	}
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeError(w, domain.NewError("unauthorized", "Authentication required"))
 		return

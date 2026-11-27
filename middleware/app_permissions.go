@@ -32,13 +32,13 @@ func RequireProtectedAppAdmin(checker ProtectedAppAdminChecker) func(http.Handle
 				writeAppAuthorizationError(w, domain.ErrAppPermissionsDisabled)
 				return
 			}
-			user := GetUserFromContext(r.Context())
+			user := User(r.Context())
 			if user == nil {
 				writeAppAuthorizationError(w, domain.ErrForbidden)
 				return
 			}
 			actor := api.AppPermissionActor{UserID: user.ID}
-			if session := GetSessionFromContext(r.Context()); session != nil {
+			if session := Session(r.Context()); session != nil {
 				actor.SessionID = session.ID
 			}
 			if err := checker.RequireProtectedAdmin(r.Context(), actor); err != nil {
@@ -71,13 +71,13 @@ func RequireAppPermission(checker AppPermissionChecker, key permission.AppPermis
 				writeAppAuthorizationError(w, domain.ErrAppPermissionsDisabled)
 				return
 			}
-			user := GetUserFromContext(r.Context())
+			user := User(r.Context())
 			if user == nil {
 				writeAppAuthorizationError(w, domain.ErrForbidden)
 				return
 			}
 			actor := api.AppPermissionActor{UserID: user.ID}
-			if session := GetSessionFromContext(r.Context()); session != nil {
+			if session := Session(r.Context()); session != nil {
 				actor.SessionID = session.ID
 			}
 			if err := checker.RequirePermission(r.Context(), api.CheckAppPermissionInput{Actor: actor, Permission: key}); err != nil {

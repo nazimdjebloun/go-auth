@@ -52,11 +52,11 @@ func (a *Auth) orgScopeHandler(next OrgHandlerFunc) http.Handler {
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user := middleware.GetUserFromContext(r.Context())
-		session := middleware.GetSessionFromContext(r.Context())
-		actor, ok := middleware.ActorFromContext(r.Context())
-		orgID := middleware.GetOrgID(r.Context())
-		role := middleware.GetOrgRole(r.Context())
+		user := middleware.User(r.Context())
+		session := middleware.Session(r.Context())
+		actor, ok := middleware.Actor(r.Context())
+		orgID := middleware.OrgID(r.Context())
+		role := middleware.OrgRole(r.Context())
 		if !ok || orgID == "" || !role.IsValid() {
 			if a.cfg.logger != nil {
 				a.cfg.logger.Error("goauth: incomplete organization scope after authorization",

@@ -14,14 +14,14 @@ const (
 	orgRoleKey ctxKey = "org_role"
 )
 
-// GetOrgID returns the organization ID stored in the context.
-func GetOrgID(ctx context.Context) string {
+// OrgID returns the organization ID stored in the context.
+func OrgID(ctx context.Context) string {
 	v, _ := ctx.Value(orgIDKey).(string)
 	return v
 }
 
-// GetOrgRole returns the organization role stored in the context.
-func GetOrgRole(ctx context.Context) domain.OrgRole {
+// OrgRole returns the organization role stored in the context.
+func OrgRole(ctx context.Context) domain.OrgRole {
 	v, _ := ctx.Value(orgRoleKey).(domain.OrgRole)
 	return v
 }
@@ -82,7 +82,7 @@ func RequireOrgMember(orgs port.OrgRepository, userKeyFn func(context.Context) s
 func RequireOrgRole(minRole domain.OrgRole) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			role := GetOrgRole(r.Context())
+			role := OrgRole(r.Context())
 			if role.Weight() < minRole.Weight() {
 				writeAuthError(w, domain.ErrOrgForbidden)
 				return
@@ -99,12 +99,12 @@ func RequireOrgRole(minRole domain.OrgRole) func(http.Handler) http.Handler {
 // what puts the session in context.
 //
 // On success it stores the active org's ID and role in context under the
-// same keys RequireOrgMember uses, so GetOrgID/GetOrgRole read back
+// same keys RequireOrgMember uses, so OrgID/OrgRole read back
 // identically regardless of which of the two resolved the org.
 func RequireActiveOrg(minRole domain.OrgRole) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			session := GetSessionFromContext(r.Context())
+			session := Session(r.Context())
 			if session == nil || session.ActiveOrgID == nil || session.ActiveOrgRole == nil {
 				writeAuthError(w, domain.ErrNoActiveOrg)
 				return

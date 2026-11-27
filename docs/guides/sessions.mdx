@@ -7,7 +7,7 @@ icon: "MonitorSmartphone"
 # Sessions
 
 Self-service Go examples use an authenticated `api.Actor` named `actor`, obtained
-from `Auth.Authenticate` (its `.Actor`) or `middleware.ActorFromContext` after authentication.
+from `Auth.Authenticate` (its `.Actor`) or `middleware.Actor` after authentication.
 `Auth.Account(actor)` binds the target account and rechecks current access on
 each call. See [service capabilities](./service-capabilities.mdx).
 
@@ -219,7 +219,18 @@ curl https://api.myapp.com/auth/me -b cookies.txt -c cookies.txt
 
 #### Programmatic (Go)
 
-There's no dedicated "get me" service method — the HTTP layer reads the user already attached to the request context by `AuthMiddleware`. Calling this directly in Go means you already have the user from wherever you got it (e.g. `middleware.GetUserFromContext(ctx)` inside your own handler), so there's nothing extra to call.
+`auth.Account(actor).Profile.Get(ctx)` returns the account as it is now, rechecking the session and the account's access like every other account operation:
+
+```go
+actor, ok := middleware.Actor(r.Context())
+if !ok {
+    http.Error(w, "unauthorized", http.StatusUnauthorized)
+    return
+}
+user, err := auth.Account(actor).Profile.Get(r.Context())
+```
+
+Inside a handler registered with `Handle`, `HandleFunc` or `RequireAuth`, `middleware.User(r.Context())` returns the user record authentication already loaded for this request, without another lookup.
 
 ---
 

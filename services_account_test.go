@@ -253,7 +253,7 @@ func TestAccountHTTPMutationCannotSelectAnotherUser(t *testing.T) {
 	bob := registerForScopedRoute(t, f.a, "http-bob@example.test")
 	pattern := "POST /app/account/name"
 	f.mux.Handle(pattern, f.a.Protect(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		actor, ok := middleware.ActorFromContext(r.Context())
+		actor, ok := middleware.Actor(r.Context())
 		if !ok {
 			t.Error("missing authenticated actor")
 			w.WriteHeader(500)

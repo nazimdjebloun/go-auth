@@ -54,7 +54,7 @@ func TestAuthMiddleware_ReusesOwnAuthentication(t *testing.T) {
 			called := 0
 			h := auth(auth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				called++
-				if GetUserFromContext(r.Context()) != svc.user || GetSessionFromContext(r.Context()) != svc.session {
+				if User(r.Context()) != svc.user || Session(r.Context()) != svc.session {
 					t.Fatal("missing authenticated identity")
 				}
 				w.WriteHeader(204)
@@ -124,7 +124,7 @@ func TestAuthMiddleware_ReuseIsBoundToCredentialsAndInstance(t *testing.T) {
 					r = tc.change(r)
 				}
 				inner(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					if GetUserFromContext(r.Context()) != svc.user {
+					if User(r.Context()) != svc.user {
 						t.Fatal("identity replacement survived reauthentication")
 					}
 					w.WriteHeader(204)

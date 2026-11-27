@@ -136,7 +136,7 @@ func (h *Handler) AdminLogin(w http.ResponseWriter, r *http.Request) {
 
 // Logout ends the current session.
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	session := middleware.GetSessionFromContext(r.Context())
+	session := middleware.Session(r.Context())
 	if session == nil {
 		h.writeError(w, domain.ErrSessionExpired)
 		return
@@ -154,7 +154,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 
 // GetMe returns the authenticated user.
 func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -173,7 +173,7 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 		Step        api.AuthStep    `json:"step"`
 		HasPassword bool            `json:"hasPassword"`
 		Session     *domain.Session `json:"session,omitempty"`
-	}{user, api.StepAuthenticated, user.HasPassword(), middleware.GetSessionFromContext(r.Context())}
+	}{user, api.StepAuthenticated, user.HasPassword(), middleware.Session(r.Context())}
 	h.writeJSON(w, http.StatusOK, resp)
 }
 
@@ -191,7 +191,7 @@ func (h *Handler) GetCSRFToken(w http.ResponseWriter, r *http.Request) {
 
 // ChangeName updates the authenticated user's name.
 func (h *Handler) ChangeName(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

@@ -13,7 +13,7 @@ import (
 func RequireVerifiedEmail(required bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			user := GetUserFromContext(r.Context())
+			user := User(r.Context())
 			if required && user != nil && !user.IsVerified {
 				writeJSON(w, http.StatusForbidden, map[string]string{
 					"error":   domain.ErrEmailNotVerified.Code,

@@ -76,12 +76,12 @@ func (h *Handler) ResendTwoFactor(w http.ResponseWriter, r *http.Request) {
 // keepOtherSessions defaults to false (omitted = revoke) — see
 // TwoFactorService.Enable for why the zero value has to be the safe one.
 func (h *Handler) Enable2FA(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	currentSession := middleware.GetSessionFromContext(r.Context())
+	currentSession := middleware.Session(r.Context())
 
 	var body struct {
 		ChallengeID       string `json:"challengeId"`
@@ -116,7 +116,7 @@ func (h *Handler) Enable2FA(w http.ResponseWriter, r *http.Request) {
 // Disable2FA turns off per-user 2FA for the authenticated caller. No session
 // revocation here — see TwoFactorService.Disable.
 func (h *Handler) Disable2FA(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -132,7 +132,7 @@ func (h *Handler) Disable2FA(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sessionID := ""
-	if session := middleware.GetSessionFromContext(r.Context()); session != nil {
+	if session := middleware.Session(r.Context()); session != nil {
 		sessionID = session.ID
 	}
 	if err := h.services.TwoFactor.Disable(r.Context(), api.DisableTwoFactorInput{
@@ -151,8 +151,8 @@ func (h *Handler) Disable2FA(w http.ResponseWriter, r *http.Request) {
 
 // RequestTwoFactorSettingsChallenge starts email confirmation for an optional preference change.
 func (h *Handler) RequestTwoFactorSettingsChallenge(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
-	session := middleware.GetSessionFromContext(r.Context())
+	user := middleware.User(r.Context())
+	session := middleware.Session(r.Context())
 	if user == nil || session == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Authentication required"})
 		return

@@ -13,7 +13,7 @@ import (
 
 func emailActor(r *http.Request) api.Actor {
 	a := api.Actor{SessionID: actorSessionID(r)}
-	if u := middleware.GetUserFromContext(r.Context()); u != nil {
+	if u := middleware.User(r.Context()); u != nil {
 		a.UserID = u.ID
 	}
 	return a

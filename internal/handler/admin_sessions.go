@@ -15,7 +15,7 @@ import (
 // incident-response view. Supports the same offset/limit as ListUsers plus
 // userId/ip/search/date-range filters and an orderBy/orderDirection sort.
 func (h *Handler) AdminListSessions(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

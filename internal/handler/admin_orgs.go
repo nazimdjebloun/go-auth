@@ -25,7 +25,7 @@ func (h *Handler) AdminListOrgs(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -97,7 +97,7 @@ func (h *Handler) AdminGetOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -117,7 +117,7 @@ func (h *Handler) AdminListOrgMembers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -177,7 +177,7 @@ func (h *Handler) AdminAddOrgMember(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -210,7 +210,7 @@ func (h *Handler) AdminDeleteOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -229,7 +229,7 @@ func (h *Handler) AdminRemoveOrgMember(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -249,7 +249,7 @@ func (h *Handler) AdminUpdateOrgMemberRole(w http.ResponseWriter, r *http.Reques
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -282,7 +282,7 @@ func (h *Handler) AdminListUserOrgs(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrOrganizationsDisabled)
 		return
 	}
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

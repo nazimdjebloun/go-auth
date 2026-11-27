@@ -37,7 +37,7 @@ It contains `UserID` and `SessionID`, with no credentials, roles, or grant cache
 value. `actor.ForOrg(orgID)` selects a tenant and returns an
 `api.OrgPermissionActor`; selection does not authorize membership or an action.
 
-For HTTP, call `middleware.ActorFromContext(r.Context())` after `Protect` or
+For HTTP, call `middleware.Actor(r.Context())` after `Protect` or
 `RequireAuth`. It returns `(api.Actor, bool)` and rejects missing, empty, or
 mismatched user/session identity. It only reads context established by trusted
 backend code. Public context setters do not validate credentials.

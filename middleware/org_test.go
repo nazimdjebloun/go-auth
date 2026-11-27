@@ -109,11 +109,11 @@ func TestRequireOrgMember_Success(t *testing.T) {
 	called := false
 	handler := RequireOrgMember(orgs, userKeyFn)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called = true
-		if GetOrgID(r.Context()) != "org-1" {
-			t.Errorf("expected org-1 in context, got %q", GetOrgID(r.Context()))
+		if OrgID(r.Context()) != "org-1" {
+			t.Errorf("expected org-1 in context, got %q", OrgID(r.Context()))
 		}
-		if GetOrgRole(r.Context()) != domain.OrgRoleMember {
-			t.Errorf("expected member role in context, got %q", GetOrgRole(r.Context()))
+		if OrgRole(r.Context()) != domain.OrgRoleMember {
+			t.Errorf("expected member role in context, got %q", OrgRole(r.Context()))
 		}
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -263,11 +263,11 @@ func TestRequireActiveOrg_Success(t *testing.T) {
 	called := false
 	handler := RequireActiveOrg(domain.OrgRoleAdmin)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called = true
-		if GetOrgID(r.Context()) != "org-1" {
-			t.Errorf("expected org-1 in context, got %q", GetOrgID(r.Context()))
+		if OrgID(r.Context()) != "org-1" {
+			t.Errorf("expected org-1 in context, got %q", OrgID(r.Context()))
 		}
-		if GetOrgRole(r.Context()) != domain.OrgRoleOwner {
-			t.Errorf("expected owner role in context, got %q", GetOrgRole(r.Context()))
+		if OrgRole(r.Context()) != domain.OrgRoleOwner {
+			t.Errorf("expected owner role in context, got %q", OrgRole(r.Context()))
 		}
 		w.WriteHeader(http.StatusOK)
 	}))

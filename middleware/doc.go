@@ -7,7 +7,7 @@
 // AuthMiddleware validates the session cookie (transparently refreshing an
 // expired session via the refresh cookie when possible) and places the
 // authenticated user and session in the request context — read them back
-// with GetUserFromContext and GetSessionFromContext. RequireRole and
+// with Actor, or User and Session for the records. RequireRole and
 // RequireOrgRole layer a role check on top, reading the same context.
 //
 // This package requires net/http.ServeMux-style routing: RequireOrgMember

@@ -69,7 +69,7 @@ func (h *Handler) InviteRegister(w http.ResponseWriter, r *http.Request) {
 
 // CreateInvite creates an account invitation.
 func (h *Handler) CreateInvite(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -95,7 +95,7 @@ func (h *Handler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 
 // ListInvites returns invitations matching the request filters.
 func (h *Handler) ListInvites(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -132,7 +132,7 @@ func (h *Handler) ListInvites(w http.ResponseWriter, r *http.Request) {
 
 // CountInvites — GET /admin/invites/count
 func (h *Handler) CountInvites(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -151,7 +151,7 @@ func (h *Handler) CountInvites(w http.ResponseWriter, r *http.Request) {
 
 // HardDeleteInvite permanently deletes an invitation.
 func (h *Handler) HardDeleteInvite(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -169,7 +169,7 @@ func (h *Handler) HardDeleteInvite(w http.ResponseWriter, r *http.Request) {
 
 // RevokeInvite revokes an invitation.
 func (h *Handler) RevokeInvite(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -187,7 +187,7 @@ func (h *Handler) RevokeInvite(w http.ResponseWriter, r *http.Request) {
 
 // ResendInvite sends an invitation again.
 func (h *Handler) ResendInvite(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -211,7 +211,7 @@ type bulkInviteIDsBody struct {
 
 // BulkSendInvites sends invitations to multiple email addresses.
 func (h *Handler) BulkSendInvites(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -254,7 +254,7 @@ func (h *Handler) bulkInviteAction(
 	r *http.Request,
 	run func(context.Context, api.BulkInviteIDsInput) (*api.BulkInviteResult, error),
 ) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

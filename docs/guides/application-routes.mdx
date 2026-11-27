@@ -20,10 +20,13 @@ if err := auth.Mount(mux); err != nil {
 }
 
 auth.HandleFunc(mux, "POST /widgets/{id}/publish", func(w http.ResponseWriter, r *http.Request) {
-    user := middleware.GetUserFromContext(r.Context())
+    actor, ok := middleware.Actor(r.Context())
+    if !ok {
+        http.Error(w, "unauthorized", http.StatusUnauthorized)
+        return
+    }
     widgetID := r.PathValue("id")
-    // Check ownership in your application before writing this user's widget.
-    _ = user
+    // Check in your application that actor.UserID owns this widget before writing it.
     _ = widgetID
     w.WriteHeader(http.StatusNoContent)
 })
@@ -249,13 +252,16 @@ browser endpoints.
 | `ClearSessionCookies(w, r)` | Clears browser credentials and issues anonymous CSRF protection; revoke the session first. |
 | `RotateCSRFToken(w, r)` | Replaces request CSRF protection; credential cookie helpers already rotate it. |
 
-`middleware.GetUserFromContext`, `GetSessionFromContext`, `GetOrgID` and
-`GetOrgRole` read values established by preceding middleware. Missing values
-return nil or the zero value; getters do not authorize or validate scope. For
-tenant-owned data, accept `OrgScope` and pass it explicitly to repositories.
-
-`middleware.ActorFromContext(ctx)` projects a matching, nonempty authenticated
-user/session pair into `api.Actor`, returning false for incomplete context.
+`middleware.Actor(ctx)` is the accessor to use: it projects a matching,
+nonempty authenticated user/session pair into the `api.Actor` that services
+take, returning false for incomplete context. `middleware.User` and
+`middleware.Session` return the `*domain.User` and `*domain.Session` records
+themselves, for a handler that needs a field such as the user's email, and
+`middleware.OrgID` and `middleware.OrgRole` return the tenant resolved by an
+org guard. All of them read values established by preceding middleware.
+Missing values return nil or the zero value; these accessors do not authorize
+or validate scope. For tenant-owned data, accept `OrgScope` and pass it
+explicitly to repositories.
 `OrgScope` carries `SessionID` as well as the user and tenant; use
 `scope.PermissionActor()` when calling an organization business service, or
 `scope.Actor()` for an app check. Business services can call `Auth.AuthorizeOrg`

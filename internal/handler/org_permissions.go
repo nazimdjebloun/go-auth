@@ -10,7 +10,7 @@ import (
 
 func orgRequestActor(r *http.Request) api.OrgPermissionActor {
 	actor := api.OrgPermissionActor{OrgID: r.PathValue("orgID"), SessionID: actorSessionID(r)}
-	if u := middleware.GetUserFromContext(r.Context()); u != nil {
+	if u := middleware.User(r.Context()); u != nil {
 		actor.UserID = u.ID
 	}
 	return actor

@@ -138,7 +138,7 @@ func csrfHash(raw string) string {
 // snapshot and applies the exact same liveness and account checks as usual.
 // Refresh-token lookup only establishes CSRF identity, never authentication.
 func csrfBinding(r *http.Request, c *CSRFTokenConfig) (*http.Request, string, error) {
-	if session := GetSessionFromContext(r.Context()); session != nil {
+	if session := Session(r.Context()); session != nil {
 		return r, c.sessionBinding(session.ID), nil
 	}
 	if c.Sessions != nil {

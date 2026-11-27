@@ -114,7 +114,7 @@ func main() {
 
 	// Handle registers the route with authentication and CSRF protection.
 	auth.HandleFunc(mux, "GET /app/me", func(w http.ResponseWriter, r *http.Request) {
-		actor, _ := middleware.ActorFromContext(r.Context())
+		actor, _ := middleware.Actor(r.Context())
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"userId": actor.UserID})
 	})
@@ -190,7 +190,7 @@ inside it before accessing application data. `RequireAuth` is the
 authentication layer alone. See [application routes](docs/guides/application-routes.mdx).
 
 Pass `api.Actor` into application services instead of full user/session objects.
-Read it with `middleware.ActorFromContext` after HTTP authentication, or
+Read it with `middleware.Actor` after HTTP authentication, or
 `Auth.Authenticate(ctx, raw).Actor` for a raw session credential. See
 [actors and tenant scopes](docs/guides/integration.mdx#actors-and-tenant-scopes).
 

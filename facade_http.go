@@ -11,7 +11,8 @@ import (
 // RequireAuth protects a consumer route with the same session validation
 // (including transparent refresh) that the built-in auth routes use. On
 // success the user and session are placed in the request context — read
-// them with middleware.GetUserFromContext and middleware.GetSessionFromContext.
+// the caller with middleware.Actor, or the records with middleware.User and
+// middleware.Session.
 // Repeated wrapping by the same Auth instance reuses authentication within the
 // request while the credentials, selected context and identity are unchanged.
 // CORS, CSRF and rate limiting are supplied by Protect, not RequireAuth.

@@ -10,7 +10,7 @@ import (
 )
 
 func actorSessionID(r *http.Request) string {
-	if s := middleware.GetSessionFromContext(r.Context()); s != nil {
+	if s := middleware.Session(r.Context()); s != nil {
 		return s.ID
 	}
 	return ""
@@ -25,7 +25,7 @@ func optionalAppRoleID(r *http.Request) *string {
 
 func appRequestActor(r *http.Request) api.AppPermissionActor {
 	actor := api.AppPermissionActor{SessionID: actorSessionID(r)}
-	if u := middleware.GetUserFromContext(r.Context()); u != nil {
+	if u := middleware.User(r.Context()); u != nil {
 		actor.UserID = u.ID
 	}
 	return actor

@@ -76,12 +76,12 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 
 // ListSessions returns a page of the authenticated user's sessions.
 func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	currentSession := middleware.GetSessionFromContext(r.Context())
+	currentSession := middleware.Session(r.Context())
 
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -112,12 +112,12 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 
 // GetAllSessions responds with all active sessions for the authenticated user.
 func (h *Handler) GetAllSessions(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	currentSession := middleware.GetSessionFromContext(r.Context())
+	currentSession := middleware.Session(r.Context())
 
 	sessions, err := h.services.Session.ListAll(r.Context(), user.ID)
 	if err != nil {
@@ -137,7 +137,7 @@ func (h *Handler) GetAllSessions(w http.ResponseWriter, r *http.Request) {
 
 // RevokeSession revokes one session for the authenticated user.
 func (h *Handler) RevokeSession(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -162,7 +162,7 @@ func (h *Handler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 
 // RevokeManySessions revokes multiple sessions for the authenticated user.
 func (h *Handler) RevokeManySessions(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -193,12 +193,12 @@ func (h *Handler) RevokeManySessions(w http.ResponseWriter, r *http.Request) {
 
 // RevokeAllSessions revokes all other sessions for the authenticated user.
 func (h *Handler) RevokeAllSessions(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	currentSession := middleware.GetSessionFromContext(r.Context())
+	currentSession := middleware.Session(r.Context())
 
 	if currentSession != nil {
 		if err := h.services.Session.RevokeAllExcept(r.Context(), api.RevokeAllSessionsExceptInput{

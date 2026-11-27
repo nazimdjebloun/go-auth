@@ -22,7 +22,7 @@ func (h *Handler) AdminListUserAuditLogs(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *Handler) listAuditLogs(w http.ResponseWriter, r *http.Request, userID *string) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

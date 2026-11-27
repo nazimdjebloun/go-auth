@@ -29,14 +29,14 @@ const (
 	ctxUser    ctxKey = "user"
 )
 
-// GetSessionFromContext returns the session stored in the context.
-func GetSessionFromContext(ctx context.Context) *domain.Session {
+// Session returns the session stored in the context.
+func Session(ctx context.Context) *domain.Session {
 	v, _ := ctx.Value(ctxSession).(*domain.Session)
 	return v
 }
 
-// GetUserFromContext returns the user stored in the context.
-func GetUserFromContext(ctx context.Context) *domain.User {
+// User returns the user stored in the context.
+func User(ctx context.Context) *domain.User {
 	v, _ := ctx.Value(ctxUser).(*domain.User)
 	return v
 }
@@ -82,8 +82,8 @@ func AuthMiddleware(sessionSvc SessionAuthenticator, cookies CookieSettings, use
 			if authenticated, ok := r.Context().Value(key).(authenticatedRequest); ok &&
 				authenticated.scope == sessioncontext.Current(r.Context()) &&
 				authenticated.cookie == credential &&
-				authenticated.session == GetSessionFromContext(r.Context()) &&
-				authenticated.user == GetUserFromContext(r.Context()) {
+				authenticated.session == Session(r.Context()) &&
+				authenticated.user == User(r.Context()) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -344,7 +344,7 @@ func RequireRole(role domain.Role, logger *slog.Logger) func(http.Handler) http.
 	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			user := GetUserFromContext(r.Context())
+			user := User(r.Context())
 			if user == nil || user.Role != role {
 				attrs := []slog.Attr{}
 				if user != nil {
@@ -371,9 +371,9 @@ func RequireAdminSession(requireTwoFactor bool, logger *slog.Logger) func(http.H
 	}
 	return func(next http.Handler) http.Handler {
 		assurance := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			user := GetUserFromContext(r.Context())
+			user := User(r.Context())
 			if requireTwoFactor || user.TwoFactorEnabled {
-				session := GetSessionFromContext(r.Context())
+				session := Session(r.Context())
 				if session == nil || session.UserID != user.ID || session.TwoFactorVerifiedAt == nil || session.TwoFactorVerifiedAt.IsZero() {
 					writeJSON(w, http.StatusForbidden, domain.ErrTwoFactorRequired, logger)
 					return

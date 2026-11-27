@@ -125,7 +125,7 @@ func TestActorScopeAcrossHTTPAndBackendServices(t *testing.T) {
 	var received OrgScope
 	handler := func(w http.ResponseWriter, r *http.Request, scope OrgScope) {
 		received = scope
-		actor, ok := middleware.ActorFromContext(r.Context())
+		actor, ok := middleware.Actor(r.Context())
 		if !ok || actor != scope.Actor() {
 			t.Error("HTTP actor and org scope disagree")
 		}

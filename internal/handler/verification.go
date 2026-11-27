@@ -92,7 +92,7 @@ func (h *Handler) ResendVerification(signedIn http.Handler) http.Handler {
 // ResendVerificationToAccount sends a verification email to the authenticated
 // user.
 func (h *Handler) ResendVerificationToAccount(w http.ResponseWriter, r *http.Request) {
-	user := middleware.GetUserFromContext(r.Context())
+	user := middleware.User(r.Context())
 	if user == nil {
 		h.writeError(w, domain.NewError("forbidden", "Not authenticated"))
 		return

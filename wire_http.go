@@ -107,7 +107,7 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 	// are only registered by Mount when organizations are enabled, so the
 	// underlying orgs.GetMembership call is never reached.
 	orgUserID := func(ctx context.Context) string {
-		if u := middleware.GetUserFromContext(ctx); u != nil {
+		if u := middleware.User(ctx); u != nil {
 			return u.ID
 		}
 		return ""

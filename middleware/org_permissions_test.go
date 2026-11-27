@@ -47,7 +47,7 @@ func TestRequireOrgPermission_PopulatesResolvedMembershipScope(t *testing.T) {
 			}
 			w := httptest.NewRecorder()
 			wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if GetOrgID(r.Context()) != "authorized" || GetOrgRole(r.Context()) != domain.OrgRoleMember {
+				if OrgID(r.Context()) != "authorized" || OrgRole(r.Context()) != domain.OrgRoleMember {
 					t.Fatal("scope did not use the live permission decision")
 				}
 				w.WriteHeader(204)

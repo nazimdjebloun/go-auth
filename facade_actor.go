@@ -39,7 +39,7 @@ func (a *Auth) Authenticate(ctx context.Context, rawSessionToken string) (Authen
 // AuthorizeOrg checks a current organization permission and returns its tenant
 // scope. Unlike the lower-level permission service, this session-bound business
 // boundary requires both user and session IDs. Supply them from trusted backend
-// authentication, for example GetActor or middleware.ActorFromContext.
+// authentication, for example Authenticate or middleware.Actor.
 //
 // Call this inside a business service before accessing tenant-owned data. An old
 // OrgScope or role snapshot does not skip the live check. Include scope.OrgID in

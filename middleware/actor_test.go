@@ -25,7 +25,7 @@ func TestActorFromContext(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := ContextWithSession(ContextWithUser(context.Background(), test.user), test.session)
-			actor, ok := ActorFromContext(ctx)
+			actor, ok := Actor(ctx)
 			if ok != test.wantOK {
 				t.Fatalf("ok=%t want %t", ok, test.wantOK)
 			}

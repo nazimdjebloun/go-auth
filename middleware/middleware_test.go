@@ -801,7 +801,7 @@ func TestAuthMiddleware_NoTokenRotationOnValidSession(t *testing.T) {
 	}
 
 	handler := AuthMiddleware(sessSvc, DefaultCookieSettings(), users, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s := GetSessionFromContext(r.Context())
+		s := Session(r.Context())
 		if s == nil {
 			t.Fatal("expected session in context")
 		}

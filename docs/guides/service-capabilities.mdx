@@ -30,7 +30,7 @@ err = account.Profile.ChangeName(ctx, "Ada Byron")
 ```
 
 In protected HTTP handlers, obtain the actor from
-`middleware.ActorFromContext(r.Context())` after `Protect`/`RequireAuth`. Its
+`middleware.Actor(r.Context())` after `Protect`/`RequireAuth`. Its
 boolean result must be checked. Do not build actors from request IDs. A value of
 `api.Actor` is backend attribution; it is not a credential.
 

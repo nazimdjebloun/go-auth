@@ -7,7 +7,7 @@ icon: "Building2"
 # Organizations
 
 Self-service Go examples use an authenticated `api.Actor` named `actor`, obtained
-from `Auth.Authenticate` (its `.Actor`) or `middleware.ActorFromContext` after authentication.
+from `Auth.Authenticate` (its `.Actor`) or `middleware.Actor` after authentication.
 `Auth.Account(actor)` binds the target account and rechecks current access on
 each call. See [service capabilities](./service-capabilities.mdx).
 
@@ -551,7 +551,7 @@ auth.HandleOrg(mux, "GET /projects/{projectID}", getProject,
   `OrgScope` makes the tenant binding an explicit handler and repository argument, but go-auth cannot inject `org_id` into queries issued by your application. Every read, update, and delete of tenant-owned data must include `scope.OrgID` in its predicate. Filtering only by a caller-controlled resource ID can expose another tenant's row, even when this middleware authorized the request itself.
 </Callout>
 
-The same guards also work with `Auth.Handle` when a conventional `http.Handler` is required: `auth.Handle(mux, pattern, handler, goauth.ActiveOrgRole(role))`. Read the resolved tenant with `middleware.GetOrgID(ctx)` and `middleware.GetOrgRole(ctx)`. The checks are the same, but recovering the org from context is easier to forget than accepting `OrgScope` directly, so prefer `HandleOrg` for tenant-owned data routes.
+The same guards also work with `Auth.Handle` when a conventional `http.Handler` is required: `auth.Handle(mux, pattern, handler, goauth.ActiveOrgRole(role))`. Read the resolved tenant with `middleware.OrgID(ctx)` and `middleware.OrgRole(ctx)`. The checks are the same, but recovering the org from context is easier to forget than accepting `OrgScope` directly, so prefer `HandleOrg` for tenant-owned data routes.
 
 An explicit `{orgID}` and the session's active organization are independent selections and can legitimately differ. `goauth.OrgRole` and `goauth.OrgPermission` authorize the path organization; `goauth.ActiveOrgRole` and `goauth.ActiveOrgPermission` authorize the active organization stored on the session. Choose one source for a route; guards that mix them panic at setup and use the resulting `scope.OrgID` all the way through its repository calls.
 

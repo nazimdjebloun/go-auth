@@ -15,7 +15,7 @@ type bulkUserIDsBody struct {
 
 // BulkBanUsers bans multiple users.
 func (h *Handler) BulkBanUsers(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -34,7 +34,7 @@ func (h *Handler) BulkBanUsers(w http.ResponseWriter, r *http.Request) {
 
 // BulkUnbanUsers unbans multiple users.
 func (h *Handler) BulkUnbanUsers(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -53,7 +53,7 @@ func (h *Handler) BulkUnbanUsers(w http.ResponseWriter, r *http.Request) {
 
 // BulkDeleteUsers deletes multiple users.
 func (h *Handler) BulkDeleteUsers(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -72,7 +72,7 @@ func (h *Handler) BulkDeleteUsers(w http.ResponseWriter, r *http.Request) {
 
 // BulkRevokeUserSessions revokes sessions for multiple users.
 func (h *Handler) BulkRevokeUserSessions(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.GetUserFromContext(r.Context())
+	actor := middleware.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

@@ -39,13 +39,13 @@ func requireOrgPermission(checker OrgPermissionChecker, key permission.OrgPermis
 				writeAppAuthorizationError(w, domain.ErrOrgPermissionsDisabled)
 				return
 			}
-			user := GetUserFromContext(r.Context())
+			user := User(r.Context())
 			if user == nil {
 				writeAppAuthorizationError(w, domain.ErrForbidden)
 				return
 			}
 			actor := api.OrgPermissionActor{UserID: user.ID, OrgID: r.PathValue("orgID")}
-			session := GetSessionFromContext(r.Context())
+			session := Session(r.Context())
 			if session != nil {
 				actor.SessionID = session.ID
 			}
@@ -56,7 +56,7 @@ func requireOrgPermission(checker OrgPermissionChecker, key permission.OrgPermis
 				}
 				actor.OrgID = *session.ActiveOrgID
 			} else if actor.OrgID == "" {
-				actor.OrgID = GetOrgID(r.Context())
+				actor.OrgID = OrgID(r.Context())
 			}
 			decision, err := checker.CheckPermission(r.Context(), api.CheckOrgPermissionInput{Actor: actor, Permission: key})
 			if err != nil {
