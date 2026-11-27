@@ -133,7 +133,7 @@ func TestServiceOnlyHTTPEntryPointsFailClosed(t *testing.T) {
 	}
 	for name, operation := range map[string]func(http.ResponseWriter, *http.Request) error{
 		"set": func(w http.ResponseWriter, r *http.Request) error {
-			return a.SetSessionCookies(w, r, "id", "raw-session", "raw-refresh")
+			return a.SetSessionCookies(w, r, api.SessionCredentials{SessionID: "id", SessionToken: "raw-session", RefreshToken: "raw-refresh"})
 		},
 		"clear": a.ClearSessionCookies, "rotate CSRF": a.RotateCSRFToken,
 	} {

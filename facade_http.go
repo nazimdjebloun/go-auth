@@ -1,8 +1,10 @@
 package goauth
 
 import (
+	"errors"
 	"net/http"
 
+	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/middleware"
 )
 
@@ -81,14 +83,29 @@ func (a *Auth) RequireCSRF(next http.Handler) http.Handler {
 }
 
 // SetSessionCookies issues session/refresh cookies and a session-bound CSRF
-// token together. Supply the stable ID returned alongside the raw credentials.
+// token together for a result that issued a session, such as the
+// *api.SessionResult from Trusted().Session.Create, a *api.LoginResult or a
+// *api.TwoFactorVerifyResult. Pass an api.SessionCredentials for credentials
+// from elsewhere. It writes nothing and returns an error when the result issued
+// no session, for example while a second factor is still required.
 // Service-only instances return ErrHTTPDisabled without writing response headers.
-func (a *Auth) SetSessionCookies(w http.ResponseWriter, r *http.Request, sessionID, sessionToken, refreshToken string) error {
+func (a *Auth) SetSessionCookies(w http.ResponseWriter, r *http.Request, session api.IssuedSession) error {
 	if !a.cfg.browserEnabled() {
 		return ErrHTTPDisabled
 	}
-	return middleware.SetAuthenticationCookies(w, r, a.cookies, a.cfg.csrf, sessionID, sessionToken, refreshToken)
+	var c api.SessionCredentials
+	if session != nil {
+		c = session.Credentials()
+	}
+	if c.SessionID == "" || c.SessionToken == "" {
+		return ErrNoSessionIssued
+	}
+	return middleware.SetAuthenticationCookies(w, r, a.cookies, a.cfg.csrf, c.SessionID, c.SessionToken, c.RefreshToken)
 }
+
+// ErrNoSessionIssued is returned by SetSessionCookies for a result that carries
+// no session.
+var ErrNoSessionIssued = errors.New("goauth: SetSessionCookies: the result issued no session; it may still require email verification or a second factor")
 
 // ClearSessionCookies clears credentials and issues anonymous browser CSRF
 // protection. Revoke the session through the service before calling this.

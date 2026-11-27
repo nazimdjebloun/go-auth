@@ -3,6 +3,7 @@ package goauth
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -115,7 +116,7 @@ func TestSetSessionCookies(t *testing.T) {
 	defer a.Close()
 
 	w := httptest.NewRecorder()
-	if err := a.SetSessionCookies(w, httptest.NewRequest("POST", "/", nil), "session-id", "session-token-value", "refresh-token-value"); err != nil {
+	if err := a.SetSessionCookies(w, httptest.NewRequest("POST", "/", nil), api.SessionCredentials{SessionID: "session-id", SessionToken: "session-token-value", RefreshToken: "refresh-token-value"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -146,7 +147,7 @@ func TestSetSessionCookies(t *testing.T) {
 	}
 
 	w2 := httptest.NewRecorder()
-	if err := a.SetSessionCookies(w2, httptest.NewRequest("POST", "/", nil), "session-id", "session-token-value", ""); err != nil {
+	if err := a.SetSessionCookies(w2, httptest.NewRequest("POST", "/", nil), api.SessionCredentials{SessionID: "session-id", SessionToken: "session-token-value"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range w2.Result().Cookies() {
@@ -343,5 +344,55 @@ func TestClose_ClosesDefaultRateLimitStore(t *testing.T) {
 			t.Fatalf("goroutine count did not shrink after Close(): before=%d after=%d", before, after)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// SetSessionCookies takes the result that issued the session, so the session
+// ID and the two tokens cannot be passed in the wrong order.
+func TestSetSessionCookiesFromResults(t *testing.T) {
+	f := newAppHTTPFixture(t, false, false, WithRateLimitEnabled(false))
+	registered, err := f.a.Register(t.Context(), api.RegisterInput{Email: "cookie-results@example.com", Password: "Passw0rd!", Name: "Cookies"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	login, err := f.a.Login(t.Context(), api.LoginInput{Email: "cookie-results@example.com", Password: "Passw0rd!"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := f.a.Trusted().Session.Create(t.Context(), api.CreateSessionInput{UserID: registered.User.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, result := range map[string]api.IssuedSession{"login": login, "trusted session": created} {
+		t.Run(name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			if err := f.a.SetSessionCookies(w, httptest.NewRequest("POST", "/", nil), result); err != nil {
+				t.Fatal(err)
+			}
+			me := httptest.NewRequest("GET", "/auth/me", nil)
+			for _, cookie := range w.Result().Cookies() {
+				me.AddCookie(cookie)
+			}
+			got := httptest.NewRecorder()
+			f.mux.ServeHTTP(got, me)
+			if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), registered.User.ID) {
+				t.Fatalf("cookies from %s did not sign in: %d %s", name, got.Code, got.Body.String())
+			}
+		})
+	}
+	for name, result := range map[string]api.IssuedSession{
+		"pending second factor": &api.LoginResult{RequiresTwoFactor: true, TwoFactorChallenge: "challenge"},
+		"typed nil":             (*api.LoginResult)(nil),
+		"nil":                   nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			if err := f.a.SetSessionCookies(w, httptest.NewRequest("POST", "/", nil), result); !errors.Is(err, ErrNoSessionIssued) {
+				t.Fatalf("error = %v, want ErrNoSessionIssued", err)
+			}
+			if len(w.Result().Cookies()) != 0 {
+				t.Fatalf("wrote cookies without a session: %v", w.Result().Cookies())
+			}
+		})
 	}
 }

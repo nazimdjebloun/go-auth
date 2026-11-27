@@ -205,8 +205,9 @@ if result.RequiresVerification {
     // result.BindingToken() is what the handler would set as a cookie —
     // same shape as the Login gated response below
 } else {
-    // result.SessionToken / result.RefreshToken are the raw values —
-    // set them as cookies yourself, or hand them to your own token transport
+    // result.SessionToken / result.RefreshToken are the raw values:
+    // auth.SetSessionCookies(w, r, result) writes them as cookies, or hand
+    // result.Credentials() to your own token transport
 }
 ```
 

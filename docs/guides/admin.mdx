@@ -175,10 +175,14 @@ if result.RequiresTwoFactor {
         // handle the error and stop before setting session cookies
         return
     }
-    auth.SetSessionCookies(w, verified.SessionToken, verified.RefreshToken)
+    if err := auth.SetSessionCookies(w, r, verified); err != nil {
+        // handle the error
+    }
 } else {
     // Admin 2FA opted out and no global/per-user requirement applies.
-    auth.SetSessionCookies(w, result.SessionToken, result.RefreshToken)
+    if err := auth.SetSessionCookies(w, r, result); err != nil {
+        // handle the error
+    }
 }
 ```
 

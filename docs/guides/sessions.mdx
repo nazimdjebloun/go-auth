@@ -83,7 +83,7 @@ func myLoginHandler(a *goauth.Auth) http.HandlerFunc {
             // continuation here. Do not issue cookies before it succeeds.
             return
         }
-        if err := a.SetSessionCookies(w, r, result.Session.ID, result.SessionToken, result.RefreshToken); err != nil {
+        if err := a.SetSessionCookies(w, r, result); err != nil {
             http.Error(w, "Could not issue authentication cookies", http.StatusInternalServerError)
             return
         }
@@ -93,7 +93,7 @@ func myLoginHandler(a *goauth.Auth) http.HandlerFunc {
 }
 ```
 
-- `SetSessionCookies(w, r, sessionID, sessionToken, refreshToken) error` atomically prepares session-bound CSRF protection before writing authentication cookies. Pass the stable ID from the service result, not a raw token as the ID. Handle the error before writing a success response.
+- `SetSessionCookies(w, r, result) error` atomically prepares session-bound CSRF protection before writing authentication cookies. Pass the result that issued the session: `*api.SessionResult`, `*api.LoginResult`, `*api.RegisterResult`, `*api.CompleteInviteResult`, `*api.TwoFactorVerifyResult` or `*api.OAuthCallbackResult`, or an `api.SessionCredentials{SessionID, SessionToken, RefreshToken}` for credentials from elsewhere. A result that issued no session returns `goauth.ErrNoSessionIssued` and writes nothing. Handle the error before writing a success response.
 - `ClearSessionCookies(w, r) error` expires credentials and issues fresh anonymous CSRF protection. Call after successful server-side revocation, and handle errors.
 - `RotateCSRFToken(w, r) error` replaces CSRF protection for credential changes that keep the session. It is request-aware and cannot be disabled.
 
@@ -280,7 +280,8 @@ curl -X POST https://api.myapp.com/auth/refresh \
 
 ```go
 result, err := auth.Services().Session.RefreshSession(ctx, refreshToken)
-// result.SessionToken / result.RefreshToken are the raw values — set them as cookies yourself
+// result.SessionToken / result.RefreshToken are the raw values;
+// auth.SetSessionCookies(w, r, result) writes them as cookies
 ```
 
 ---

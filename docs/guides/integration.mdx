@@ -249,7 +249,7 @@ and `WithSession` for lifetimes. Challenge cookie names are configured through
 Clients fetch `200 {"token":"..."}` from `/auth/csrf-token`, send credentials and
 `X-CSRF-Token` on mutations, and consume replacement tokens from that response
 header. The CSRF cookie is HttpOnly. Cookie helpers accept the request and return
-errors: `SetSessionCookies(w, r, sessionID, sessionToken, refreshToken)`,
+errors: `SetSessionCookies(w, r, result)`,
 `ClearSessionCookies(w, r)` and `RotateCSRFToken(w, r)`. Authentication cookie
 issuance includes CSRF rotation. `api.OAuthCallbackResult.SessionID` supplies the
 stable session identity for custom OAuth transports.
