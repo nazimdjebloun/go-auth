@@ -62,7 +62,7 @@ func NewEmailService(tx port.TxManager, users emailUsers, sessions emailSessions
 		code: func() (string, error) { return otp.Generate(8) }}
 }
 
-func (s *EmailService) actor(ctx context.Context, actor api.EmailChangeActor) (*domain.User, error) {
+func (s *EmailService) actor(ctx context.Context, actor api.Actor) (*domain.User, error) {
 	if actor.UserID == "" || actor.SessionID == "" {
 		return nil, domain.ErrInvalidCredentials
 	}
@@ -205,7 +205,7 @@ func (s *EmailService) RequestEmailChange(ctx context.Context, input api.Request
 	return &api.EmailChangeResult{RequestID: request.ID, ExpiresAt: request.ExpiresAt}, nil
 }
 
-func (s *EmailService) pending(ctx context.Context, actor api.EmailChangeActor, requestID string) (*port.EmailChangeRequest, error) {
+func (s *EmailService) pending(ctx context.Context, actor api.Actor, requestID string) (*port.EmailChangeRequest, error) {
 	u, err := s.actor(ctx, actor)
 	if err != nil {
 		return nil, err
@@ -395,7 +395,7 @@ func (s *EmailService) deliveryFailure(ctx context.Context, v *port.EmailChangeR
 	return fmt.Errorf("email change delivery: %w: %w", domain.ErrEmailFailed, cause)
 }
 
-func (s *EmailService) record(ctx context.Context, kind audit.EventType, actor api.EmailChangeActor) error {
+func (s *EmailService) record(ctx context.Context, kind audit.EventType, actor api.Actor) error {
 	if s.config.Audit == nil {
 		return nil
 	}

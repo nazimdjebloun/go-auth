@@ -2,18 +2,20 @@ package api
 
 import "time"
 
-// EmailChangeActor identifies the authenticated account and initiating session.
-// Transports must supply both from validated credentials, never JSON.
-type EmailChangeActor struct {
-	UserID    string `json:"-"`
-	SessionID string `json:"-"`
+// RequestEmailChangeInput starts confirmation of the current and new addresses.
+// Actor is the authenticated account and the session the change is bound to;
+// transports must supply both from validated credentials, never JSON.
+type RequestEmailChangeInput struct {
+	Actor    Actor  `json:"-"`
+	NewEmail string `json:"newEmail"`
+	Password string `json:"password"`
 }
 
-// RequestEmailChangeInput starts confirmation of the current and new addresses.
-type RequestEmailChangeInput struct {
-	Actor    EmailChangeActor `json:"-"`
-	NewEmail string           `json:"newEmail"`
-	Password string           `json:"password"`
+// RequestOwnEmailChangeInput is RequestEmailChangeInput for Account(actor).Email,
+// which supplies the actor.
+type RequestOwnEmailChangeInput struct {
+	NewEmail string
+	Password string
 }
 
 // EmailChangeResult identifies a pending request without exposing its proofs.
@@ -24,21 +26,35 @@ type EmailChangeResult struct {
 
 // ConfirmEmailChangeInput proves both mailboxes in the initiating session.
 type ConfirmEmailChangeInput struct {
-	Actor            EmailChangeActor `json:"-"`
-	RequestID        string           `json:"requestId"`
-	CurrentEmailCode string           `json:"currentEmailCode"`
-	NewEmailCode     string           `json:"newEmailCode"`
+	Actor            Actor  `json:"-"`
+	RequestID        string `json:"requestId"`
+	CurrentEmailCode string `json:"currentEmailCode"`
+	NewEmailCode     string `json:"newEmailCode"`
+}
+
+// ConfirmOwnEmailChangeInput is ConfirmEmailChangeInput for Account(actor).Email.
+type ConfirmOwnEmailChangeInput struct {
+	RequestID        string
+	CurrentEmailCode string
+	NewEmailCode     string
 }
 
 // ResendEmailChangeInput rotates the current or new address's code.
 type ResendEmailChangeInput struct {
-	Actor       EmailChangeActor `json:"-"`
-	RequestID   string           `json:"requestId"`
-	Destination string           `json:"destination"`
+	Actor       Actor  `json:"-"`
+	RequestID   string `json:"requestId"`
+	Destination string `json:"destination"`
+}
+
+// ResendOwnEmailChangeInput is ResendEmailChangeInput for Account(actor).Email.
+// Destination is "current" or "new".
+type ResendOwnEmailChangeInput struct {
+	RequestID   string
+	Destination string
 }
 
 // CancelEmailChangeInput cancels only the caller's named pending request.
 type CancelEmailChangeInput struct {
-	Actor     EmailChangeActor `json:"-"`
-	RequestID string           `json:"requestId"`
+	Actor     Actor  `json:"-"`
+	RequestID string `json:"requestId"`
 }

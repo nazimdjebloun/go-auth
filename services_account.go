@@ -20,6 +20,7 @@ type AccountServices struct {
 	OAuth     AccountOAuthOperations
 	Org       AccountOrgOperations
 	OrgInvite AccountOrgInviteOperations
+	Email     AccountEmailOperations
 }
 
 // AccountProfileOperations acts only on the bound account; proofs remain required.
@@ -78,6 +79,17 @@ type AccountOrgOperations interface {
 	ClearActiveOrg(context.Context) error
 }
 
+// AccountEmailOperations changes the bound account's address. The change stays
+// bound to the actor's session: confirming, resending and cancelling must use
+// the session that requested it. It is nil unless
+// SecurityConfig.AllowEmailChange is enabled.
+type AccountEmailOperations interface {
+	RequestChange(ctx context.Context, input api.RequestOwnEmailChangeInput) (*api.EmailChangeResult, error)
+	ConfirmChange(ctx context.Context, input api.ConfirmOwnEmailChangeInput) error
+	ResendChange(ctx context.Context, input api.ResendOwnEmailChangeInput) (*api.EmailChangeResult, error)
+	CancelChange(ctx context.Context, requestID string) error
+}
+
 // AccountOrgInviteOperations accepts email-bound invitations as the bound user.
 type AccountOrgInviteOperations interface {
 	AcceptInvite(context.Context, string) error
@@ -102,6 +114,9 @@ func (a *Auth) Account(actor api.Actor) AccountServices {
 	if a.services.OrgInvite != nil {
 		s.OrgInvite = accountOrgInvite{b}
 	}
+	if a.services.Email != nil {
+		s.Email = accountEmail{b}
+	}
 	return s
 }
 
@@ -122,6 +137,7 @@ type accountTwoFactor struct{ bound accountBinding }
 type accountOAuth struct{ bound accountBinding }
 type accountOrg struct{ bound accountBinding }
 type accountOrgInvite struct{ bound accountBinding }
+type accountEmail struct{ bound accountBinding }
 
 func (s accountProfile) ChangeName(ctx context.Context, name string) error {
 	if _, _, err := s.bound.check(ctx); err != nil {
@@ -436,4 +452,39 @@ func (s accountOrgInvite) AcceptInvite(ctx context.Context, code string) error {
 			RawCode: code,
 		},
 	)
+}
+
+func (s accountEmail) RequestChange(ctx context.Context, input api.RequestOwnEmailChangeInput) (*api.EmailChangeResult, error) {
+	if _, _, err := s.bound.check(ctx); err != nil {
+		return nil, err
+	}
+	return s.bound.auth.services.Email.RequestEmailChange(ctx, api.RequestEmailChangeInput{
+		Actor: s.bound.actor, NewEmail: input.NewEmail, Password: input.Password,
+	})
+}
+
+func (s accountEmail) ConfirmChange(ctx context.Context, input api.ConfirmOwnEmailChangeInput) error {
+	if _, _, err := s.bound.check(ctx); err != nil {
+		return err
+	}
+	return s.bound.auth.services.Email.ConfirmEmailChange(ctx, api.ConfirmEmailChangeInput{
+		Actor: s.bound.actor, RequestID: input.RequestID,
+		CurrentEmailCode: input.CurrentEmailCode, NewEmailCode: input.NewEmailCode,
+	})
+}
+
+func (s accountEmail) ResendChange(ctx context.Context, input api.ResendOwnEmailChangeInput) (*api.EmailChangeResult, error) {
+	if _, _, err := s.bound.check(ctx); err != nil {
+		return nil, err
+	}
+	return s.bound.auth.services.Email.ResendEmailChange(ctx, api.ResendEmailChangeInput{
+		Actor: s.bound.actor, RequestID: input.RequestID, Destination: input.Destination,
+	})
+}
+
+func (s accountEmail) CancelChange(ctx context.Context, requestID string) error {
+	if _, _, err := s.bound.check(ctx); err != nil {
+		return err
+	}
+	return s.bound.auth.services.Email.CancelEmailChange(ctx, api.CancelEmailChangeInput{Actor: s.bound.actor, RequestID: requestID})
 }

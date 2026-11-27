@@ -91,7 +91,7 @@ func TestPasswordWorkOverloadPreservedAcrossCredentialServices(t *testing.T) {
 			}},
 			{"two factor", func() error { _, err := two.authorizeChange(t.Context(), user.ID, "OldPass1!"); return err }},
 			{"email change", func() error {
-				_, err := email.RequestEmailChange(t.Context(), api.RequestEmailChangeInput{Actor: api.EmailChangeActor{UserID: user.ID, SessionID: "session"}, NewEmail: "new@example.com", Password: "OldPass1!"})
+				_, err := email.RequestEmailChange(t.Context(), api.RequestEmailChangeInput{Actor: api.Actor{UserID: user.ID, SessionID: "session"}, NewEmail: "new@example.com", Password: "OldPass1!"})
 				return err
 			}},
 		} {

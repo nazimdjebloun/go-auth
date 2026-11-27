@@ -280,8 +280,8 @@ result, err := auth.Login(ctx, api.LoginInput{
 
 - `auth.Services()`: credential/proof flows and authorized management.
 - `auth.Account(actor)`: self-service bound to an authenticated actor; profile,
-  session, password, provider and organization operations recheck access on
-  every call.
+  session, password, email change, provider and organization operations
+  recheck access on every call.
 - `auth.Trusted()`: low-level privileged primitives, such as session creation
   by user ID.
 

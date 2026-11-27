@@ -74,14 +74,14 @@ respective operations.
 | `Account(actor).OAuth` | Provider link initiation, unlink, connected-provider listing | Bound live account; initiation uses its current session token hash |
 | `Account(actor).Org` | Create, list/count own memberships, self-leave, select/clear active org | Bound live account; ownership/user/session fields are derived internally |
 | `Account(actor).OrgInvite` | Accept organization invitation | Bound live account; invitation email/role proofs remain checked |
+| `Account(actor).Email` | Request, confirm, resend and cancel an email change | Bound live account and its requesting session; password and both mailbox codes still apply |
 | `Trusted()` | Raw backend service operations and audit repository | Explicit trusted backend wiring; caller owns all prior identity/authorization assumptions |
 
-OAuth/organization account capabilities are nil when unavailable. Optional email, organization and permission management capabilities are
+OAuth, organization and email account capabilities are nil when unavailable. Optional email, organization and permission management capabilities are
 available when their features are enabled. Do not dereference an optional capability without
 checking it or enabling its feature during application setup.
 
-Root `Register`, `Login`, `CompleteInviteRegistration`, `GetActor`, `GetSession`,
-and `CheckSession` perform credential/proof-based operations. `AuthorizeOrg`
+Root `Register`, `Login`, `GetActor`, `GetSession` and `CheckSession` perform credential/proof-based operations. `AuthorizeOrg`
 requires a session-bound actor and a current action check. Root
 `InitializeAppPermissions` is trusted installation bootstrap with no HTTP
 route; org initialization requires its current owner's authority. The HTTP composition and cookie helpers require their documented transport

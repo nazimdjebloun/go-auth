@@ -48,19 +48,27 @@ session survives. Delivery failure cancels only the exact undelivered version;
 request new codes when needed. A duplicate target is rejected at confirmation
 with `email_change_unavailable`, without consuming the request on failed commit.
 
-Direct Go callers use the same methods on `Auth` or `auth.Services().Email`:
+Direct Go callers use `auth.Account(actor).Email`, which binds the change to
+the actor's session:
 
 ```go
-pending, err := auth.RequestEmailChange(ctx, api.RequestEmailChangeInput{
-    Actor: api.EmailChangeActor{UserID: user.ID, SessionID: session.ID},
+email := auth.Account(actor).Email
+pending, err := email.RequestChange(ctx, api.RequestOwnEmailChangeInput{
     NewEmail: newEmail,
     Password: currentPassword,
 })
+// later, from the same session:
+err = email.ConfirmChange(ctx, api.ConfirmOwnEmailChangeInput{
+    RequestID: pending.RequestID, CurrentEmailCode: currentCode, NewEmailCode: newCode,
+})
 ```
 
-The actor comes from trusted backend authentication. Custom transports must
-enforce browser protections and clear browser credentials after success. The
-Go capability is nil when disabled; facade methods return `email_change_disabled`.
+`ResendChange` and `CancelChange(ctx, requestID)` complete the set. Only the
+session that requested a change can confirm, resend or cancel it. The actor
+comes from `auth.GetActor` or the authenticated HTTP context. `auth.Services().Email`
+offers the same operations with an explicit `Actor` field in each input. Custom
+transports must enforce browser protections and clear browser credentials after
+success. Both capabilities are nil when email changes are disabled.
 
 Custom template providers must support `port.EmailChangeData` and
 `port.EmailChangedData` when the workflow is enabled. Codes are sent only through

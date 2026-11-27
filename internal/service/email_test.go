@@ -23,7 +23,7 @@ type emailFixture struct {
 	*passwordTransactionFixture
 	svc   *EmailService
 	mail  *testutil.MockMailer
-	actor api.EmailChangeActor
+	actor api.Actor
 	clock time.Time
 }
 
@@ -37,7 +37,7 @@ func newEmailFixture(t *testing.T) *emailFixture {
 	sessions := NewSessionService(f.db, f.sessions, &testutil.MockTokenGen{Length: 32}, DefaultSessionConfig())
 	two := NewTwoFactorService(f.db, f.users, f.sessions, f.tokens, f.hasher, mail, nil, cfg, sessions)
 	svc := NewEmailService(f.db, f.users, f.sessions, sqlstore.NewEmailChangeRepository(f.db), sqlstore.NewRecoveryRepository(f.db), sessions, two, f.hasher, mail, cfg)
-	v := &emailFixture{passwordTransactionFixture: f, svc: svc, mail: mail, actor: api.EmailChangeActor{UserID: f.userID, SessionID: "00000000-0000-4000-8000-000000000012"}, clock: time.Now().UTC().Truncate(time.Microsecond)}
+	v := &emailFixture{passwordTransactionFixture: f, svc: svc, mail: mail, actor: api.Actor{UserID: f.userID, SessionID: "00000000-0000-4000-8000-000000000012"}, clock: time.Now().UTC().Truncate(time.Microsecond)}
 	svc.now = func() time.Time { return v.clock }
 	return v
 }

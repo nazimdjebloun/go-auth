@@ -11,8 +11,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/middleware"
 )
 
-func emailActor(r *http.Request) api.EmailChangeActor {
-	a := api.EmailChangeActor{SessionID: actorSessionID(r)}
+func emailActor(r *http.Request) api.Actor {
+	a := api.Actor{SessionID: actorSessionID(r)}
 	if u := middleware.GetUserFromContext(r.Context()); u != nil {
 		a.UserID = u.ID
 	}

@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/nazimdjebloun/go-auth/api"
-	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 )
@@ -138,8 +137,8 @@ func TestEmailChangeDisabledAndConfig(t *testing.T) {
 			t.Fatalf("disabled route: %s", pattern)
 		}
 	}
-	if _, err := f.a.RequestEmailChange(t.Context(), api.RequestEmailChangeInput{}); err != domain.ErrEmailChangeDisabled {
-		t.Fatalf("disabled facade: %v", err)
+	if f.a.Account(api.Actor{}).Email != nil {
+		t.Fatal("disabled account capability is non-nil")
 	}
 	cfg := f.a.cfg.clone()
 	cfg.mailer = nil
@@ -172,5 +171,61 @@ func TestEmailChangeSecurityConfig(t *testing.T) {
 				t.Fatal("security email-change setting was not preserved")
 			}
 		})
+	}
+}
+
+// Account(actor).Email runs the same session-bound change as the HTTP routes:
+// only the requesting session can confirm or cancel it.
+func TestAccountEmailChange(t *testing.T) {
+	mail := &emailHTTPMailer{}
+	f := newAppHTTPFixture(t, true, false, WithMailer(mail), WithSecurity(SecurityConfig{AllowEmailChange: true}), WithRateLimitEnabled(false))
+	created, err := f.a.Register(t.Context(), api.RegisterInput{Email: "account-email@example.com", Password: "Passw0rd!", Name: "Account Email"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := f.a.Trusted().Session.Create(t.Context(), api.CreateSessionInput{UserID: created.User.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor, err := f.a.GetActor(t.Context(), created.SessionToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherActor, err := f.a.GetActor(t.Context(), other.SessionToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	email, otherEmail := f.a.Account(actor).Email, f.a.Account(otherActor).Email
+
+	if _, err := email.RequestChange(t.Context(), api.RequestOwnEmailChangeInput{NewEmail: "moved@example.com", Password: "wrong"}); err == nil {
+		t.Fatal("wrong password accepted")
+	}
+	cancelled, err := email.RequestChange(t.Context(), api.RequestOwnEmailChangeInput{NewEmail: "cancelled@example.com", Password: "Passw0rd!"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := otherEmail.CancelChange(t.Context(), cancelled.RequestID); err == nil {
+		t.Fatal("another session cancelled the request")
+	}
+	if err := email.CancelChange(t.Context(), cancelled.RequestID); err != nil {
+		t.Fatal(err)
+	}
+
+	pending, err := email.RequestChange(t.Context(), api.RequestOwnEmailChangeInput{NewEmail: "moved@example.com", Password: "Passw0rd!"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof := api.ConfirmOwnEmailChangeInput{RequestID: pending.RequestID, CurrentEmailCode: mail.code(created.User.Email), NewEmailCode: mail.code("moved@example.com")}
+	if err := otherEmail.ConfirmChange(t.Context(), proof); err == nil {
+		t.Fatal("another session confirmed the request")
+	}
+	if err := email.ConfirmChange(t.Context(), proof); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.a.Login(t.Context(), api.LoginInput{Email: "moved@example.com", Password: "Passw0rd!"}); err != nil {
+		t.Fatalf("new address login: %v", err)
+	}
+	if _, err := email.RequestChange(t.Context(), api.RequestOwnEmailChangeInput{NewEmail: "again@example.com", Password: "Passw0rd!"}); err == nil {
+		t.Fatal("revoked session kept its account handle")
 	}
 }

@@ -23,13 +23,6 @@ func (a *Auth) Login(ctx context.Context, input api.LoginInput) (*api.LoginResul
 	return a.services.Auth.Login(ctx, input)
 }
 
-// CompleteInviteRegistration finishes registration from an invite code.
-// input.IP and input.UserAgent, when set, are recorded the same way as
-// Register.
-func (a *Auth) CompleteInviteRegistration(ctx context.Context, input api.CompleteInviteInput) (*api.CompleteInviteResult, error) {
-	return a.services.Invite.CompleteInviteRegistration(ctx, input)
-}
-
 // CheckSession validates a raw session token and returns whether it is valid.
 // It checks the session exists, is not expired, and the associated user exists and is not banned.
 // When email verification is required, it also returns false for unverified users.

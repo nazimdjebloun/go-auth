@@ -217,7 +217,7 @@ func TestInvite_ConcurrentComplete_OneWins(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			err := doWithBusyRetry(func() error {
-				_, err := a.CompleteInviteRegistration(ctx, api.CompleteInviteInput{
+				_, err := a.Services().Invite.CompleteInviteRegistration(ctx, api.CompleteInviteInput{
 					Code: knownRaw, Name: "Invitee", Password: "Inv@lidPwd1", ConfirmPassword: "Inv@lidPwd1",
 				})
 				return err
@@ -295,7 +295,7 @@ func TestInvite_DuplicateEmail_RollsBackClaim(t *testing.T) {
 		t.Fatal(aerr)
 	}
 
-	_, err := a.CompleteInviteRegistration(ctx, api.CompleteInviteInput{
+	_, err := a.Services().Invite.CompleteInviteRegistration(ctx, api.CompleteInviteInput{
 		Code: knownRaw, Name: "Late", Password: "Inv@lidPwd1", ConfirmPassword: "Inv@lidPwd1",
 	})
 	if authCode(err) != "email_already_exists" {

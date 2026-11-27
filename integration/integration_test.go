@@ -670,7 +670,7 @@ func TestInvite_CreateAndCompleteRegistration(t *testing.T) {
 	}
 
 	// Complete registration
-	regResult, aerr := a.CompleteInviteRegistration(ctx, api.CompleteInviteInput{
+	regResult, aerr := a.Services().Invite.CompleteInviteRegistration(ctx, api.CompleteInviteInput{
 		Code:            knownRaw,
 		Name:            "Invitee",
 		Password:        "Inv@lidPwd1",
