@@ -20,10 +20,11 @@ credential, verification, MFA/binding and permission checks still apply. See
 ## Authenticate, then bind the account
 
 ```go
-actor, err := auth.GetActor(ctx, rawSessionToken)
+authenticated, err := auth.Authenticate(ctx, rawSessionToken)
 if err != nil {
     return err
 }
+actor := authenticated.Actor
 account := auth.Account(actor)
 err = account.Profile.ChangeName(ctx, "Ada Byron")
 ```
@@ -96,7 +97,7 @@ if auth.Describe().Capabilities.Organizations {
 }
 ```
 
-Root `Register`, `Login`, `GetActor`, `GetSession` and `CheckSession` perform credential/proof-based operations. `AuthorizeOrg`
+Root `Register`, `Login` and `Authenticate` perform credential/proof-based operations. `AuthorizeOrg`
 requires a session-bound actor and a current action check. Root
 `InitializeAppPermissions` is trusted installation bootstrap with no HTTP
 route; org initialization requires its current owner's authority. The HTTP composition and cookie helpers require their documented transport
@@ -133,7 +134,8 @@ issued, err := auth.Trusted().Session.Create(ctx, api.CreateSessionInput{
 ```
 
 `Session.Create` does not verify a password, enforce email verification or finish
-MFA, and does not set second-factor assurance. `Trusted().TwoFactor.Challenge`
+MFA, and does not set second-factor assurance. It does refuse a user that does
+not exist (`user_not_found`) or is banned (`user_banned`). `Trusted().TwoFactor.Challenge`
 starts a login challenge from a user ID; the caller must already own its required
 first-factor authentication. Start ordinary login with `Login`/`AdminLogin` and
 follow their result. Do not expose either primitive as a user-ID-based login API.

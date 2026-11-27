@@ -725,7 +725,7 @@ func TestCheckSession_ValidToken(t *testing.T) {
 		t.Fatal(aerr)
 	}
 
-	if !a.CheckSession(ctx, res.SessionToken) {
+	if !validSession(a.Authenticate(ctx, res.SessionToken)) {
 		t.Error("CheckSession returned false for a valid token")
 	}
 }
@@ -736,7 +736,7 @@ func TestCheckSession_InvalidToken(t *testing.T) {
 	a := openAuth(t, db, &testMailer{})
 	defer a.Close()
 
-	if a.CheckSession(context.Background(), "this-token-does-not-exist") {
+	if validSession(a.Authenticate(context.Background(), "this-token-does-not-exist")) {
 		t.Error("CheckSession returned true for an invalid token")
 	}
 }
@@ -747,7 +747,7 @@ func TestCheckSession_EmptyToken(t *testing.T) {
 	a := openAuth(t, db, &testMailer{})
 	defer a.Close()
 
-	if a.CheckSession(context.Background(), "") {
+	if validSession(a.Authenticate(context.Background(), "")) {
 		t.Error("CheckSession returned true for an empty token")
 	}
 }
@@ -805,7 +805,7 @@ func TestCheckSession_ExpiredSession(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if a.CheckSession(ctx, res.SessionToken) {
+	if validSession(a.Authenticate(ctx, res.SessionToken)) {
 		t.Error("CheckSession returned true for an expired token")
 	}
 }
@@ -843,7 +843,7 @@ func TestCheckSession_BannedUser(t *testing.T) {
 		t.Fatal(aerr)
 	}
 
-	if a.CheckSession(ctx, res.SessionToken) {
+	if validSession(a.Authenticate(ctx, res.SessionToken)) {
 		t.Error("CheckSession returned true for a banned user's session")
 	}
 }
@@ -869,7 +869,7 @@ func TestCheckSession_AfterLogout(t *testing.T) {
 		t.Fatal(aerr)
 	}
 
-	if a.CheckSession(ctx, res.SessionToken) {
+	if validSession(a.Authenticate(ctx, res.SessionToken)) {
 		t.Error("CheckSession returned true after logout (session revoked)")
 	}
 }
@@ -890,7 +890,7 @@ func TestGetSession_ValidToken(t *testing.T) {
 		t.Fatal(aerr)
 	}
 
-	user, session, err := a.GetSession(ctx, res.SessionToken)
+	user, session, err := sessionOf(a.Authenticate(ctx, res.SessionToken))
 	if err != nil {
 		t.Fatalf("GetSession returned error: %v", err)
 	}
@@ -920,7 +920,7 @@ func TestGetSession_InvalidToken(t *testing.T) {
 	a := openAuth(t, db, &testMailer{})
 	defer a.Close()
 
-	user, session, err := a.GetSession(context.Background(), "invalid-token")
+	user, session, err := sessionOf(a.Authenticate(context.Background(), "invalid-token"))
 	if err == nil {
 		t.Fatal("expected error for invalid token, got nil")
 	}
@@ -984,7 +984,7 @@ func TestGetSession_ExpiredToken(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	user, session, err := a.GetSession(ctx, res.SessionToken)
+	user, session, err := sessionOf(a.Authenticate(ctx, res.SessionToken))
 	if err == nil {
 		t.Fatal("expected error for expired session, got nil")
 	}
@@ -1029,7 +1029,7 @@ func TestGetSession_BannedUser(t *testing.T) {
 		t.Fatal(aerr)
 	}
 
-	user, session, err := a.GetSession(ctx, res.SessionToken)
+	user, session, err := sessionOf(a.Authenticate(ctx, res.SessionToken))
 	if err == nil {
 		t.Fatal("expected error for banned user's session, got nil")
 	}
@@ -1058,7 +1058,7 @@ func TestGetSession_ReturnsFullUserWithRole(t *testing.T) {
 		t.Fatal(aerr)
 	}
 
-	user, session, err := a.GetSession(ctx, res.SessionToken)
+	user, session, err := sessionOf(a.Authenticate(ctx, res.SessionToken))
 	if err != nil {
 		t.Fatalf("GetSession failed: %v", err)
 	}
@@ -1100,7 +1100,7 @@ func TestGetSession_AfterLogoutReturnsError(t *testing.T) {
 		t.Fatal(aerr)
 	}
 
-	user, session, err := a.GetSession(ctx, res.SessionToken)
+	user, session, err := sessionOf(a.Authenticate(ctx, res.SessionToken))
 	if err == nil {
 		t.Fatal("expected error for revoked session, got nil")
 	}
@@ -2305,3 +2305,11 @@ func testAuthDriver(db *sql.DB) goauth.Driver {
 	}
 	return goauth.Driver(testdb.Driver(db))
 }
+
+// sessionOf and validSession adapt Auth.Authenticate's result for tests that
+// only need one part of it.
+func sessionOf(a goauth.Authentication, err error) (*domain.User, *domain.Session, error) {
+	return a.User, a.Session, err
+}
+
+func validSession(_ goauth.Authentication, err error) bool { return err == nil }

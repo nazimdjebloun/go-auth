@@ -7,21 +7,33 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 )
 
-// GetActor validates a raw session credential for a custom backend transport and
-// returns only user/session attribution. It applies GetSession's current user,
-// session and email-verification checks. It does not refresh credentials, touch
+// Authentication is a validated session credential: the actor to pass to
+// Account or AuthorizeOrg, and the user and session it belongs to as they were
+// when Authenticate checked them.
+type Authentication struct {
+	Actor   api.Actor
+	User    *domain.User
+	Session *domain.Session
+}
+
+// Authenticate validates a raw session credential for a custom backend
+// transport. It checks that the session exists and is live and that its user
+// exists, is not banned and, when verification is required, is verified. The
+// error says why a credential failed: domain.ErrSessionExpired for a missing,
+// expired or revoked session (IsSessionError reports it), domain.ErrUserBanned,
+// or domain.ErrEmailNotVerified. It does not refresh credentials, touch
 // activity, authorize a business operation, or independently assert MFA
 // assurance; permission checks retain their own current assurance policy.
-// Do not persist the actor or accept these IDs in place of a credential.
-func (a *Auth) GetActor(ctx context.Context, rawSessionToken string) (api.Actor, error) {
-	user, session, err := a.GetSession(ctx, rawSessionToken)
+// Do not persist the actor or accept its IDs in place of a credential.
+func (a *Auth) Authenticate(ctx context.Context, rawSessionToken string) (Authentication, error) {
+	user, session, err := a.services.Auth.ValidateSession(ctx, rawSessionToken)
 	if err != nil {
-		return api.Actor{}, err
+		return Authentication{}, err
 	}
 	if user == nil || session == nil || user.ID == "" || session.ID == "" || session.UserID != user.ID {
-		return api.Actor{}, domain.ErrInternal
+		return Authentication{}, domain.ErrInternal
 	}
-	return api.Actor{UserID: user.ID, SessionID: session.ID}, nil
+	return Authentication{Actor: api.Actor{UserID: user.ID, SessionID: session.ID}, User: user, Session: session}, nil
 }
 
 // AuthorizeOrg checks a current organization permission and returns its tenant

@@ -319,10 +319,26 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   and guards that mix the two sources on one route panic at setup, as do nil
   guards and invalid roles. Permission keys are still checked against the
   catalog at setup. The `middleware` package functions are unchanged.
+- `Trusted().Session.Create` refuses a banned user with `domain.ErrUserBanned`
+  and a missing one with `domain.ErrUserNotFound`. Before, it issued a session
+  for a banned account; the ban still held because every session validation
+  rechecks it, but the trusted caller got no error.
+- `auth.Authenticate(ctx, rawSessionToken)` replaces `GetActor`, `GetSession`
+  and `CheckSession`. It returns a `goauth.Authentication` with the `Actor`,
+  `User` and `Session`, from the same single lookup. Its error says why a
+  credential failed (`domain.ErrSessionExpired`, which `IsSessionError`
+  reports, `ErrUserBanned` or `ErrEmailNotVerified`), where `CheckSession`
+  only returned `false`.
+
+  | Before | After |
+  |---|---|
+  | `actor, err := auth.GetActor(ctx, raw)` | `a, err := auth.Authenticate(ctx, raw)`, then `a.Actor` |
+  | `user, session, err := auth.GetSession(ctx, raw)` | `a, err := auth.Authenticate(ctx, raw)`, then `a.User`, `a.Session` |
+  | `if auth.CheckSession(ctx, raw) {` | `if _, err := auth.Authenticate(ctx, raw); err == nil {` |
 - `auth.Account(actor).Profile.Get(ctx)` returns the bound account as it is
   now, after the same session, ownership and access checks as the other
-  account operations. Go callers no longer need `GetSession` with a raw token
-  or the HTTP request context to read the current user. When email
+  account operations. Go callers no longer need a raw-token lookup or the HTTP
+  request context to read the current user. When email
   verification is required, an unverified account gets `ErrEmailNotVerified`.
 - `SetSessionCookies` takes the result that issued the session instead of
   three strings, which compiled in any order:

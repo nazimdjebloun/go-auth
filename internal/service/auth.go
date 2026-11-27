@@ -639,6 +639,26 @@ func (s *AuthService) AdminLogin(ctx context.Context, input api.LoginInput) (*ap
 	}, nil
 }
 
+// CreateTrustedSession is the session creation behind Trusted().Session.Create.
+// It refuses a user that does not exist or is banned, so a trusted caller
+// cannot sign in a banned account. It does not check passwords, email
+// verification or a second factor; the caller owns those decisions. A ban
+// that lands between this check and the insert is still enforced, because
+// every session validation rechecks the ban.
+func (s *AuthService) CreateTrustedSession(ctx context.Context, input api.CreateSessionInput) (*api.SessionResult, error) {
+	user, err := s.users.GetByID(ctx, input.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("create session: lookup user: %w", err)
+	}
+	if user == nil {
+		return nil, domain.ErrUserNotFound
+	}
+	if user.IsBanned {
+		return nil, domain.ErrUserBanned
+	}
+	return s.sessionSvc.Create(ctx, input)
+}
+
 // ValidateSession validates a session token and returns its user and session.
 func (s *AuthService) ValidateSession(ctx context.Context, tokenRaw string) (*domain.User, *domain.Session, error) {
 	session, err := s.sessionSvc.Validate(ctx, tokenRaw)

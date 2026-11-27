@@ -190,7 +190,7 @@ authentication layer alone. See [application routes](docs/guides/application-rou
 
 Pass `api.Actor` into application services instead of full user/session objects.
 Read it with `middleware.ActorFromContext` after HTTP authentication, or
-`Auth.GetActor` for a raw session credential. See
+`Auth.Authenticate(ctx, raw).Actor` for a raw session credential. See
 [actors and tenant scopes](docs/guides/integration.mdx#actors-and-tenant-scopes).
 
 For a custom router, `handler, ok := auth.Handler("POST /auth/login")` returns a

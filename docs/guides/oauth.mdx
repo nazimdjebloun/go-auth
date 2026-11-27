@@ -7,7 +7,7 @@ icon: "Link2"
 # OAuth linking
 
 Self-service Go examples use an authenticated `api.Actor` named `actor`, obtained
-from `Auth.GetActor` or `middleware.ActorFromContext` after authentication.
+from `Auth.Authenticate` (its `.Actor`) or `middleware.ActorFromContext` after authentication.
 `Auth.Account(actor)` binds the target account and rechecks current access on
 each call. See [service capabilities](./service-capabilities.mdx).
 

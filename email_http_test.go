@@ -189,11 +189,11 @@ func TestAccountEmailChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	actor, err := f.a.GetActor(t.Context(), created.SessionToken)
+	actor, err := actorOf(f.a.Authenticate(t.Context(), created.SessionToken))
 	if err != nil {
 		t.Fatal(err)
 	}
-	otherActor, err := f.a.GetActor(t.Context(), other.SessionToken)
+	otherActor, err := actorOf(f.a.Authenticate(t.Context(), other.SessionToken))
 	if err != nil {
 		t.Fatal(err)
 	}

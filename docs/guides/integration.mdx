@@ -45,19 +45,19 @@ backend code. Public context setters do not validate credentials.
 For another backend transport, validate its raw session credential:
 
 ```go
-actor, err := auth.GetActor(ctx, rawSessionToken)
+authenticated, err := auth.Authenticate(ctx, rawSessionToken)
 if err != nil {
     return err
 }
 // The same actor value is accepted by app-permission inputs.
 err = auth.Services().AppPermissions.RequirePermission(ctx, api.CheckAppPermissionInput{
-    Actor: actor, Permission: PublishReport,
+    Actor: authenticated.Actor, Permission: PublishReport,
 })
 ```
 
 Check that the optional app-permission capability is enabled before using it.
-`GetActor` applies `GetSession`'s current session, account and email-verification
-checks. It does not refresh credentials, update activity, or establish that a
+`Authenticate` applies the current session, account and email-verification
+checks, and returns the user and session along with the actor. It does not refresh credentials, update activity, or establish that a
 session satisfies MFA for every action. Live permission checks enforce their
 current assurance policy. A custom transport must implement its own credential
 delivery, rate limits, and applicable browser protections.
@@ -81,7 +81,7 @@ func (s *InvoiceService) Get(ctx context.Context, actor api.OrgPermissionActor, 
 ```
 
 An HTTP scoped handler supplies `scope.PermissionActor()` to that service. A
-custom backend supplies `actor.ForOrg(selectedOrgID)` after `GetActor`. Both
+custom backend supplies `actor.ForOrg(selectedOrgID)` after `Authenticate`. Both
 paths use the same service check. `AuthorizeOrg` requires nonempty user and
 session IDs, reloads current organization access through the permission service,
 and returns a zero scope on any failure. It returns `org_permissions_disabled`
@@ -270,12 +270,14 @@ context with `VITE_API_URL` pointing directly at the backend. See
 
 ## Session access checks and verification-only identity lookup
 
-Use `Auth.GetActor` for user/session attribution, `Auth.GetSession` for full
-user/session values, or `Auth.CheckSession` for a boolean credential check.
-They apply the current email-verification requirement as well as session
-liveness and account status. `GetActor` and `GetSession` return
-`email_not_verified`; `CheckSession` returns false for a restricted account.
-Credential validation does not grant a business permission.
+Use `Auth.Authenticate` to check a raw session credential. It returns an
+`Authentication` with the `Actor`, the `User` and the `Session`, and applies
+the current email-verification requirement as well as session liveness and
+account status. Its error says why a credential failed: `session_expired` for a
+missing, expired or revoked session (`goauth.IsSessionError` reports it),
+`user_banned`, or `email_not_verified`. To check a credential without using the
+result, test the error for nil. Credential validation does not grant a business
+permission.
 `Auth.RequireAuth` applies the same verification requirement to custom protected
 HTTP routes.
 

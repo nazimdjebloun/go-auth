@@ -27,7 +27,7 @@ out. An actor value alone does not authenticate a client.
 Raw session issuance, arbitrary session-ID operations, login challenge creation
 from a user ID, and the audit repository require the explicit `Auth.Trusted()`
 surface. `Trusted().Session.Create` neither authenticates a password nor enforces
-verification or completes MFA. Do not expose it as a user-ID-based login route.
+verification or completes MFA, though it refuses a missing or banned user. Do not expose it as a user-ID-based login route.
 Normal capabilities wrap restricted interfaces so a type assertion cannot
 recover those hidden methods. Go application code holding the root `*Auth`
 still has access to trusted integration; these interfaces are not a plugin

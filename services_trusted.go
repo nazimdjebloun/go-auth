@@ -64,6 +64,9 @@ var _ TrustedPasswordOperations = (*service.PasswordService)(nil)
 // TrustedSessionOperations exposes backend integration primitives.
 // Inputs attributed only by IDs require prior authentication/authorization by the caller.
 type TrustedSessionOperations interface {
+	// Create issues a session without a password, verification or second
+	// factor check. It refuses a missing user (domain.ErrUserNotFound) and a
+	// banned one (domain.ErrUserBanned).
 	Create(ctx context.Context, input api.CreateSessionInput) (*api.SessionResult, error)
 	RefreshSession(ctx context.Context, rawRefreshToken string) (*api.SessionResult, error)
 	Validate(ctx context.Context, token string) (*domain.Session, error)
@@ -190,3 +193,14 @@ type TrustedTwoFactorOperations interface {
 }
 
 var _ TrustedTwoFactorOperations = (*service.TwoFactorService)(nil)
+
+// trustedSessionOperations refuses to create a session for a missing or
+// banned user; every other method is the session service's own.
+type trustedSessionOperations struct {
+	TrustedSessionOperations
+	auth *service.AuthService
+}
+
+func (s trustedSessionOperations) Create(ctx context.Context, input api.CreateSessionInput) (*api.SessionResult, error) {
+	return s.auth.CreateTrustedSession(ctx, input)
+}

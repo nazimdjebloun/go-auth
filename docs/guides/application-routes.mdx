@@ -260,7 +260,7 @@ user/session pair into `api.Actor`, returning false for incomplete context.
 `scope.PermissionActor()` when calling an organization business service, or
 `scope.Actor()` for an app check. Business services can call `Auth.AuthorizeOrg`
 to check the current action and obtain a fresh repository scope. A copied scope
-or role is not continuing authority. For custom transports, `Auth.GetActor`
+or role is not continuing authority. For custom transports, `Auth.Authenticate`
 validates a raw session credential. See the
 [shared service pattern](./integration.mdx#actors-and-tenant-scopes), trust rules,
 and Go serialization migration notes.

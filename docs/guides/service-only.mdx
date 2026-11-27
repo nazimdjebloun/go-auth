@@ -68,15 +68,15 @@ type ProfileService struct {
 }
 
 func (s *ProfileService) Rename(ctx context.Context, rawSessionToken, name string) error {
-    actor, err := s.auth.GetActor(ctx, rawSessionToken)
+    authenticated, err := s.auth.Authenticate(ctx, rawSessionToken)
     if err != nil {
         return err
     }
-    return s.auth.Account(actor).Profile.ChangeName(ctx, name)
+    return s.auth.Account(authenticated.Actor).Profile.ChangeName(ctx, name)
 }
 ```
 
-This example uses `context` and go-auth. `GetActor` checks the live credential,
+This example uses `context` and go-auth. `Authenticate` checks the live credential,
 account status and verification policy. The bound account also reloads its
 current identity/access before mutation. Session revocation, bans, password
 proofs and ownership checks apply to service-only calls.

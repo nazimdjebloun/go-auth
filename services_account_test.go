@@ -184,7 +184,7 @@ func TestAccountSessionOperationsKeepOwnershipAndCurrentSession(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}))
 	alice := registerForScopedRoute(t, f.a, "own-alice@example.test")
 	bob := registerForScopedRoute(t, f.a, "own-bob@example.test")
-	actor, err := f.a.GetActor(t.Context(), alice.SessionToken)
+	actor, err := actorOf(f.a.Authenticate(t.Context(), alice.SessionToken))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,13 +211,13 @@ func TestAccountSessionOperationsKeepOwnershipAndCurrentSession(t *testing.T) {
 	if count, err := account.Session.RevokeMany(t.Context(), []string{bob.Session.ID, other.Session.ID}); err != nil || count != 1 {
 		t.Fatalf("batch ownership: %d %v", count, err)
 	}
-	if _, err := f.a.GetActor(t.Context(), bob.SessionToken); err != nil {
+	if _, err := actorOf(f.a.Authenticate(t.Context(), bob.SessionToken)); err != nil {
 		t.Fatal("Bob's session was affected", err)
 	}
 	if err := account.Session.RevokeOthers(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.a.GetActor(t.Context(), alice.SessionToken); err != nil {
+	if _, err := actorOf(f.a.Authenticate(t.Context(), alice.SessionToken)); err != nil {
 		t.Fatal("current session revoked", err)
 	}
 	org, err := account.Org.CreateOrg(t.Context(), api.CreateOwnOrgInput{Name: "Alice org", Slug: "alice-own-org"})
@@ -288,7 +288,7 @@ func TestAccountHTTPMutationCannotSelectAnotherUser(t *testing.T) {
 func TestAccountPasswordAndTwoFactorProofsRemainRequired(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false)
 	registered := registerForScopedRoute(t, f.a, "account-proof@example.test")
-	actor, err := f.a.GetActor(t.Context(), registered.SessionToken)
+	actor, err := actorOf(f.a.Authenticate(t.Context(), registered.SessionToken))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,10 +306,10 @@ func TestAccountPasswordAndTwoFactorProofsRemainRequired(t *testing.T) {
 	if err := account.Password.ChangePassword(t.Context(), api.ChangeOwnPasswordInput{OldPassword: validTestPassword(), NewPassword: "New-Password-123!"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.a.GetActor(t.Context(), registered.SessionToken); err != nil {
+	if _, err := actorOf(f.a.Authenticate(t.Context(), registered.SessionToken)); err != nil {
 		t.Fatal("password change lost initiating session", err)
 	}
-	if _, err := f.a.GetActor(t.Context(), other.SessionToken); !errors.Is(err, domain.ErrSessionExpired) {
+	if _, err := actorOf(f.a.Authenticate(t.Context(), other.SessionToken)); !errors.Is(err, domain.ErrSessionExpired) {
 		t.Fatalf("other session survived password change: %v", err)
 	}
 }
@@ -387,7 +387,7 @@ func TestAccountCredentialProofs(t *testing.T) {
 	if err := account.Profile.DeleteAccount(t.Context(), validTestPassword()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.a.GetActor(t.Context(), registered.SessionToken); !errors.Is(err, domain.ErrSessionExpired) {
+	if _, err := actorOf(f.a.Authenticate(t.Context(), registered.SessionToken)); !errors.Is(err, domain.ErrSessionExpired) {
 		t.Fatalf("deleted account session survived: %v", err)
 	}
 }
@@ -494,7 +494,7 @@ func TestAccountProfileGet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	actor, err := f.a.GetActor(t.Context(), created.SessionToken)
+	actor, err := actorOf(f.a.Authenticate(t.Context(), created.SessionToken))
 	if err != nil {
 		t.Fatal(err)
 	}

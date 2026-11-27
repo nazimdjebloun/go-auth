@@ -132,14 +132,15 @@ type appPermissionsOperations struct{ AppPermissionsOperations }
 type orgPermissionsOperations struct{ OrgPermissionsOperations }
 
 // Trusted returns primitives for explicitly trusted backend integration.
-// Session.Create does not authenticate a password, enforce verification or complete MFA.
+// Session.Create does not authenticate a password, enforce verification or complete MFA;
+// it does refuse a missing or banned user.
 // Reassigning a field on the returned value does not change this Auth instance.
 // No field is nil: an optional capability whose feature is off answers every
 // call with that feature's error.
 func (a *Auth) Trusted() TrustedServices {
 	s := TrustedServices{
 		Auth: a.services.Auth, Password: a.services.Password,
-		Session: a.services.Session, Verify: a.services.Verify,
+		Session: trustedSessionOperations{a.services.Session, a.services.Auth}, Verify: a.services.Verify,
 		Invite: a.services.Invite, Admin: a.services.Admin,
 		TwoFactor: a.services.TwoFactor, AuditLog: a.services.AuditLog,
 		Email: disabledEmailOperations{}, OAuth: disabledTrustedOAuthOperations{},

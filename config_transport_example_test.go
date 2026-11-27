@@ -47,14 +47,15 @@ func ExampleTransport_services() {
 	if err != nil {
 		panic(err)
 	}
-	actor, err := auth.GetActor(ctx, registered.SessionToken)
+	authenticated, err := auth.Authenticate(ctx, registered.SessionToken)
 	if err != nil {
 		panic(err)
 	}
-	if err := auth.Account(actor).Profile.ChangeName(ctx, "Ada Byron"); err != nil {
+	account := auth.Account(authenticated.Actor)
+	if err := account.Profile.ChangeName(ctx, "Ada Byron"); err != nil {
 		panic(err)
 	}
-	user, _, err := auth.GetSession(ctx, registered.SessionToken)
+	user, err := account.Profile.Get(ctx)
 	if err != nil {
 		panic(err)
 	}

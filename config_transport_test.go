@@ -156,7 +156,7 @@ func TestServiceOnlyCoreIdentityAndTenantAuthorization(t *testing.T) {
 	)
 	owner := registerForScopedRoute(t, a, "service-owner@example.test")
 	outsider := registerForScopedRoute(t, a, "service-outsider@example.test")
-	actor, err := a.GetActor(t.Context(), owner.SessionToken)
+	actor, err := actorOf(a.Authenticate(t.Context(), owner.SessionToken))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestServiceOnlyCoreIdentityAndTenantAuthorization(t *testing.T) {
 	if err != nil || scope.OrgID != org.ID || scope.Actor() != actor {
 		t.Fatalf("tenant authorization: %+v %v", scope, err)
 	}
-	outsiderActor, err := a.GetActor(t.Context(), outsider.SessionToken)
+	outsiderActor, err := actorOf(a.Authenticate(t.Context(), outsider.SessionToken))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestServiceOnlyCoreIdentityAndTenantAuthorization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.GetActor(t.Context(), outsider.SessionToken); !errors.Is(err, domain.ErrUserBanned) {
+	if _, err := actorOf(a.Authenticate(t.Context(), outsider.SessionToken)); !errors.Is(err, domain.ErrUserBanned) {
 		t.Fatalf("ban check changed: %v", err)
 	}
 	account := a.Account(actor)
@@ -218,14 +218,14 @@ func TestServiceOnlyKeepsVerificationPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.GetActor(t.Context(), created.SessionToken); !errors.Is(err, domain.ErrEmailNotVerified) {
+	if _, err := actorOf(a.Authenticate(t.Context(), created.SessionToken)); !errors.Is(err, domain.ErrEmailNotVerified) {
 		t.Fatalf("service-only credential validation bypassed verification: %v", err)
 	}
 	code := testutil.GetLastVerificationCode(mailer)
 	if _, err := a.Services().Verify.VerifyEmail(t.Context(), code); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.GetActor(t.Context(), created.SessionToken); err != nil {
+	if _, err := actorOf(a.Authenticate(t.Context(), created.SessionToken)); err != nil {
 		t.Fatalf("verified credential was rejected: %v", err)
 	}
 }
@@ -249,7 +249,7 @@ func TestServiceOnlyKeepsTwoFactorAndBinding(t *testing.T) {
 	if err != nil || verified.Session == nil || verified.Session.TwoFactorVerifiedAt == nil {
 		t.Fatalf("bound MFA proof failed: %+v %v", verified, err)
 	}
-	if _, err := a.GetActor(t.Context(), verified.SessionToken); err != nil {
+	if _, err := actorOf(a.Authenticate(t.Context(), verified.SessionToken)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -274,7 +274,7 @@ func TestServiceOnlyKeepsDefaultAdminMFA(t *testing.T) {
 	if err != nil || verified.Session == nil || verified.Session.TwoFactorVerifiedAt == nil {
 		t.Fatalf("programmatic admin challenge failed: %+v %v", verified, err)
 	}
-	if _, err := a.GetActor(t.Context(), verified.SessionToken); err != nil {
+	if _, err := actorOf(a.Authenticate(t.Context(), verified.SessionToken)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -297,7 +297,7 @@ func TestServiceOnlyKeepsOAuthStateBinding(t *testing.T) {
 	if err != nil || result.SessionToken == "" {
 		t.Fatalf("bound OAuth callback failed: %+v %v", result, err)
 	}
-	if _, err := a.GetActor(t.Context(), result.SessionToken); err != nil {
+	if _, err := actorOf(a.Authenticate(t.Context(), result.SessionToken)); err != nil {
 		t.Fatal(err)
 	}
 }

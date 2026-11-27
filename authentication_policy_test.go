@@ -145,7 +145,7 @@ func TestVerificationPolicyRestrictsExistingSessionsAndRefresh(t *testing.T) {
 	if w.Code != http.StatusOK || status["step"] != "verify_email" || status["email"] != reg.User.Email || status["role"] != nil || status["session"] != nil {
 		t.Fatalf("pending status leaked protected data: %d %s", w.Code, w.Body.String())
 	}
-	if _, _, err := b.GetSession(ctx, reg.SessionToken); !errors.Is(err, domain.ErrEmailNotVerified) {
+	if _, _, err := sessionOf(b.Authenticate(ctx, reg.SessionToken)); !errors.Is(err, domain.ErrEmailNotVerified) {
 		t.Fatalf("direct validation bypassed restriction: %v", err)
 	}
 	refreshed, err := b.Services().Session.RefreshSession(ctx, reg.RefreshToken)

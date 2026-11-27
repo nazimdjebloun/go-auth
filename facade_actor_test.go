@@ -56,7 +56,7 @@ func TestGetActorValidatesCurrentSessionAndAccount(t *testing.T) {
 			if test.change != nil {
 				token = test.change(t, f)
 			}
-			actor, err := f.a.GetActor(t.Context(), token)
+			actor, err := actorOf(f.a.Authenticate(t.Context(), token))
 			if !errors.Is(err, test.want) {
 				t.Fatalf("error=%v want %v", err, test.want)
 			}
@@ -144,7 +144,7 @@ func TestActorScopeAcrossHTTPAndBackendServices(t *testing.T) {
 	activePattern := "GET /actor-active/{recordID}"
 	f.a.HandleOrg(f.mux, activePattern, handler, ActiveOrgPermission(permission.Org("org.records.read", "", "")))
 	f.request(t, "GET", "/actor-records/"+orgA+"/shared-id", "", "", 401)
-	actor, err := f.a.GetActor(t.Context(), member.SessionToken)
+	actor, err := actorOf(f.a.Authenticate(t.Context(), member.SessionToken))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestAuthorizeOrgDisabledAndBackendFailureReturnNoScope(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || scope != (OrgScope{}) {
 		t.Fatalf("backend failure: %+v %v", scope, err)
 	}
-	if actor, err := f.a.GetActor(ctx, f.token); !errors.Is(err, context.Canceled) || actor != (api.Actor{}) {
+	if actor, err := actorOf(f.a.Authenticate(ctx, f.token)); !errors.Is(err, context.Canceled) || actor != (api.Actor{}) {
 		t.Fatalf("authentication failure: %+v %v", actor, err)
 	}
 }
@@ -268,7 +268,7 @@ func TestAuthorizeOrgRechecksSessionAssurance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	actor, err := f.a.GetActor(t.Context(), f.token)
+	actor, err := actorOf(f.a.Authenticate(t.Context(), f.token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,10 +281,82 @@ func TestAuthorizeOrgRechecksSessionAssurance(t *testing.T) {
 	}
 	// Credential validity alone does not assert that the session satisfies the
 	// account's newly required second factor. The live action check enforces it.
-	if _, err := f.a.GetActor(t.Context(), f.token); err != nil {
+	if _, err := actorOf(f.a.Authenticate(t.Context(), f.token)); err != nil {
 		t.Fatal(err)
 	}
 	if scope, err := f.a.AuthorizeOrg(t.Context(), input); !errors.Is(err, domain.ErrTwoFactorRequired) || scope != (OrgScope{}) {
 		t.Fatalf("assurance changed: %+v %v", scope, err)
+	}
+}
+
+// actorOf, sessionOf and validSession adapt Authenticate's result for tests
+// that only need one part of it.
+func actorOf(a Authentication, err error) (api.Actor, error) { return a.Actor, err }
+
+func sessionOf(a Authentication, err error) (*domain.User, *domain.Session, error) {
+	return a.User, a.Session, err
+}
+
+func validSession(_ Authentication, err error) bool { return err == nil }
+
+// Authenticate returns the actor, user and session together, and its error
+// says why a credential failed instead of a bare false.
+func TestAuthenticateReportsWhy(t *testing.T) {
+	f := newAppHTTPFixture(t, false, false, WithRateLimitEnabled(false))
+	created, err := f.a.Register(t.Context(), api.RegisterInput{Email: "authenticate@example.com", Password: "Passw0rd!", Name: "Auth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.a.Authenticate(t.Context(), created.SessionToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Actor != (api.Actor{UserID: created.User.ID, SessionID: created.Session.ID}) || got.User.ID != created.User.ID || got.Session.ID != created.Session.ID {
+		t.Fatalf("Authenticate = %+v", got)
+	}
+
+	for name, raw := range map[string]string{"empty": "", "unknown": "no-such-token"} {
+		if _, err := f.a.Authenticate(t.Context(), raw); !errors.Is(err, domain.ErrSessionExpired) || !IsSessionError(err) {
+			t.Fatalf("%s token: %v, want ErrSessionExpired", name, err)
+		}
+	}
+	if err := f.a.Account(got.Actor).Session.Logout(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.a.Authenticate(t.Context(), created.SessionToken); !errors.Is(err, domain.ErrSessionExpired) {
+		t.Fatalf("revoked session: %v, want ErrSessionExpired", err)
+	}
+
+	banned, err := f.a.Register(t.Context(), api.RegisterInput{Email: "banned@example.com", Password: "Passw0rd!", Name: "Banned"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.a.Services().Admin.BanUser(t.Context(), api.BanUserInput{ActorID: f.admin.UserID, ActorSessionID: f.admin.SessionID, UserID: banned.User.ID}); err != nil {
+		t.Fatal(err)
+	}
+	// Banning revokes the user's sessions, so the old one reads as expired,
+	// and a trusted caller cannot issue a new one.
+	if _, err := f.a.Authenticate(t.Context(), banned.SessionToken); !errors.Is(err, domain.ErrSessionExpired) {
+		t.Fatalf("banned user's revoked session: %v, want ErrSessionExpired", err)
+	}
+	if fresh, err := f.a.Trusted().Session.Create(t.Context(), api.CreateSessionInput{UserID: banned.User.ID}); !errors.Is(err, domain.ErrUserBanned) || fresh != nil {
+		t.Fatalf("trusted session for a banned user: %+v, %v, want ErrUserBanned", fresh, err)
+	}
+	if fresh, err := f.a.Trusted().Session.Create(t.Context(), api.CreateSessionInput{UserID: "00000000-0000-4000-8000-000000000999"}); !errors.Is(err, domain.ErrUserNotFound) || fresh != nil {
+		t.Fatalf("trusted session for a missing user: %+v, %v, want ErrUserNotFound", fresh, err)
+	}
+
+	// A ban that lands after a session exists is still enforced when the
+	// session is used: Authenticate names the ban.
+	late, err := f.a.Register(t.Context(), api.RegisterInput{Email: "late-ban@example.com", Password: "Passw0rd!", Name: "Late"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if err := f.users.SetBanStatus(t.Context(), late.User.ID, true, &now, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.a.Authenticate(t.Context(), late.SessionToken); !errors.Is(err, domain.ErrUserBanned) || IsSessionError(err) {
+		t.Fatalf("session of a user banned without revocation: %v, want ErrUserBanned", err)
 	}
 }
