@@ -641,9 +641,4 @@ func TestAppPermissionsDisabledCapabilityFailsClosed(t *testing.T) {
 			t.Fatalf("disabled route exposed: %s", pattern)
 		}
 	}
-	w := httptest.NewRecorder()
-	a.guards([]Guard{AppPermission(permission.App("app.posts.delete", "", ""))})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("disabled guard allowed") })).ServeHTTP(w, httptest.NewRequest("DELETE", "/posts/one", nil))
-	if w.Code != 503 {
-		t.Fatalf("disabled guard status=%d", w.Code)
-	}
 }

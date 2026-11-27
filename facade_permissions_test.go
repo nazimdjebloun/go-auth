@@ -170,27 +170,21 @@ func TestPermissionGuardSetupUsesScopedCatalogWithoutSQL(t *testing.T) {
 	}
 }
 
-func TestPermissionGuardSetupPreservesUnavailableHTTP(t *testing.T) {
+// Service-only instances answer 503 http_disabled from every route helper
+// without building its guards, so neither the catalog nor disabled features
+// are checked. TestDisabledFeatureGuardsPanicAtSetup covers browser instances.
+func TestPermissionGuardSetupPreservesHTTPDisabled(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false)
-	cfg := f.a.cfg.clone()
-	WithAppPermissions(AppPermissionsConfig{})(&cfg)
-	disabled, err := New(&cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(disabled.Close)
 	for _, test := range []struct {
 		name string
 		auth *Auth
 		code string
 	}{
-		{name: "disabled capabilities", auth: disabled, code: "permissions_disabled"},
 		{name: "service transport", auth: &Auth{cfg: Config{transport: TransportServices}}, code: "http_disabled"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			for _, guard := range permissionGuardBuilders() {
 				t.Run(guard.name, func(t *testing.T) {
-					// Unknown keys retain the existing unavailable-capability response.
 					response := httptest.NewRecorder()
 					path := guard.path
 					if path == "" {

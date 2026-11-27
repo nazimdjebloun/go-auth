@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -16,7 +15,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
 )
 
 func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
@@ -105,13 +103,6 @@ func TestOrgPermissionsOptionalManagementAndDisabledMiddleware(t *testing.T) {
 	f.request(t, "GET", "/auth/orgs/"+org.ID+"/access", "", f.token, 200)
 	f.request(t, "GET", "/auth/orgs/"+org.ID+"/authorization/roles", "", f.token, 404)
 	disabled := &Auth{}
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest("GET", "/", nil)
-	r = r.WithContext(middleware.ContextWithUser(r.Context(), &domain.User{ID: uuid.NewString()}))
-	disabled.guards([]Guard{OrgPermission(perm.Org("org.projects.read", "", ""))})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("disabled middleware allowed access") })).ServeHTTP(w, r)
-	if w.Code != 503 {
-		t.Fatalf("disabled permission middleware status=%d", w.Code)
-	}
 	if disabled.Trusted().OrgPermissions != nil {
 		t.Fatal("disabled capability exposed a typed nil")
 	}

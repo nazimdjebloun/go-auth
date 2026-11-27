@@ -179,13 +179,24 @@ guards...)` per route for the complete chain.
 
 ## Permission guard setup
 
-With the relevant permission feature enabled in browser mode, `Handle`,
-`HandleFunc`, `HandleOrg`, `Protect`, `ProtectOrg` and `Require` panic while
-the route is set up if a permission guard's key is not in that instance's
-catalog. Zero, malformed, unknown reserved and undeclared business keys all fail
-here. The panic identifies the scope and quoted key. A nil guard, an invalid
-organization role, or organization guards with different sources panic there
-too.
+In browser mode, `Handle`, `HandleFunc`, `HandleOrg`, `Protect`, `ProtectOrg`
+and `Require` panic while the route is set up if a permission guard's key is not
+in that instance's catalog. Zero, malformed, unknown reserved and undeclared
+business keys all fail here. The panic identifies the scope and quoted key. A
+nil guard, an invalid organization role, or organization guards with different
+sources panic there too.
+
+A guard whose feature is turned off panics the same way, because its route
+could only ever answer `503`. `AppPermission` needs `WithAppPermissions`,
+`OrgRole` and `ActiveOrgRole` need `WithOrganizations`, and `OrgPermission` and
+`ActiveOrgPermission` need `WithOrgPermissions`:
+
+```
+panic: goauth: AppPermission("tasks.read") used but app permissions are disabled; enable WithAppPermissions
+```
+
+To ship a route only where a feature is on, register it only under the same
+condition that enables the option.
 
 For example, declare `ExportInvoices = permission.Org("invoices.export",
 "Export invoices", "")` in `OrgPermissionsConfig.Permissions`, then pass
@@ -205,10 +216,10 @@ revoked grants and invalid membership/session state still deny on requests;
 successful setup is not an authorization decision. Use permission lists and
 startup diagnostics to inspect provisioning and enabled state.
 
-Disabled permission capabilities retain their existing request-time denial;
-service-only HTTP helpers retain `503 http_disabled`. They skip this setup check.
-The lower-level `middleware` package delegates validation to its supplied checker
-at request time; it has no `Auth` catalog. Direct service checks and `AuthorizeOrg`
+Service-only HTTP helpers retain `503 http_disabled` and skip these setup
+checks. The lower-level `middleware` package delegates validation to its supplied checker
+at request time; it has no `Auth` catalog, and a nil checker answers the
+feature's `503 *_disabled`. Direct service checks and `AuthorizeOrg`
 also retain request/call-time errors and denial rather than setup panics.
 
 ## Route helper reference

@@ -248,7 +248,8 @@ auth.HandleOrg(mux, "GET /orgs/{orgID}/invoices/export",
   `goauth.OrgRole(role)` and `goauth.ActiveOrgRole(role)`.
 - In browser mode, permission guards panic during route setup if the key
   is not declared in that instance's catalog, so a typo fails at startup instead
-  of denying every request. Access is still checked live on every request
+  of denying every request. A guard whose feature is off, such as
+  `goauth.OrgRole` without `WithOrganizations`, panics there too. Access is still checked live on every request
   ([guard setup](docs/guides/application-routes.mdx#permission-guard-setup)).
 - App permissions need a one-time trusted [bootstrap](docs/guides/app-permissions.mdx#bootstrap),
   for example `go tool goauth seed-admin --app-permissions`.

@@ -148,11 +148,10 @@ err := auth.Services().AppPermissions.RequirePermission(ctx, api.CheckAppPermiss
 auth.Handle(mux, "GET /projects", handler, goauth.AppPermission(ReadProjects))
 ```
 
-In browser mode with app permissions enabled, `Handle`, `Protect` and `Require`
-panic while the route is set up if the guard's key is absent from this `Auth`
-instance's app catalog.
-Reuse the configured declaration; only scope/key are checked, without SQL.
-Disabled capabilities retain their request-time denial. See
+In browser mode, `Handle`, `Protect` and `Require` panic while the route is set
+up if the guard's key is absent from this `Auth` instance's app catalog, or if
+app permissions are disabled.
+Reuse the configured declaration; only scope/key are checked, without SQL. See
 [permission guard setup](./application-routes.mdx#permission-guard-setup) for
 exceptions and the distinction from live authorization.
 

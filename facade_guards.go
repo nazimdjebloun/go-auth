@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/internal/httperr"
 	"github.com/nazimdjebloun/go-auth/middleware"
 	"github.com/nazimdjebloun/go-auth/permission"
 )
@@ -58,26 +57,26 @@ func Admin() Guard {
 	return guardValue{build: func(a *Auth) func(http.Handler) http.Handler { return a.adminMW }}
 }
 
-// AppPermission requires a live app permission grant. With app permissions
-// enabled, an undeclared key panics when the route is set up; with them
-// disabled, the route answers 503 app_permissions_disabled.
+// AppPermission requires a live app permission grant. Setting up the route
+// panics when app permissions are disabled or the key is not declared.
 func AppPermission(key permission.AppPermission) Guard {
 	return guardValue{build: func(a *Auth) func(http.Handler) http.Handler {
-		if a.services.AppPermissions != nil {
-			a.requireDeclaredPermission(permission.AppScope, key.Key)
+		if a.services.AppPermissions == nil {
+			panicFeatureDisabled(fmt.Sprintf("AppPermission(%q)", key.Key), "app permissions", "WithAppPermissions")
 		}
+		a.requireDeclaredPermission(permission.AppScope, key.Key)
 		return middleware.RequireAppPermission(a.services.AppPermissions, key)
 	}}
 }
 
 // OrgRole requires membership with at least role in the organization named by
-// the pattern's {orgID} segment. With organizations disabled the route answers
-// 503 organizations_disabled.
+// the pattern's {orgID} segment. Setting up the route panics when
+// organizations are disabled.
 func OrgRole(role domain.OrgRole) OrgGuard {
 	requireValidOrgRole(role)
 	return orgGuardValue{guardValue{org: pathOrg, build: func(a *Auth) func(http.Handler) http.Handler {
 		if a.services.Org == nil {
-			return a.organizationsDisabled
+			panicFeatureDisabled(fmt.Sprintf("OrgRole(%q)", role), "organizations", "WithOrganizations")
 		}
 		roleMW := middleware.RequireOrgRole(role)
 		return func(next http.Handler) http.Handler { return a.orgMemberMW(roleMW(next)) }
@@ -90,20 +89,21 @@ func ActiveOrgRole(role domain.OrgRole) OrgGuard {
 	requireValidOrgRole(role)
 	return orgGuardValue{guardValue{org: activeOrg, build: func(a *Auth) func(http.Handler) http.Handler {
 		if a.services.Org == nil {
-			return a.organizationsDisabled
+			panicFeatureDisabled(fmt.Sprintf("ActiveOrgRole(%q)", role), "organizations", "WithOrganizations")
 		}
 		return middleware.RequireActiveOrg(role)
 	}}}
 }
 
 // OrgPermission requires a live organization permission grant in the
-// organization named by the pattern's {orgID} segment. With org permissions
-// enabled, an undeclared key panics when the route is set up.
+// organization named by the pattern's {orgID} segment. Setting up the route
+// panics when org permissions are disabled or the key is not declared.
 func OrgPermission(key permission.OrgPermission) OrgGuard {
 	return orgGuardValue{guardValue{org: pathOrg, build: func(a *Auth) func(http.Handler) http.Handler {
-		if a.services.OrgPermissions != nil {
-			a.requireDeclaredPermission(permission.OrgScope, key.Key)
+		if a.services.OrgPermissions == nil {
+			panicFeatureDisabled(fmt.Sprintf("OrgPermission(%q)", key.Key), "org permissions", "WithOrgPermissions")
 		}
+		a.requireDeclaredPermission(permission.OrgScope, key.Key)
 		return middleware.RequireOrgPermission(a.services.OrgPermissions, key)
 	}}}
 }
@@ -111,9 +111,10 @@ func OrgPermission(key permission.OrgPermission) OrgGuard {
 // ActiveOrgPermission is OrgPermission for the session's active organization.
 func ActiveOrgPermission(key permission.OrgPermission) OrgGuard {
 	return orgGuardValue{guardValue{org: activeOrg, build: func(a *Auth) func(http.Handler) http.Handler {
-		if a.services.OrgPermissions != nil {
-			a.requireDeclaredPermission(permission.OrgScope, key.Key)
+		if a.services.OrgPermissions == nil {
+			panicFeatureDisabled(fmt.Sprintf("ActiveOrgPermission(%q)", key.Key), "org permissions", "WithOrgPermissions")
 		}
+		a.requireDeclaredPermission(permission.OrgScope, key.Key)
 		return middleware.RequireActiveOrgPermission(a.services.OrgPermissions, key)
 	}}}
 }
@@ -127,10 +128,10 @@ func requireValidOrgRole(role domain.OrgRole) {
 	}
 }
 
-func (a *Auth) organizationsDisabled(http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		httperr.Write(w, http.StatusServiceUnavailable, domain.ErrOrganizationsDisabled.Code, domain.ErrOrganizationsDisabled.Message, a.cfg.logger)
-	})
+// panicFeatureDisabled stops route setup for a guard whose feature is off: the
+// route could only ever answer 503, which is almost always a forgotten option.
+func panicFeatureDisabled(guard, feature, option string) {
+	panic(fmt.Sprintf("goauth: %s used but %s are disabled; enable %s", guard, feature, option))
 }
 
 // guards builds guards into one middleware that runs them in order. Every

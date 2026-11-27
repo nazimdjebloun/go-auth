@@ -2,8 +2,10 @@ package goauth
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,5 +76,50 @@ func TestHandleOrgServesPreflightAndScope(t *testing.T) {
 	f.mux.ServeHTTP(w, preflight)
 	if w.Code != http.StatusNoContent || w.Header().Get("Access-Control-Allow-Origin") != "http://localhost" {
 		t.Fatalf("preflight: %d %v", w.Code, w.Header())
+	}
+}
+
+// A guard for a feature that is turned off could only ever answer 503, so
+// setting up its route panics and names the option to enable.
+func TestDisabledFeatureGuardsPanicAtSetup(t *testing.T) {
+	f := newAppHTTPFixture(t, false, false)
+	cfg := f.a.cfg.clone()
+	WithAppPermissions(AppPermissionsConfig{})(&cfg)
+	a, err := New(&cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(a.Close)
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	scoped := func(w http.ResponseWriter, _ *http.Request, _ OrgScope) { w.WriteHeader(http.StatusNoContent) }
+	key := permission.Org("projects.read", "", "")
+	for _, tc := range []struct {
+		guard Guard
+		want  string
+	}{
+		{AppPermission(permission.App("records.read", "", "")), `goauth: AppPermission("records.read") used but app permissions are disabled; enable WithAppPermissions`},
+		{OrgRole(domain.OrgRoleMember), `goauth: OrgRole("member") used but organizations are disabled; enable WithOrganizations`},
+		{ActiveOrgRole(domain.OrgRoleAdmin), `goauth: ActiveOrgRole("admin") used but organizations are disabled; enable WithOrganizations`},
+		{OrgPermission(key), `goauth: OrgPermission("projects.read") used but org permissions are disabled; enable WithOrgPermissions`},
+		{ActiveOrgPermission(key), `goauth: ActiveOrgPermission("projects.read") used but org permissions are disabled; enable WithOrgPermissions`},
+	} {
+		setups := map[string]func(){
+			"Require": func() { a.Require(tc.guard) },
+			"Protect": func() { a.Protect("GET /orgs/{orgID}/projects", ok, tc.guard) },
+			"Handle":  func() { a.Handle(http.NewServeMux(), "GET /orgs/{orgID}/projects", ok, tc.guard) },
+		}
+		if org, isOrg := tc.guard.(OrgGuard); isOrg {
+			setups["HandleOrg"] = func() { a.HandleOrg(http.NewServeMux(), "GET /orgs/{orgID}/projects", scoped, org) }
+		}
+		for name, setup := range setups {
+			t.Run(name+"/"+tc.want[len("goauth: "):strings.Index(tc.want, "(")], func(t *testing.T) {
+				defer func() {
+					if got := fmt.Sprint(recover()); got != tc.want {
+						t.Fatalf("panic = %q, want %q", got, tc.want)
+					}
+				}()
+				setup()
+			})
+		}
 	}
 }

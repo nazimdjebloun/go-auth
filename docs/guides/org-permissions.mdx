@@ -71,8 +71,9 @@ auth.HandleOrg(mux, "GET /orgs/{orgID}/projects",
 
 `goauth.OrgPermission`, `goauth.ActiveOrgPermission` and `AuthorizeOrg` use the same typed identity. Missing membership remains `org_member_not_found`; unknown declarations fail closed.
 
-In browser mode with org permissions enabled, `Handle`, `HandleOrg`, `Protect`,
-`ProtectOrg` and `Require` panic while the route is set up for guard keys absent from this `Auth` instance's org catalog.
+In browser mode, `Handle`, `HandleOrg`, `Protect`, `ProtectOrg` and `Require`
+panic while the route is set up for guard keys absent from this `Auth`
+instance's org catalog, or when org permissions are disabled.
 Reuse the configured declaration. This checks only scope/key without SQL and
 does not require an initialized tenant, a grant or an enabled/installed row.
 `AuthorizeOrg` and direct service calls retain their call-time denial/errors.
