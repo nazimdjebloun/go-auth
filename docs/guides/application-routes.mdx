@@ -8,7 +8,7 @@ icon: "ShieldCheck"
 
 Use `Auth.Handle(mux, pattern, handler)` (or `HandleFunc`) for authenticated
 application endpoints on a `ServeMux`. It registers the pattern and wraps the
-handler with `Auth.Protect(pattern, handler)`, so the pattern is written once.
+handler with `Auth.Protect(pattern, handler, guards...)`, so the pattern is written once.
 `Protect` composes the configured rate limiter, mandatory signed double-submit
 and Origin/Referer checks, session authentication (including transparent
 refresh), and current email-verification policy. It also supplies CORS headers.
@@ -46,9 +46,8 @@ path the pattern does not match, usually a typo between the two strings,
 `Protect` responds with a JSON `404 not_found`. The first such request per
 wrapper logs an error with `pattern`, `router_pattern` (when the router sets
 `Request.Pattern`), `method` and `path`. A matching path with another method
-gets `405 Method Not Allowed`. `ProtectOrgScope` and `ProtectActiveOrgScope`
-wrap `Protect` and behave the same; on a `ServeMux`, keep their pattern in one
-variable as below.
+gets `405 Method Not Allowed`. `ProtectOrg` wraps `Protect` and behaves the
+same.
 The `WithRateLimitRoute` key uses the same pattern if a custom rate is needed.
 Without an override, the configured fallback rate applies. Explicitly disabled
 rate limits and configured exemptions are respected.
@@ -100,24 +99,38 @@ for validation rules and defaults.
 
 ## Authorization runs after authentication
 
+Pass guards after the handler. `Handle`, `HandleFunc`, `Protect` and `Require`
+always run them after authentication, in the order given, so a check never runs
+before the user is known, and a request without a session gets `401` instead of
+a misleading `403`.
+
 ```go
-auth.Handle(mux, "POST /reports/{id}/publish",
-    auth.RequireAppPermission(PublishReport)(publishReport))
+auth.Handle(mux, "POST /reports/{id}/publish", publishReport,
+    goauth.AppPermission(PublishReport))
 
-auth.Handle(mux, "GET /private-admin", auth.RequireAdmin(adminPage))
+auth.Handle(mux, "GET /private-admin", adminPage, goauth.Admin())
 
-pattern := "POST /orgs/{orgID}/widgets"
-mux.Handle(pattern, auth.ProtectOrgScope(pattern, CreateWidget,
+auth.HandleOrg(mux, "POST /orgs/{orgID}/widgets",
     func(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
         // Pass scope into the repository; every query must include scope.OrgID.
         w.WriteHeader(http.StatusNoContent)
-    }))
+    },
+    goauth.OrgPermission(CreateWidget))
 ```
 
-Permission and organization features must be enabled and provisioned as
-documented in their guides. The wrappers retain their existing live checks;
-`Protect` does not grant a role or permission. Include the authenticated user
-and organization in application queries rather than trusting IDs in JSON.
+Without guards, any signed-in user passes. `Protect` does not grant a role or
+permission, and permission and organization features must be enabled and
+provisioned as documented in their guides. Include the authenticated user and
+organization in application queries rather than trusting IDs in JSON.
+
+| Guard | Passes when |
+|---|---|
+| `goauth.Admin()` | The caller has the admin access of the built-in `/admin` routes: the admin role and required second-factor assurance, or with app permissions enabled, the protected app administrator. |
+| `goauth.AppPermission(key)` | The caller holds a live grant for the app permission. |
+| `goauth.OrgRole(role)` | The caller is a member of the `{orgID}` organization (falling back to the `org_id` query parameter) with at least the fixed role. |
+| `goauth.ActiveOrgRole(role)` | The same, for the session's active organization. |
+| `goauth.OrgPermission(key)` | The caller holds a live grant for the org permission in the `{orgID}` organization. |
+| `goauth.ActiveOrgPermission(key)` | The same, for the session's active organization. |
 
 Business permission scope comes from `permission.AppPermission` or
 `permission.OrgPermission`, rather than a required key prefix. The same business
@@ -127,34 +140,56 @@ definitions; access still requires an enabled definition and current authority.
 See the [app](./app-permissions.mdx) and
 [organization permission](./org-permissions.mdx) workflows.
 
-`ProtectActiveOrgScope(pattern, key, handler)` instead selects the authenticated
-session's active organization. Both helpers check live membership, permission
-role and grants, and supply the fixed owner/admin/member classification as
-`scope.Role`. A custom permission role is represented by the member classification;
-it does not become an owner or admin. Incomplete scope fails with 500 before the
-application handler runs.
+### Handlers that need the organization
 
-For applications intentionally using fixed roles, compose
-`auth.Protect(pattern, auth.RequireOrgScope(domain.OrgRoleMember, handler))`
-or `RequireActiveOrgScope`. Repeated authentication from the same `Auth` instance
-reuses the successful result while credentials, selected session context and
-identity remain unchanged. Separate requests and separate instances authenticate
-independently; public context setters do not bypass authentication.
+`HandleOrg(mux, pattern, handler, orgGuard, guards...)` and
+`ProtectOrg(pattern, handler, orgGuard, guards...)` take a handler that receives
+the authorized `goauth.OrgScope`. The organization guard is a separate, required
+argument, so it decides where the organization comes from: `OrgRole` and
+`OrgPermission` read `{orgID}`, while `ActiveOrgRole` and `ActiveOrgPermission`
+read the session's active organization, which a path or query value cannot
+override. Leaving it out does not compile. Guards on one route that take the
+organization from different places panic at setup, since they could authorize
+different organizations.
+
+The organization guards check live membership and, for permission guards, the
+permission role and grants. `scope.Role` carries the fixed owner/admin/member
+classification. A custom permission role is represented by the member
+classification; it does not become an owner or admin. Incomplete scope fails
+with 500 before the application handler runs.
+
+Repeated authentication from the same `Auth` instance reuses the successful
+result while credentials, selected session context and identity remain
+unchanged. Separate requests and separate instances authenticate independently;
+public context setters do not bypass authentication.
+
+### Routers with middleware chains
+
+`Require(guards...)` returns middleware for routers that attach middleware to a
+route or group, such as chi:
+
+```go
+r.With(auth.Require(goauth.Admin())).Get("/admin/stats", stats)
+```
+
+It authenticates, then runs the guards. Unlike `Protect`, it adds no CORS, CSRF
+or rate limiting: add `auth.CORS` and `auth.RequireCSRF` around the router and
+`auth.RateLimitWithPattern` per route, or use `Protect(pattern, handler,
+guards...)` per route for the complete chain.
 
 ## Permission guard setup
 
-With the relevant permission feature enabled in browser mode, the following
-`Auth` helpers panic during construction if the key is not in that instance's
-catalog: `RequireAppPermission`, `RequireOrgPermission`,
-`RequireActiveOrgPermission`, `RequireOrgPermissionScope`,
-`RequireActiveOrgPermissionScope`, `ProtectOrgScope` and `ProtectActiveOrgScope`.
-For middleware factories this happens when the factory is called, before it is
-applied to a handler. Zero, malformed, unknown reserved and undeclared business
-keys all fail here. The panic identifies the scope and quoted key.
+With the relevant permission feature enabled in browser mode, `Handle`,
+`HandleFunc`, `HandleOrg`, `Protect`, `ProtectOrg` and `Require` panic while
+the route is set up if a permission guard's key is not in that instance's
+catalog. Zero, malformed, unknown reserved and undeclared business keys all fail
+here. The panic identifies the scope and quoted key. A nil guard, an invalid
+organization role, or organization guards with different sources panic there
+too.
 
 For example, declare `ExportInvoices = permission.Org("invoices.export",
 "Export invoices", "")` in `OrgPermissionsConfig.Permissions`, then pass
-`ExportInvoices` to `ProtectOrgScope`. Constructing a separate value with the typo
+`goauth.OrgPermission(ExportInvoices)` to `HandleOrg`. Constructing a separate value with the typo
 `"invoice.export"` panics while building the router, instead of starting an
 endpoint that denies every request.
 
@@ -182,24 +217,17 @@ also retain request/call-time errors and denial rather than setup panics.
 it validates the selected session, refreshes expired access credentials when
 possible, loads user/session context and enforces email verification. It adds
 no CORS, CSRF, origin or rate-limit protection and grants no application or org
-permission. Prefer `Protect` or its scoped variants for browser endpoints.
+permission. Prefer `Handle`, `Protect` or their organization variants for
+browser endpoints.
 
 | Helper on `*Auth` | What it does |
 |---|---|
-| `Protect(pattern, handler)` | Complete browser chain plus route matching, `Pattern` and path parameters. Add resource authorization inside it. |
-| `ProtectOrgScope(pattern, key, handler)` | Complete chain plus a live org permission check for `{orgID}`; passes `OrgScope`. |
-| `ProtectActiveOrgScope(pattern, key, handler)` | Complete chain plus a live permission check for the session's active org; passes `OrgScope`. |
+| `Handle(mux, pattern, handler, guards...)` | Registers the route on a `ServeMux` with `Protect`'s chain and its `OPTIONS` preflight. `HandleFunc` takes a handler function. |
+| `HandleOrg(mux, pattern, handler, orgGuard, guards...)` | `Handle` for a handler that receives the authorized `OrgScope`. |
+| `Protect(pattern, handler, guards...)` | Complete browser chain plus route matching, `Pattern` and path parameters, then the guards. |
+| `ProtectOrg(pattern, handler, orgGuard, guards...)` | `Protect` for a handler that receives the authorized `OrgScope`. |
+| `Require(guards...)` | Middleware: authentication, then the guards. No CORS, CSRF or rate limiting. |
 | `RequireAuth(handler)` | Session authentication, transparent refresh, identity context and email verification. |
-| `RequireAdmin(handler)` | Current app-admin authorization and required second-factor assurance; run after authentication. |
-| `RequireAppPermission(key)(handler)` | Live application permission check; run after authentication. |
-| `RequireOrgPermission(key)(handler)` | Live org permission check using `{orgID}`, then authorized org context; stores org ID and membership role. Run after authentication. |
-| `RequireActiveOrgPermission(key)(handler)` | Live org permission check using the session's active org ID; stores the live ID/role. Run after authentication. |
-| `RequireOrg(role)(handler)` | Membership plus minimum fixed role; reads `{orgID}`, falling back to `org_id` query. Run after authentication. |
-| `RequireActiveOrg(role)(handler)` | Active-session org and minimum fixed role; run after authentication. |
-| `RequireOrgScope(role, handler)` | Authentication plus fixed-role org checks; passes `OrgScope`. Add `Protect` for browser protections. |
-| `RequireActiveOrgScope(role, handler)` | Same fixed-role scope adapter for the session's active org. |
-| `RequireOrgPermissionScope(key, handler)` | Authentication plus live org permission checks; passes `OrgScope`. Prefer `ProtectOrgScope` for browser routes. |
-| `RequireActiveOrgPermissionScope(key, handler)` | Same permission scope adapter for the active org. Prefer `ProtectActiveOrgScope` for browser routes. |
 | `RequireCSRF(handler)` | Signed double-submit CSRF and Origin/Referer checks. |
 | `CORS(handler)` | Configured origin/credential headers and preflight handling; place outside a method-based router for application preflights. |
 | `RateLimit(handler)` | Configured limiter using the router's route pattern. |

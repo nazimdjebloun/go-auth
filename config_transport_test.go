@@ -103,20 +103,16 @@ func TestServiceOnlyHTTPEntryPointsFailClosed(t *testing.T) {
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true })
 	scoped := func(http.ResponseWriter, *http.Request, OrgScope) { called = true }
 	for name, handler := range map[string]http.Handler{
-		"auth": a.RequireAuth(next), "admin": a.RequireAdmin(next),
+		"auth": a.RequireAuth(next), "require": a.Require(Admin())(next),
 		"rate": a.RateLimit(next), "pattern rate": a.RateLimitWithPattern("POST /app")(next),
 		"CORS": a.CORS(next), "CSRF": a.RequireCSRF(next), "Protect": a.Protect("POST /app", next),
-		"org":                     a.RequireOrg(domain.OrgRoleMember)(next),
-		"active org":              a.RequireActiveOrg(domain.OrgRoleMember)(next),
-		"app permission":          a.RequireAppPermission(permission.App("app.records.read", "", ""))(next),
-		"org permission":          a.RequireOrgPermission(permission.Org("org.records.read", "", ""))(next),
-		"active permission":       a.RequireActiveOrgPermission(permission.Org("org.records.read", "", ""))(next),
-		"org scope":               a.RequireOrgScope(domain.OrgRoleMember, scoped),
-		"active scope":            a.RequireActiveOrgScope(domain.OrgRoleMember, scoped),
-		"permission scope":        a.RequireOrgPermissionScope(permission.Org("org.records.read", "", ""), scoped),
-		"active permission scope": a.RequireActiveOrgPermissionScope(permission.Org("org.records.read", "", ""), scoped),
-		"protected scope":         a.ProtectOrgScope("POST /app/{orgID}", permission.Org("org.records.read", "", ""), scoped),
-		"protected active scope":  a.ProtectActiveOrgScope("POST /app", permission.Org("org.records.read", "", ""), scoped),
+		"Protect with guards":        a.Protect("POST /app", next, Admin(), AppPermission(permission.App("app.records.read", "", ""))),
+		"org role":                   a.Require(OrgRole(domain.OrgRoleMember))(next),
+		"active org role":            a.Require(ActiveOrgRole(domain.OrgRoleMember))(next),
+		"org permission":             a.Require(OrgPermission(permission.Org("org.records.read", "", "")))(next),
+		"active org permission":      a.Require(ActiveOrgPermission(permission.Org("org.records.read", "", "")))(next),
+		"ProtectOrg":                 a.ProtectOrg("POST /app/{orgID}", scoped, OrgPermission(permission.Org("org.records.read", "", ""))),
+		"ProtectOrg with active org": a.ProtectOrg("POST /app", scoped, ActiveOrgRole(domain.OrgRoleMember)),
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, method := range []string{"POST", "OPTIONS"} {

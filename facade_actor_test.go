@@ -140,9 +140,9 @@ func TestActorScopeAcrossHTTPAndBackendServices(t *testing.T) {
 		}
 	}
 	pattern := "GET /actor-records/{orgID}/{recordID}"
-	f.mux.Handle(pattern, f.a.ProtectOrgScope(pattern, permission.Org("org.records.read", "", ""), handler))
+	f.a.HandleOrg(f.mux, pattern, handler, OrgPermission(permission.Org("org.records.read", "", "")))
 	activePattern := "GET /actor-active/{recordID}"
-	f.mux.Handle(activePattern, f.a.ProtectActiveOrgScope(activePattern, permission.Org("org.records.read", "", ""), handler))
+	f.a.HandleOrg(f.mux, activePattern, handler, ActiveOrgPermission(permission.Org("org.records.read", "", "")))
 	f.request(t, "GET", "/actor-records/"+orgA+"/shared-id", "", "", 401)
 	actor, err := f.a.GetActor(t.Context(), member.SessionToken)
 	if err != nil {

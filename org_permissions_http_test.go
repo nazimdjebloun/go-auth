@@ -58,12 +58,12 @@ func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
 	if strings.Contains(w.Body.String(), "assignment_revision") {
 		t.Fatal("snake_case leaked into public JSON")
 	}
-	f.mux.Handle("GET /projects/{orgID}", f.a.RequireOrgPermissionScope(perm.Org("org.projects.read", "", ""), func(w http.ResponseWriter, _ *http.Request, scope OrgScope) {
+	f.a.HandleOrg(f.mux, "GET /projects/{orgID}", func(w http.ResponseWriter, _ *http.Request, scope OrgScope) {
 		if scope.OrgID != org.ID {
 			t.Error("wrong tenant scope")
 		}
 		w.WriteHeader(204)
-	}))
+	}, OrgPermission(perm.Org("org.projects.read", "", "")))
 	f.request(t, "GET", "/projects/"+org.ID, "", reg.SessionToken, 204)
 	other, err := f.a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: f.admin.UserID, Name: "Other", Slug: uuid.NewString()})
 	if err != nil {
@@ -73,12 +73,12 @@ func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
 	if err = f.a.Trusted().Org.SetActiveOrg(t.Context(), api.SetActiveOrgInput{SessionID: reg.Session.ID, UserID: reg.User.ID, OrgID: org.ID}); err != nil {
 		t.Fatal(err)
 	}
-	f.mux.Handle("GET /active-projects", f.a.RequireActiveOrgPermissionScope(perm.Org("org.projects.read", "", ""), func(w http.ResponseWriter, _ *http.Request, scope OrgScope) {
+	f.a.HandleOrg(f.mux, "GET /active-projects", func(w http.ResponseWriter, _ *http.Request, scope OrgScope) {
 		if scope.OrgID != org.ID {
 			t.Error("wrong active tenant")
 		}
 		w.WriteHeader(204)
-	}))
+	}, ActiveOrgPermission(perm.Org("org.projects.read", "", "")))
 	f.request(t, "GET", "/active-projects", "", reg.SessionToken, 204)
 	disabled := false
 	if _, err = testSetOrgPermission(t, f, t.Context(), testOrgPermissionChange{Actor: actor, PermissionID: permission.ID, ExpectedRevision: 1, IsEnabled: &disabled}); err != nil {
@@ -108,7 +108,7 @@ func TestOrgPermissionsOptionalManagementAndDisabledMiddleware(t *testing.T) {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/", nil)
 	r = r.WithContext(middleware.ContextWithUser(r.Context(), &domain.User{ID: uuid.NewString()}))
-	disabled.RequireOrgPermission(perm.Org("org.projects.read", "", ""))(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("disabled middleware allowed access") })).ServeHTTP(w, r)
+	disabled.guards([]Guard{OrgPermission(perm.Org("org.projects.read", "", ""))})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("disabled middleware allowed access") })).ServeHTTP(w, r)
 	if w.Code != 503 {
 		t.Fatalf("disabled permission middleware status=%d", w.Code)
 	}

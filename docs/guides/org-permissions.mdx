@@ -59,19 +59,20 @@ err := auth.Services().OrgPermissions.RequirePermission(ctx, api.CheckOrgPermiss
 })
 ```
 
-`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `org_forbidden`. Infrastructure/assurance errors remain errors. The deprecated `PermissionKey` input field still goes through the same registry check. Public HTTP helpers take `permission.OrgPermission`:
+`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `org_forbidden`. Infrastructure/assurance errors remain errors. The deprecated `PermissionKey` input field still goes through the same registry check. The HTTP guards take `permission.OrgPermission`:
 
 ```go
-auth.ProtectOrgScope("GET /orgs/{orgID}/projects", ReadProjects,
+auth.HandleOrg(mux, "GET /orgs/{orgID}/projects",
     func(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
         // Restrict every project query to scope.OrgID.
-    })
+    },
+    goauth.OrgPermission(ReadProjects))
 ```
 
-`RequireOrgPermission`, `RequireActiveOrgPermission`, their scope variants, `ProtectActiveOrgScope`, and `AuthorizeOrg` use the same typed identity. Missing membership remains `org_member_not_found`; unknown declarations fail closed.
+`goauth.OrgPermission`, `goauth.ActiveOrgPermission` and `AuthorizeOrg` use the same typed identity. Missing membership remains `org_member_not_found`; unknown declarations fail closed.
 
-In browser mode with org permissions enabled, the HTTP permission helpers panic
-during construction for keys absent from this `Auth` instance's org catalog.
+In browser mode with org permissions enabled, `Handle`, `HandleOrg`, `Protect`,
+`ProtectOrg` and `Require` panic while the route is set up for guard keys absent from this `Auth` instance's org catalog.
 Reuse the configured declaration. This checks only scope/key without SQL and
 does not require an initialized tenant, a grant or an enabled/installed row.
 `AuthorizeOrg` and direct service calls retain their call-time denial/errors.

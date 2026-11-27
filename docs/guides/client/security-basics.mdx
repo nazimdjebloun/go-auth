@@ -41,7 +41,7 @@ For example, a viewer who sends a task-delete request directly must still be den
   Suppose a member of Beta learns an Alpha task ID. A query using only that task ID can expose or change Alpha's data even though the caller has valid permissions in Beta. go-auth cannot add predicates to SQL issued by your application.
 </Callout>
 
-For tenant-owned handlers, use `RequireOrgPermissionScope` or `RequireActiveOrgPermissionScope`. Pass the complete authorized `goauth.OrgScope` to the repository. This PostgreSQL example belongs in your application's task repository:
+For tenant-owned handlers, use `Auth.HandleOrg` with `goauth.OrgPermission` or `goauth.ActiveOrgPermission`. Pass the complete authorized `goauth.OrgScope` to the repository. This PostgreSQL example belongs in your application's task repository:
 
 ```go
 func (r *TaskRepository) Delete(ctx context.Context, scope goauth.OrgScope, taskID string) (bool, error) {

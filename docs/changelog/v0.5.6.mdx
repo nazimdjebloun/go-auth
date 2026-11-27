@@ -297,6 +297,31 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   even when the request carries a session. With neither, the route answers
   `401 unauthorized`. Both kinds of resend now share one 3/min rate-limit counter
   per client instead of 3/min each.
+- Route authorization is now one set of guard values passed to `Handle`,
+  `HandleFunc`, `Protect` or the new `Require`, instead of twelve `Auth` methods
+  in four shapes. The guards always run after authentication, so a forgotten
+  or reversed wrapper can no longer answer `403 forbidden` to a request without
+  a session, or to a signed-in admin. Removed: `RequireAdmin`, `RequireAppPermission`,
+  `RequireOrg`, `RequireActiveOrg`, `RequireOrgPermission`,
+  `RequireActiveOrgPermission`, `RequireOrgScope`, `RequireActiveOrgScope`,
+  `RequireOrgPermissionScope`, `RequireActiveOrgPermissionScope`,
+  `ProtectOrgScope` and `ProtectActiveOrgScope`. Replace them as follows:
+
+  | Before | After |
+  |---|---|
+  | `auth.Handle(mux, p, auth.RequireAdmin(h))` | `auth.Handle(mux, p, h, goauth.Admin())` |
+  | `auth.Handle(mux, p, auth.RequireAppPermission(k)(h))` | `auth.Handle(mux, p, h, goauth.AppPermission(k))` |
+  | `auth.CORS(auth.RequireCSRF(auth.RequireAuth(auth.RequireActiveOrg(r)(h))))` | `auth.Handle(mux, p, h, goauth.ActiveOrgRole(r))` |
+  | `mux.Handle(p, auth.ProtectOrgScope(p, k, fn))` | `auth.HandleOrg(mux, p, fn, goauth.OrgPermission(k))` |
+  | `auth.Protect(p, auth.RequireActiveOrgScope(r, fn))` | `auth.ProtectOrg(p, fn, goauth.ActiveOrgRole(r))` |
+  | `auth.RequireAuth(auth.RequireAdmin(h))` on chi | `auth.Require(goauth.Admin())(h)` |
+
+  The organization guards are `OrgRole`, `OrgPermission` (organization from
+  `{orgID}`), `ActiveOrgRole` and `ActiveOrgPermission` (the session's active
+  organization). `HandleOrg` and `ProtectOrg` require one as a separate argument,
+  and guards that mix the two sources on one route panic at setup, as do nil
+  guards and invalid roles. Permission keys are still checked against the
+  catalog at setup. The `middleware` package functions are unchanged.
 - Update middleware/check calls to typed permissions and migrate target-based
   self-service calls to `Account(actor)` or deliberately trusted backend wiring.
   Baseline user/member roles no longer gain authority from forbidden library grants.

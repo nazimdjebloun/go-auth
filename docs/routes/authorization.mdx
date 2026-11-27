@@ -65,7 +65,7 @@ Both access routes use this response shape. The `role` field supplies identity
 metadata; effective keys are in the top-level `permissionKeys` and exclude
 disabled definitions. These responses describe application access; organization
 membership and roles remain separate. Treat them as UI information. Use
-server-side `RequirePermission` or `RequireAppPermission` for enforcement.
+server-side `RequirePermission` or the `goauth.AppPermission` route guard for enforcement.
 
 `GET /auth/access` is the canonical self-service route, alongside `/auth/me`
 and `/auth/sessions`. The target-access route belongs to authorization management

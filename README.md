@@ -228,13 +228,13 @@ goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
 }),
 
 // Guard routes:
-auth.Handle(mux, "GET /reports", auth.RequireAppPermission(ReadReports)(reports))
+auth.Handle(mux, "GET /reports", reports, goauth.AppPermission(ReadReports))
 
-pattern := "GET /orgs/{orgID}/invoices/export"
-mux.Handle(pattern, auth.ProtectOrgScope(pattern, ExportInvoices,
+auth.HandleOrg(mux, "GET /orgs/{orgID}/invoices/export",
 	func(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
 		// Constrain every application query by scope.OrgID.
-	}))
+	},
+	goauth.OrgPermission(ExportInvoices))
 ```
 
 - Scope comes from the type: an org permission cannot be passed to an app guard.
@@ -243,14 +243,17 @@ mux.Handle(pattern, auth.ProtectOrgScope(pattern, ExportInvoices,
   state. `goauth.SyncPermissions(ctx, cfg)` reconciles explicitly.
 - `DefaultFor(permission.AppUser)` grants a permission to the existing built-in
   `user` role; it does not create roles or choose the signup role.
-- In browser mode, `Auth` permission guards panic during route setup if the key
+- Guards always run after authentication, so a request without a session gets
+  `401`, never a misleading `403`. Other guards are `goauth.Admin()`,
+  `goauth.OrgRole(role)` and `goauth.ActiveOrgRole(role)`.
+- In browser mode, permission guards panic during route setup if the key
   is not declared in that instance's catalog, so a typo fails at startup instead
   of denying every request. Access is still checked live on every request
   ([guard setup](docs/guides/application-routes.mdx#permission-guard-setup)).
 - App permissions need a one-time trusted [bootstrap](docs/guides/app-permissions.mdx#bootstrap),
   for example `go tool goauth seed-admin --app-permissions`.
-- `ProtectActiveOrgScope` uses the session's active organization instead of the
-  path. `Auth.AuthorizeOrg` performs the same check from Go code.
+- `goauth.ActiveOrgPermission` uses the session's active organization instead of
+  the path. `Auth.AuthorizeOrg` performs the same check from Go code.
 
 See the [app](docs/guides/app-permissions.mdx) and [org](docs/guides/org-permissions.mdx)
 permission guides for roles, defaults, and larger catalogs.

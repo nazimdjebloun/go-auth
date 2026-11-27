@@ -7,36 +7,39 @@ import (
 	"sync/atomic"
 
 	"github.com/nazimdjebloun/go-auth/internal/httperr"
-	"github.com/nazimdjebloun/go-auth/permission"
 )
 
 // Handle registers pattern on mux with Protect's complete browser security
 // chain, writing the pattern once so the router and the chain cannot disagree.
-// Wrap next with authorization helpers as for Protect. Duplicate or invalid
-// patterns panic at setup, as with ServeMux. Like Mount, Handle also registers
+// guards run after authentication, as for Protect:
+//
+//	auth.Handle(mux, "GET /reports", reports, goauth.AppPermission(ReadReports))
+//
+// Duplicate or invalid patterns panic at setup, as with ServeMux. Like Mount, Handle also registers
 // the path's exact OPTIONS twin once per mux, so browser preflights reach the
 // route's CORS layer without wrapping the mux; an explicit OPTIONS route for
 // the same path conflicts with it.
-func (a *Auth) Handle(mux *http.ServeMux, pattern string, next http.Handler) {
+func (a *Auth) Handle(mux *http.ServeMux, pattern string, next http.Handler, guards ...Guard) {
 	if mux == nil {
 		panic("goauth: Handle requires a ServeMux")
 	}
-	h := a.Protect(pattern, next)
+	h := a.Protect(pattern, next, guards...)
 	mux.Handle(pattern, h)
 	a.registerPreflight(mux, pattern, h)
 }
 
 // HandleFunc is Handle for a handler function.
-func (a *Auth) HandleFunc(mux *http.ServeMux, pattern string, next func(http.ResponseWriter, *http.Request)) {
+func (a *Auth) HandleFunc(mux *http.ServeMux, pattern string, next func(http.ResponseWriter, *http.Request), guards ...Guard) {
 	if next == nil {
 		panic("goauth: HandleFunc requires a handler")
 	}
-	a.Handle(mux, pattern, http.HandlerFunc(next))
+	a.Handle(mux, pattern, http.HandlerFunc(next), guards...)
 }
 
 // Protect builds the complete browser security chain for an application route:
 // CORS, the configured route rate limit, signed double-submit and origin checks,
-// then session authentication and current email-verification policy.
+// then session authentication and current email-verification policy, then
+// guards in the order given. Authentication always runs before the guards.
 //
 // pattern uses ServeMux syntax, for example "POST /widgets/{id}". The wrapper
 // populates Request.Pattern and PathValue even on a third-party router. In
@@ -49,15 +52,17 @@ func (a *Auth) HandleFunc(mux *http.ServeMux, pattern string, next func(http.Res
 // method-based routers, route OPTIONS for the path to this wrapper, or wrap the
 // router with Auth.CORS; nested CORS layers are harmless.
 //
-// Authorization remains explicit: pass RequireAppPermission, RequireAdmin or
-// RequireOrg around next to run those checks after authentication.
-func (a *Auth) Protect(pattern string, next http.Handler) http.Handler {
+// Without guards any signed-in user passes. Pass Admin, AppPermission or an
+// organization guard to authorize; use ProtectOrg when the handler needs the
+// authorized organization.
+func (a *Auth) Protect(pattern string, next http.Handler, guards ...Guard) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTP()
 	}
 	if next == nil {
 		panic("goauth: Protect requires a handler")
 	}
+	next = a.guards(guards)(next)
 	limited := a.RateLimitWithPattern(pattern)
 	mux := http.NewServeMux()
 	mux.Handle(pattern, a.RequireCSRF(a.RequireAuth(next)))
@@ -96,25 +101,4 @@ func (a *Auth) reportPatternMismatch(pattern string, mux *http.ServeMux, next ht
 		}
 		httperr.Write(w, http.StatusNotFound, "not_found", "No route matches this request", a.cfg.logger)
 	})
-}
-
-// ProtectOrgScope applies Protect's complete browser security chain, checks the
-// live organization permission, and passes the authorized scope to next. The
-// organization comes from the pattern's {orgID}; authentication runs once.
-// It applies RequireOrgPermission's setup-time declaration check.
-func (a *Auth) ProtectOrgScope(pattern string, key permission.OrgPermission, next OrgHandlerFunc) http.Handler {
-	if !a.cfg.browserEnabled() {
-		return a.denyHTTP()
-	}
-	return a.Protect(pattern, a.RequireOrgPermission(key)(a.orgScopeHandler(next)))
-}
-
-// ProtectActiveOrgScope is ProtectOrgScope for the authenticated session's active
-// organization. A path or query organization cannot override that selection.
-// It applies RequireOrgPermission's setup-time declaration check.
-func (a *Auth) ProtectActiveOrgScope(pattern string, key permission.OrgPermission, next OrgHandlerFunc) http.Handler {
-	if !a.cfg.browserEnabled() {
-		return a.denyHTTP()
-	}
-	return a.Protect(pattern, a.RequireActiveOrgPermission(key)(a.orgScopeHandler(next)))
 }

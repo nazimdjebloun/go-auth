@@ -607,9 +607,8 @@ func TestAppPermissionsHTTPBusinessGuardAndProtectedRolePayloads(t *testing.T) {
 	if _, err := permissions.SetUserRole(ctx, api.SetAppUserRoleInput{Actor: f.admin, UserID: account.User.ID, RoleID: r.ID, ExpectedRoleRevision: r.Revision, ExpectedAssignmentRevision: 1}); err != nil {
 		t.Fatal(err)
 	}
-	f.mux.Handle("DELETE /posts/{id}", f.a.RequireAuth(f.a.RequireAppPermission(permission.App(p.Key, "", ""))(http.HandlerFunc(
-		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
-	))))
+	f.a.HandleFunc(f.mux, "DELETE /posts/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
+		AppPermission(permission.App(p.Key, "", "")))
 	f.request(t, "DELETE", "/posts/one", "", account.SessionToken, 204)
 	f.request(t, "GET", "/admin/users", "", account.SessionToken, 403)
 	f.request(t, "POST", "/admin/users", `{"email":"evil@example.com","name":"Evil","password":"Passw0rd!","role":"admin"}`, f.token, 400)
@@ -643,7 +642,7 @@ func TestAppPermissionsDisabledCapabilityFailsClosed(t *testing.T) {
 		}
 	}
 	w := httptest.NewRecorder()
-	a.RequireAppPermission(permission.App("app.posts.delete", "", ""))(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("disabled guard allowed") })).ServeHTTP(w, httptest.NewRequest("DELETE", "/posts/one", nil))
+	a.guards([]Guard{AppPermission(permission.App("app.posts.delete", "", ""))})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("disabled guard allowed") })).ServeHTTP(w, httptest.NewRequest("DELETE", "/posts/one", nil))
 	if w.Code != 503 {
 		t.Fatalf("disabled guard status=%d", w.Code)
 	}

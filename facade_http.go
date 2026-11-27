@@ -21,16 +21,6 @@ func (a *Auth) RequireAuth(next http.Handler) http.Handler {
 	return a.authMW(next)
 }
 
-// RequireAdmin applies the current admin role and second-factor requirements
-// used by built-in /admin routes. Wrap with RequireAuth first so the user and
-// session are available in the request context.
-func (a *Auth) RequireAdmin(next http.Handler) http.Handler {
-	if !a.cfg.browserEnabled() {
-		return a.denyHTTP()
-	}
-	return a.adminMW(next)
-}
-
 // RateLimit applies the configured rate limiter to a consumer route. The
 // routes mounted by Mount already have rate limiting baked in — this is for
 // your own routes only.

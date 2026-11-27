@@ -198,7 +198,7 @@ even with delegated library grants. Custom operators use ordinary login; admin
 login remains reserved for protected administrators. See the
 [authentication policy matrix](../security.mdx#authentication-policy-matrix).
 Use `AppPermissions.RequirePermission` for backend checks and
-`Auth.RequireAppPermission` after authentication on consumer HTTP routes.
+the `goauth.AppPermission` guard with `Auth.Handle` on consumer HTTP routes.
 Self-access responses are informational and do not authorize writes.
 
 See [App roles and permissions](./app-permissions.mdx) for initialization,

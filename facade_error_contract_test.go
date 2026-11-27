@@ -15,8 +15,8 @@ func TestDisabledOrganizationMiddlewareErrorEnvelope(t *testing.T) {
 		name string
 		wrap func(http.Handler) http.Handler
 	}{
-		{"organization", a.RequireOrg(domain.OrgRoleMember)},
-		{"active organization", a.RequireActiveOrg(domain.OrgRoleMember)},
+		{"organization", a.guards([]Guard{OrgRole(domain.OrgRoleMember)})},
+		{"active organization", a.guards([]Guard{ActiveOrgRole(domain.OrgRoleMember)})},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()

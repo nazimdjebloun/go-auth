@@ -39,9 +39,9 @@ func TestAdminAccessRequiresVerifiedSessionAcrossLoginAndRefresh(t *testing.T) {
 			if _, err := db.Exec(testdb.SQL(db, "UPDATE users SET role = 'admin' WHERE id = ?"), registered.User.ID); err != nil {
 				t.Fatal(err)
 			}
-			protected := a.RequireAuth(a.RequireAdmin(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			protected := a.Require(goauth.Admin())(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusNoContent)
-			})))
+			}))
 			checkAccess := func(raw string, allowed bool) {
 				t.Helper()
 				request := httptest.NewRequest(http.MethodGet, "/privileged", nil)

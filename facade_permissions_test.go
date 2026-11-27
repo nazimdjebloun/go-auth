@@ -26,44 +26,38 @@ func permissionGuardBuilders() []permissionGuardBuilder {
 		{
 			name: "app", scope: permission.AppScope, builtin: "goauth.app.users.read",
 			build: func(a *Auth, key string) http.Handler {
-				return a.RequireAppPermission(permission.App(key, "", ""))(next)
+				return a.Require(AppPermission(permission.App(key, "", "")))(next)
 			},
 		},
 		{
 			name: "org", scope: permission.OrgScope, builtin: "goauth.org.members.read",
 			build: func(a *Auth, key string) http.Handler {
-				return a.RequireOrgPermission(permission.Org(key, "", ""))(next)
+				return a.Require(OrgPermission(permission.Org(key, "", "")))(next)
 			},
 		},
 		{
 			name: "active org", scope: permission.OrgScope, builtin: "goauth.org.members.read",
 			build: func(a *Auth, key string) http.Handler {
-				return a.RequireActiveOrgPermission(permission.Org(key, "", ""))(next)
+				return a.Require(ActiveOrgPermission(permission.Org(key, "", "")))(next)
 			},
 		},
 		{
-			name: "org scope", scope: permission.OrgScope, builtin: "goauth.org.members.read",
+			name: "protected app", scope: permission.AppScope, builtin: "goauth.app.users.read",
 			build: func(a *Auth, key string) http.Handler {
-				return a.RequireOrgPermissionScope(permission.Org(key, "", ""), scoped)
-			},
-		},
-		{
-			name: "active org scope", scope: permission.OrgScope, builtin: "goauth.org.members.read",
-			build: func(a *Auth, key string) http.Handler {
-				return a.RequireActiveOrgPermissionScope(permission.Org(key, "", ""), scoped)
+				return a.Protect("GET /orgs/{orgID}/exports", next, AppPermission(permission.App(key, "", "")))
 			},
 		},
 		{
 			name: "protected org scope", scope: permission.OrgScope, builtin: "goauth.org.members.read",
 			build: func(a *Auth, key string) http.Handler {
-				return a.ProtectOrgScope("GET /orgs/{orgID}/exports", permission.Org(key, "", ""), scoped)
+				return a.ProtectOrg("GET /orgs/{orgID}/exports", scoped, OrgPermission(permission.Org(key, "", "")))
 			},
 		},
 		{
 			name: "protected active org scope", scope: permission.OrgScope,
 			builtin: "goauth.org.members.read", path: "/exports",
 			build: func(a *Auth, key string) http.Handler {
-				return a.ProtectActiveOrgScope("GET /exports", permission.Org(key, "", ""), scoped)
+				return a.ProtectOrg("GET /exports", scoped, ActiveOrgPermission(permission.Org(key, "", "")))
 			},
 		},
 	}
@@ -122,13 +116,13 @@ func TestPermissionGuardFactoriesValidateBeforeWrapping(t *testing.T) {
 		factory func() func(http.Handler) http.Handler
 	}{
 		{name: "app", factory: func() func(http.Handler) http.Handler {
-			return f.a.RequireAppPermission(permission.AppPermission{})
+			return f.a.Require(AppPermission(permission.AppPermission{}))
 		}},
 		{name: "org", factory: func() func(http.Handler) http.Handler {
-			return f.a.RequireOrgPermission(permission.OrgPermission{})
+			return f.a.Require(OrgPermission(permission.OrgPermission{}))
 		}},
 		{name: "active org", factory: func() func(http.Handler) http.Handler {
-			return f.a.RequireActiveOrgPermission(permission.OrgPermission{})
+			return f.a.Require(ActiveOrgPermission(permission.OrgPermission{}))
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -180,7 +180,7 @@ func TestProtectLiveVerificationExpiryAndAuthorization(t *testing.T) {
 		_, _ = fmt.Fprint(w, html.EscapeString(r.PathValue("id")))
 	}))
 	f.mux.Handle("GET /widgets/{id}", h)
-	f.mux.Handle("GET /private-admin", f.a.Protect("GET /private-admin", f.a.RequireAdmin(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))))
+	f.a.HandleFunc(f.mux, "GET /private-admin", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }, Admin())
 	f.request(t, "GET", "/widgets/one", "", "", 401)
 	id := uuid.NewString()
 	now := time.Now().UTC()
@@ -338,14 +338,10 @@ func TestProtectOrganizationScopes(t *testing.T) {
 	activePattern := "POST /active-scoped/{orgID}/tasks"
 	path := "/scoped/" + f.actor.OrgID + "/tasks"
 	activePath := "/active-scoped/" + uuid.NewString() + "/tasks"
-	f.mux.Handle(pathPattern, f.a.ProtectOrgScope(pathPattern, perm.Org(key, "", ""), next))
-	f.mux.Handle(activePattern, f.a.ProtectActiveOrgScope(activePattern, perm.Org(key, "", ""), next))
-	// Existing scope helpers also compose safely through Protect.
-	composedPattern := "POST /composed/{orgID}/tasks"
-	f.mux.Handle(composedPattern, f.a.Protect(composedPattern, f.a.RequireOrgPermissionScope(perm.Org(key, "", ""), next)))
+	f.a.HandleOrg(f.mux, pathPattern, next, OrgPermission(perm.Org(key, "", "")))
+	f.a.HandleOrg(f.mux, activePattern, next, ActiveOrgPermission(perm.Org(key, "", "")))
 	f.request(t, "POST", path, "", f.memberToken, 204)
 	f.request(t, "POST", activePath, "", f.memberToken, 204)
-	f.request(t, "POST", "/composed/"+f.actor.OrgID+"/tasks", "", f.memberToken, 204)
 	f.request(t, "POST", path, "", "", 401)
 	r := httptest.NewRequest("POST", path, nil)
 	r.Header.Set("Origin", "http://localhost")
@@ -361,7 +357,7 @@ func TestProtectOrganizationScopes(t *testing.T) {
 	}
 	f.request(t, "POST", path, "", f.memberToken, 403)
 	f.request(t, "POST", activePath, "", f.memberToken, 403)
-	if called != 3 {
+	if called != 2 {
 		t.Fatalf("business calls=%d", called)
 	}
 }
@@ -373,13 +369,26 @@ func TestProtectOrganizationScopesRejectInvalidSetup(t *testing.T) {
 		build func() http.Handler
 	}{
 		{name: "path nil handler", build: func() http.Handler {
-			return f.a.ProtectOrgScope("GET /orgs/{orgID}", perm.Org("org.tasks.read", "", ""), nil)
+			return f.a.ProtectOrg("GET /orgs/{orgID}", nil, OrgPermission(perm.Org("org.tasks.read", "", "")))
 		}},
 		{name: "active nil handler", build: func() http.Handler {
-			return f.a.ProtectActiveOrgScope("GET /tasks", perm.Org("org.tasks.read", "", ""), nil)
+			return f.a.ProtectOrg("GET /tasks", nil, ActiveOrgPermission(perm.Org("org.tasks.read", "", "")))
 		}},
 		{name: "invalid pattern", build: func() http.Handler {
-			return f.a.ProtectOrgScope("GET /{", perm.Org("org.tasks.read", "", ""), func(http.ResponseWriter, *http.Request, OrgScope) {})
+			return f.a.ProtectOrg("GET /{", func(http.ResponseWriter, *http.Request, OrgScope) {}, OrgPermission(perm.Org("org.tasks.read", "", "")))
+		}},
+		{name: "no organization guard", build: func() http.Handler {
+			return f.a.ProtectOrg("GET /orgs/{orgID}", func(http.ResponseWriter, *http.Request, OrgScope) {}, nil)
+		}},
+		{name: "nil guard", build: func() http.Handler {
+			return f.a.Protect("GET /tasks", http.NotFoundHandler(), Admin(), nil)
+		}},
+		{name: "invalid role", build: func() http.Handler {
+			return f.a.Protect("GET /tasks", http.NotFoundHandler(), OrgRole("superuser"))
+		}},
+		{name: "path and active organization mixed", build: func() http.Handler {
+			return f.a.ProtectOrg("GET /orgs/{orgID}", func(http.ResponseWriter, *http.Request, OrgScope) {},
+				OrgPermission(perm.Org("org.tasks.read", "", "")), ActiveOrgRole(domain.OrgRoleMember))
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

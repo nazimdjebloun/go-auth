@@ -17,7 +17,7 @@ role payloads/filters, direct service calls and current MFA enforcement.
 
 Normal authentication runs first. Missing/expired sessions fail as usual;
 authorization denial returns `403 forbidden`, and missing required second-factor
-assurance returns `403 two_factor_required`. `Auth.RequireAdmin` always requires
+assurance returns `403 two_factor_required`. The `goauth.Admin()` route guard always requires
 the protected administrator, even when other routes permit delegated operators.
 
 One distinction that applies to every admin route: `user_not_found` (404) is returned only when the target user genuinely does not exist. If the database read for the target user fails instead — an outage, a canceled context — the route answers `internal_error` (500) and logs the cause server-side, so a temporary backend problem is never reported as a missing user. The same rule covers the middleware: session validation or transparent-refresh failures due to backend trouble produce `internal_error`, never `401 unauthorized` — see [Error handling](../error-handling.mdx#general).

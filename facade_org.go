@@ -1,7 +1,6 @@
 package goauth
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/api"
@@ -40,105 +39,8 @@ func (s OrgScope) PermissionActor() api.OrgPermissionActor {
 }
 
 // OrgHandlerFunc handles a request after go-auth has resolved its OrgScope.
-// RequireOrgScope and RequireActiveOrgScope adapt it to http.Handler.
+// HandleOrg and ProtectOrg adapt it to http.Handler.
 type OrgHandlerFunc func(http.ResponseWriter, *http.Request, OrgScope)
-
-// RequireOrg protects a consumer route with an org membership check plus a
-// minimum role, using the same org repository and auth context as the built-in
-// org routes. It resolves the org from the {orgID} path segment, falling back
-// to the org_id query parameter, and must run after RequireAuth.
-//
-// For handlers that query tenant-owned application data, prefer
-// RequireOrgScope. It performs the authentication and organization checks in
-// the correct order and passes the resolved OrgScope directly to the handler.
-//
-// When organizations are disabled the returned middleware rejects every
-// request with 503 — add goauth.WithOrganizations(goauth.OrganizationConfig{
-// Enable: true}) to enable them.
-func (a *Auth) RequireOrg(role domain.OrgRole) func(http.Handler) http.Handler {
-	if !a.cfg.browserEnabled() {
-		return a.denyHTTPMiddleware
-	}
-	if !role.IsValid() {
-		panic(fmt.Sprintf(
-			"goauth: invalid org role %q — use domain.OrgRoleMember, domain.OrgRoleAdmin, or domain.OrgRoleOwner",
-			role,
-		))
-	}
-	if a.services.Org == nil {
-		return func(_ http.Handler) http.Handler {
-			return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				httperr.Write(w, http.StatusServiceUnavailable, domain.ErrOrganizationsDisabled.Code, domain.ErrOrganizationsDisabled.Message, a.cfg.logger)
-			})
-		}
-	}
-	roleMW := middleware.RequireOrgRole(role)
-	return func(next http.Handler) http.Handler {
-		return a.orgMemberMW(roleMW(next))
-	}
-}
-
-// RequireActiveOrg protects a consumer route with an org membership check
-// plus a minimum role, same as RequireOrg, but resolves the org from the
-// caller's session (session.ActiveOrgID/ActiveOrgRole, set via SetActiveOrg)
-// instead of an {orgID} path segment. Use this for routes that operate
-// implicitly on "the org I'm currently working in" — most of an app's own
-// business routes (projects, tasks, and the like) — reserving RequireOrg for
-// routes that name a specific org explicitly. Must run after RequireAuth.
-//
-// For handlers that query tenant-owned application data, prefer
-// RequireActiveOrgScope. It passes the authenticated tenant scope directly to
-// the handler instead of requiring it to recover the org ID from context.
-//
-// When organizations are disabled the returned middleware rejects every
-// request with 503 — add goauth.WithOrganizations(goauth.OrganizationConfig{
-// Enable: true}) to enable them.
-func (a *Auth) RequireActiveOrg(role domain.OrgRole) func(http.Handler) http.Handler {
-	if !a.cfg.browserEnabled() {
-		return a.denyHTTPMiddleware
-	}
-	if !role.IsValid() {
-		panic(fmt.Sprintf(
-			"goauth: invalid org role %q — use domain.OrgRoleMember, domain.OrgRoleAdmin, or domain.OrgRoleOwner",
-			role,
-		))
-	}
-	if a.services.Org == nil {
-		return func(_ http.Handler) http.Handler {
-			return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				httperr.Write(w, http.StatusServiceUnavailable, domain.ErrOrganizationsDisabled.Code, domain.ErrOrganizationsDisabled.Message, a.cfg.logger)
-			})
-		}
-	}
-	return middleware.RequireActiveOrg(role)
-}
-
-// RequireOrgScope protects an application handler with authentication,
-// membership, and minimum-role checks, then passes the authorized organization
-// scope to next. It resolves the organization from the {orgID} path segment,
-// falling back to the org_id query parameter.
-//
-// Authentication is included. Wrap with Protect(pattern, handler) for the complete
-// browser security chain; the same Auth instance authenticates only once.
-func (a *Auth) RequireOrgScope(role domain.OrgRole, next OrgHandlerFunc) http.Handler {
-	if !a.cfg.browserEnabled() {
-		return a.denyHTTP()
-	}
-	return a.RequireAuth(a.RequireOrg(role)(a.orgScopeHandler(next)))
-}
-
-// RequireActiveOrgScope is RequireOrgScope for routes scoped by the active
-// organization stored on the authenticated session instead of an {orgID} path
-// segment.
-//
-// Authentication is included. Wrap with Protect(pattern, handler) for the complete
-// browser security chain; the same Auth instance authenticates only once.
-func (a *Auth) RequireActiveOrgScope(role domain.OrgRole, next OrgHandlerFunc) http.Handler {
-	if !a.cfg.browserEnabled() {
-		return a.denyHTTP()
-	}
-	return a.RequireAuth(a.RequireActiveOrg(role)(a.orgScopeHandler(next)))
-}
 
 // orgScopeHandler is the final, fail-closed adapter in the scoped middleware
 // chain. The preceding middleware owns each value checked here; an incomplete

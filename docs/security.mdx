@@ -197,7 +197,7 @@ The OAuth rows describe login/registration callbacks. Linking a provider keeps t
 
 ### Admin login
 
-Admin accounts require a second factor by default through ordinary password login, admin login, and OAuth. This is independent of `RequireEmail2FA` and the admin user's `TwoFactorEnabled` setting. A mailer is therefore required even when the rest of the deployment does not use 2FA. Successful verification writes `sessions.two_factor_verified_at` as part of session creation; refresh preserves it. Admin HTTP routes and `Auth.RequireAdmin` reject sessions without that assurance as `403 two_factor_required`, including old sessions and first-factor sessions belonging to newly promoted admins.
+Admin accounts require a second factor by default through ordinary password login, admin login, and OAuth. This is independent of `RequireEmail2FA` and the admin user's `TwoFactorEnabled` setting. A mailer is therefore required even when the rest of the deployment does not use 2FA. Successful verification writes `sessions.two_factor_verified_at` as part of session creation; refresh preserves it. Admin HTTP routes and the `goauth.Admin()` route guard reject sessions without that assurance as `403 two_factor_required`, including old sessions and first-factor sessions belonging to newly promoted admins.
 
 Use `TwoFactorConfig.DisableAdminTwoFactor` through `WithTwoFactor` only for an API-only deployment with no email delivery. It removes the second factor from the highest-privilege login path. `NewConfig` still requires a mailer when `RequireEmailVerification`, `InviteSignup`, `RequireEmail2FA`, or `DefaultEnabled` is enabled. See [Admin login](./guides/admin.mdx#admin-login) for the request and response shape.
 
@@ -268,7 +268,7 @@ Every endpoint that reads or mutates a specific resource by ID checks ownership,
 - **Sessions**: revoking a session by ID returns the same `session_not_found` whether it does not exist or belongs to someone else, so one user cannot distinguish "no such session" from "that is not yours" by probing IDs.
 - **Organizations**: every `/auth/orgs/{orgID}/*` route requires membership in that specific org, and mutating routes additionally require a minimum role (`admin` to manage members/invites/settings, `owner` to delete the org or touch another owner). Demoting or removing the last owner is blocked outright (`cannot_remove_last_owner`), the same way admin management blocks removing the last admin (`last_admin`).
 - **Active organization**: selecting an active org locks the membership until the session update commits. Concurrent removal or role change then clears or updates the session scope before its own transaction commits, so a delayed selection cannot restore an old role.
-- **Admin**: with app permissions disabled, `/admin/*` checks the current `role: admin` and required session assurance. With app permissions enabled, administrative app actions check their current exact library key; all definitions are synchronized and every check requires a declaration and an enabled SQL row. Organization oversight requires the protected admin identity. Privileged direct service calls also enforce current authorization and required assurance through trusted actor/session IDs. `Auth.RequireAdmin` always guards the protected administrator. Standalone `middleware.RequireRole` checks the fixed account role and should not be used for app authorization.
+- **Admin**: with app permissions disabled, `/admin/*` checks the current `role: admin` and required session assurance. With app permissions enabled, administrative app actions check their current exact library key; all definitions are synchronized and every check requires a declaration and an enabled SQL row. Organization oversight requires the protected admin identity. Privileged direct service calls also enforce current authorization and required assurance through trusted actor/session IDs. The `goauth.Admin()` route guard always requires the protected administrator. Standalone `middleware.RequireRole` checks the fixed account role and should not be used for app authorization.
 
 ### App permission boundaries
 
@@ -446,7 +446,7 @@ This library handles auth-specific correctness. It does not, and cannot, cover:
 - **DDoS/edge protection**: the built-in rate limiter protects application-level endpoints from abuse; it is not a substitute for a CDN or WAF against volumetric attacks.
 - **Dependency and Go-version hygiene**: keeping the module and its transitive dependencies patched is an ordinary maintenance task like any other Go project.
 - **Multi-instance rate-limit consistency**: the default in-memory `Store` is per-process; running multiple instances behind a load balancer needs `WithRateLimitStore` pointed at a shared store (Redis, etc.) for limits to apply globally rather than per-instance.
-- **Tenant-owned application queries**: organization middleware authorizes membership and role, but it cannot rewrite SQL issued by the consuming application. Use `RequireOrgScope` or `RequireActiveOrgScope` so the authorized `goauth.OrgScope` is a required handler argument, pass that complete scope into repository methods, and include `scope.OrgID` in every tenant-owned read, update, and delete predicate. A query filtered only by resource ID can become a cross-tenant disclosure even though the route itself was authenticated.
+- **Tenant-owned application queries**: organization middleware authorizes membership and role, but it cannot rewrite SQL issued by the consuming application. Use `Auth.HandleOrg` or `Auth.ProtectOrg` so the authorized `goauth.OrgScope` is a required handler argument, pass that complete scope into repository methods, and include `scope.OrgID` in every tenant-owned read, update, and delete predicate. A query filtered only by resource ID can become a cross-tenant disclosure even though the route itself was authenticated.
 - **URL-borne token leakage on your landing pages**: password-reset, invite, and org-invite links embed the raw high-entropy token in the query string (`?token=...`), the conventional approach and not a defect by itself, but it carries the standard risks of any URL-borne secret: `Referer` leakage if the landing page loads third-party resources, and retention in browser history/autocomplete and server/proxy access logs. Set `Referrer-Policy: no-referrer` (or `same-origin`) on the pages that read these tokens, and consider stripping the token from the visible URL (e.g. `history.replaceState`) once you have read it client-side. There is no library-side mitigation for this: go-auth issues the token and the link; what the browser does with the URL after that is your frontend's call.
 
 ## Organization permission boundaries
@@ -488,15 +488,15 @@ deadlocks. When audit is enabled, org authorization audit events identify the
 actor and organization and mark successful changes with `success: true`. They
 use the configured durable audit pipeline.
 
-Use `ProtectOrgScope` or `ProtectActiveOrgScope` for browser business routes,
-and constrain every application-owned query by `scope.OrgID`. These include the
-complete browser chain and obtain the scope's fixed membership role from the
-same live permission check. The lower-level `RequireOrgPermissionScope` and
-`RequireActiveOrgPermissionScope` include authentication and authorization only.
+Use `HandleOrg` or `ProtectOrg` with `goauth.OrgPermission` or
+`goauth.ActiveOrgPermission` for browser business routes, and constrain every
+application-owned query by `scope.OrgID`. These include the complete browser
+chain and obtain the scope's fixed membership role from the same live permission
+check. `Auth.Require` applies authentication and the guards only.
 Access response flags are informational. The library cannot authorize individual
 application resources without the application's own tenant/resource predicates.
 
-For application HTTP routes, prefer `Auth.Handle(mux, pattern, handler)` or, on another router, `Auth.Protect(pattern, handler)`, which combines the configured rate limiter with mandatory browser CSRF, session authentication and email-verification enforcement. Put ownership or role/permission checks inside it. `RequireAuth` alone only applies authentication and verification; see [application routes](./guides/application-routes.mdx).
+For application HTTP routes, prefer `Auth.Handle(mux, pattern, handler, guards...)` or, on another router, `Auth.Protect(pattern, handler, guards...)`, which combines the configured rate limiter with mandatory browser CSRF, session authentication and email-verification enforcement, then runs role or permission guards such as `goauth.AppPermission(key)`. Ownership checks remain the handler's job. `RequireAuth` alone only applies authentication and verification; see [application routes](./guides/application-routes.mdx).
 
 Nested authentication from the same middleware instance reuses a private proof
 within the request while credentials, session context and identity are unchanged.

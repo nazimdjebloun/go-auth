@@ -515,7 +515,7 @@ Setting an active org locks the membership while writing the session. If a membe
 
 ### Tenant-safe application handlers
 
-For routes that query tenant-owned application data, use `RequireActiveOrgScope`. It authenticates the request, checks that the session has an active organization with at least the required role, and invokes the handler with a non-empty `goauth.OrgScope` only after those checks succeed:
+For routes that query tenant-owned application data, use `HandleOrg` with `goauth.ActiveOrgRole`. It authenticates the request, checks that the session has an active organization with at least the required role, and invokes the handler with a non-empty `goauth.OrgScope` only after those checks succeed:
 
 ```go
 type ProjectStore struct {
@@ -539,19 +539,19 @@ func getProject(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
     // handle err and encode project
 }
 
-auth.Handle(mux, "GET /projects/{projectID}",
-    auth.RequireActiveOrgScope(domain.OrgRoleMember, getProject))
+auth.HandleOrg(mux, "GET /projects/{projectID}", getProject,
+    goauth.ActiveOrgRole(domain.OrgRoleMember))
 ```
 
-`RequireActiveOrgScope` includes `RequireAuth`; the `Protect` chain that `Auth.Handle` applies reuses that authentication and adds the browser protections. `Auth.Handle` also registers the route's preflight. It returns `no_active_org` (400) if the session has no active org and `org_forbidden` (403) if its role is below the required role. For a route that names the tenant in an `{orgID}` path segment, use `RequireOrgScope` with the same handler signature instead. With granular org permissions enabled, prefer `ProtectOrgScope(pattern, key, handler)` or `ProtectActiveOrgScope(pattern, key, handler)` for live permission enforcement and the complete browser chain.
+`HandleOrg` applies the complete browser chain of `Auth.Handle`, including the route's preflight, and runs the guard after authentication. It returns `no_active_org` (400) if the session has no active org and `org_forbidden` (403) if its role is below the required role. For a route that names the tenant in an `{orgID}` path segment, use `goauth.OrgRole(role)` with the same handler signature instead. With granular org permissions enabled, use `goauth.OrgPermission(key)` or `goauth.ActiveOrgPermission(key)` for live permission enforcement.
 
 <Callout type="warning" title="Org authorization does not rewrite your SQL">
   `OrgScope` makes the tenant binding an explicit handler and repository argument, but go-auth cannot inject `org_id` into queries issued by your application. Every read, update, and delete of tenant-owned data must include `scope.OrgID` in its predicate. Filtering only by a caller-controlled resource ID can expose another tenant's row, even when this middleware authorized the request itself.
 </Callout>
 
-The lower-level `RequireActiveOrg(role)` and `RequireOrg(role)` middleware remain available when a conventional `http.Handler` is required. Wrap them inside `RequireAuth`, then read the resolved tenant with `middleware.GetOrgID(ctx)` and `middleware.GetOrgRole(ctx)`. They perform the same authentication and role checks, but recovering the org from context is easier to forget than accepting `OrgScope` directly, so prefer the scoped variants for tenant-owned data routes.
+The same guards also work with `Auth.Handle` when a conventional `http.Handler` is required: `auth.Handle(mux, pattern, handler, goauth.ActiveOrgRole(role))`. Read the resolved tenant with `middleware.GetOrgID(ctx)` and `middleware.GetOrgRole(ctx)`. The checks are the same, but recovering the org from context is easier to forget than accepting `OrgScope` directly, so prefer `HandleOrg` for tenant-owned data routes.
 
-An explicit `{orgID}` and the session's active organization are independent selections and can legitimately differ. `RequireOrgScope` authorizes the path organization; `RequireActiveOrgScope` authorizes the active organization stored on the session. Choose one source for a route and use the resulting `scope.OrgID` all the way through its repository calls.
+An explicit `{orgID}` and the session's active organization are independent selections and can legitimately differ. `goauth.OrgRole` and `goauth.OrgPermission` authorize the path organization; `goauth.ActiveOrgRole` and `goauth.ActiveOrgPermission` authorize the active organization stored on the session. Choose one source for a route; guards that mix them panic at setup and use the resulting `scope.OrgID` all the way through its repository calls.
 
 **From a browser client**, `GET /auth/me` includes the current `session` alongside the user. Read `me.session.activeOrgId` to restore the active organization after a reload, and re-fetch after `setActive`/`clearActive` if you need confirmation. The field is also present in the [session-listing](./sessions.mdx#listing-sessions) responses.
 

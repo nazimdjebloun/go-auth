@@ -52,7 +52,7 @@ func addSessionCookies(t *testing.T, a *Auth, req *http.Request, result *api.Reg
 	}
 }
 
-func TestRequireOrgScope_BindsAuthorizedTenantToHandler(t *testing.T) {
+func TestProtectOrg_BindsAuthorizedTenantToHandler(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithOrganizations(OrganizationConfig{Enable: true}))...)
 	defer a.Close()
 
@@ -75,7 +75,7 @@ func TestRequireOrgScope_BindsAuthorizedTenantToHandler(t *testing.T) {
 		orgB.ID: {"shared-id": "tenant-b-record"},
 	}
 	var receivedScope OrgScope
-	handler := a.RequireOrgScope(domain.OrgRoleMember, func(w http.ResponseWriter, r *http.Request, scope OrgScope) {
+	handler := a.ProtectOrg("GET /orgs/{orgID}/records/{recordID}", func(w http.ResponseWriter, r *http.Request, scope OrgScope) {
 		receivedScope = scope
 		value, ok := records.get(r.Context(), scope, r.PathValue("recordID"))
 		if !ok {
@@ -83,7 +83,7 @@ func TestRequireOrgScope_BindsAuthorizedTenantToHandler(t *testing.T) {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]string{"value": value})
-	})
+	}, OrgRole(domain.OrgRoleMember))
 
 	for _, test := range []struct {
 		name string
@@ -95,9 +95,7 @@ func TestRequireOrgScope_BindsAuthorizedTenantToHandler(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			receivedScope = OrgScope{}
-			req := httptest.NewRequest(http.MethodGet, "/orgs/placeholder/records/shared-id", nil)
-			req.SetPathValue("orgID", test.org.ID)
-			req.SetPathValue("recordID", "shared-id")
+			req := httptest.NewRequest(http.MethodGet, "/orgs/"+test.org.ID+"/records/shared-id", nil)
 			addSessionCookies(t, a, req, account)
 			rec := httptest.NewRecorder()
 
@@ -126,7 +124,7 @@ func TestRequireOrgScope_BindsAuthorizedTenantToHandler(t *testing.T) {
 	}
 }
 
-func TestRequireOrgScope_RejectsBeforeCallingHandler(t *testing.T) {
+func TestProtectOrg_RejectsBeforeCallingHandler(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithOrganizations(OrganizationConfig{Enable: true}))...)
 	defer a.Close()
 
@@ -140,9 +138,9 @@ func TestRequireOrgScope_RejectsBeforeCallingHandler(t *testing.T) {
 	outsider := registerForScopedRoute(t, a, "scope-outsider@example.com")
 
 	called := false
-	handler := a.RequireOrgScope(domain.OrgRoleMember, func(http.ResponseWriter, *http.Request, OrgScope) {
+	handler := a.ProtectOrg("GET /orgs/{orgID}/records", func(http.ResponseWriter, *http.Request, OrgScope) {
 		called = true
-	})
+	}, OrgRole(domain.OrgRoleMember))
 
 	tests := []struct {
 		name       string
@@ -155,8 +153,7 @@ func TestRequireOrgScope_RejectsBeforeCallingHandler(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			called = false
-			req := httptest.NewRequest(http.MethodGet, "/orgs/placeholder/records", nil)
-			req.SetPathValue("orgID", org.ID)
+			req := httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/records", nil)
 			if test.account != nil {
 				addSessionCookies(t, a, req, test.account)
 			}
@@ -174,7 +171,7 @@ func TestRequireOrgScope_RejectsBeforeCallingHandler(t *testing.T) {
 	}
 }
 
-func TestRequireActiveOrgScope_UsesSessionTenant(t *testing.T) {
+func TestProtectOrg_ActiveOrgRoleUsesSessionTenant(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithOrganizations(OrganizationConfig{Enable: true}))...)
 	defer a.Close()
 
@@ -188,11 +185,11 @@ func TestRequireActiveOrgScope_UsesSessionTenant(t *testing.T) {
 
 	called := false
 	var receivedScope OrgScope
-	handler := a.RequireActiveOrgScope(domain.OrgRoleAdmin, func(w http.ResponseWriter, _ *http.Request, scope OrgScope) {
+	handler := a.ProtectOrg("GET /projects", func(w http.ResponseWriter, _ *http.Request, scope OrgScope) {
 		called = true
 		receivedScope = scope
 		w.WriteHeader(http.StatusNoContent)
-	})
+	}, ActiveOrgRole(domain.OrgRoleAdmin))
 
 	before := httptest.NewRequest(http.MethodGet, "/projects", nil)
 	addSessionCookies(t, a, before, account)

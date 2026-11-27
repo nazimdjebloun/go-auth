@@ -78,8 +78,8 @@ There is no custom-role seeding/template feature.
 Reuse the exact declared value for checks:
 
 ```go
-auth.Handle(mux, "GET /projects", auth.RequireAppPermission(ReadProjects)(handler))
-auth.Handle(mux, "DELETE /projects/{id}", auth.RequireAppPermission(DeleteProjects)(deleteHandler))
+auth.Handle(mux, "GET /projects", handler, goauth.AppPermission(ReadProjects))
+auth.Handle(mux, "DELETE /projects/{id}", deleteHandler, goauth.AppPermission(DeleteProjects))
 ```
 
 For tenant-specific access, declare separate org values and pass them through the
@@ -131,7 +131,7 @@ Startup sync shares the configurable construction deadline with database/schema/
 
 `admin` has `systemKey:platform_admin`, full access to declared, enabled definitions, and fully protected metadata/grants. Its identity cannot be inferred from a name. `user` retains protected metadata and deletion protection but its grant set is editable. Its initial built-in grants remain empty unless an application declaration supplies `DefaultFor(permission.AppUser)`.
 
-The built-in `user` may receive developer business permissions only. Its library read allow-list is empty: no `goauth.*` key is grantable to it. Use a custom delegated operator role for those capabilities. The boundary is enforced on grant replacement and declarations. Protected-administrator transitions, organization oversight and `RequireAdmin` remain protected-admin-only; last-usable-admin and MFA rules remain enforced.
+The built-in `user` may receive developer business permissions only. Its library read allow-list is empty: no `goauth.*` key is grantable to it. Use a custom delegated operator role for those capabilities. The boundary is enforced on grant replacement and declarations. Protected-administrator transitions, organization oversight and the `goauth.Admin()` guard remain protected-admin-only; last-usable-admin and MFA rules remain enforced.
 
 ## Check access
 
@@ -142,14 +142,15 @@ err := auth.Services().AppPermissions.RequirePermission(ctx, api.CheckAppPermiss
 })
 ```
 
-`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `forbidden`. Infrastructure/assurance errors remain errors. The deprecated `PermissionKey` input field still goes through the same registry check. Public HTTP helpers take `permission.AppPermission`:
+`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `forbidden`. Infrastructure/assurance errors remain errors. The deprecated `PermissionKey` input field still goes through the same registry check. The HTTP guard takes `permission.AppPermission`:
 
 ```go
-auth.Handle(mux, "GET /projects", auth.RequireAppPermission(ReadProjects)(handler))
+auth.Handle(mux, "GET /projects", handler, goauth.AppPermission(ReadProjects))
 ```
 
-In browser mode with app permissions enabled, `RequireAppPermission` panics when
-the factory is called with a key absent from this `Auth` instance's app catalog.
+In browser mode with app permissions enabled, `Handle`, `Protect` and `Require`
+panic while the route is set up if the guard's key is absent from this `Auth`
+instance's app catalog.
 Reuse the configured declaration; only scope/key are checked, without SQL.
 Disabled capabilities retain their request-time denial. See
 [permission guard setup](./application-routes.mdx#permission-guard-setup) for

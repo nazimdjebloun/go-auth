@@ -298,10 +298,10 @@ func TestAppAuthorizationHTTPPolicyMatrix(t *testing.T) {
 	// accounts or sending email for every permission combination.
 	mw := httproutes.Middleware{CORS: identity, RateLimit: identity, CSRFToken: identity, CSRF: identity,
 		Auth: f.a.RequireAuth, OrgMember: identity, OrgAdmin: identity, OrgOwner: identity,
-		Admin: func(http.Handler) http.Handler { return f.a.RequireAdmin(terminal) },
+		Admin: func(http.Handler) http.Handler { return f.a.guards([]Guard{Admin()})(terminal) },
 		AppOperation: func(key string) func(http.Handler) http.Handler {
 			return func(http.Handler) http.Handler {
-				return f.a.RequireAppPermission(permission.App(key, "", ""))(terminal)
+				return f.a.guards([]Guard{AppPermission(permission.App(key, "", ""))})(terminal)
 			}
 		},
 	}

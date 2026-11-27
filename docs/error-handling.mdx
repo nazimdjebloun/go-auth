@@ -43,7 +43,7 @@ or OAuth sign-in). `Mount` registers no routes for a disabled feature, such
 as organizations or email changes, so its paths get ServeMux's 404 (or
 `not_found` with [`auth.JSONErrors`](./guides/application-routes.mdx)). The
 `503` comes from middleware and Go calls that name the feature directly, such
-as `RequireOrg`, and from sign-in routes that stay mounted while their method
+as the `goauth.OrgRole` route guard, and from sign-in routes that stay mounted while their method
 is off, such as `POST /auth/login` with password sign-in disabled.
 
 ## App authorization
@@ -261,7 +261,7 @@ Fixed-role and membership errors also apply:
 | `org_limit_reached` | 400 | Maximum organization limit reached for user | `OrganizationConfig.MaxOrgsPerUser`. |
 | `org_member_limit_reached` | 400 | Organization member limit reached | |
 | `org_forbidden` | 403 | Insufficient organization permissions | Returned by role-gated actions (e.g. a member trying to change another member's role). |
-| `no_active_org` | 400 | Select an active organization first | `RequireActiveOrg` requires a selected organization in the session. |
+| `no_active_org` | 400 | Select an active organization first | `goauth.ActiveOrgRole` and `goauth.ActiveOrgPermission` require a selected organization in the session. |
 | `org_invite_expired` | 400 | Organization invite link has expired | |
 | `org_invite_email_mismatch` | 400 | Authenticated email does not match invite recipient | The invite was sent to a specific address; whoever accepts it must be logged in as that address. |
 | `org_metadata_too_large` | 400 | Organization metadata exceeds 16KB limit | |
