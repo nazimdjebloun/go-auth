@@ -36,7 +36,7 @@ func ExampleTransport_services() {
 	if err != nil {
 		panic(err)
 	}
-	auth, err := goauth.New(cfg)
+	auth, err := goauth.New(context.Background(), cfg)
 	if err != nil {
 		panic(err)
 	}

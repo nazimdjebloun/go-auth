@@ -47,11 +47,11 @@ func liveBenchAuth(b *testing.B, driver Driver, envVar string) *Auth {
 	if err != nil {
 		b.Fatal(err)
 	}
-	a, err := New(cfg)
+	a, err := New(b.Context(), cfg)
 	if err != nil {
 		b.Fatal(err)
 	}
-	b.Cleanup(a.Close)
+	b.Cleanup(func() { closeAuth(b, a) })
 	return a
 }
 

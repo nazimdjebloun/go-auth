@@ -207,11 +207,11 @@ func TestDescribeMatchesConstructedCapabilitiesAndReusableConfig(t *testing.T) {
 				t.Fatal(err)
 			}
 			for range 2 {
-				a, err := New(cfg)
+				a, err := New(t.Context(), cfg)
 				if err != nil {
 					t.Fatal(err)
 				}
-				t.Cleanup(a.Close)
+				t.Cleanup(func() { closeAuth(t, a) })
 				d := a.Describe()
 				if !reflect.DeepEqual(d, before) {
 					t.Fatalf("startup and config report differ: %+v / %+v", d, before)
@@ -271,11 +271,11 @@ func TestDescribeURLLimitsMatchOpenedDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.Close)
+	t.Cleanup(func() { closeAuth(t, a) })
 	d := a.Describe()
 	if d.Database.Source != "url" || !d.Database.CloseSQLHandle || d.Database.URLLimits == nil ||
 		d.Database.URLLimits.MaxOpenConns != a.db.Stats().MaxOpenConnections {

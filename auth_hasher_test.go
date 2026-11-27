@@ -64,7 +64,7 @@ func newAuthWithHasherTestDB(t *testing.T, db *sql.DB, extra ...Option) *Auth {
 	if err != nil {
 		t.Fatalf("NewConfig: %v", err)
 	}
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -434,7 +434,7 @@ func TestPasswordHashingPepper_StartupRejectsMissingDatabaseVersion(t *testing.T
 	if err != nil {
 		t.Fatalf("NewConfig: %v", err)
 	}
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if a != nil {
 		a.Close()
 		t.Fatal("New succeeded without the key for a stored pepper version")

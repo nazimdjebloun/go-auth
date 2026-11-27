@@ -46,7 +46,7 @@ func newPostgresTestAuth(db *sql.DB, mailer port.Mailer) (*goauth.Auth, error) {
 	if err != nil {
 		return nil, err
 	}
-	return goauth.New(cfg)
+	return goauth.New(context.Background(), cfg)
 }
 
 // postgresTestDB creates a dedicated goauth_test_db database (isolated from the

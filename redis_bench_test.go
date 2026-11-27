@@ -48,11 +48,11 @@ func BenchmarkRedisValidation(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			a, err := New(cfg)
+			a, err := New(b.Context(), cfg)
 			if err != nil {
 				b.Fatal(err)
 			}
-			b.Cleanup(a.Close)
+			b.Cleanup(func() { closeAuth(b, a) })
 
 			id := uuid.NewString()
 			now := time.Now().UTC()

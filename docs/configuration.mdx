@@ -207,7 +207,7 @@ if err != nil {
 }
 slog.Info("auth configuration", "config", description)
 
-auth, err := goauth.New(cfg)
+auth, err := goauth.New(ctx, cfg)
 if err != nil {
     return err
 }
@@ -1332,7 +1332,7 @@ func (t *myTemplates) Render(data port.TemplateData) (port.TemplateResult, error
 
 `WithRedis(RedisConfig)` enables session/token snapshots and shared rate-limit/2FA notification counters. Clients remain caller-owned; SQL remains authoritative. See [Redis configuration](./guides/redis.mdx#configuration) for capability switches, deadlines, TTLs, startup checks and ownership.
 
-For initial provisioning that exceeds the configured constructor budget, use the package function `goauth.SyncPermissions(ctx, cfg)` with a longer context **before** `New(cfg)`. It validates the same declarations, checks the already-migrated schema, opens/closes only owned SQL resources, and starts no workers or HTTP. `auth.SyncPermissions(ctx)` remains available on an existing instance. Access-response management revisions do not cover catalog sync or direct operational SQL changes and must not be used as a complete cache cursor.
+For initial provisioning that exceeds the configured constructor budget, use the package function `goauth.SyncPermissions(ctx, cfg)` with a longer context **before** `New(ctx, cfg)`. It validates the same declarations, checks the already-migrated schema, opens/closes only owned SQL resources, and starts no workers or HTTP. `auth.SyncPermissions(ctx)` remains available on an existing instance. Access-response management revisions do not cover catalog sync or direct operational SQL changes and must not be used as a complete cache cursor.
 
 
 ### `WithStartupTimeout`: Construction deadline
@@ -1341,7 +1341,7 @@ For initial provisioning that exceeds the configured constructor budget, use the
 goauth.WithStartupTimeout(30 * time.Second)
 ```
 
-Bounds SQL connectivity/schema checks, Redis construction, service startup and permission sync together. Zero selects the default 10 seconds; negative durations fail configuration validation. A timeout rolls back an incomplete catalog transaction, closes owned startup resources and includes an actionable `goauth.SyncPermissions(ctx, cfg)` pre-provisioning hint. The standalone function uses its caller's context instead of this constructor deadline.
+Bounds SQL connectivity/schema checks, Redis construction, service startup and permission sync together. The context passed to `New(ctx, cfg)` bounds the same work, and startup ends at whichever comes first: that context's deadline or cancellation, or this timeout. The hint below appears only when this timeout fires. Zero selects the default 10 seconds; negative durations fail configuration validation. A timeout rolls back an incomplete catalog transaction, closes owned startup resources and includes an actionable `goauth.SyncPermissions(ctx, cfg)` pre-provisioning hint. The standalone function uses its caller's context instead of this constructor deadline.
 
 `Config.Describe()` and `Auth.Describe()` expose detached `appPermissions` and `orgPermissions` sections, each with developer `permissions` (`key`, `name`, `description`, `defaultFor`) and effective enablement/management flags. The app section also reports `defaultRoleSlug`; `startupTimeout` reports the resolved constructor deadline. Internal built-ins are not configuration entries and are omitted from these declaration lists.
 

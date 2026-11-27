@@ -24,7 +24,7 @@ func TestNewSchemaCheckRejectsUntrackedAndDirtyBorrowedDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if auth, err := New(cfg); !errors.Is(err, ErrUntrackedSchema) || auth != nil {
+	if auth, err := New(t.Context(), cfg); !errors.Is(err, ErrUntrackedSchema) || auth != nil {
 		if auth != nil {
 			auth.Close()
 		}
@@ -37,7 +37,7 @@ func TestNewSchemaCheckRejectsUntrackedAndDirtyBorrowedDatabase(t *testing.T) {
 	if _, err := Migrate(t.Context(), db, MigrationOptions{Driver: "sqlite"}); err != nil {
 		t.Fatal(err)
 	}
-	auth, err := New(cfg)
+	auth, err := New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestNewSchemaCheckRejectsUntrackedAndDirtyBorrowedDatabase(t *testing.T) {
 	if _, err := db.Exec("UPDATE goauth_migrations SET state='started', completed_at=NULL WHERE migration_id=(SELECT MAX(migration_id) FROM goauth_migrations)"); err != nil {
 		t.Fatal("Auth.Close closed the borrowed database", err)
 	}
-	if auth, err := New(cfg); !errors.Is(err, ErrDirtyMigration) || auth != nil {
+	if auth, err := New(t.Context(), cfg); !errors.Is(err, ErrDirtyMigration) || auth != nil {
 		if auth != nil {
 			auth.Close()
 		}
@@ -97,7 +97,7 @@ func TestStartupSchemaErrorsNameTheResolvingCommand(t *testing.T) {
 	}
 	startupError := func(t *testing.T, cfg *Config) error {
 		t.Helper()
-		auth, err := New(cfg)
+		auth, err := New(t.Context(), cfg)
 		if auth != nil {
 			auth.Close()
 			t.Fatal("startup accepted a database without a compatible schema")

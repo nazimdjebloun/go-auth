@@ -219,7 +219,7 @@ starting workers, including for borrowed handles. It never executes DDL. See
 
 ## Startup and shutdown
 
-`NewConfig` validates configuration and starts no background work. `New` clones and revalidates it, opens or adopts the database, constructs services, and starts the configured workers. Depending on configuration, these include maintenance, recovery-email delivery, audit delivery/retention, and cleanup for the library's in-memory rate-limit stores. Create an `Auth` for the application's lifetime, rather than per request.
+`NewConfig` validates configuration and starts no background work. `New(ctx, cfg)` clones and revalidates it, opens or adopts the database, constructs services, and starts the configured workers. `ctx` bounds that startup work together with `WithStartupTimeout`, whichever ends first, so a canceled context, such as one from `signal.NotifyContext` when the process is told to stop, ends a startup that is waiting on the database. The workers do not inherit `ctx`; they run until shutdown. Depending on configuration, these include maintenance, recovery-email delivery, audit delivery/retention, and cleanup for the library's in-memory rate-limit stores. Create an `Auth` for the application's lifetime, rather than per request.
 
 Inspect selected resolved settings with `cfg.Describe()` before startup or
 `auth.Describe()` on a constructed instance. These data-only reports exclude
@@ -227,7 +227,19 @@ credentials and live objects and show optional capabilities, database ownership,
 rate-limit storage and work enabled at startup. They are not worker-health or
 connectivity checks. See [configuration inspection](../configuration.mdx#inspect-effective-configuration).
 
-Stop accepting work and wait for HTTP requests and direct service callers to finish before calling `Auth.Close()`. `Close` does not stop or drain your HTTP server. Call it once as part of orderly application shutdown, then release resources you supplied.
+Stop accepting work and wait for HTTP requests and direct service callers to finish before calling `auth.Shutdown(ctx)`. `auth.Close()` is `Shutdown` with a five-second deadline, which makes `Auth` an `io.Closer` for `defer auth.Close()`. Only the first call of either does the work; later calls return its result. Neither stops or drains your HTTP server, so give both one shutdown budget, then release resources you supplied:
+
+```go
+<-ctx.Done() // for example from signal.NotifyContext
+shutdownCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+defer cancel()
+if err := server.Shutdown(shutdownCtx); err != nil {
+    slog.Error("http shutdown", "err", err)
+}
+if err := auth.Shutdown(shutdownCtx); err != nil {
+    slog.Error("auth shutdown", "err", err)
+}
+```
 
 | Resource | Ownership and shutdown |
 |---|---|
@@ -238,7 +250,7 @@ Stop accepting work and wait for HTTP requests and direct service callers to fin
 | Supplied rate-limit store | Remains caller-owned, including its cleanup lifecycle. |
 | Supplied mailer, audit sinks, and OAuth providers | Their lifecycle remains caller-owned; `Auth.Close` does not close them. |
 
-`Close` stops the recovery worker and maintenance before stopping audit work, then releases the owned stores and database. The audit stop receives a five-second timeout. There is no deadline for the whole `Close` call and it returns no error; custom dependencies must honor cancellation so workers can exit. A stop timeout is not a guarantee that external audit delivery finished: undelivered durable outbox records remain for later processing. If you use an asynchronous mailer, stop/drain that caller-owned mailer after `Auth.Close`.
+`Shutdown` cancels the recovery worker, maintenance and audit work together and waits for them until `ctx` ends, then releases the owned stores and database. They are released even when `ctx` ends first, so a worker still running finds them closed. The returned error joins every failure: workers still running when `ctx` ended (it wraps `context.DeadlineExceeded` and names them), an audit stop error, and a database close error. A worker blocked in a dependency that ignores cancellation therefore cannot hold shutdown past the deadline, but it keeps running until that call returns. A stop timeout is not a guarantee that external audit delivery finished: undelivered durable outbox records remain for later processing. If you use an asynchronous mailer, stop/drain that caller-owned mailer after `Shutdown` returns.
 
 ## Browser and CSRF configuration
 

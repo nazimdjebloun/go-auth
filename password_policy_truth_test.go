@@ -73,7 +73,7 @@ func TestPasswordPolicyHasherSpecificInputBounds(t *testing.T) {
 				// A stricter current write algorithm must not reject old credentials.
 				cfg := a.cfg.clone()
 				WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4})(&cfg)
-				b, err := New(&cfg)
+				b, err := New(t.Context(), &cfg)
 				if err != nil {
 					t.Fatal(err)
 				}

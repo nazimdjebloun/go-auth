@@ -51,7 +51,7 @@ func TestRedisStartupUsesSharedConstructionDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a, err := New(cfg); !errors.Is(err, context.DeadlineExceeded) {
+	if a, err := New(t.Context(), cfg); !errors.Is(err, context.DeadlineExceeded) {
 		if a != nil {
 			a.Close()
 		}
@@ -94,7 +94,7 @@ func TestRedisCacheOutagePreservesSQLAndFailsClosedForLimits(t *testing.T) {
 	c := redis.NewClient(&redis.Options{Addr: addr, MaxRetries: -1, ContextTimeoutEnabled: true, ReadTimeout: time.Second, WriteTimeout: time.Second})
 	t.Cleanup(func() { _ = c.Close() })
 	a := buildAuth(t, minimalOpts(WithRedis(RedisConfig{Client: c, Prefix: "outage-test:" + uuid.NewString()}), WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}))...)
-	t.Cleanup(a.Close)
+	t.Cleanup(func() { closeAuth(t, a) })
 	result, e := a.Register(t.Context(), api.RegisterInput{Email: uuid.NewString() + "@example.test", Password: "RedisTest1!", Name: "Outage"})
 	if e != nil {
 		t.Fatal(e)
@@ -129,7 +129,7 @@ func TestRedisAuthIntegration(t *testing.T) {
 	c := redis.NewClient(&redis.Options{Addr: addr, MaxRetries: -1, ContextTimeoutEnabled: true, DialTimeout: time.Second, ReadTimeout: time.Second, WriteTimeout: time.Second})
 	t.Cleanup(func() { _ = c.Close() })
 	a := buildAuth(t, minimalOpts(WithRedis(RedisConfig{Client: c, Prefix: "goauth-auth-test:" + uuid.NewString()}), WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}))...)
-	t.Cleanup(a.Close)
+	t.Cleanup(func() { closeAuth(t, a) })
 	result, e := a.Register(t.Context(), api.RegisterInput{Email: uuid.NewString() + "@example.test", Password: "RedisTest1!", Name: "Redis test"})
 	if e != nil {
 		t.Fatal(e)

@@ -89,11 +89,11 @@ func newAppHTTPFixture(t *testing.T, management, requireMFA bool, options ...Opt
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.Close)
+	t.Cleanup(func() { closeAuth(t, a) })
 	if err := a.InitializeAppPermissions(t.Context(), api.InitializeAppPermissionsInput{AdministratorUserID: id}); err != nil {
 		t.Fatal(err)
 	}
@@ -638,11 +638,11 @@ func TestAppPermissionsDisabledCapabilityFailsClosed(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false)
 	cfg := f.a.cfg
 	cfg.appPermissions = AppPermissionsConfig{}
-	a, err := New(&cfg)
+	a, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.Close)
+	t.Cleanup(func() { closeAuth(t, a) })
 	if !isDisabledCapability(a.Trusted().AppPermissions) {
 		t.Fatal("disabled capability is live")
 	}

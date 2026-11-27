@@ -218,22 +218,22 @@ func TestPermissionGuardSetupKeepsInstanceCatalog(t *testing.T) {
 		}}),
 	)
 	cfg := f.a.cfg.clone()
-	first, err := New(&cfg)
+	first, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(first.Close)
+	t.Cleanup(func() { closeAuth(t, first) })
 	WithAppPermissions(AppPermissionsConfig{Enable: true, Permissions: []permission.AppPermission{
 		permission.App(newKey, "Replacement", ""),
 	}})(&cfg)
 	WithOrgPermissions(OrgPermissionsConfig{Enable: true, Permissions: []permission.OrgPermission{
 		permission.Org(newKey, "Replacement", ""),
 	}})(&cfg)
-	second, err := New(&cfg)
+	second, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(second.Close)
+	t.Cleanup(func() { closeAuth(t, second) })
 	for _, guard := range permissionGuardBuilders() {
 		for _, instance := range []struct {
 			name, known, unknown string

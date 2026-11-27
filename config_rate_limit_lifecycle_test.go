@@ -41,16 +41,16 @@ func TestNewReusedConfigHasIndependentRateLimitStores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.Close)
-	b, err := New(cfg)
+	t.Cleanup(func() { closeAuth(t, a) })
+	b, err := New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(b.Close)
+	t.Cleanup(func() { closeAuth(t, b) })
 	if cfg.rateLimit.Store != nil || a.cfg.rateLimit.Store == b.cfg.rateLimit.Store {
 		t.Fatal("reusing a configuration shared an owned store")
 	}
@@ -73,7 +73,7 @@ func TestNewReusedConfigHasIndependentRateLimitStores(t *testing.T) {
 
 func TestNewDisabledRateLimitDoesNotAllocateStore(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithRateLimitEnabled(false), WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}))...)
-	t.Cleanup(a.Close)
+	t.Cleanup(func() { closeAuth(t, a) })
 	if a.cfg.rateLimit.Store != nil {
 		t.Fatal("disabled rate limiting allocated an owned store")
 	}
@@ -105,7 +105,7 @@ func TestNewStartupFailureDoesNotLeakRateLimitWorkers(t *testing.T) {
 	}
 	before := memoryStoreWorkers(t)
 	for range 5 {
-		if a, err := New(cfg); err == nil || a != nil {
+		if a, err := New(t.Context(), cfg); err == nil || a != nil {
 			t.Fatalf("missing schema did not fail startup: %v", err)
 		}
 	}

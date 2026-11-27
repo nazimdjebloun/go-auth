@@ -24,11 +24,11 @@ func TestDisabledCapabilitiesAnswerWithFeatureError(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false)
 	cfg := f.a.cfg.clone()
 	WithAppPermissions(AppPermissionsConfig{})(&cfg)
-	a, err := New(&cfg)
+	a, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.Close)
+	t.Cleanup(func() { closeAuth(t, a) })
 	services, trusted, account := a.Services(), a.Trusted(), a.Account(api.Actor{UserID: "user", SessionID: "session"})
 	for _, c := range []struct {
 		name       string

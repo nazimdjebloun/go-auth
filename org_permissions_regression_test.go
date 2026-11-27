@@ -151,11 +151,11 @@ func TestOrgPermissionsDisabledFixedRoleWritesPreserveOwnership(t *testing.T) {
 	f := newOrgPermissionsRegressionFixture(t)
 	cfg := f.a.cfg
 	WithOrgPermissions(OrgPermissionsConfig{})(&cfg)
-	legacy, err := New(&cfg)
+	legacy, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(legacy.Close)
+	t.Cleanup(func() { closeAuth(t, legacy) })
 	if !isDisabledCapability(legacy.Trusted().OrgPermissions) {
 		t.Fatal("disabled capability is exposed")
 	}
@@ -180,11 +180,11 @@ func TestOrgPermissionsDisabledFixedRoleWritesPreserveOwnership(t *testing.T) {
 		}
 	}
 	WithOrgPermissions(OrgPermissionsConfig{Enable: true})(&cfg)
-	restored, err := New(&cfg)
+	restored, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(restored.Close)
+	t.Cleanup(func() { closeAuth(t, restored) })
 	owner := api.OrgPermissionActor{OrgID: f.actor.OrgID, UserID: f.memberID}
 
 	org, err := restored.Services().Org.GetByID(t.Context(), api.GetOrgInput{OrgID: owner.OrgID, ActorID: owner.UserID})

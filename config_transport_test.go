@@ -40,11 +40,11 @@ func newServiceOnlyAuth(t *testing.T, options ...Option) (*Auth, *sql.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.Close)
+	t.Cleanup(func() { closeAuth(t, a) })
 	return a, db
 }
 
@@ -371,11 +371,11 @@ func TestTransportConfigReuseKeepsExistingBrowserProtected(t *testing.T) {
 	before := f.a.Describe()
 	cfg := f.a.cfg.clone()
 	WithTransport(TransportServices)(&cfg)
-	service, err := New(&cfg)
+	service, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(service.Close)
+	t.Cleanup(func() { closeAuth(t, service) })
 	if !reflect.DeepEqual(f.a.Describe(), before) || service.Describe().Browser != nil || service.cfg.csrf != nil {
 		t.Fatal("service construction changed the existing browser instance")
 	}

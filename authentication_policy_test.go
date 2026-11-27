@@ -63,7 +63,7 @@ func TestAuthenticationMethodsAndClosedSignupForExistingAccounts(t *testing.T) {
 	closed := a.cfg.clone()
 	closed.registration = defaultRegistration()
 	closed.set.registration = true
-	b, err := New(&closed)
+	b, err := New(t.Context(), &closed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestAuthenticationMethodsAndClosedSignupForExistingAccounts(t *testing.T) {
 	disabled := closed.clone()
 	WithAuthentication(AuthenticationConfig{OAuth: true})(&disabled)
 	WithProvider(google.New(google.Config{ClientID: "test", ClientSecret: "test", RedirectURL: "https://example.com/auth/oauth/google/callback"}))(&disabled)
-	c, err := New(&disabled)
+	c, err := New(t.Context(), &disabled)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestVerificationPolicyRestrictsExistingSessionsAndRefresh(t *testing.T) {
 	}
 	enabled := a.cfg.clone()
 	enabled.registration.RequireEmailVerification = true
-	b, err := New(&enabled)
+	b, err := New(t.Context(), &enabled)
 	if err != nil {
 		t.Fatal(err)
 	}

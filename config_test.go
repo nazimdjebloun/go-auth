@@ -658,7 +658,7 @@ func TestNewConfig_InvalidReturnsNil(t *testing.T) {
 }
 
 func TestNew_RejectsZeroValueConfig(t *testing.T) {
-	_, err := New(&Config{})
+	_, err := New(t.Context(), &Config{})
 	if err == nil {
 		t.Fatal("expected New(&Config{}) to fail — a zero-value config was never validated")
 	}
@@ -668,7 +668,7 @@ func TestNew_RejectsZeroValueConfig(t *testing.T) {
 }
 
 func TestNew_RejectsNilConfig(t *testing.T) {
-	_, err := New(nil)
+	_, err := New(t.Context(), nil)
 	if err == nil {
 		t.Fatal("expected New(nil) to fail")
 	}
@@ -689,7 +689,7 @@ func TestNew_RejectsDefaultConfigWithoutNewConfig(t *testing.T) {
 	cfg.secret = "0123456789abcdef0123456789abcdef"
 	cfg.browser.AllowedOrigins = []string{"http://localhost"}
 
-	_, err := New(&cfg)
+	_, err := New(t.Context(), &cfg)
 	if err == nil {
 		t.Fatal("expected New() to reject a config built without NewConfig")
 	}
@@ -890,7 +890,7 @@ func TestNew_RejectsPasswordPepperMutatedAfterValidation(t *testing.T) {
 	// missing environment value being applied after NewConfig validated cfg;
 	// New must still fail closed at the final construction boundary.
 	WithPasswordHashing(PasswordHashingConfig{Pepper: PasswordPepperConfig{CurrentVersion: 1, Keys: map[uint32]string{1: ""}}})(cfg)
-	auth, err := New(cfg)
+	auth, err := New(t.Context(), cfg)
 	if auth != nil {
 		auth.Close()
 		t.Fatal("New returned an Auth for an empty configured password pepper")

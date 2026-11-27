@@ -85,11 +85,11 @@ func TestDisabledFeatureGuardsPanicAtSetup(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false)
 	cfg := f.a.cfg.clone()
 	WithAppPermissions(AppPermissionsConfig{})(&cfg)
-	a, err := New(&cfg)
+	a, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.Close)
+	t.Cleanup(func() { closeAuth(t, a) })
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	scoped := func(w http.ResponseWriter, _ *http.Request, _ OrgScope) { w.WriteHeader(http.StatusNoContent) }
 	key := permission.Org("projects.read", "", "")

@@ -142,7 +142,7 @@ func TestNewRevalidatesDatabaseOptions(t *testing.T) {
 			WithApp(AppConfig{
 				Name: "app", BaseURL: "https://example.com", Database: tc.database,
 			})(cfg)
-			auth, err := New(cfg)
+			auth, err := New(t.Context(), cfg)
 			if auth != nil {
 				auth.Close()
 				t.Fatal("New accepted invalid database options applied after NewConfig")

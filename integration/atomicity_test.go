@@ -867,7 +867,7 @@ func openOAuthAuth(t *testing.T, db *sql.DB, mailer port.Mailer, providers ...po
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := goauth.New(cfg)
+	a, err := goauth.New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

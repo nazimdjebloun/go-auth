@@ -66,6 +66,7 @@ route:
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -100,7 +101,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	auth, err := goauth.New(cfg)
+	auth, err := goauth.New(context.Background(), cfg)
 	if err != nil {
 		log.Fatal(err)
 	}

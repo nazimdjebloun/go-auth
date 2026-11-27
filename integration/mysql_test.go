@@ -57,7 +57,7 @@ func newMySQLTestAuth(db *sql.DB, mailer port.Mailer) (*goauth.Auth, error) {
 	if err != nil {
 		return nil, err
 	}
-	return goauth.New(cfg)
+	return goauth.New(context.Background(), cfg)
 }
 
 // mysqlTestDB creates a dedicated goauth_test database (isolated from the

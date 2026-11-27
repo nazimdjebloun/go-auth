@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -50,6 +52,11 @@ type Auth struct {
 	twoFactorStore ratelimit.Store
 	maintenance    *maintenanceRunner
 	recoveryWorker *service.RecoveryWorker
+
+	// shutdownOnce makes Shutdown and Close run the shutdown once; later
+	// calls return the first result.
+	shutdownOnce sync.Once
+	shutdownErr  error
 
 	// preflightPaths records, per ServeMux, the paths whose exact OPTIONS twin
 	// Mount or Handle registered, so a shared path registers it once.
@@ -174,14 +181,19 @@ const startupDatabaseTimeout = 10 * time.Second
 // — the only supported way to configure go-auth. New clones the configuration,
 // resolves defaults, and validates all settings again before deriving keys or
 // initializing services, including options applied after NewConfig.
-func New(in *Config) (_ *Auth, err error) {
+//
+// ctx bounds startup: connecting to and checking the database, Redis, and the
+// permission sync. Startup ends at ctx's deadline or cancellation, or after
+// WithStartupTimeout, whichever comes first. Background workers do not
+// inherit ctx; they run until Shutdown or Close.
+func New(ctx context.Context, in *Config) (_ *Auth, err error) {
 	cfg, keys, err := prepareConfig(in)
 	if err != nil {
 		return nil, err
 	}
 	defer func() {
-		if errors.Is(err, context.DeadlineExceeded) {
-			err = fmt.Errorf("goauth: startup exceeded %s; pre-provision the catalog with goauth.SyncPermissions(ctx, cfg) using a longer context before New(cfg): %w", cfg.startupTimeout, err)
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			err = fmt.Errorf("goauth: startup exceeded %s; pre-provision the catalog with goauth.SyncPermissions(ctx, cfg) using a longer context before New(ctx, cfg): %w", cfg.startupTimeout, err)
 		}
 	}()
 	catalog, err := permissioncatalog.FromConfig(cfg.appPermissions.Permissions, cfg.orgPermissions.Permissions)
@@ -197,7 +209,7 @@ func New(in *Config) (_ *Auth, err error) {
 		return nil, err
 	}
 
-	startupCtx, cancelStartup := context.WithTimeout(context.Background(), cfg.startupTimeout)
+	startupCtx, cancelStartup := context.WithTimeout(ctx, cfg.startupTimeout)
 	defer cancelStartup()
 	pool, sqlDB, err := openDatabase(startupCtx, &cfg)
 	if err != nil {
@@ -295,22 +307,85 @@ func (a *Auth) AuditDeliveryStats(ctx context.Context) *audit.DeliveryStats {
 	return &stats
 }
 
-// Close stops background work and closes owned resources. Stop and drain HTTP
-// requests and direct service calls before calling Close. Caller-supplied
-// databases, rate-limit stores, mailers, and sinks remain caller-owned.
-// Close has no overall deadline; worker dependencies must honor cancellation.
-func (a *Auth) Close() {
+// defaultShutdownTimeout bounds Close.
+const defaultShutdownTimeout = 5 * time.Second
+
+// Shutdown stops background work and closes owned resources. Stop and drain
+// HTTP requests and direct service calls before calling it. Caller-supplied
+// databases, pools, Redis clients, rate-limit stores, mailers, and sinks
+// remain caller-owned.
+//
+// It cancels the recovery worker, expired-row maintenance, and audit
+// delivery, then waits for them until ctx ends. Owned stores and the
+// database go-auth opened are closed either way, so a worker still running
+// when ctx ends finds them closed. The result joins every failure: workers
+// that had not stopped when ctx ended, an audit stop error, and a database
+// close error. Only the first call does the work; later calls, from either
+// Shutdown or Close, return its result.
+func (a *Auth) Shutdown(ctx context.Context) error {
+	a.shutdownOnce.Do(func() { a.shutdownErr = a.shutdown(ctx) })
+	return a.shutdownErr
+}
+
+// Close is Shutdown with a five-second deadline. It makes Auth an io.Closer,
+// so defer auth.Close() works; use Shutdown to choose the deadline.
+func (a *Auth) Close() error {
+	ctx, cancel := context.WithTimeout(context.Background(), defaultShutdownTimeout)
+	defer cancel()
+	return a.Shutdown(ctx)
+}
+
+func (a *Auth) shutdown(ctx context.Context) error {
+	var errs []error
+	// Workers stop in parallel and before the stores and database they use.
+	type stopper struct {
+		name string
+		stop func() error
+	}
+	var stoppers []stopper
 	if a.recoveryWorker != nil {
-		a.recoveryWorker.Stop()
+		stoppers = append(stoppers, stopper{"recovery worker", func() error { a.recoveryWorker.Stop(); return nil }})
 	}
 	if a.maintenance != nil {
-		a.maintenance.stop()
+		stoppers = append(stoppers, stopper{"maintenance", func() error { a.maintenance.stop(); return nil }})
 	}
-	// Stop audit work before closing the database it uses for durable delivery.
 	if a.auditService != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = a.auditService.Stop(ctx)
+		stoppers = append(stoppers, stopper{"audit delivery", func() error { return a.auditService.Stop(ctx) }})
+	}
+	type stopped struct {
+		name string
+		err  error
+	}
+	done := make(chan stopped, len(stoppers))
+	pending := map[string]bool{}
+	for _, s := range stoppers {
+		pending[s.name] = true
+		go func() { done <- stopped{s.name, s.stop()} }()
+	}
+wait:
+	for len(pending) > 0 {
+		select {
+		case r := <-done:
+			if r.err == nil {
+				delete(pending, r.name)
+				continue
+			}
+			if ctx.Err() != nil {
+				break wait // it gave up waiting with ctx: still pending
+			}
+			delete(pending, r.name)
+			errs = append(errs, fmt.Errorf("goauth: stop %s: %w", r.name, r.err))
+		case <-ctx.Done():
+			break wait
+		}
+	}
+	if len(pending) > 0 {
+		names := make([]string, 0, len(pending))
+		for name := range pending {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		errs = append(errs, fmt.Errorf("goauth: shutdown ended before %s stopped: %w", strings.Join(names, ", "), ctx.Err()))
 	}
 	// Only close a rate-limit Store this library constructed itself (the
 	// default path, never touched by WithRateLimitStore/WithRateLimit) — a
@@ -325,8 +400,9 @@ func (a *Auth) Close() {
 		closer.Close()
 	}
 	if a.cfg.app.Database.opened && a.db != nil {
-		if err := a.db.Close(); err != nil && a.cfg.logger != nil {
-			a.cfg.logger.Error("goauth: close database", "err", err)
+		if err := a.db.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("goauth: close database: %w", err))
 		}
 	}
+	return errors.Join(errs...)
 }

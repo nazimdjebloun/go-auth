@@ -412,6 +412,29 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   `*api.MemberProfile`; `api.NewOrgMemberView` builds one from a
   `domain.OrgMemberDetail`. `AdminListOrgMembers` returns the new
   `api.AdminListOrgMembersResult`, which keeps `[]domain.OrgMemberDetail`.
+- `goauth.New` takes a context: `goauth.New(ctx, cfg)`. Startup ends at that
+  context's deadline or cancellation, or after `WithStartupTimeout`,
+  whichever comes first, so a stop signal no longer waits out a startup that
+  cannot reach the database. Background workers do not inherit the context.
+  The `SyncPermissions` hint in the startup error appears only when
+  `WithStartupTimeout` fires, not when the caller's context ends.
+- `auth.Close()` returns an error, and the new `auth.Shutdown(ctx) error`
+  takes the deadline from its caller. Before, `Close` returned nothing, gave
+  audit work a fixed five seconds and dropped its timeout, only logged a
+  database close error, and waited without limit for the recovery worker and
+  maintenance, so a mailer that ignored cancellation could hang shutdown.
+  `Shutdown` stops the workers together, waits until `ctx` ends, closes what
+  go-auth owns either way, and returns the joined failures, naming any worker
+  still running and wrapping `context.DeadlineExceeded`. `Close` is
+  `Shutdown` with a five-second deadline, so `Auth` is an `io.Closer`, and
+  `defer auth.Close()` still compiles. Only the first call does the work.
+  `t.Cleanup(auth.Close)` no longer compiles because `Close` now returns an
+  error; use `t.Cleanup(func() { _ = auth.Close() })` or check the error.
+
+  | Before | After |
+  |---|---|
+  | `auth, err := goauth.New(cfg)` | `auth, err := goauth.New(ctx, cfg)` |
+  | `auth.Close()` | `err := auth.Shutdown(ctx)`, or `err := auth.Close()` for a five-second deadline |
 - Every parameter of the `Services()`, `Account(actor)` and `Trusted()`
   capability interfaces is named, so godoc and editor hints show what a bare
   string is, for example `DeleteAccount(ctx, password string)`,

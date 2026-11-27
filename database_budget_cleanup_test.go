@@ -42,7 +42,7 @@ func TestDatabaseBudget_ConstructorFailureClosesOwnedDB(t *testing.T) {
 			t.Fatal(err)
 		}
 	}})
-	if a, err := New(cfg); err == nil || !strings.Contains(err.Error(), "Name() returned an empty string") {
+	if a, err := New(t.Context(), cfg); err == nil || !strings.Contains(err.Error(), "Name() returned an empty string") {
 		if a != nil {
 			a.Close()
 		}
@@ -82,7 +82,7 @@ func TestDatabaseBudget_CloseOwnedAndPreserveBorrowedOnFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestDatabaseBudget_CloseOwnedAndPreserveBorrowedOnFailure(t *testing.T) {
 	defer func() { _ = db.Close() }()
 	cfg.app.Database = DatabaseConfig{Driver: DriverSQLite, DB: db}
 	cfg.providers = append(cfg.providers, nil)
-	if a, err := New(cfg); err == nil {
+	if a, err := New(t.Context(), cfg); err == nil {
 		a.Close()
 		t.Fatal("expected invalid provider error")
 	}

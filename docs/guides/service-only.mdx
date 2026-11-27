@@ -31,7 +31,7 @@ cfg, err := goauth.NewConfig(
 if err != nil {
     return err
 }
-auth, err := goauth.New(cfg)
+auth, err := goauth.New(ctx, cfg)
 if err != nil {
     return err
 }

@@ -220,7 +220,7 @@ func TestConfigErrorSurvivesStartupAndDescriptionWrapping(t *testing.T) {
 	}
 	WithSecret("short")(cfg)
 	_, describeErr := cfg.Describe()
-	a, startupErr := New(cfg)
+	a, startupErr := New(t.Context(), cfg)
 	if a != nil {
 		a.Close()
 		t.Fatal("invalid config constructed an Auth")
@@ -342,7 +342,7 @@ func TestConfigErrorsDoNotClassifyConnectivityOrSchemaFailures(t *testing.T) {
 		if _, err := cfg.Describe(); err != nil {
 			t.Fatalf("inspection contacted an unavailable/unmigrated database: %v", err)
 		}
-		a, err := New(cfg)
+		a, err := New(t.Context(), cfg)
 		if a != nil {
 			a.Close()
 			t.Fatal("construction accepted an unavailable/unmigrated database")

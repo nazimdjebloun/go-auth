@@ -21,7 +21,7 @@ func TestPermissionValidationBeforeDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	WithAppPermissions(AppPermissionsConfig{Permissions: []permission.AppPermission{permission.App("goauth.app.invalid.action", "Reserved", "")}})(cfg)
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if err == nil || a != nil {
 		if a != nil {
 			a.Close()
@@ -66,7 +66,7 @@ func TestPermissionSyncBeforeConstruction(t *testing.T) {
 	if err := raw.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM app_permission_defaults`).Scan(&defaults); err != nil || defaults != 1 {
 		t.Fatalf("insertion defaults not stored: %d %v", defaults, err)
 	}
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestPermissionDefaultUserRevocationSurvivesRestart(t *testing.T) {
 	if err := f.a.SyncPermissions(ctx); err != nil {
 		t.Fatal(err)
 	}
-	restarted, err := New(&f.a.cfg)
+	restarted, err := New(t.Context(), &f.a.cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestPermissionStartupTimeoutConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if a != nil {
 		a.Close()
 		t.Fatal("expired startup succeeded")

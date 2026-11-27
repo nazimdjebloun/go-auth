@@ -45,8 +45,20 @@ func minimalOpts(extra ...Option) []Option {
 }
 
 // buildAuth runs the full New() path (which is where CSRF wiring happens) on an
-// in-memory SQLite database.
+// in-memory SQLite database, and closes the Auth when the test ends.
 func buildAuth(t *testing.T, opts ...Option) *Auth {
+	t.Helper()
+	a, err := openTestAuth(t, t.Context(), opts...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { closeAuth(t, a) })
+	return a
+}
+
+// openTestAuth is buildAuth with the caller's startup context, returning New's
+// error and leaving the Auth open.
+func openTestAuth(t *testing.T, ctx context.Context, opts ...Option) (*Auth, error) {
 	t.Helper()
 	// Most HTTP fixtures exercise an explicitly public password application.
 	opts = append([]Option{WithRegistration(RegistrationConfig{AllowPublic: true, EmailPassword: true})}, opts...)
@@ -70,11 +82,16 @@ func buildAuth(t *testing.T, opts ...Option) *Auth {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(cfg)
-	if err != nil {
-		t.Fatal(err)
+	return New(ctx, cfg)
+}
+
+// closeAuth closes a test's Auth and fails the test if shutdown reports an
+// error, so every fixture also checks that background work stops cleanly.
+func closeAuth(tb testing.TB, a *Auth) {
+	tb.Helper()
+	if err := a.Close(); err != nil {
+		tb.Errorf("Auth.Close: %v", err)
 	}
-	return a
 }
 
 func TestDefaults_MinimalConfigIsValid(t *testing.T) {

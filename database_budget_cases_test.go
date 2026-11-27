@@ -77,7 +77,7 @@ func TestDatabaseBudget_BorrowedSQLUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(cfg)
+	a, err := New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

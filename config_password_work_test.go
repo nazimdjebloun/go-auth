@@ -93,7 +93,7 @@ func TestPasswordWorkConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	WithPasswordHashing(PasswordHashingConfig{Concurrency: -1})(cfg)
-	if a, err := New(cfg); err == nil {
+	if a, err := New(t.Context(), cfg); err == nil {
 		a.Close()
 		t.Fatal("New accepted password concurrency mutated after validation")
 	}
@@ -110,7 +110,7 @@ func TestPasswordWorkOverloadHTTPAndDirectCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := newAuthWithHasherTestDB(t, newHasherTestDB(t), WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4, WorkLimiter: l}))
-	t.Cleanup(other.Close)
+	t.Cleanup(func() { closeAuth(t, other) })
 	if err := l.Do(func() error {
 		for _, email := range []string{created.User.Email, "missing@example.com"} {
 			for _, path := range []string{"/auth/login", "/auth/admin/login"} {

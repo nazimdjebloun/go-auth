@@ -141,7 +141,7 @@ func newTestAuthWithOptions(db *sql.DB, mailer port.Mailer, options ...goauth.Op
 	if err != nil {
 		return nil, err
 	}
-	return goauth.New(cfg)
+	return goauth.New(context.Background(), cfg)
 }
 
 func openAuth(t *testing.T, db *sql.DB, mailer port.Mailer, options ...goauth.Option) *goauth.Auth {
@@ -205,7 +205,7 @@ func newTestAuth2FA(db *sql.DB, mailer port.Mailer, twoFactor goauth.TwoFactorCo
 	if err != nil {
 		return nil, err
 	}
-	return goauth.New(cfg)
+	return goauth.New(context.Background(), cfg)
 }
 
 func openAuth2FA(t *testing.T, db *sql.DB, mailer port.Mailer, twoFactor goauth.TwoFactorConfig, reg goauth.RegistrationConfig) *goauth.Auth {
@@ -784,7 +784,7 @@ func TestCheckSession_ExpiredSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := goauth.New(cfg)
+	a, err := goauth.New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -964,7 +964,7 @@ func TestGetSession_ExpiredToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := goauth.New(cfg)
+	a, err := goauth.New(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2266,7 +2266,7 @@ func TestCSRFTopology_JSONBootstrap(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			a, err := goauth.New(cfg)
+			a, err := goauth.New(t.Context(), cfg)
 			if err != nil {
 				t.Fatal(err)
 			}
