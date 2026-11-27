@@ -158,7 +158,7 @@ func (h *Handler) RequestTwoFactorSettingsChallenge(w http.ResponseWriter, r *ht
 		return
 	}
 	var body struct {
-		Action string `json:"action"`
+		Action api.TwoFactorAction `json:"action"`
 	}
 	if !h.decodeJSON(w, r, &body) {
 		return

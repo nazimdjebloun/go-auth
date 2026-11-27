@@ -34,10 +34,10 @@ type Services struct {
 // every call returns domain.ErrEmailChangeDisabled.
 // Transports supply trusted account/session attribution in every input.
 type EmailOperations interface {
-	RequestEmailChange(context.Context, api.RequestEmailChangeInput) (*api.EmailChangeResult, error)
-	ConfirmEmailChange(context.Context, api.ConfirmEmailChangeInput) error
-	ResendEmailChange(context.Context, api.ResendEmailChangeInput) (*api.EmailChangeResult, error)
-	CancelEmailChange(context.Context, api.CancelEmailChangeInput) error
+	RequestEmailChange(ctx context.Context, input api.RequestEmailChangeInput) (*api.EmailChangeResult, error)
+	ConfirmEmailChange(ctx context.Context, input api.ConfirmEmailChangeInput) error
+	ResendEmailChange(ctx context.Context, input api.ResendEmailChangeInput) (*api.EmailChangeResult, error)
+	CancelEmailChange(ctx context.Context, input api.CancelEmailChangeInput) error
 }
 
 var _ EmailOperations = (*service.EmailService)(nil)
@@ -46,17 +46,17 @@ var _ EmailOperations = (*service.EmailService)(nil)
 // call returns domain.ErrAppPermissionsDisabled.
 // Actor identity must come from trusted backend authentication.
 type AppPermissionsOperations interface {
-	ListPermissions(context.Context, api.ListAppPermissionsInput) ([]domain.AppPermission, error)
-	CreateRole(context.Context, api.CreateAppRoleInput) (*domain.AppRole, error)
-	UpdateRole(context.Context, api.UpdateAppRoleInput) (*domain.AppRole, error)
-	DeleteRole(context.Context, api.DeleteAppRoleInput) error
-	ListRoles(context.Context, api.ListAppRolesInput) ([]domain.AppRole, error)
-	SetRolePermissions(context.Context, api.SetAppRolePermissionsInput) (*domain.AppRole, error)
-	SetUserRole(context.Context, api.SetAppUserRoleInput) (*api.AppUserRoleResult, error)
-	GetUserRole(context.Context, api.GetAppUserRoleInput) (*api.AppUserRoleResult, error)
-	CheckPermission(context.Context, api.CheckAppPermissionInput) (*api.AppPermissionDecision, error)
-	RequirePermission(context.Context, api.CheckAppPermissionInput) error
-	ListEffectivePermissions(context.Context, api.ListAppEffectivePermissionsInput) (*api.AppAccess, error)
+	ListPermissions(ctx context.Context, input api.ListAppPermissionsInput) ([]domain.AppPermission, error)
+	CreateRole(ctx context.Context, input api.CreateAppRoleInput) (*domain.AppRole, error)
+	UpdateRole(ctx context.Context, input api.UpdateAppRoleInput) (*domain.AppRole, error)
+	DeleteRole(ctx context.Context, input api.DeleteAppRoleInput) error
+	ListRoles(ctx context.Context, input api.ListAppRolesInput) ([]domain.AppRole, error)
+	SetRolePermissions(ctx context.Context, input api.SetAppRolePermissionsInput) (*domain.AppRole, error)
+	SetUserRole(ctx context.Context, input api.SetAppUserRoleInput) (*api.AppUserRoleResult, error)
+	GetUserRole(ctx context.Context, input api.GetAppUserRoleInput) (*api.AppUserRoleResult, error)
+	CheckPermission(ctx context.Context, input api.CheckAppPermissionInput) (*api.AppPermissionDecision, error)
+	RequirePermission(ctx context.Context, input api.CheckAppPermissionInput) error
+	ListEffectivePermissions(ctx context.Context, input api.ListAppEffectivePermissionsInput) (*api.AppAccess, error)
 	LibraryPermissionCatalog() []domain.AppLibraryPermissionDefinition
 }
 
@@ -66,18 +66,18 @@ var _ AppPermissionsOperations = (*service.AppPermissionsService)(nil)
 // call returns domain.ErrOrgPermissionsDisabled.
 // Actor identity must come from trusted backend authentication.
 type OrgPermissionsOperations interface {
-	Initialize(context.Context, api.InitializeOrgPermissionsInput) error
-	ListPermissions(context.Context, api.ListOrgPermissionsInput) ([]domain.OrgPermission, error)
-	CreateRole(context.Context, api.CreateOrgRoleInput) (*domain.OrgPermissionRole, error)
-	UpdateRole(context.Context, api.UpdateOrgRoleInput) (*domain.OrgPermissionRole, error)
-	DeleteRole(context.Context, api.DeleteOrgRoleInput) error
-	ListRoles(context.Context, api.ListOrgRolesInput) ([]domain.OrgPermissionRole, error)
-	SetRolePermissions(context.Context, api.SetOrgRolePermissionsInput) (*domain.OrgPermissionRole, error)
-	SetMemberRole(context.Context, api.SetOrgMemberRoleInput) (*api.OrgMemberRoleResult, error)
-	GetMemberRole(context.Context, api.GetOrgMemberRoleInput) (*api.OrgMemberRoleResult, error)
-	CheckPermission(context.Context, api.CheckOrgPermissionInput) (*api.OrgPermissionDecision, error)
-	RequirePermission(context.Context, api.CheckOrgPermissionInput) error
-	ListEffectivePermissions(context.Context, api.ListOrgEffectivePermissionsInput) (*api.OrgAccess, error)
+	Initialize(ctx context.Context, input api.InitializeOrgPermissionsInput) error
+	ListPermissions(ctx context.Context, input api.ListOrgPermissionsInput) ([]domain.OrgPermission, error)
+	CreateRole(ctx context.Context, input api.CreateOrgRoleInput) (*domain.OrgPermissionRole, error)
+	UpdateRole(ctx context.Context, input api.UpdateOrgRoleInput) (*domain.OrgPermissionRole, error)
+	DeleteRole(ctx context.Context, input api.DeleteOrgRoleInput) error
+	ListRoles(ctx context.Context, input api.ListOrgRolesInput) ([]domain.OrgPermissionRole, error)
+	SetRolePermissions(ctx context.Context, input api.SetOrgRolePermissionsInput) (*domain.OrgPermissionRole, error)
+	SetMemberRole(ctx context.Context, input api.SetOrgMemberRoleInput) (*api.OrgMemberRoleResult, error)
+	GetMemberRole(ctx context.Context, input api.GetOrgMemberRoleInput) (*api.OrgMemberRoleResult, error)
+	CheckPermission(ctx context.Context, input api.CheckOrgPermissionInput) (*api.OrgPermissionDecision, error)
+	RequirePermission(ctx context.Context, input api.CheckOrgPermissionInput) error
+	ListEffectivePermissions(ctx context.Context, input api.ListOrgEffectivePermissionsInput) (*api.OrgAccess, error)
 	LibraryPermissionCatalog() []domain.OrgLibraryPermissionDefinition
 }
 

@@ -66,10 +66,18 @@ type TwoFactorVerifyResult struct {
 	RefreshToken string
 }
 
+// TwoFactorAction is the two-factor settings change a challenge confirms.
+type TwoFactorAction string
+
+const (
+	TwoFactorEnable  TwoFactorAction = "enable"
+	TwoFactorDisable TwoFactorAction = "disable"
+)
+
 // TwoFactorSettingsChallengeInput requests a one-time email confirmation for
 // an optional 2FA preference change, bound to the authenticated caller session.
 type TwoFactorSettingsChallengeInput struct {
-	UserID          string `json:"-"`
-	CallerSessionID string `json:"-"`
-	Action          string `json:"action"` // enable or disable
+	UserID          string          `json:"-"`
+	CallerSessionID string          `json:"-"`
+	Action          TwoFactorAction `json:"action"`
 }

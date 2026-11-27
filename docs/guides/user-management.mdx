@@ -108,7 +108,15 @@ err := auth.Account(actor).TwoFactor.Enable(ctx, api.EnableOwnTwoFactorInput{
     Password: password, KeepOtherSessions: keepOtherSessions,
 })
 err = auth.Account(actor).TwoFactor.Disable(ctx, api.DisableOwnTwoFactorInput{Password: password})
+
+// Without a password: email a code for the action, then submit it.
+challenge, err := auth.Account(actor).TwoFactor.RequestSettingsChallenge(ctx, api.TwoFactorEnable)
+err = auth.Account(actor).TwoFactor.Enable(ctx, api.EnableOwnTwoFactorInput{
+    ChallengeID: challenge.ID, Code: code,
+})
 ```
+
+The action is `api.TwoFactorEnable` or `api.TwoFactorDisable`.
 
 ---
 

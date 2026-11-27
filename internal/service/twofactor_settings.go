@@ -12,11 +12,11 @@ import (
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
-func settingsTokenType(action string) (domain.TokenType, error) {
+func settingsTokenType(action api.TwoFactorAction) (domain.TokenType, error) {
 	switch action {
-	case "enable":
+	case api.TwoFactorEnable:
 		return domain.TokenTwoFactorEnable, nil
-	case "disable":
+	case api.TwoFactorDisable:
 		return domain.TokenTwoFactorDisable, nil
 	default:
 		return "", domain.ErrTwoFactorCodeInvalid

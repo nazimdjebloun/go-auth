@@ -319,6 +319,15 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   and guards that mix the two sources on one route panic at setup, as do nil
   guards and invalid roles. Permission keys are still checked against the
   catalog at setup. The `middleware` package functions are unchanged.
+- Every parameter of the `Services()`, `Account(actor)` and `Trusted()`
+  capability interfaces is named, so godoc and editor hints show what a bare
+  string is, for example `DeleteAccount(ctx, password string)`,
+  `ConfirmDeleteAccount(ctx, code string)` and `LeaveOrg(ctx, orgID string)`.
+  The two-factor settings action is typed: `RequestSettingsChallenge` takes
+  `api.TwoFactorEnable` or `api.TwoFactorDisable`, and
+  `TwoFactorSettingsChallengeInput.Action` is an `api.TwoFactorAction`. A
+  string literal such as `"enable"` still compiles; a `string` variable needs
+  a conversion. The JSON body of `POST /auth/2fa/settings/challenge` is unchanged.
 - A capability whose feature is off is no longer nil, so calling it can no
   longer panic. Every field of `Services()`, `Account(actor)` and `Trusted()` is
   set; a disabled one returns its feature's error from every method:

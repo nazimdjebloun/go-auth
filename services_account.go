@@ -26,58 +26,58 @@ type AccountServices struct {
 
 // AccountProfileOperations acts only on the bound account; proofs remain required.
 type AccountProfileOperations interface {
-	ChangeName(context.Context, string) error
-	DeleteAccount(context.Context, string) error
-	RequestDeleteAccount(context.Context) error
-	ConfirmDeleteAccount(context.Context, string) error
+	ChangeName(ctx context.Context, name string) error
+	DeleteAccount(ctx context.Context, password string) error
+	RequestDeleteAccount(ctx context.Context) error
+	ConfirmDeleteAccount(ctx context.Context, code string) error
 }
 
 // AccountSessionOperations cannot issue credentials or target another account.
 type AccountSessionOperations interface {
-	Logout(context.Context) error
-	List(context.Context, api.SessionPageInput) ([]domain.Session, int, error)
-	ListAll(context.Context) ([]domain.Session, error)
-	RevokeByID(context.Context, string) (bool, error)
-	RevokeMany(context.Context, []string) (int, error)
-	RevokeOthers(context.Context) error
-	RevokeAll(context.Context) error
+	Logout(ctx context.Context) error
+	List(ctx context.Context, input api.SessionPageInput) ([]domain.Session, int, error)
+	ListAll(ctx context.Context) ([]domain.Session, error)
+	RevokeByID(ctx context.Context, sessionID string) (bool, error)
+	RevokeMany(ctx context.Context, sessionIDs []string) (int, error)
+	RevokeOthers(ctx context.Context) error
+	RevokeAll(ctx context.Context) error
 }
 
 // AccountPasswordOperations retains password/code proof and credential transactions.
 type AccountPasswordOperations interface {
-	ChangePassword(context.Context, api.ChangeOwnPasswordInput) error
-	RequestSetPassword(context.Context) error
-	ConfirmSetPassword(context.Context, api.ConfirmOwnSetPasswordInput) error
+	ChangePassword(ctx context.Context, input api.ChangeOwnPasswordInput) error
+	RequestSetPassword(ctx context.Context) error
+	ConfirmSetPassword(ctx context.Context, input api.ConfirmOwnSetPasswordInput) error
 }
 
 // AccountVerificationOperations permits resend for a live unverified account too.
 type AccountVerificationOperations interface {
-	ResendVerification(context.Context) (*api.VerificationResult, error)
+	ResendVerification(ctx context.Context) (*api.VerificationResult, error)
 }
 
 // AccountTwoFactorOperations changes preferences using existing password/code proof.
 // It cannot start an unauthenticated login challenge or issue a session directly.
 type AccountTwoFactorOperations interface {
-	RequestSettingsChallenge(context.Context, string) (*api.ChallengeResult, error)
-	Enable(context.Context, api.EnableOwnTwoFactorInput) error
-	Disable(context.Context, api.DisableOwnTwoFactorInput) error
+	RequestSettingsChallenge(ctx context.Context, action api.TwoFactorAction) (*api.ChallengeResult, error)
+	Enable(ctx context.Context, input api.EnableOwnTwoFactorInput) error
+	Disable(ctx context.Context, input api.DisableOwnTwoFactorInput) error
 }
 
 // AccountOAuthOperations binds linking/removal to the authenticated account/session.
 type AccountOAuthOperations interface {
-	InitiateLink(context.Context, string) (*api.OAuthInitiation, error)
-	Unlink(context.Context, string) error
-	ListConnected(context.Context) ([]domain.ProviderAccount, error)
+	InitiateLink(ctx context.Context, provider string) (*api.OAuthInitiation, error)
+	Unlink(ctx context.Context, provider string) error
+	ListConnected(ctx context.Context) ([]domain.ProviderAccount, error)
 }
 
 // AccountOrgOperations derives all user/session attribution from the bound actor.
 type AccountOrgOperations interface {
-	CreateOrg(context.Context, api.CreateOwnOrgInput) (*domain.Organization, error)
-	ListUserOrgs(context.Context, api.ListOwnOrgsInput) (*api.ListUserOrgsResult, error)
-	CountUserOrgs(context.Context, api.ListOwnOrgsInput) (int, error)
-	LeaveOrg(context.Context, string) error
-	SetActiveOrg(context.Context, string) error
-	ClearActiveOrg(context.Context) error
+	CreateOrg(ctx context.Context, input api.CreateOwnOrgInput) (*domain.Organization, error)
+	ListUserOrgs(ctx context.Context, input api.ListOwnOrgsInput) (*api.ListUserOrgsResult, error)
+	CountUserOrgs(ctx context.Context, input api.ListOwnOrgsInput) (int, error)
+	LeaveOrg(ctx context.Context, orgID string) error
+	SetActiveOrg(ctx context.Context, orgID string) error
+	ClearActiveOrg(ctx context.Context) error
 }
 
 // AccountEmailOperations changes the bound account's address. The change stays
@@ -93,7 +93,7 @@ type AccountEmailOperations interface {
 
 // AccountOrgInviteOperations accepts email-bound invitations as the bound user.
 type AccountOrgInviteOperations interface {
-	AcceptInvite(context.Context, string) error
+	AcceptInvite(ctx context.Context, code string) error
 }
 
 // Account binds self-service to attribution from GetActor or authenticated HTTP
@@ -299,7 +299,7 @@ func (s accountVerification) ResendVerification(ctx context.Context) (*api.Verif
 	return s.bound.auth.services.Verify.ResendVerification(ctx, s.bound.actor.UserID)
 }
 
-func (s accountTwoFactor) RequestSettingsChallenge(ctx context.Context, action string) (*api.ChallengeResult, error) {
+func (s accountTwoFactor) RequestSettingsChallenge(ctx context.Context, action api.TwoFactorAction) (*api.ChallengeResult, error) {
 	if _, _, err := s.bound.check(ctx); err != nil {
 		return nil, err
 	}
