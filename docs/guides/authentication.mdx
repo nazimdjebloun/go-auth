@@ -210,6 +210,12 @@ if result.RequiresVerification {
 }
 ```
 
+Result types never put a credential into JSON. Session and refresh tokens,
+challenge binding tokens and OAuth state are tagged `json:"-"`, so encoding a
+result can't leak them. For a JSON body, send `api.AuthenticationResponse`, the
+credential-free shape the built-in handlers return, and deliver the tokens
+through cookies or your own channel.
+
 ---
 
 #### Client

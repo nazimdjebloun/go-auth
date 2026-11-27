@@ -51,19 +51,19 @@ type TwoFactorDisableInput struct {
 // BindingToken is the HMAC that ties the challenge to the client that started
 // it; it is empty when challenge binding is disabled.
 type ChallengeResult struct {
-	ID           string
-	Sent         bool
-	ExpiresAt    time.Time
-	BindingToken string
+	ID           string    `json:"id"`
+	Sent         bool      `json:"sent"`
+	ExpiresAt    time.Time `json:"expiresAt"`
+	BindingToken string    `json:"-"`
 }
 
 // TwoFactorVerifyResult is Verify's outcome — the authenticated user, the
 // newly issued session, and the raw tokens that go with it.
 type TwoFactorVerifyResult struct {
-	User         *domain.User
-	Session      *domain.Session
-	SessionToken string
-	RefreshToken string
+	User         *domain.User    `json:"user"`
+	Session      *domain.Session `json:"session"`
+	SessionToken string          `json:"-"`
+	RefreshToken string          `json:"-"`
 }
 
 // TwoFactorAction is the two-factor settings change a challenge confirms.

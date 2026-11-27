@@ -53,7 +53,7 @@ type ListSessionsResult struct {
 // Only the hashes are ever persisted, so session creation and refresh are the
 // only places raw SessionToken and RefreshToken values exist.
 type SessionResult struct {
-	Session      *domain.Session
-	SessionToken string
-	RefreshToken string
+	Session      *domain.Session `json:"session"`
+	SessionToken string          `json:"-"`
+	RefreshToken string          `json:"-"`
 }

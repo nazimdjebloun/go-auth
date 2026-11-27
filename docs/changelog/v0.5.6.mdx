@@ -319,6 +319,16 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   and guards that mix the two sources on one route panic at setup, as do nil
   guards and invalid roles. Permission keys are still checked against the
   catalog at setup. The `middleware` package functions are unchanged.
+- Result types no longer serialize raw credentials. `SessionToken` and
+  `RefreshToken` on `LoginResult`, `RegisterResult`, `CompleteInviteResult`,
+  `OAuthCallbackResult`, `SessionResult` and `TwoFactorVerifyResult`,
+  `ChallengeResult.BindingToken` and `OAuthInitiation.State` are tagged
+  `json:"-"`. Before, encoding one of these results put the tokens in the body,
+  and the untagged types also used PascalCase keys. Those types now have
+  camelCase tags, and zero `time.Time` fields such as `twoFactorExpiresAt` use
+  `omitzero`, so they are left out instead of encoded as
+  `0001-01-01T00:00:00Z`. The built-in handlers already sent
+  `api.AuthenticationResponse`, so their responses are unchanged.
 - Every parameter of the `Services()`, `Account(actor)` and `Trusted()`
   capability interfaces is named, so godoc and editor hints show what a bare
   string is, for example `DeleteAccount(ctx, password string)`,

@@ -39,21 +39,21 @@ type OAuthUnlinkInput struct {
 // zero — the caller already has a valid session from before the link
 // started and must not touch it (no new session is created or returned).
 type OAuthCallbackResult struct {
-	RequiresInviteVerification bool
-	InviteChallengeID          string
-	InviteExpiresAt            time.Time
-	SessionID                  string // stable identity for session-bound browser protection
-	SessionToken               string
-	RefreshToken               string
-	IsNewUser                  bool
-	RequiresVerification       bool
-	VerifyEmail                string
+	RequiresInviteVerification bool                 `json:"requiresInviteVerification,omitempty"`
+	InviteChallengeID          string               `json:"inviteChallengeId,omitempty"`
+	InviteExpiresAt            time.Time            `json:"inviteExpiresAt,omitzero"`
+	SessionID                  string               `json:"sessionId,omitempty"` // stable identity for session-bound browser protection
+	SessionToken               string               `json:"-"`
+	RefreshToken               string               `json:"-"`
+	IsNewUser                  bool                 `json:"isNewUser,omitempty"`
+	RequiresVerification       bool                 `json:"requiresVerification,omitempty"`
+	VerifyEmail                string               `json:"verifyEmail,omitempty"`
 	VerificationDelivery       VerificationDelivery `json:"verificationDelivery,omitempty"`
-	IsLink                     bool
-	RequiresTwoFactor          bool      `json:"requiresTwoFactor,omitempty"`
-	CodeSent                   bool      `json:"codeSent,omitempty"`
-	TwoFactorChallenge         string    `json:"challengeId,omitempty"`
-	TwoFactorExpiresAt         time.Time `json:"twoFactorExpiresAt,omitempty"`
+	IsLink                     bool                 `json:"isLink,omitempty"`
+	RequiresTwoFactor          bool                 `json:"requiresTwoFactor,omitempty"`
+	CodeSent                   bool                 `json:"codeSent,omitempty"`
+	TwoFactorChallenge         string               `json:"challengeId,omitempty"`
+	TwoFactorExpiresAt         time.Time            `json:"twoFactorExpiresAt,omitzero"`
 	bindingToken               string
 }
 
@@ -85,6 +85,6 @@ func NewOAuthCallbackResult(result OAuthCallbackResult, bindingToken string) *OA
 // OAuthInitiation gives the HTTP layer the authorization URL and the state to
 // bind to the initiating browser in an HttpOnly cookie.
 type OAuthInitiation struct {
-	URL   string
-	State string
+	URL   string `json:"url"`
+	State string `json:"-"`
 }

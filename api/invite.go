@@ -71,13 +71,13 @@ type CompleteInviteInput struct {
 type CompleteInviteResult struct {
 	User         *domain.User    `json:"user"`
 	Session      *domain.Session `json:"session,omitempty"`
-	SessionToken string          `json:"sessionToken,omitempty"`
-	RefreshToken string          `json:"refreshToken,omitempty"`
+	SessionToken string          `json:"-"`
+	RefreshToken string          `json:"-"`
 
 	RequiresTwoFactor  bool      `json:"requiresTwoFactor,omitempty"`
 	CodeSent           bool      `json:"codeSent,omitempty"`
 	TwoFactorChallenge string    `json:"challengeId,omitempty"`
-	TwoFactorExpiresAt time.Time `json:"twoFactorExpiresAt,omitempty"`
+	TwoFactorExpiresAt time.Time `json:"twoFactorExpiresAt,omitzero"`
 
 	bindingToken string // see RegisterResult.bindingToken
 }

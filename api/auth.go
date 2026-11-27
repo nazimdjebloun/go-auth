@@ -30,14 +30,14 @@ type LoginInput struct {
 type LoginResult struct {
 	User                 *domain.User    `json:"user"`
 	Session              *domain.Session `json:"session,omitempty"`
-	SessionToken         string          `json:"sessionToken,omitempty"`
-	RefreshToken         string          `json:"refreshToken,omitempty"`
+	SessionToken         string          `json:"-"`
+	RefreshToken         string          `json:"-"`
 	RequiresVerification bool            `json:"requiresVerification,omitempty"`
 
 	RequiresTwoFactor  bool      `json:"requiresTwoFactor,omitempty"`
 	CodeSent           bool      `json:"codeSent,omitempty"`
 	TwoFactorChallenge string    `json:"challengeId,omitempty"`
-	TwoFactorExpiresAt time.Time `json:"twoFactorExpiresAt,omitempty"`
+	TwoFactorExpiresAt time.Time `json:"twoFactorExpiresAt,omitzero"`
 
 	bindingToken string // see RegisterResult.bindingToken
 }
@@ -60,8 +60,8 @@ type RegisterInput struct {
 type RegisterResult struct {
 	User                 *domain.User    `json:"user"`
 	Session              *domain.Session `json:"session,omitempty"`
-	SessionToken         string          `json:"sessionToken,omitempty"`
-	RefreshToken         string          `json:"refreshToken,omitempty"`
+	SessionToken         string          `json:"-"`
+	RefreshToken         string          `json:"-"`
 	RequiresVerification bool            `json:"requiresVerification,omitempty"`
 	// VerificationDelivery is set only when email verification is required.
 	// A failed attempt does not undo the committed account or issue a session.
@@ -70,7 +70,7 @@ type RegisterResult struct {
 	RequiresTwoFactor  bool      `json:"requiresTwoFactor,omitempty"`
 	CodeSent           bool      `json:"codeSent,omitempty"`
 	TwoFactorChallenge string    `json:"challengeId,omitempty"`
-	TwoFactorExpiresAt time.Time `json:"twoFactorExpiresAt,omitempty"`
+	TwoFactorExpiresAt time.Time `json:"twoFactorExpiresAt,omitzero"`
 
 	// bindingToken is deliberately unexported so JSON cannot expose it beside
 	// the challenge ID. Browser handlers use a binding cookie; nonbrowser
