@@ -120,7 +120,8 @@ Self-service inputs omit target user/session IDs. Multi-field operations use
 named input structs from `api`; single-value operations take their direct value.
 
 ```go
-err := auth.Account(actor).Profile.ChangeName(ctx, name)
+user, err := auth.Account(actor).Profile.Get(ctx) // the account as it is now
+err = auth.Account(actor).Profile.ChangeName(ctx, name)
 
 verified, err := auth.Services().TwoFactor.Verify(ctx, api.TwoFactorVerifyInput{
     ChallengeID:  challengeID,

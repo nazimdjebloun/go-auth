@@ -66,7 +66,7 @@ respective operations.
 | `Services().Email` | Request/confirm/resend/cancel email change | Actor/session-bound account proofs |
 | `Services().AppPermissions` | App catalog, roles, grants, assignments and access checks | Current app authorization and trusted actor/session attribution |
 | `Services().OrgPermissions` | Org initialization, catalog, roles, grants, assignments and access checks | Current tenant authorization and trusted actor/session attribution |
-| `Account(actor).Profile` | Name, password-based deletion, deletion-code request/confirmation | Bound live account; password/mailbox proofs still apply |
+| `Account(actor).Profile` | Read the current account (`Get`), name, password-based deletion, deletion-code request/confirmation | Bound live account; password/mailbox proofs still apply |
 | `Account(actor).Session` | Logout, paginated/all listing, single/batch/other/all revocation | Bound live account; target session queries filter by that account |
 | `Account(actor).Password` | Password change, setup request/confirmation | Bound live account plus password/code proof |
 | `Account(actor).Verify` | `ResendVerification` | Bound live identity, including unverified identity |

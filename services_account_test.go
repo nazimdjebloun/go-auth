@@ -485,3 +485,53 @@ func TestAccountAndHTTPBatchRevocationShareValidation(t *testing.T) {
 		})
 	}
 }
+
+// Profile.Get reads the bound account live: it sees changes made since the
+// actor was resolved and stops working once the session is revoked.
+func TestAccountProfileGet(t *testing.T) {
+	f := newAppHTTPFixture(t, false, false)
+	created, err := f.a.Register(t.Context(), api.RegisterInput{Email: "profile-get@example.com", Password: "Passw0rd!", Name: "Before"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor, err := f.a.GetActor(t.Context(), created.SessionToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := f.a.Account(actor).Profile
+	user, err := profile.Get(t.Context())
+	if err != nil || user.ID != created.User.ID || user.Email != "profile-get@example.com" || user.Name != "Before" {
+		t.Fatalf("Get = %+v, %v", user, err)
+	}
+	if err := profile.ChangeName(t.Context(), "After"); err != nil {
+		t.Fatal(err)
+	}
+	if user, err := profile.Get(t.Context()); err != nil || user.Name != "After" {
+		t.Fatalf("Get after rename = %+v, %v", user, err)
+	}
+	if err := f.a.Account(actor).Session.RevokeAll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if user, err := profile.Get(t.Context()); err == nil || user != nil {
+		t.Fatalf("Get after revocation = %+v, %v", user, err)
+	}
+	if _, err := f.a.Account(api.Actor{UserID: created.User.ID, SessionID: "not-a-session"}).Profile.Get(t.Context()); err == nil {
+		t.Fatal("Get accepted a session the account does not own")
+	}
+}
+
+func TestAccountProfileGetRequiresVerification(t *testing.T) {
+	f := newAppHTTPFixture(t, false, false, WithMailer(&testutil.MockMailer{}), WithRegistration(RegistrationConfig{EmailPassword: true, AllowPublic: true, RequireEmailVerification: true}))
+	created, err := f.a.Register(t.Context(), api.RegisterInput{Email: "unverified-get@example.com", Password: "Passw0rd!", Name: "Unverified"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := f.a.Trusted().Session.Create(t.Context(), api.CreateSessionInput{UserID: created.User.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := api.Actor{UserID: created.User.ID, SessionID: session.Session.ID}
+	if _, err := f.a.Account(actor).Profile.Get(t.Context()); !errors.Is(err, domain.ErrEmailNotVerified) {
+		t.Fatalf("Get for an unverified account: %v, want ErrEmailNotVerified", err)
+	}
+}

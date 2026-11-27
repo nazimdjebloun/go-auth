@@ -26,6 +26,11 @@ type AccountServices struct {
 
 // AccountProfileOperations acts only on the bound account; proofs remain required.
 type AccountProfileOperations interface {
+	// Get returns the bound account as it is now, after rechecking the
+	// session's ownership and liveness and the account's access, like every
+	// other account operation. When email verification is required, an
+	// unverified account gets domain.ErrEmailNotVerified.
+	Get(ctx context.Context) (*domain.User, error)
 	ChangeName(ctx context.Context, name string) error
 	DeleteAccount(ctx context.Context, password string) error
 	RequestDeleteAccount(ctx context.Context) error
@@ -141,6 +146,14 @@ type accountOAuth struct{ bound accountBinding }
 type accountOrg struct{ bound accountBinding }
 type accountOrgInvite struct{ bound accountBinding }
 type accountEmail struct{ bound accountBinding }
+
+func (s accountProfile) Get(ctx context.Context) (*domain.User, error) {
+	user, _, err := s.bound.check(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return user, nil
+}
 
 func (s accountProfile) ChangeName(ctx context.Context, name string) error {
 	if _, _, err := s.bound.check(ctx); err != nil {
