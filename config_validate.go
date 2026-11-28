@@ -19,7 +19,6 @@ func (c *Config) validate() error {
 	var errs []error
 	for _, check := range []func() []error{
 		c.validateTransport,
-		c.validateStartupTimeout,
 		c.validateApp,
 		c.validateDatabase,
 		c.validateSession,

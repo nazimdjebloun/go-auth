@@ -24,3 +24,13 @@ as each change lands.
   |---|---|
   | `goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"https://app.example.com"}})` with `BaseURL: "https://app.example.com"` | nothing; omit `WithBrowser` or `AllowedOrigins` |
   | `AllowedOrigins: []string{"https://app.example.com", "https://admin.example.com"}` | `AllowedOrigins: []string{"https://admin.example.com"}` |
+- `WithStartupTimeout` is removed. The context passed to `goauth.New(ctx, cfg)`
+  already bounds startup, so the option was a second clock for the same work.
+  A context with a deadline now sets the startup deadline alone; one without a
+  deadline gets the ten-second default as before. The `SyncPermissions`
+  pre-provisioning hint appears only when that default expires.
+  `Describe()` no longer reports `startupTimeout`.
+
+  | Before | After |
+  |---|---|
+  | `goauth.WithStartupTimeout(30 * time.Second)` and `goauth.New(ctx, cfg)` | `ctx, cancel := context.WithTimeout(ctx, 30*time.Second)`, then `goauth.New(ctx, cfg)` |

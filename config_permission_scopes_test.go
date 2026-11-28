@@ -96,7 +96,7 @@ func TestPermissionScopedConfigCloneAndDescribe(t *testing.T) {
 	if cfg.appPermissions.Permissions[0].DefaultRoles[0] != permission.AppUser || cfg.orgPermissions.Permissions[0].DefaultRoles[0] != permission.OrgAdmin {
 		t.Fatal("description aliased config defaults")
 	}
-	if !description.AppPermissions.Enabled || !description.OrgPermissions.Enabled || description.StartupTimeout != "10s" {
+	if !description.AppPermissions.Enabled || !description.OrgPermissions.Enabled {
 		t.Fatal("describe omitted effective policy")
 	}
 	// Existing whole-section replacement semantics apply to declarations too.

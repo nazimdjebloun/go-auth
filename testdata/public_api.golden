@@ -1005,7 +1005,6 @@ goauth: WithRegistration
 goauth: WithSecret
 goauth: WithSecurity
 goauth: WithSession
-goauth: WithStartupTimeout
 goauth: WithTemplates
 goauth: WithTransport
 goauth: WithTrustedIPs

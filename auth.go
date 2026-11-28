@@ -176,7 +176,8 @@ func (a *Auth) Trusted() TrustedServices {
 	return s
 }
 
-const startupDatabaseTimeout = 10 * time.Second
+// defaultStartupTimeout bounds New when its context has no deadline.
+const defaultStartupTimeout = 10 * time.Second
 
 // New builds the Auth instance from a config produced by NewConfig(opts...)
 // — the only supported way to configure go-auth. New clones the configuration,
@@ -184,8 +185,8 @@ const startupDatabaseTimeout = 10 * time.Second
 // initializing services, including options applied after NewConfig.
 //
 // ctx bounds startup: connecting to and checking the database, Redis, and the
-// permission sync. Startup ends at ctx's deadline or cancellation, or after
-// WithStartupTimeout, whichever comes first. Background workers do not
+// permission sync. Startup ends at ctx's deadline or cancellation; a context
+// without a deadline gets a ten-second one. Background workers do not
 // inherit ctx; they run until Shutdown or Close.
 func New(ctx context.Context, in *Config) (_ *Auth, err error) {
 	cfg, keys, err := prepareConfig(in)
@@ -194,7 +195,7 @@ func New(ctx context.Context, in *Config) (_ *Auth, err error) {
 	}
 	defer func() {
 		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
-			err = fmt.Errorf("goauth: startup exceeded %s; pre-provision the catalog with goauth.SyncPermissions(ctx, cfg) using a longer context before New(ctx, cfg): %w", cfg.startupTimeout, err)
+			err = fmt.Errorf("goauth: startup exceeded the default %s deadline; pass New a context with a longer deadline, or pre-provision the catalog with goauth.SyncPermissions(ctx, cfg) first: %w", cfg.startupTimeout, err)
 		}
 	}()
 	catalog, err := permissioncatalog.FromConfig(cfg.appPermissions.Permissions, cfg.orgPermissions.Permissions)
@@ -210,7 +211,10 @@ func New(ctx context.Context, in *Config) (_ *Auth, err error) {
 		return nil, err
 	}
 
-	startupCtx, cancelStartup := context.WithTimeout(ctx, cfg.startupTimeout)
+	startupCtx, cancelStartup := ctx, context.CancelFunc(func() {})
+	if _, ok := ctx.Deadline(); !ok {
+		startupCtx, cancelStartup = context.WithTimeout(ctx, cfg.startupTimeout)
+	}
 	defer cancelStartup()
 	pool, sqlDB, err := openDatabase(startupCtx, &cfg)
 	if err != nil {

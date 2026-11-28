@@ -219,7 +219,7 @@ starting workers, including for borrowed handles. It never executes DDL. See
 
 ## Startup and shutdown
 
-`NewConfig` validates configuration and starts no background work. `New(ctx, cfg)` clones and revalidates it, opens or adopts the database, constructs services, and starts the configured workers. `ctx` bounds that startup work together with `WithStartupTimeout`, whichever ends first, so a canceled context, such as one from `signal.NotifyContext` when the process is told to stop, ends a startup that is waiting on the database. The workers do not inherit `ctx`; they run until shutdown. Depending on configuration, these include maintenance, recovery-email delivery, audit delivery/retention, and cleanup for the library's in-memory rate-limit stores. Create an `Auth` for the application's lifetime, rather than per request.
+`NewConfig` validates configuration and starts no background work. `New(ctx, cfg)` clones and revalidates it, opens or adopts the database, constructs services, and starts the configured workers. `ctx` bounds that startup work, and a context without a deadline gets ten seconds, so a canceled context, such as one from `signal.NotifyContext` when the process is told to stop, ends a startup that is waiting on the database. The workers do not inherit `ctx`; they run until shutdown. Depending on configuration, these include maintenance, recovery-email delivery, audit delivery/retention, and cleanup for the library's in-memory rate-limit stores. Create an `Auth` for the application's lifetime, rather than per request.
 
 Inspect selected resolved settings with `cfg.Describe()` before startup or
 `auth.Describe()` on a constructed instance. These data-only reports exclude

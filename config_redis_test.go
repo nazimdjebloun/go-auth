@@ -57,7 +57,7 @@ func TestRedisStartupUsesSharedConstructionDeadline(t *testing.T) {
 		}
 		t.Fatalf("startup error = %v", err)
 	}
-	if hook.deadline.IsZero() || time.Until(hook.deadline) > startupDatabaseTimeout {
+	if hook.deadline.IsZero() || time.Until(hook.deadline) > defaultStartupTimeout {
 		t.Fatalf("Redis command escaped the shared startup deadline: %v", hook.deadline)
 	}
 }

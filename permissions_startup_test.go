@@ -1,6 +1,7 @@
 package goauth
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -137,19 +138,10 @@ func TestPermissionDefaultUserRevocationSurvivesRestart(t *testing.T) {
 	}
 }
 
-func TestPermissionStartupTimeoutConfiguration(t *testing.T) {
-	if _, err := NewConfig(minimalOpts(WithStartupTimeout(-time.Second))...); err == nil {
-		t.Fatal("negative startup deadline accepted")
-	}
-	cfg, err := NewConfig(minimalOpts(WithStartupTimeout(30 * time.Second))...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.startupTimeout != 30*time.Second {
-		t.Fatal("custom startup timeout ignored")
-	}
-	// A deadline already exceeded during construction must retain an actionable
-	// pre-provisioning hint, including failures before catalog sync starts.
+// New takes its startup deadline from its context. Only a context without a
+// deadline gets the default, and only that default's expiry carries the
+// pre-provisioning hint; a caller's own deadline is theirs to explain.
+func TestStartupDeadlineComesFromTheContext(t *testing.T) {
 	raw := testdb.OpenSelected(t)
 	dialect := testdb.Driver(raw)
 	driver := Driver(dialect)
@@ -159,18 +151,38 @@ func TestPermissionStartupTimeoutConfiguration(t *testing.T) {
 	if _, err := Migrate(t.Context(), raw, MigrationOptions{Driver: dialect}); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err = NewConfig(minimalOpts(WithApp(AppConfig{Name: "Timeout", BaseURL: "https://example.com", Database: DatabaseConfig{Driver: driver, DB: raw}}), WithStartupTimeout(time.Nanosecond))...)
-	if err != nil {
-		t.Fatal(err)
+	config := func(t *testing.T) *Config {
+		t.Helper()
+		cfg, err := NewConfig(minimalOpts(WithApp(AppConfig{Name: "Timeout", BaseURL: "https://example.com", Database: DatabaseConfig{Driver: driver, DB: raw}}))...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.startupTimeout != defaultStartupTimeout {
+			t.Fatalf("default startup deadline = %s, want %s", cfg.startupTimeout, defaultStartupTimeout)
+		}
+		cfg.startupTimeout = time.Nanosecond // make the default expire at once
+		return cfg
 	}
-	a, err := New(t.Context(), cfg)
-	if a != nil {
+
+	t.Run("default deadline expires with a hint", func(t *testing.T) {
+		a, err := New(context.Background(), config(t))
+		if a != nil {
+			closeAuth(t, a)
+			t.Fatal("expired startup succeeded")
+		}
+		if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "goauth.SyncPermissions(ctx, cfg)") {
+			t.Fatalf("default deadline error lacks the provisioning hint: %v", err)
+		}
+	})
+	t.Run("a caller deadline replaces the default", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		a, err := New(ctx, config(t))
+		if err != nil {
+			t.Fatalf("startup with a one-minute caller deadline: %v", err)
+		}
 		closeAuth(t, a)
-		t.Fatal("expired startup succeeded")
-	}
-	if err == nil || !strings.Contains(err.Error(), "goauth.SyncPermissions(ctx, cfg)") {
-		t.Fatalf("timeout lacks provisioning hint: %v", err)
-	}
+	})
 }
 
 func TestPermissionExplicitPublicSyncRepairsMissingDefinitions(t *testing.T) {

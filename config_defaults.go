@@ -21,7 +21,7 @@ package goauth
 // and validate() leaves negatives on this field alone.
 func (c *Config) applyDefaults() {
 	if c.startupTimeout == 0 {
-		c.startupTimeout = startupDatabaseTimeout
+		c.startupTimeout = defaultStartupTimeout
 	}
 	if c.transport == "" {
 		c.transport = TransportBrowser

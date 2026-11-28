@@ -25,7 +25,7 @@ type Config struct {
 	// Never read a field here that has a twin in resolved; read the twin.
 	app            AppConfig
 	transport      Transport
-	startupTimeout time.Duration
+	startupTimeout time.Duration // New's deadline when its context has none; not user-settable
 	session        SessionConfig
 	security       SecurityConfig
 	twoFactor      TwoFactorConfig

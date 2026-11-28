@@ -14,7 +14,6 @@ import (
 // Browser is nil for TransportServices; HTTP rate limiting and management
 // capabilities then report disabled, independently of their inactive options.
 type ConfigDescription struct {
-	StartupTimeout string                    `json:"startupTimeout"`
 	AppPermissions AppPermissionsDescription `json:"appPermissions"`
 	OrgPermissions OrgPermissionsDescription `json:"orgPermissions"`
 	Environment    Environment               `json:"environment"`
@@ -225,7 +224,6 @@ func describeConfig(c *Config) ConfigDescription {
 		orgDeclarations = append(orgDeclarations, PermissionDescription{Key: p.Key, Name: p.Name, Description: p.Description, DefaultFor: roleNames(p.DefaultRoles)})
 	}
 	return ConfigDescription{
-		StartupTimeout: c.startupTimeout.String(),
 		AppPermissions: AppPermissionsDescription{Enabled: c.appPermissions.Enable, ManagementHTTP: c.browserEnabled() && c.appPermissions.EnableManagementHTTP, DefaultRoleSlug: c.appPermissions.DefaultRoleSlug, Permissions: appDeclarations},
 		OrgPermissions: OrgPermissionsDescription{Enabled: c.orgPermissions.Enable, ManagementHTTP: c.browserEnabled() && c.orgPermissions.EnableManagementHTTP, Permissions: orgDeclarations},
 		Environment:    c.app.Environment.normalize(), Transport: c.transport, Browser: browser,
