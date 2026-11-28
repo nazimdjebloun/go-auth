@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 var errPasswordPepperDowngrade = errors.New("service: password pepper version downgrade")
@@ -18,7 +18,7 @@ var errPasswordPepperDowngrade = errors.New("service: password pepper version do
 // comparison rejects a lower pepper version before any database call.
 func guardedPasswordUpdate(
 	ctx context.Context,
-	users port.PasswordHashUpdater,
+	users storage.PasswordHashUpdater,
 	user *domain.User,
 	newHash string,
 	newPepperVersion *uint32,

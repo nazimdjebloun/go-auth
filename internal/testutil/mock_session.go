@@ -9,7 +9,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // MockSessionRepo is an in-memory session repository for tests.
@@ -149,7 +149,7 @@ func (m *MockSessionRepo) ListAllByUserID(ctx context.Context, userID string) ([
 }
 
 // CountAll returns the number of matching sessions.
-func (m *MockSessionRepo) CountAll(ctx context.Context, filter port.SessionFilter) (int, error) {
+func (m *MockSessionRepo) CountAll(ctx context.Context, filter storage.SessionFilter) (int, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -163,7 +163,7 @@ func (m *MockSessionRepo) CountAll(ctx context.Context, filter port.SessionFilte
 }
 
 // ListAll returns matching sessions.
-func (m *MockSessionRepo) ListAll(ctx context.Context, filter port.SessionFilter) ([]domain.Session, error) {
+func (m *MockSessionRepo) ListAll(ctx context.Context, filter storage.SessionFilter) ([]domain.Session, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -202,7 +202,7 @@ func (m *MockSessionRepo) ListAll(ctx context.Context, filter port.SessionFilter
 	return res, nil
 }
 
-func sessionMatchesFilter(s *domain.Session, filter port.SessionFilter) bool {
+func sessionMatchesFilter(s *domain.Session, filter storage.SessionFilter) bool {
 	if filter.UserID != nil && s.UserID != *filter.UserID {
 		return false
 	}
@@ -357,7 +357,7 @@ func (m *MockSessionRepo) UpdateLastActiveAt(ctx context.Context, tokenHash stri
 }
 
 // UpdateRefreshToken rotates a session's tokens.
-func (m *MockSessionRepo) UpdateRefreshToken(ctx context.Context, input port.UpdateRefreshInput) (*domain.Session, error) {
+func (m *MockSessionRepo) UpdateRefreshToken(ctx context.Context, input storage.UpdateRefreshInput) (*domain.Session, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -406,7 +406,7 @@ func (m *MockSessionRepo) UpdateRefreshToken(ctx context.Context, input port.Upd
 			delete(m.byID, prev.ID)
 			delete(m.sessions, prev.TokenHash)
 			delete(m.byRefreshHash, prev.RefreshTokenHash)
-			return nil, &port.ErrRefreshTokenReused{UserID: prev.UserID, SessionID: prev.ID}
+			return nil, &storage.ErrRefreshTokenReused{UserID: prev.UserID, SessionID: prev.ID}
 		}
 	}
 

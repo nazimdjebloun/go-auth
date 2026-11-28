@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // ListMembers loads each member's full account, so the admin member list
@@ -43,7 +43,7 @@ func TestListMembersLoadsTheFullUser(t *testing.T) {
 	if !want.TwoFactorEnabled || want.OrgOwnerCount != 2 || want.LastLoginAt == nil || want.VerifiedAt == nil {
 		t.Fatalf("fixture did not set the account fields: %+v", want)
 	}
-	members, err := orgs.ListMembers(ctx, orgID, port.OrgMemberFilter{Limit: 20})
+	members, err := orgs.ListMembers(ctx, orgID, storage.OrgMemberFilter{Limit: 20})
 	if err != nil {
 		t.Fatal(err)
 	}

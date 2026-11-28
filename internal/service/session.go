@@ -15,17 +15,17 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // SessionService manages user sessions.
 type SessionService struct {
-	repo      port.SessionRepository
-	tokenGen  port.TokenGenerator
+	repo      storage.SessionRepository
+	tokenGen  storage.TokenGenerator
 	config    SessionConfig
 	log       *slog.Logger
 	audit     AuditPublisher
-	txManager port.TxManager
+	txManager storage.TxManager
 	now       func() time.Time
 }
 
@@ -67,9 +67,9 @@ func DefaultSessionConfig() SessionConfig {
 // NewSessionService returns a session service.
 // It panics if txManager is nil, including a typed nil.
 func NewSessionService(
-	txManager port.TxManager,
-	repo port.SessionRepository,
-	tokenGen port.TokenGenerator,
+	txManager storage.TxManager,
+	repo storage.SessionRepository,
+	tokenGen storage.TokenGenerator,
 	config SessionConfig,
 ) *SessionService {
 	requireTxManager(txManager)
@@ -172,9 +172,9 @@ func (s *SessionService) RefreshSession(ctx context.Context, rawRefreshToken str
 	newRefreshToken = sessioncontext.Bind(sessioncontext.Current(ctx), newRefreshToken)
 	now := s.now().UTC()
 	var session *domain.Session
-	var reused *port.ErrRefreshTokenReused
+	var reused *storage.ErrRefreshTokenReused
 	err = s.withTx(ctx, func(txCtx context.Context) error {
-		rotated, rotateErr := s.repo.UpdateRefreshToken(txCtx, port.UpdateRefreshInput{
+		rotated, rotateErr := s.repo.UpdateRefreshToken(txCtx, storage.UpdateRefreshInput{
 			OldRefreshHash: hash,
 			NewTokenHash:   hashToken(newSessionToken),
 			NewRefreshHash: hashToken(newRefreshToken),

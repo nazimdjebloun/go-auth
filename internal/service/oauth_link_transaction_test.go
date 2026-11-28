@@ -10,6 +10,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 )
@@ -148,7 +149,9 @@ func TestOAuthLinkRechecksAuthorityAfterExchange(t *testing.T) {
 	}
 }
 
-type insertThenFailProvider struct{ port.ProviderAccountRepository }
+type insertThenFailProvider struct {
+	storage.ProviderAccountRepository
+}
 
 func (r insertThenFailProvider) Create(ctx context.Context, account *domain.ProviderAccount) error {
 	if err := r.ProviderAccountRepository.Create(ctx, account); err != nil {

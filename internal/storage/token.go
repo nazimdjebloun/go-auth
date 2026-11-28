@@ -1,4 +1,4 @@
-package port
+package storage
 
 // TokenGenerator creates cryptographically random opaque tokens.
 type TokenGenerator interface {

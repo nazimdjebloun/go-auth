@@ -6,7 +6,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/httperr"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 const (
@@ -48,7 +48,7 @@ func writeAuthError(w http.ResponseWriter, err *domain.AuthError) {
 }
 
 // RequireOrgMember permits only members of the requested organization.
-func RequireOrgMember(orgs port.OrgRepository, userKeyFn func(context.Context) string) func(http.Handler) http.Handler {
+func RequireOrgMember(orgs storage.OrgRepository, userKeyFn func(context.Context) string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			orgID := r.PathValue("orgID")

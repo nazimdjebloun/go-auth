@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // AppPermissionsRepository shares the existing DB's transaction context.
@@ -21,9 +21,9 @@ func NewAppPermissionsRepository(db *DB) *AppPermissionsRepository {
 }
 
 var (
-	_ port.AppPermissionReader   = (*AppPermissionsRepository)(nil)
-	_ port.AppRoleStore          = (*AppPermissionsRepository)(nil)
-	_ port.AppAuthorizationState = (*AppPermissionsRepository)(nil)
+	_ storage.AppPermissionReader   = (*AppPermissionsRepository)(nil)
+	_ storage.AppRoleStore          = (*AppPermissionsRepository)(nil)
+	_ storage.AppAuthorizationState = (*AppPermissionsRepository)(nil)
 )
 
 const appPermissionColumns = "id, permission_key, name, description, is_enabled, is_system, revision, created_at, updated_at"

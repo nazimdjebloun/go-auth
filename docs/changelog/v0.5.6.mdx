@@ -483,6 +483,17 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   `Get` returns the new `domain.ErrAuditLogNotFound`
   (`audit_log_not_found`, 404) instead of a nil entry. `port.AuditLogFilter`
   field `Types` is `EventTypes` there, matching `AdminListAuditLogsInput`.
+- `port` keeps only the extension points an application implements:
+  `Mailer`, `OAuthProvider` and `OAuthProfile`, `TemplateProvider` with its
+  template data types, `TemplateResult`, `EmailTemplateType` and
+  `URLValidator`, and `Hasher` and `PasswordInputLimiter`. The storage
+  interfaces moved to an internal package: every repository interface and
+  its filter and input types, `TxManager`, `TokenGenerator`,
+  `SnapshotCache`, the recovery queue types, `ErrDuplicateKey` and
+  `ErrRefreshTokenReused`. No option ever accepted them, since go-auth's
+  storage is SQL-only, so only code that implemented or called them directly
+  is affected. The `token` package is internal too. Together this removes
+  241 exported names.
 - Every parameter of the `Services()`, `Account(actor)` and `Trusted()`
   capability interfaces is named, so godoc and editor hints show what a bare
   string is, for example `DeleteAccount(ctx, password string)`,

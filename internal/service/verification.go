@@ -11,30 +11,31 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/otp"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // VerificationService manages email verification.
 type VerificationService struct {
-	users     port.UserRepository
-	tokens    port.TokenRepository
-	gen       port.TokenGenerator
+	users     storage.UserRepository
+	tokens    storage.TokenRepository
+	gen       storage.TokenGenerator
 	mailer    port.Mailer
-	txManager port.TxManager
+	txManager storage.TxManager
 	templates port.TemplateProvider
 	config    Config
 	log       *slog.Logger
 	audit     AuditPublisher
-	recovery  port.RecoveryEnqueuer
+	recovery  storage.RecoveryEnqueuer
 }
 
 // NewVerificationService returns an email verification service.
 func NewVerificationService(
-	users port.UserRepository,
-	tokens port.TokenRepository,
-	gen port.TokenGenerator,
+	users storage.UserRepository,
+	tokens storage.TokenRepository,
+	gen storage.TokenGenerator,
 	mailer port.Mailer,
-	txManager port.TxManager,
+	txManager storage.TxManager,
 	config Config,
 ) *VerificationService {
 	logger := config.Logger
@@ -127,7 +128,7 @@ func (s *VerificationService) VerifyEmail(ctx context.Context, code string) (*do
 	verifiedUser.UpdatedAt = now
 
 	err = s.txManager.WithTx(ctx, func(txCtx context.Context) error {
-		consumed, consumeErr := s.tokens.ConsumeIfValid(txCtx, port.ConsumeTokenInput{
+		consumed, consumeErr := s.tokens.ConsumeIfValid(txCtx, storage.ConsumeTokenInput{
 			ID:        token.ID,
 			TokenHash: token.TokenHash,
 			UserID:    user.ID,
@@ -321,7 +322,7 @@ func (s *VerificationService) SendVerificationByEmail(ctx context.Context, email
 	if s.recovery == nil {
 		return nil, domain.ErrInternal
 	}
-	if err := enqueueRecovery(ctx, s.recovery, port.RecoveryVerification, email, s.log); err != nil {
+	if err := enqueueRecovery(ctx, s.recovery, storage.RecoveryVerification, email, s.log); err != nil {
 		return nil, err
 	}
 	return nil, domain.ErrVerificationEmailSent

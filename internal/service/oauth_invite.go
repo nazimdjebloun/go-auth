@@ -10,11 +10,12 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/otp"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // AttachInvites supplies account invitations before requests are served.
-func (s *OAuthService) AttachInvites(invites port.InviteRepository) { s.invites = invites }
+func (s *OAuthService) AttachInvites(invites storage.InviteRepository) { s.invites = invites }
 
 func (s *OAuthService) pendingInvite(ctx context.Context, codeHash string) (*domain.Invite, error) {
 	if !s.config.InviteSignup || !s.config.OAuth || s.config.OAuthAuthenticationDisabled {
@@ -149,7 +150,7 @@ func (s *OAuthService) VerifyInviteEmail(ctx context.Context, input api.VerifyOA
 	info.EmailVerified = true
 	var user *domain.User
 	err = s.txManager.WithTx(ctx, func(txCtx context.Context) error {
-		claimed, err := s.tokenRepo.ConsumeIfValidUnderCap(txCtx, port.ConsumeTokenInput{ID: token.ID, TokenHash: token.TokenHash, Type: token.Type, UsedAt: time.Now().UTC()}, maxAttemptsPerChallenge)
+		claimed, err := s.tokenRepo.ConsumeIfValidUnderCap(txCtx, storage.ConsumeTokenInput{ID: token.ID, TokenHash: token.TokenHash, Type: token.Type, UsedAt: time.Now().UTC()}, maxAttemptsPerChallenge)
 		if err != nil {
 			return err
 		}

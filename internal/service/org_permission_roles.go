@@ -11,8 +11,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func (s *OrgPermissionsService) customRole(ctx context.Context, orgID, id string, expected uint64) (*domain.OrgPermissionRole, error) {
@@ -123,7 +123,7 @@ func (s *OrgPermissionsService) CreateRole(ctx context.Context, input api.Create
 			return err
 		}
 		if err := s.roles.InsertOrgRole(ctx, role); err != nil {
-			if errors.Is(err, port.ErrDuplicateKey) {
+			if errors.Is(err, storage.ErrDuplicateKey) {
 				return domain.ErrOrgRoleExists
 			}
 			return err

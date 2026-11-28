@@ -6,7 +6,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // RevokeUserSessions revokes every session for a user.
@@ -62,8 +62,8 @@ func (s *AdminService) ListSessions(ctx context.Context, input api.AdminListSess
 	return &api.AdminListSessionsResult{Sessions: sessions, Limit: limit, Offset: input.Offset}, nil
 }
 
-func (s *AdminService) sessionFilterFromInput(input api.AdminListSessionsInput, limit int) port.SessionFilter {
-	return port.SessionFilter{
+func (s *AdminService) sessionFilterFromInput(input api.AdminListSessionsInput, limit int) storage.SessionFilter {
+	return storage.SessionFilter{
 		UserID:           input.UserID,
 		IP:               input.IP,
 		Search:           input.Search,

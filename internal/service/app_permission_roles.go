@@ -11,8 +11,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func (s *AppPermissionsService) customRole(ctx context.Context, id string, expected uint64) (*domain.AppRole, error) {
@@ -121,7 +121,7 @@ func (s *AppPermissionsService) CreateRole(ctx context.Context, input api.Create
 			return err
 		}
 		if err := s.roles.InsertAppRole(ctx, role); err != nil {
-			if errors.Is(err, port.ErrDuplicateKey) {
+			if errors.Is(err, storage.ErrDuplicateKey) {
 				return domain.ErrAppRoleExists
 			}
 			return err

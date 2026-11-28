@@ -11,10 +11,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
-var _ port.SessionRepository = (*SessionRepository)(nil)
+var _ storage.SessionRepository = (*SessionRepository)(nil)
 
 // SessionRepository stores user sessions.
 type SessionRepository struct {
@@ -272,7 +272,7 @@ var sessionOrderByWhitelist = map[string]string{
 // (not revoked, not yet expired) always applies — ListAll lists *active*
 // sessions, admin-wide; a caller wanting to look back at expired/revoked
 // sessions needs a different method, not a filter flag here.
-func (r *SessionRepository) buildAllWhere(filter port.SessionFilter, now time.Time) (string, []any) {
+func (r *SessionRepository) buildAllWhere(filter storage.SessionFilter, now time.Time) (string, []any) {
 	where := []string{"is_revoked = false", "expires_at > $1"}
 	args := []any{now}
 	argIdx := 2
@@ -333,7 +333,7 @@ func (r *SessionRepository) buildAllWhere(filter port.SessionFilter, now time.Ti
 }
 
 // CountAll returns how many sessions match filter (Offset/Limit ignored).
-func (r *SessionRepository) CountAll(ctx context.Context, filter port.SessionFilter) (int, error) {
+func (r *SessionRepository) CountAll(ctx context.Context, filter storage.SessionFilter) (int, error) {
 	whereClause, args := r.buildAllWhere(filter, time.Now().UTC())
 	var total int
 	q := fmt.Sprintf("SELECT COUNT(*) FROM sessions WHERE %s", whereClause)
@@ -344,7 +344,7 @@ func (r *SessionRepository) CountAll(ctx context.Context, filter port.SessionFil
 }
 
 // ListAll returns sessions matching the filter.
-func (r *SessionRepository) ListAll(ctx context.Context, filter port.SessionFilter) ([]domain.Session, error) {
+func (r *SessionRepository) ListAll(ctx context.Context, filter storage.SessionFilter) ([]domain.Session, error) {
 	now := time.Now().UTC()
 	whereClause, args := r.buildAllWhere(filter, now)
 	argIdx := len(args) + 1
@@ -476,7 +476,7 @@ func (r *SessionRepository) UpdateLastActiveAt(ctx context.Context, tokenHash st
 // ---------------------------------------------------------------------------
 
 // UpdateRefreshToken rotates a session's access and refresh tokens.
-func (r *SessionRepository) UpdateRefreshToken(ctx context.Context, input port.UpdateRefreshInput) (*domain.Session, error) {
+func (r *SessionRepository) UpdateRefreshToken(ctx context.Context, input storage.UpdateRefreshInput) (*domain.Session, error) {
 	now := input.RotatedAt
 
 	// Collision guard: reject degenerate inputs that would cause silent
@@ -512,7 +512,7 @@ func (r *SessionRepository) UpdateRefreshToken(ctx context.Context, input port.U
 
 // updateRefreshTokenReturning uses a single atomic UPDATE...RETURNING
 // (PostgreSQL, SQLite).
-func (r *SessionRepository) updateRefreshTokenReturning(ctx context.Context, input port.UpdateRefreshInput, now, maxLifetimeCut, idleCut time.Time) (*domain.Session, error) {
+func (r *SessionRepository) updateRefreshTokenReturning(ctx context.Context, input storage.UpdateRefreshInput, now, maxLifetimeCut, idleCut time.Time) (*domain.Session, error) {
 	session := &domain.Session{}
 	err := scanSession(session, r.db.queryVersioned(ctx, sessionRotateRefreshQuery,
 		input.NewTokenHash, input.NewRefreshHash, now, input.NewExpiresAt,
@@ -527,7 +527,7 @@ func (r *SessionRepository) updateRefreshTokenReturning(ctx context.Context, inp
 }
 
 // updateRefreshTokenNoReturning uses ExecContext + RowsAffected (MySQL).
-func (r *SessionRepository) updateRefreshTokenNoReturning(ctx context.Context, input port.UpdateRefreshInput, now, maxLifetimeCut, idleCut time.Time) (*domain.Session, error) {
+func (r *SessionRepository) updateRefreshTokenNoReturning(ctx context.Context, input storage.UpdateRefreshInput, now, maxLifetimeCut, idleCut time.Time) (*domain.Session, error) {
 	result, err := r.db.execVersioned(ctx, sessionRotateRefreshNoReturningQuery,
 		input.NewTokenHash, input.NewRefreshHash, now, input.NewExpiresAt,
 		input.OldRefreshHash, now, maxLifetimeCut, idleCut)
@@ -541,7 +541,7 @@ func (r *SessionRepository) updateRefreshTokenNoReturning(ctx context.Context, i
 	return r.classifyRefreshFailure(ctx, input, now, maxLifetimeCut, idleCut)
 }
 
-func (r *SessionRepository) classifyRefreshFailure(ctx context.Context, input port.UpdateRefreshInput, now, maxLifetimeCut, idleCut time.Time) (*domain.Session, error) {
+func (r *SessionRepository) classifyRefreshFailure(ctx context.Context, input storage.UpdateRefreshInput, now, maxLifetimeCut, idleCut time.Time) (*domain.Session, error) {
 	session, err := r.GetByRefreshHash(ctx, input.OldRefreshHash)
 	if err != nil {
 		return nil, err
@@ -600,7 +600,7 @@ func (r *SessionRepository) classifyRefreshFailure(ctx context.Context, input po
 		if revokeErr := r.DeleteByID(ctx, prev.ID); revokeErr != nil {
 			return nil, fmt.Errorf("revoke session after refresh-token reuse detection: %w", revokeErr)
 		}
-		return nil, &port.ErrRefreshTokenReused{UserID: prev.UserID, SessionID: prev.ID}
+		return nil, &storage.ErrRefreshTokenReused{UserID: prev.UserID, SessionID: prev.ID}
 	}
 
 	return nil, domain.ErrInvalidRefreshToken

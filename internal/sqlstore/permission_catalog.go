@@ -11,8 +11,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 
 	"github.com/google/uuid"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // PermissionCatalogRepository owns shared catalog persistence across SQL dialects.
@@ -22,8 +22,8 @@ func NewPermissionCatalogRepository(db *DB) *PermissionCatalogRepository {
 	return &PermissionCatalogRepository{db: db}
 }
 
-var _ port.PermissionCatalogStore = (*PermissionCatalogRepository)(nil)
-var _ port.PermissionDefaults = (*PermissionCatalogRepository)(nil)
+var _ storage.PermissionCatalogStore = (*PermissionCatalogRepository)(nil)
+var _ storage.PermissionDefaults = (*PermissionCatalogRepository)(nil)
 
 func (r *PermissionCatalogRepository) LockPermissionCatalog(ctx context.Context) error {
 	if _, ok := txFromContext(ctx); !ok {
@@ -137,8 +137,8 @@ func (r *PermissionCatalogRepository) SetCatalogFingerprint(ctx context.Context,
 	_, err := r.db.ExecContext(ctx, `UPDATE permission_catalog_lock SET fingerprint=$1 WHERE id=1`, fingerprint)
 	return err
 }
-func (r *PermissionCatalogRepository) PermissionCatalogStatus(ctx context.Context) ([]port.PermissionCatalogStatus, error) {
-	out := []port.PermissionCatalogStatus{}
+func (r *PermissionCatalogRepository) PermissionCatalogStatus(ctx context.Context) ([]storage.PermissionCatalogStatus, error) {
+	out := []storage.PermissionCatalogStatus{}
 	for _, scope := range []permission.Scope{permission.ScopeApp, permission.ScopeOrg} {
 		prefix, _ := permissionTable(scope)
 		rows, err := r.db.QueryContext(ctx, `SELECT p.permission_key,p.is_enabled,d.system_key FROM `+prefix+`_permissions p LEFT JOIN `+prefix+`_permission_defaults d ON d.permission_id=p.id ORDER BY p.permission_key,d.system_key`)
@@ -154,7 +154,7 @@ func (r *PermissionCatalogRepository) PermissionCatalogStatus(ctx context.Contex
 				return nil, err
 			}
 			if len(out) == 0 || out[len(out)-1].Scope != scope || out[len(out)-1].Key != key {
-				out = append(out, port.PermissionCatalogStatus{Scope: scope, Key: key, IsEnabled: enabled})
+				out = append(out, storage.PermissionCatalogStatus{Scope: scope, Key: key, IsEnabled: enabled})
 			}
 			if role.Valid {
 				out[len(out)-1].InitialDefaults = append(out[len(out)-1].InitialDefaults, permissioncatalog.Role(prefix+":"+role.String))

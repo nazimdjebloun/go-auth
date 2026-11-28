@@ -12,6 +12,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 	_ "modernc.org/sqlite"
@@ -21,20 +22,20 @@ var errInjectedSessionRevocation = errors.New("test: injected session revocation
 var errInjectedRecoveryLookup = errors.New("test: injected recovery lookup failure")
 var errInjectedRecoveryTokenWrite = errors.New("test: injected recovery token write failure")
 
-type failingRecoveryUserLookup struct{ port.UserRepository }
+type failingRecoveryUserLookup struct{ storage.UserRepository }
 
 func (r *failingRecoveryUserLookup) GetByEmail(context.Context, string) (*domain.User, error) {
 	return nil, errInjectedRecoveryLookup
 }
 
-type failingRecoveryTokenWrite struct{ port.TokenRepository }
+type failingRecoveryTokenWrite struct{ storage.TokenRepository }
 
 func (r *failingRecoveryTokenWrite) DeleteUnusedByUserAndType(context.Context, string, domain.TokenType) error {
 	return errInjectedRecoveryTokenWrite
 }
 
 type failingPasswordSessionRevoker struct {
-	port.SessionRevoker
+	storage.SessionRevoker
 }
 
 func (f *failingPasswordSessionRevoker) DeleteAllForUser(context.Context, string) error {
@@ -167,7 +168,7 @@ func newPasswordTransactionFixture(t *testing.T) *passwordTransactionFixture {
 	}
 }
 
-func (f *passwordTransactionFixture) passwordService(hasher port.Hasher, sessions port.SessionRevoker) *PasswordService {
+func (f *passwordTransactionFixture) passwordService(hasher port.Hasher, sessions storage.SessionRevoker) *PasswordService {
 	cfg := defaultTestConfig()
 	cfg.PasswordPolicy = domain.PasswordPolicy{MinLength: 8, RequireDigit: true, RequireUppercase: true}
 	return newPasswordDeliveryTestService(

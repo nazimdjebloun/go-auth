@@ -18,6 +18,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/hasher/registry"
 	"github.com/nazimdjebloun/go-auth/internal/otp"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
@@ -25,13 +26,13 @@ const deleteAccountCodeTTL = 10 * time.Minute
 
 // AuthService provides registration and authentication operations.
 type AuthService struct {
-	accountSessions port.SessionIdentityReader
+	accountSessions storage.SessionIdentityReader
 
-	users     port.UserRepository
-	sessions  port.SessionRevoker // only DeleteAllForUser (account deletion)
-	tokens    port.TokenRepository
+	users     storage.UserRepository
+	sessions  storage.SessionRevoker // only DeleteAllForUser (account deletion)
+	tokens    storage.TokenRepository
 	hasher    port.Hasher
-	gen       port.TokenGenerator
+	gen       storage.TokenGenerator
 	mailer    port.Mailer
 	templates port.TemplateProvider
 	config    Config
@@ -49,7 +50,7 @@ type AuthService struct {
 
 	// txManager commits authentication/session mutations and their audit
 	// records together (record-iff-commit). Required at construction.
-	txManager port.TxManager
+	txManager storage.TxManager
 }
 
 func (s *AuthService) withTx(ctx context.Context, fn func(context.Context) error) error {
@@ -67,7 +68,7 @@ func (s *AuthService) AttachAccountDeletion(d *AccountDeletion) {
 type Config struct {
 	CommonConfig
 	AppPermissions *AppPermissionsService
-	EmailChanges   port.EmailChangeInvalidator
+	EmailChanges   storage.EmailChangeInvalidator
 
 	InviteOnly                 bool
 	EmailPassword              bool
@@ -134,12 +135,12 @@ type AuditPublisher interface {
 // NewAuthService returns an authentication service.
 // It panics if txManager is nil, including a typed nil.
 func NewAuthService(
-	txManager port.TxManager,
-	users port.UserRepository,
-	sessions port.SessionRevoker,
-	tokens port.TokenRepository,
+	txManager storage.TxManager,
+	users storage.UserRepository,
+	sessions storage.SessionRevoker,
+	tokens storage.TokenRepository,
 	hasher port.Hasher,
-	gen port.TokenGenerator,
+	gen storage.TokenGenerator,
 	mailer port.Mailer,
 	config Config,
 	sessionSvc *SessionService,
@@ -270,7 +271,7 @@ func (s *AuthService) Register(ctx context.Context, input api.RegisterInput) (*a
 	// was registered.
 	createUser := func(txCtx context.Context) error {
 		if err := s.users.Create(txCtx, user); err != nil {
-			if errors.Is(err, port.ErrDuplicateKey) {
+			if errors.Is(err, storage.ErrDuplicateKey) {
 				// The GetByEmail check above lost a race — another request
 				// created this email between the check and this Create. The
 				// unique constraint is the real backstop; this just makes the

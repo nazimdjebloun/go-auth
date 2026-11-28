@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
-var _ port.UserRepository = (*UserRepository)(nil)
+var _ storage.UserRepository = (*UserRepository)(nil)
 
 // UpdateName changes a user's name.
 func (r *UserRepository) UpdateName(ctx context.Context, userID, name string, updatedAt time.Time) (bool, error) {

@@ -7,19 +7,19 @@ import (
 	"slices"
 
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // PermissionSyncService shares reconciliation between explicit repair and startup.
 // Startup alone may skip mutations when the persisted fingerprint matches.
 type PermissionSyncService struct {
-	users   port.AdminGuardStore
-	store   port.PermissionCatalogStore
+	users   storage.AdminGuardStore
+	store   storage.PermissionCatalogStore
 	catalog *permissioncatalog.Catalog
 	logger  *slog.Logger
 }
 
-func NewPermissionSyncService(users port.AdminGuardStore, store port.PermissionCatalogStore, catalog *permissioncatalog.Catalog, logger ...*slog.Logger) *PermissionSyncService {
+func NewPermissionSyncService(users storage.AdminGuardStore, store storage.PermissionCatalogStore, catalog *permissioncatalog.Catalog, logger ...*slog.Logger) *PermissionSyncService {
 	log := slog.Default()
 	if len(logger) > 0 && logger[0] != nil {
 		log = logger[0]
@@ -44,7 +44,7 @@ func (s *PermissionSyncService) synchronize(ctx context.Context, reconcile bool)
 	if err != nil {
 		return fmt.Errorf("reading permission catalog fingerprint: %w", err)
 	}
-	var states []port.PermissionCatalogStatus
+	var states []storage.PermissionCatalogStatus
 	if reconcile || installed != fingerprint {
 		err = s.users.WithAdminGuard(ctx, func(ctx context.Context) error {
 			if err := s.store.LockPermissionCatalog(ctx); err != nil {

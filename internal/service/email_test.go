@@ -14,9 +14,9 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type emailFixture struct {
@@ -67,9 +67,9 @@ func (f *emailFixture) proof(t *testing.T, r *api.EmailChangeResult) api.Confirm
 	return api.ConfirmEmailChangeInput{Actor: f.actor, RequestID: r.RequestID, CurrentEmailCode: codes["password-transaction@example.com"], NewEmailCode: codes["new@example.com"]}
 }
 
-func (f *emailFixture) stored(t *testing.T) *port.EmailChangeRequest {
+func (f *emailFixture) stored(t *testing.T) *storage.EmailChangeRequest {
 	t.Helper()
-	var v *port.EmailChangeRequest
+	var v *storage.EmailChangeRequest
 	if err := f.db.WithTx(t.Context(), func(ctx context.Context) error {
 		if _, err := f.users.GetByIDForUpdate(ctx, f.userID); err != nil {
 			return err
@@ -363,7 +363,7 @@ func (f failingEmailSessions) DeleteAllForUser(context.Context, string) error {
 
 type failingEmailNotices struct{}
 
-func (failingEmailNotices) Enqueue(context.Context, port.RecoveryKind, string) error {
+func (failingEmailNotices) Enqueue(context.Context, storage.RecoveryKind, string) error {
 	return errors.New("injected notice failure")
 }
 

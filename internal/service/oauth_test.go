@@ -8,6 +8,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 )
@@ -35,7 +36,7 @@ func (p *stubOAuthProvider) Exchange(_ context.Context, _, _ string) (*port.OAut
 
 func newTestOAuthService(
 	providers map[string]port.OAuthProvider,
-	providerRepo port.ProviderAccountRepository,
+	providerRepo storage.ProviderAccountRepository,
 	users *testutil.MockUserRepo,
 	tokens *testutil.MockTokenRepo,
 ) (*OAuthService, *testutil.MockSessionRepo) {

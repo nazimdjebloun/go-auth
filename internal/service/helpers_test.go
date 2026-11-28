@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 )
@@ -62,7 +63,7 @@ func testOTPPepper() []byte {
 	return []byte("test-otp-pepper-32-bytes-long!!!")
 }
 
-func newTestSessionService(repo port.SessionRepository, gen port.TokenGenerator) *SessionService {
+func newTestSessionService(repo storage.SessionRepository, gen storage.TokenGenerator) *SessionService {
 	return NewSessionService(&testutil.MockTxManager{}, repo, gen, DefaultSessionConfig())
 }
 
@@ -70,7 +71,7 @@ func newTestSessionService(repo port.SessionRepository, gen port.TokenGenerator)
 // refresh-token reuse detection: DefaultSessionConfig's GraceWindow (5s)
 // deliberately tolerates reusing the just-rotated token, which would mask
 // the hard-revocation path these tests are checking.
-func newTestSessionServiceNoGrace(repo port.SessionRepository, gen port.TokenGenerator) *SessionService {
+func newTestSessionServiceNoGrace(repo storage.SessionRepository, gen storage.TokenGenerator) *SessionService {
 	cfg := DefaultSessionConfig()
 	cfg.GraceWindow = 0
 	return NewSessionService(&testutil.MockTxManager{}, repo, gen, cfg)

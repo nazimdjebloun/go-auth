@@ -10,6 +10,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 )
@@ -610,7 +611,7 @@ func (r *casLoserOrgRepo) UpdateMemberRole(_ context.Context, _, _ string, _, _ 
 	return false, nil
 }
 
-var _ port.OrgRepository = (*casLoserOrgRepo)(nil)
+var _ storage.OrgRepository = (*casLoserOrgRepo)(nil)
 
 func newCASLoserOrgService(users *testutil.MockUserRepo, orgs *testutil.MockOrgRepo) *OrgService {
 	orgs.SetUsers(users)
@@ -672,12 +673,12 @@ func (r *dupAddOrgRepo) GetMembership(ctx context.Context, orgID, userID string)
 
 func (r *dupAddOrgRepo) AddMember(ctx context.Context, member *domain.OrgMember) error {
 	if member.UserID == r.targetUserID {
-		return port.ErrDuplicateKey
+		return storage.ErrDuplicateKey
 	}
 	return r.MockOrgRepo.AddMember(ctx, member)
 }
 
-var _ port.OrgRepository = (*dupAddOrgRepo)(nil)
+var _ storage.OrgRepository = (*dupAddOrgRepo)(nil)
 
 func TestAddMember_DuplicateMemberExists(t *testing.T) {
 	users := testutil.NewMockUserRepo()
@@ -709,7 +710,7 @@ func (r *deletedGoneOrgRepo) Delete(_ context.Context, _ string) (bool, error) {
 	return false, nil
 }
 
-var _ port.OrgRepository = (*deletedGoneOrgRepo)(nil)
+var _ storage.OrgRepository = (*deletedGoneOrgRepo)(nil)
 
 func TestDeleteOrg_ConcurrentDeleteGone(t *testing.T) {
 	users := testutil.NewMockUserRepo()

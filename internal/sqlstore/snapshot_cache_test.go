@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 type snapshotMemory struct {
@@ -232,7 +232,7 @@ func TestSnapshotTokenClaimsResendsAndFallback(t *testing.T) {
 		t.Fatalf("stale token: %+v %v", v, e)
 	}
 	old = cacheVersion(t, db, "verification_tokens", tok.ID)
-	if ok, e := r.ConsumeIfValidUnderCap(t.Context(), port.ConsumeTokenInput{ID: tok.ID, TokenHash: "old-hash", UserID: user, Type: tok.Type, UsedAt: now}, 5); e != nil || ok {
+	if ok, e := r.ConsumeIfValidUnderCap(t.Context(), storage.ConsumeTokenInput{ID: tok.ID, TokenHash: "old-hash", UserID: user, Type: tok.Type, UsedAt: now}, 5); e != nil || ok {
 		t.Fatal(ok, e)
 	}
 	if old != cacheVersion(t, db, "verification_tokens", tok.ID) {
@@ -328,7 +328,7 @@ func TestCacheVersionAllSessionUpdates(t *testing.T) {
 			case "clear all":
 				e = r.ClearActiveOrgForAllMembers(t.Context(), org)
 			case "refresh":
-				_, e = r.UpdateRefreshToken(t.Context(), port.UpdateRefreshInput{OldRefreshHash: s.RefreshTokenHash, NewTokenHash: uuid.NewString(), NewRefreshHash: uuid.NewString(), NewExpiresAt: now.Add(time.Hour), RotatedAt: now})
+				_, e = r.UpdateRefreshToken(t.Context(), storage.UpdateRefreshInput{OldRefreshHash: s.RefreshTokenHash, NewTokenHash: uuid.NewString(), NewRefreshHash: uuid.NewString(), NewExpiresAt: now.Add(time.Hour), RotatedAt: now})
 			}
 			if e != nil {
 				t.Fatal(e)
@@ -356,7 +356,7 @@ func TestCacheVersionAllTokenUpdates(t *testing.T) {
 			}
 			old := cacheVersion(t, db, "verification_tokens", tok.ID)
 			var e error
-			input := port.ConsumeTokenInput{ID: tok.ID, TokenHash: tok.TokenHash, UserID: user, Type: tok.Type, UsedAt: now}
+			input := storage.ConsumeTokenInput{ID: tok.ID, TokenHash: tok.TokenHash, UserID: user, Type: tok.Type, UsedAt: now}
 			if tok.UserID == nil {
 				input.UserID = ""
 			}

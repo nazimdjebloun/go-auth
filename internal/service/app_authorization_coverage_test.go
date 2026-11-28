@@ -10,7 +10,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // These expectations are independent of the production guards. Every exported
@@ -113,7 +113,7 @@ func TestAppAuthorizationServiceInventory(t *testing.T) {
 var errAppCoverageProbe = errors.New("authorization coverage lookup probe")
 
 type appCoverageReader struct {
-	port.AppPermissionReader
+	storage.AppPermissionReader
 	keys []string
 	stop bool
 }

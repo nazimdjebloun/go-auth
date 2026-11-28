@@ -3,11 +3,11 @@ package testutil
 import (
 	"context"
 
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // ConsumeIfValidUnderCap mirrors the single guarded SQL update.
-func (m *MockTokenRepo) ConsumeIfValidUnderCap(ctx context.Context, input port.ConsumeTokenInput, maxAttempts int) (bool, error) {
+func (m *MockTokenRepo) ConsumeIfValidUnderCap(ctx context.Context, input storage.ConsumeTokenInput, maxAttempts int) (bool, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()

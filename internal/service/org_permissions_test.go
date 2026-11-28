@@ -13,11 +13,11 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
+	"github.com/nazimdjebloun/go-auth/internal/token"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/port"
-	"github.com/nazimdjebloun/go-auth/token"
 )
 
 type orgPermissionFixture struct {
@@ -30,7 +30,7 @@ type orgPermissionFixture struct {
 }
 
 type countingOrgMemberships struct {
-	port.OrgRepository
+	storage.OrgRepository
 	reads int
 }
 

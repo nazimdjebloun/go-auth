@@ -6,14 +6,14 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 func TestConsumeIfValid_GuardsTokenIdentityAndState(t *testing.T) {
 	now := time.Now().UTC()
 	tests := []struct {
 		name      string
-		input     port.ConsumeTokenInput
+		input     storage.ConsumeTokenInput
 		expiresAt time.Time
 		usedAt    *time.Time
 		want      bool
@@ -26,7 +26,7 @@ func TestConsumeIfValid_GuardsTokenIdentityAndState(t *testing.T) {
 		},
 		{
 			name: "wrong id",
-			input: func() port.ConsumeTokenInput {
+			input: func() storage.ConsumeTokenInput {
 				input := resetTokenConsumeInput(now)
 				input.ID = "wrong"
 				return input
@@ -35,7 +35,7 @@ func TestConsumeIfValid_GuardsTokenIdentityAndState(t *testing.T) {
 		},
 		{
 			name: "wrong hash",
-			input: func() port.ConsumeTokenInput {
+			input: func() storage.ConsumeTokenInput {
 				input := resetTokenConsumeInput(now)
 				input.TokenHash = "wrong"
 				return input
@@ -44,7 +44,7 @@ func TestConsumeIfValid_GuardsTokenIdentityAndState(t *testing.T) {
 		},
 		{
 			name: "wrong user",
-			input: func() port.ConsumeTokenInput {
+			input: func() storage.ConsumeTokenInput {
 				input := resetTokenConsumeInput(now)
 				input.UserID = "wrong"
 				return input
@@ -53,7 +53,7 @@ func TestConsumeIfValid_GuardsTokenIdentityAndState(t *testing.T) {
 		},
 		{
 			name: "wrong type",
-			input: func() port.ConsumeTokenInput {
+			input: func() storage.ConsumeTokenInput {
 				input := resetTokenConsumeInput(now)
 				input.Type = domain.TokenVerifyEmail
 				return input
@@ -188,8 +188,8 @@ func TestMarkUsedIfUnused_IsSingleUse(t *testing.T) {
 	}
 }
 
-func resetTokenConsumeInput(now time.Time) port.ConsumeTokenInput {
-	return port.ConsumeTokenInput{
+func resetTokenConsumeInput(now time.Time) storage.ConsumeTokenInput {
+	return storage.ConsumeTokenInput{
 		ID:        "token-id",
 		TokenHash: "token-hash",
 		UserID:    "user-id",

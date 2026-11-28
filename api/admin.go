@@ -109,7 +109,7 @@ type AdminListUsersInput struct {
 	IsVerified       *bool
 	TwoFactorEnabled *bool
 	// NeverLoggedIn and LastLoginBefore are independent dormancy filters —
-	// see port.UserFilter's doc comment for why they're kept separate.
+	// see storage.UserFilter's doc comment for why they're kept separate.
 	NeverLoggedIn   *bool
 	LastLoginBefore *time.Time
 	Search          *string

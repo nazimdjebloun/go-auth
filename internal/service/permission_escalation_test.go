@@ -13,8 +13,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
+	"github.com/nazimdjebloun/go-auth/internal/token"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/token"
 )
 
 func TestPermissionBuiltinForbiddenGrants(t *testing.T) {

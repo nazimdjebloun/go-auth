@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // MaintenanceResult reports how many fully-expired rows one pass removed.
@@ -20,7 +20,7 @@ type MaintenanceResult struct {
 // lands in MaintenanceResult.
 type maintenanceTarget struct {
 	name    string
-	deleter port.ExpiredRowDeleter
+	deleter storage.ExpiredRowDeleter
 	record  func(*MaintenanceResult, int)
 }
 
@@ -28,7 +28,7 @@ type maintenanceTarget struct {
 // Storage is SQL-only, so both repositories always implement
 // ExpiredRowDeleter — the parameters are typed as the capability, not
 // any, so a repository that stopped implementing it fails the build.
-func collectMaintenanceTargets(sessions, tokens port.ExpiredRowDeleter) []maintenanceTarget {
+func collectMaintenanceTargets(sessions, tokens storage.ExpiredRowDeleter) []maintenanceTarget {
 	return []maintenanceTarget{
 		{
 			name:    "sessions",

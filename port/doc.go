@@ -1,10 +1,9 @@
-// Package port declares the interfaces go-auth's service layer depends on
-// instead of concrete implementations — Mailer, OAuthProvider,
-// TemplateProvider, Hasher, TokenGenerator, TxManager, and the *Repository
-// interfaces backing storage. Swappable behavior is limited to the
-// documented seams (a custom mailer, a third-party OAuth provider, a
-// different password hash, custom templates, a rate-limit store, audit
-// sinks). Storage itself is SQL-only: the repository interfaces describe
-// what the built-in sqlstore already guarantees, not an extension point
-// for non-SQL stores.
+// Package port declares the interfaces you implement to extend go-auth: a
+// Mailer, an OAuthProvider (with the OAuthProfile it returns), a
+// TemplateProvider with its template data types and URLValidator, and a
+// password Hasher (optionally a PasswordInputLimiter). Pass implementations
+// with WithMailer, WithProvider, WithTemplates and PasswordHashingConfig.
+//
+// Storage is not an extension point: go-auth is SQL-only, and the interfaces
+// its services use to reach the database are internal.
 package port

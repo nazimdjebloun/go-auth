@@ -3,10 +3,10 @@ package handler
 import (
 	"context"
 
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
-func (m *mockTokenRepo) ConsumeIfValidUnderCap(_ context.Context, input port.ConsumeTokenInput, maxAttempts int) (bool, error) {
+func (m *mockTokenRepo) ConsumeIfValidUnderCap(_ context.Context, input storage.ConsumeTokenInput, maxAttempts int) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	token := m.tokens[input.ID]

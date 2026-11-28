@@ -11,9 +11,10 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
+	"github.com/nazimdjebloun/go-auth/internal/token"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
-	"github.com/nazimdjebloun/go-auth/token"
 )
 
 // serviceWiring contains the values New needs after constructing services.
@@ -23,7 +24,7 @@ type serviceWiring struct {
 	sessionRepo         *sqlstore.SessionRepository
 	tokenRepo           *sqlstore.TokenRepository
 	userRepo            *sqlstore.UserRepository
-	orgRepo             port.OrgRepository
+	orgRepo             storage.OrgRepository
 	cookies             httpmw.CookieSettings
 	auditService        *audit.Service
 	twoFactorStore      ratelimit.Store
@@ -234,7 +235,7 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 	var orgPermissionsSvc *service.OrgPermissionsService
 	var orgSvc *service.OrgService
 	var orgInviteSvc *service.OrgInviteService
-	var orgRepo port.OrgRepository
+	var orgRepo storage.OrgRepository
 	if cfg.organizations.Enable {
 		// Role links remain persisted if granular authorization is later disabled.
 		// Org deletion must still remove their restrictive references.

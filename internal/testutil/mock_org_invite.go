@@ -9,7 +9,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // MockOrgInviteRepo is an in-memory organization invitation repository for tests.
@@ -58,7 +58,7 @@ func (m *MockOrgInviteRepo) GetByCodeHash(ctx context.Context, codeHash string) 
 }
 
 // CountByOrgID returns an organization's invitation count.
-func (m *MockOrgInviteRepo) CountByOrgID(ctx context.Context, orgID string, filter port.OrgInviteFilter) (int, error) {
+func (m *MockOrgInviteRepo) CountByOrgID(ctx context.Context, orgID string, filter storage.OrgInviteFilter) (int, error) {
 	recordMockTx(ctx, m)
 	f := filter
 	f.Limit, f.Offset = 0, 0
@@ -67,7 +67,7 @@ func (m *MockOrgInviteRepo) CountByOrgID(ctx context.Context, orgID string, filt
 }
 
 // ListByOrgID returns an organization's invitations.
-func (m *MockOrgInviteRepo) ListByOrgID(ctx context.Context, orgID string, filter port.OrgInviteFilter) ([]domain.OrgInvite, error) {
+func (m *MockOrgInviteRepo) ListByOrgID(ctx context.Context, orgID string, filter storage.OrgInviteFilter) ([]domain.OrgInvite, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	var all []domain.OrgInvite

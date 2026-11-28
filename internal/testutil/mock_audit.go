@@ -12,7 +12,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // MockAuditPublisher implements service.AuditPublisher by recording every
@@ -58,7 +58,7 @@ func (m *MockAuditLogRepo) AddEntry(e api.AuditLogEntry) {
 }
 
 // List returns matching audit entries.
-func (m *MockAuditLogRepo) List(_ context.Context, filter port.AuditLogFilter) ([]api.AuditLogEntry, error) {
+func (m *MockAuditLogRepo) List(_ context.Context, filter storage.AuditLogFilter) ([]api.AuditLogEntry, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -85,7 +85,7 @@ func (m *MockAuditLogRepo) List(_ context.Context, filter port.AuditLogFilter) (
 }
 
 // Count returns the number of matching audit entries.
-func (m *MockAuditLogRepo) Count(_ context.Context, filter port.AuditLogFilter) (int, error) {
+func (m *MockAuditLogRepo) Count(_ context.Context, filter storage.AuditLogFilter) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0
@@ -112,7 +112,7 @@ func (m *MockAuditLogRepo) GetByID(_ context.Context, id string) (*api.AuditLogE
 
 // CountByDay groups matched entries by CreatedAt day — a small in-memory
 // stand-in for the real GROUP BY date_trunc('day', ...) query.
-func (m *MockAuditLogRepo) CountByDay(_ context.Context, filter port.AuditLogFilter) ([]api.DailyCount, error) {
+func (m *MockAuditLogRepo) CountByDay(_ context.Context, filter storage.AuditLogFilter) ([]api.DailyCount, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -133,7 +133,7 @@ func (m *MockAuditLogRepo) CountByDay(_ context.Context, filter port.AuditLogFil
 	return counts, nil
 }
 
-func auditEntryMatchesFilter(e api.AuditLogEntry, filter port.AuditLogFilter) bool {
+func auditEntryMatchesFilter(e api.AuditLogEntry, filter storage.AuditLogFilter) bool {
 	if len(filter.Types) > 0 && !slices.Contains(filter.Types, e.Type) {
 		return false
 	}

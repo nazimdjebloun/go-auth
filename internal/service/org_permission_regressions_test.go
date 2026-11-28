@@ -9,12 +9,12 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type orgTargetReadFailure struct {
-	port.UserRepository
+	storage.UserRepository
 	userID string
 	err    error
 }

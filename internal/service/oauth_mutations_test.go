@@ -8,11 +8,12 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
-type failingEmailVerifier struct{ port.UserRepository }
+type failingEmailVerifier struct{ storage.UserRepository }
 
 func (r failingEmailVerifier) VerifyEmailIfMatches(context.Context, string, string, time.Time) (bool, error) {
 	return false, errors.New("injected verification failure")

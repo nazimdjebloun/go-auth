@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/internal/crypto"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // SnapshotStats reports disposable-cache activity, without identifiers.
@@ -19,7 +19,7 @@ type SnapshotStats struct {
 // SnapshotCache authenticates opaque, version-bound records. It never decides
 // whether a credential is current; the repository must resolve that in SQL.
 type SnapshotCache struct {
-	store                        port.SnapshotCache
+	store                        storage.SnapshotCache
 	enc                          *crypto.Encryptor
 	ttl                          time.Duration
 	maxBytes                     int
@@ -35,7 +35,7 @@ type snapshotEnvelope struct {
 }
 
 // NewSnapshotCache builds a purpose-keyed cache during application wiring.
-func NewSnapshotCache(store port.SnapshotCache, key []byte, ttl time.Duration, maxBytes int) (*SnapshotCache, error) {
+func NewSnapshotCache(store storage.SnapshotCache, key []byte, ttl time.Duration, maxBytes int) (*SnapshotCache, error) {
 	enc, err := crypto.NewEncryptor(key)
 	if err != nil {
 		return nil, err

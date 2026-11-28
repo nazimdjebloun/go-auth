@@ -11,8 +11,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // Initialize creates protected roles/state without installing library permissions.
@@ -35,7 +35,7 @@ func (s *AppPermissionsService) Initialize(ctx context.Context, input api.Initia
 		}
 		now := time.Now().UTC()
 		if err := s.state.InitializeAppState(ctx, now); err != nil {
-			if errors.Is(err, port.ErrDuplicateKey) {
+			if errors.Is(err, storage.ErrDuplicateKey) {
 				return domain.ErrAppPermissionsInitialized
 			}
 			return err

@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 var (
-	_ port.ExpiredRowDeleter = (*SessionRepository)(nil)
-	_ port.ExpiredRowDeleter = (*TokenRepository)(nil)
+	_ storage.ExpiredRowDeleter = (*SessionRepository)(nil)
+	_ storage.ExpiredRowDeleter = (*TokenRepository)(nil)
 )
 
 // deleteExpiredBatch selects at most limit expired primary keys, then deletes

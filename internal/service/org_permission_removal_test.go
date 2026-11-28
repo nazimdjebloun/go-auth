@@ -8,11 +8,11 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 type orgRemovalGuardUsers struct {
-	port.UserRepository
+	storage.UserRepository
 	active bool
 	calls  int
 }
@@ -27,7 +27,7 @@ func (r *orgRemovalGuardUsers) WithAdminGuard(ctx context.Context, fn func(conte
 }
 
 type orgRemovalGuardStore struct {
-	port.OrgRepository
+	storage.OrgRepository
 	users *orgRemovalGuardUsers
 }
 

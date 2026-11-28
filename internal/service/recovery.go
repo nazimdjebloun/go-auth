@@ -10,13 +10,13 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // RecoveryWorker owns delivery after the account-independent public enqueue.
 // Requests survive shutdown; unfinished claims become eligible after the lease.
 type RecoveryWorker struct {
-	store    port.RecoveryStore
+	store    storage.RecoveryStore
 	password *PasswordService
 	verify   *VerificationService
 	log      *slog.Logger
@@ -27,7 +27,7 @@ type RecoveryWorker struct {
 
 // NewRecoveryWorker attaches durable enqueueing to both public recovery
 // operations. Start it only after application construction succeeds.
-func NewRecoveryWorker(store port.RecoveryStore, password *PasswordService, verify *VerificationService, log *slog.Logger) *RecoveryWorker {
+func NewRecoveryWorker(store storage.RecoveryStore, password *PasswordService, verify *VerificationService, log *slog.Logger) *RecoveryWorker {
 	if log == nil {
 		log = slog.Default()
 	}
@@ -36,7 +36,7 @@ func NewRecoveryWorker(store port.RecoveryStore, password *PasswordService, veri
 	return &RecoveryWorker{store: store, password: password, verify: verify, log: log}
 }
 
-func enqueueRecovery(ctx context.Context, queue port.RecoveryEnqueuer, kind port.RecoveryKind, email string, log *slog.Logger) error {
+func enqueueRecovery(ctx context.Context, queue storage.RecoveryEnqueuer, kind storage.RecoveryKind, email string, log *slog.Logger) error {
 	email = strings.TrimSpace(strings.ToLower(email))
 	// Invalid input is rejected without consulting account state. Bound both the
 	// persistent payload and the work caused by unauthenticated callers.
@@ -109,11 +109,11 @@ func (w *RecoveryWorker) ProcessOne(ctx context.Context) (bool, error) {
 	} else {
 		deliveryCtx, cancelDelivery := context.WithTimeout(ctx, 30*time.Second)
 		switch request.Kind {
-		case port.RecoveryPasswordReset:
+		case storage.RecoveryPasswordReset:
 			err = w.password.sendPasswordReset(deliveryCtx, api.ForgotPasswordInput{Email: request.Email})
-		case port.RecoveryEmailChanged:
+		case storage.RecoveryEmailChanged:
 			err = sendEmailChangedNotice(deliveryCtx, w.password.mailer, w.password.templates, w.password.config.AppName, request.Email)
-		case port.RecoveryVerification:
+		case storage.RecoveryVerification:
 			err = w.verify.sendVerificationByEmail(deliveryCtx, request.Email, request.Attempts > 1)
 		default:
 			err = errors.New("unsupported recovery request kind")

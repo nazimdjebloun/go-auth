@@ -11,14 +11,15 @@
 | Route registration | `internal/routes/`, `internal/httproutes/`, `mount.go` | Canonical patterns, wrapped route entries, public lookup, and `http.ServeMux` registration |
 | HTTP handlers | `internal/handler/` | Decode/encode HTTP, cookies, and thin service calls |
 | Business logic | `internal/service/` | Authentication, sessions, passwords, verification, invites, admin, OAuth, organizations, 2FA, app/org permissions, and catalog sync |
-| Interfaces | `port/` | Narrow dependencies for repositories and adapters |
-| SQL repositories | `internal/sqlstore/` | PostgreSQL, MySQL, and SQLite persistence behind `port` interfaces |
+| Extension points | `port/` | Public interfaces applications implement: mailer, OAuth provider, templates, password hasher |
+| Internal dependencies | `internal/storage/` | Narrow repository, transaction, token-generator and recovery-queue interfaces services depend on |
+| SQL repositories | `internal/sqlstore/` | PostgreSQL, MySQL, and SQLite persistence behind `internal/storage` interfaces |
 | Schema | `internal/schema/` | Embedded schemas for all three SQL dialects |
 | Migrations | `migrations.go`, `internal/migrations/`, `internal/migrationtool/`, `tools/migrations/` | Public schema operations, immutable dialect histories, verification/recovery, and maintainer authoring tools |
 | Permission declarations | `permission/`, `internal/permissioncatalog/` | Distinct public app/org types and the validated merged catalog, built-ins, defaults, and fingerprint |
 | Middleware | `internal/httpmw/` | Authentication, CSRF, CORS, rate limiting, cookies, organization checks, and live app/org permission checks |
 | Request accessors | `middleware/`, `middleware/middlewaretest/` | Public read-only accessors over `internal/httpmw` (`Actor`, `User`, `Session`, `OrgID`, `OrgRole`) and test-only context builders |
-| Adapters and support | `audit/`, `domain/`, `emailtemplate/`, `hasher/`, `mailer/`, `provider/`, `ratelimit/`, `token/`, `internal/{crypto,keyring,otp,httperr}` | Domain types and built-in implementations |
+| Adapters and support | `audit/`, `domain/`, `emailtemplate/`, `hasher/`, `mailer/`, `provider/`, `ratelimit/`, `internal/{token,crypto,keyring,otp,httperr}` | Domain types and built-in implementations |
 | CLI | `cmd/goauth/` | Schema operations/exports, initial-admin seeding, and read-only `permissions catalog` (part of the root module) |
 
 ## Request flow
@@ -27,9 +28,9 @@ Canonical patterns live in `internal/routes`. `wire_http.go` builds handlers
 and middleware; `internal/httproutes` pairs enabled patterns with their exact
 wrapped handlers. `Mount` registers them on a Go 1.22+ `*http.ServeMux`. Handlers
 stay transport-focused and delegate business behavior to `internal/service`.
-Services use `api` inputs and results and depend on narrow `port` interfaces;
-SQL details stay in `internal/sqlstore`. `port` imports `api` for shared sort and
-result shapes, while `api` never imports `port` or `internal/service`.
+Services use `api` inputs and results and depend on narrow `internal/storage` interfaces;
+SQL details stay in `internal/sqlstore`. `internal/storage` imports `api` for shared sort and
+result shapes, while `api` never imports `port`, `internal/storage` or `internal/service`.
 
 When present, middleware is ordered outer to inner:
 
@@ -137,7 +138,7 @@ disabled declared rows and late defaults produce warnings even on the fast path.
 
 ## Transactions
 
-Use `port.TxManager` for multi-statement atomic behavior. Keep transaction
+Use `storage.TxManager` for multi-statement atomic behavior. Keep transaction
 boundaries in the service layer and persistence mechanics in repositories.
 Credential and token operations may require guarded compare-and-swap or atomic
 claim semantics; read `security.md` before changing them.

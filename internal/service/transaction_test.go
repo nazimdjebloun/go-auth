@@ -8,8 +8,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type transactionAuditFailure struct {
@@ -24,18 +24,18 @@ func (p *transactionAuditFailure) Record(context.Context, audit.Event) error {
 func TestServiceConstructorsRequireTransactionManager(t *testing.T) {
 	constructors := []struct {
 		name string
-		new  func(port.TxManager)
+		new  func(storage.TxManager)
 	}{
-		{"auth", func(tx port.TxManager) {
+		{"auth", func(tx storage.TxManager) {
 			NewAuthService(tx, nil, nil, nil, nil, nil, nil, Config{}, nil, nil, nil)
 		}},
-		{"session", func(tx port.TxManager) {
+		{"session", func(tx storage.TxManager) {
 			NewSessionService(tx, nil, nil, SessionConfig{})
 		}},
-		{"admin", func(tx port.TxManager) {
+		{"admin", func(tx storage.TxManager) {
 			NewAdminService(tx, nil, nil, nil, nil, nil, Config{}, nil)
 		}},
-		{"two factor", func(tx port.TxManager) {
+		{"two factor", func(tx storage.TxManager) {
 			NewTwoFactorService(tx, nil, nil, nil, nil, nil, nil, Config{}, nil)
 		}},
 	}
@@ -43,7 +43,7 @@ func TestServiceConstructorsRequireTransactionManager(t *testing.T) {
 		t.Run(constructor.name, func(t *testing.T) {
 			for _, missing := range []struct {
 				name string
-				tx   port.TxManager
+				tx   storage.TxManager
 			}{
 				{"nil", nil},
 				{"typed nil", (*testutil.MockTxManager)(nil)},

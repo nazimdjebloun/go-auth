@@ -8,8 +8,8 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func TestAuthenticationWorkflowUpgradePreservesExistingTokens(t *testing.T) {
@@ -57,7 +57,7 @@ func TestAuthenticationWorkflowUpgradePreservesExistingTokens(t *testing.T) {
 		if token == nil || token.Type != kind || token.TokenHash != "legacy-"+string(kind) || token.UserID == nil || *token.UserID != userID || token.CodeVerifier == nil || *token.CodeVerifier != "legacy-pkce" || token.Attempts != 2 || token.ResendCount != 1 || token.ContextHash != "" || token.EncryptedPayload != "" || !token.ExpiresAt.Equal(now.Add(time.Hour)) || (token.UsedAt != nil) != (i%2 == 1) {
 			t.Fatalf("upgrade changed token: %+v", token)
 		}
-		if claimed, err := tokens.ConsumeIfValidUnderCap(t.Context(), port.ConsumeTokenInput{ID: id, TokenHash: token.TokenHash, UserID: userID, Type: domain.TokenTwoFactorEnable, UsedAt: now}, 5); err != nil || claimed {
+		if claimed, err := tokens.ConsumeIfValidUnderCap(t.Context(), storage.ConsumeTokenInput{ID: id, TokenHash: token.TokenHash, UserID: userID, Type: domain.TokenTwoFactorEnable, UsedAt: now}, 5); err != nil || claimed {
 			t.Fatalf("legacy token accepted as settings proof: %v %v", claimed, err)
 		}
 	}

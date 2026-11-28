@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // TokenRepository stores one-time verification tokens.
@@ -94,7 +94,7 @@ func (r *TokenRepository) MarkUsedIfUnused(ctx context.Context, id string) (bool
 }
 
 // ConsumeIfValid marks a matching unexpired token used.
-func (r *TokenRepository) ConsumeIfValid(ctx context.Context, input port.ConsumeTokenInput) (bool, error) {
+func (r *TokenRepository) ConsumeIfValid(ctx context.Context, input storage.ConsumeTokenInput) (bool, error) {
 	return affected(r.db.execVersioned(
 		ctx,
 		tokenConsumeIfValidQuery,
@@ -108,7 +108,7 @@ func (r *TokenRepository) ConsumeIfValid(ctx context.Context, input port.Consume
 }
 
 // ConsumeIfValidUnderCap claims the exact live token within its attempt budget.
-func (r *TokenRepository) ConsumeIfValidUnderCap(ctx context.Context, input port.ConsumeTokenInput, maxAttempts int) (bool, error) {
+func (r *TokenRepository) ConsumeIfValidUnderCap(ctx context.Context, input storage.ConsumeTokenInput, maxAttempts int) (bool, error) {
 	if input.UserID == "" {
 		return affected(r.db.execVersioned(ctx, tokenConsumeUnownedUnderCapQuery, input.UsedAt, input.ID, input.TokenHash, input.Type, input.UsedAt, maxAttempts))
 	}

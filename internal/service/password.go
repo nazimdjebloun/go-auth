@@ -12,6 +12,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/otp"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
@@ -22,29 +23,29 @@ var errForgotPasswordDummyRollback = errors.New("service: roll back forgot-passw
 
 // PasswordService manages password setup, reset, and changes.
 type PasswordService struct {
-	users     port.UserRepository
-	tokens    port.TokenRepository
+	users     storage.UserRepository
+	tokens    storage.TokenRepository
 	hasher    port.Hasher
-	gen       port.TokenGenerator
+	gen       storage.TokenGenerator
 	mailer    port.Mailer
 	templates port.TemplateProvider
-	sessions  port.SessionRevoker // DeleteAllForUser / DeleteAllForUserExcept
-	txManager port.TxManager
+	sessions  storage.SessionRevoker // DeleteAllForUser / DeleteAllForUserExcept
+	txManager storage.TxManager
 	config    Config
 	log       *slog.Logger
 	audit     AuditPublisher
-	recovery  port.RecoveryEnqueuer
+	recovery  storage.RecoveryEnqueuer
 }
 
 // NewPasswordService returns a password service.
 func NewPasswordService(
-	users port.UserRepository,
-	tokens port.TokenRepository,
+	users storage.UserRepository,
+	tokens storage.TokenRepository,
 	hasher port.Hasher,
-	gen port.TokenGenerator,
+	gen storage.TokenGenerator,
 	mailer port.Mailer,
-	sessions port.SessionRevoker,
-	txManager port.TxManager,
+	sessions storage.SessionRevoker,
+	txManager storage.TxManager,
 	config Config,
 ) *PasswordService {
 	if config.Logger == nil {
@@ -78,7 +79,7 @@ func (s *PasswordService) ForgotPassword(ctx context.Context, input api.ForgotPa
 	if s.recovery == nil {
 		return domain.ErrInternal
 	}
-	return enqueueRecovery(ctx, s.recovery, port.RecoveryPasswordReset, input.Email, s.log)
+	return enqueueRecovery(ctx, s.recovery, storage.RecoveryPasswordReset, input.Email, s.log)
 }
 
 func (s *PasswordService) sendPasswordReset(ctx context.Context, input api.ForgotPasswordInput) error {
@@ -296,7 +297,7 @@ func (s *PasswordService) ResetPassword(ctx context.Context, input api.ResetPass
 		// Reassert every security predicate while claiming the token. The
 		// earlier read only classifies friendly errors; this guarded UPDATE is
 		// the authority that serializes concurrent reset requests.
-		consumed, err := s.tokens.ConsumeIfValid(txCtx, port.ConsumeTokenInput{
+		consumed, err := s.tokens.ConsumeIfValid(txCtx, storage.ConsumeTokenInput{
 			ID:        token.ID,
 			TokenHash: token.TokenHash,
 			UserID:    user.ID,
@@ -509,7 +510,7 @@ func (s *PasswordService) ConfirmSetPassword(ctx context.Context, input api.Conf
 		return passwordHashError(err)
 	}
 
-	claimed, err := s.users.SetPasswordAndVerify(ctx, port.SetPasswordAndVerifyInput{
+	claimed, err := s.users.SetPasswordAndVerify(ctx, storage.SetPasswordAndVerifyInput{
 		UserID: input.UserID, PasswordHash: hash, PepperVersion: pepperVersion,
 		TokenID: token.ID, TokenHash: token.TokenHash, Email: token.Email,
 	})

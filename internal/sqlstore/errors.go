@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // isDuplicateKeyErr reports whether err is a unique-constraint violation
@@ -33,13 +33,13 @@ func isDuplicateKeyErr(driver string, err error) bool {
 	return false
 }
 
-// wrapCreateErr translates err into port.ErrDuplicateKey when it's a
+// wrapCreateErr translates err into storage.ErrDuplicateKey when it's a
 // unique-constraint violation, so callers can react to the race with
-// errors.Is(err, port.ErrDuplicateKey) without depending on any driver's
+// errors.Is(err, storage.ErrDuplicateKey) without depending on any driver's
 // error type. Any other error passes through unchanged.
 func wrapCreateErr(driver string, err error) error {
 	if isDuplicateKeyErr(driver, err) {
-		return port.ErrDuplicateKey
+		return storage.ErrDuplicateKey
 	}
 	return err
 }

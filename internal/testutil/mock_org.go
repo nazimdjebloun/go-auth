@@ -8,7 +8,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // MockOrgRepo is an in-memory organization repository for tests.
@@ -20,7 +20,7 @@ type MockOrgRepo struct {
 	// populating OrgMemberDetail.User) — optional, set via SetUsers. Tests
 	// that don't call SetUsers get the pre-existing behavior (no User
 	// populated, no search match).
-	users port.UserRepository
+	users storage.UserRepository
 	// GetMembershipErr, when non-nil, is returned by GetMembership before
 	// any lookup — lets tests exercise repository-failure paths.
 	GetMembershipErr error
@@ -37,7 +37,7 @@ func NewMockOrgRepo() *MockOrgRepo {
 // SetUsers wires a user repository into the mock so ListMembers can
 // populate OrgMemberDetail.User and evaluate OrgMemberFilter.Search against
 // real name/email values, matching what the real sqlstore join does.
-func (m *MockOrgRepo) SetUsers(users port.UserRepository) {
+func (m *MockOrgRepo) SetUsers(users storage.UserRepository) {
 	m.users = users
 }
 
@@ -104,9 +104,9 @@ func (m *MockOrgRepo) AddMember(ctx context.Context, member *domain.OrgMember) e
 	key := member.OrgID + ":" + member.UserID
 	if _, ok := m.members[key]; ok {
 		// Mirrors sqlstore's unique-constraint translation
-		// (port.ErrDuplicateKey) on (org_id, user_id), so tests exercise
+		// (storage.ErrDuplicateKey) on (org_id, user_id), so tests exercise
 		// the same contract the real repository honors.
-		return port.ErrDuplicateKey
+		return storage.ErrDuplicateKey
 	}
 	m.members[key] = member
 	return nil
@@ -167,7 +167,7 @@ func (m *MockOrgRepo) LockMembership(ctx context.Context, orgID, userID string) 
 }
 
 // CountMembers returns the number of matching organization members.
-func (m *MockOrgRepo) CountMembers(ctx context.Context, orgID string, filter port.OrgMemberFilter) (int, error) {
+func (m *MockOrgRepo) CountMembers(ctx context.Context, orgID string, filter storage.OrgMemberFilter) (int, error) {
 	recordMockTx(ctx, m)
 	f := filter
 	f.Limit, f.Offset = 0, 0
@@ -176,7 +176,7 @@ func (m *MockOrgRepo) CountMembers(ctx context.Context, orgID string, filter por
 }
 
 // ListMembers returns matching organization members.
-func (m *MockOrgRepo) ListMembers(ctx context.Context, orgID string, filter port.OrgMemberFilter) ([]domain.OrgMemberDetail, error) {
+func (m *MockOrgRepo) ListMembers(ctx context.Context, orgID string, filter storage.OrgMemberFilter) ([]domain.OrgMemberDetail, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	var all []domain.OrgMemberDetail
@@ -269,7 +269,7 @@ func (m *MockOrgRepo) ListMembers(ctx context.Context, orgID string, filter port
 }
 
 // CountUserOrgs returns the number of matching organizations for a user.
-func (m *MockOrgRepo) CountUserOrgs(ctx context.Context, userID string, filter port.UserOrgFilter) (int, error) {
+func (m *MockOrgRepo) CountUserOrgs(ctx context.Context, userID string, filter storage.UserOrgFilter) (int, error) {
 	recordMockTx(ctx, m)
 	f := filter
 	f.Limit, f.Offset = 0, 0
@@ -278,7 +278,7 @@ func (m *MockOrgRepo) CountUserOrgs(ctx context.Context, userID string, filter p
 }
 
 // ListUserOrgs returns matching organizations for a user.
-func (m *MockOrgRepo) ListUserOrgs(ctx context.Context, userID string, filter port.UserOrgFilter) ([]domain.Organization, error) {
+func (m *MockOrgRepo) ListUserOrgs(ctx context.Context, userID string, filter storage.UserOrgFilter) ([]domain.Organization, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	var all []domain.Organization
@@ -342,7 +342,7 @@ func (m *MockOrgRepo) ListUserOrgs(ctx context.Context, userID string, filter po
 }
 
 // Count returns the number of matching organizations.
-func (m *MockOrgRepo) Count(ctx context.Context, filter port.OrgFilter) (int, error) {
+func (m *MockOrgRepo) Count(ctx context.Context, filter storage.OrgFilter) (int, error) {
 	recordMockTx(ctx, m)
 	f := filter
 	f.Limit, f.Offset = 0, 0
@@ -351,7 +351,7 @@ func (m *MockOrgRepo) Count(ctx context.Context, filter port.OrgFilter) (int, er
 }
 
 // List returns matching organizations.
-func (m *MockOrgRepo) List(ctx context.Context, filter port.OrgFilter) ([]domain.Organization, error) {
+func (m *MockOrgRepo) List(ctx context.Context, filter storage.OrgFilter) ([]domain.Organization, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	seen := make(map[string]bool)

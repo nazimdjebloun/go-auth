@@ -1867,7 +1867,7 @@ func TestTwoFactor_ConcurrentGuesses_NeverExceedCap(t *testing.T) {
 
 // TestRegister_ConcurrentSameEmail_OneWinsOneGetsEmailAlreadyExists exercises
 // the race that motivated sqlstore's unique-constraint translation
-// (port.ErrDuplicateKey -> domain.ErrEmailAlreadyExists): two requests for
+// (storage.ErrDuplicateKey -> domain.ErrEmailAlreadyExists): two requests for
 // the same email both pass the GetByEmail existence check before either
 // Create lands. Before that translation existed, the loser of the race got
 // a generic 500 internal_error instead of the correct 409

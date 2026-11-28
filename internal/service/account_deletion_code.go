@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // deleteWithCode claims the exact validated code in the same transaction as
@@ -14,12 +14,12 @@ import (
 func (d *AccountDeletion) deleteWithCode(
 	ctx context.Context,
 	userID string,
-	tokens port.TokenRepository,
+	tokens storage.TokenRepository,
 	token *domain.VerificationToken,
 	record func(context.Context) error,
 ) error {
 	return d.users.WithAdminGuard(ctx, func(txCtx context.Context) error {
-		claimed, err := tokens.ConsumeIfValid(txCtx, port.ConsumeTokenInput{
+		claimed, err := tokens.ConsumeIfValid(txCtx, storage.ConsumeTokenInput{
 			ID: token.ID, TokenHash: token.TokenHash, UserID: userID,
 			Type: domain.TokenDeleteAccount, UsedAt: time.Now().UTC(),
 		})

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 )
@@ -133,7 +134,7 @@ func TestEmailCodeCleanupPreservesConcurrentToken(t *testing.T) {
 }
 
 type cleanupFaultTokens struct {
-	port.TokenRepository
+	storage.TokenRepository
 	err error
 }
 

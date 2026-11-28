@@ -20,6 +20,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/keyring"
 	"github.com/nazimdjebloun/go-auth/internal/service"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
@@ -42,9 +43,9 @@ func (m *mockUserRepo) Create(_ context.Context, user *domain.User) error {
 	for _, u := range m.users {
 		if u.Email == user.Email && u.ID != user.ID {
 			// Mirrors sqlstore's unique-constraint translation
-			// (port.ErrDuplicateKey), not a pre-built domain error, so this
+			// (storage.ErrDuplicateKey), not a pre-built domain error, so this
 			// mock exercises the same contract the real repository honors.
-			return port.ErrDuplicateKey
+			return storage.ErrDuplicateKey
 		}
 	}
 	m.users[user.ID] = user
@@ -91,7 +92,7 @@ func (m *mockUserRepo) Delete(_ context.Context, id string) error {
 	return nil
 }
 
-func (m *mockUserRepo) Count(_ context.Context, filter port.UserFilter) (int, error) {
+func (m *mockUserRepo) Count(_ context.Context, filter storage.UserFilter) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	seen := make(map[string]bool)
@@ -106,7 +107,7 @@ func (m *mockUserRepo) Count(_ context.Context, filter port.UserFilter) (int, er
 	return n, nil
 }
 
-func (m *mockUserRepo) List(_ context.Context, filter port.UserFilter) ([]domain.User, error) {
+func (m *mockUserRepo) List(_ context.Context, filter storage.UserFilter) ([]domain.User, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -152,7 +153,7 @@ func (m *mockUserRepo) List(_ context.Context, filter port.UserFilter) ([]domain
 
 // CountByDay groups matched users by their CreatedAt day — a small in-memory
 // stand-in for the real GROUP BY date_trunc('day', ...) query.
-func (m *mockUserRepo) CountByDay(_ context.Context, filter port.UserFilter) ([]api.DailyCount, error) {
+func (m *mockUserRepo) CountByDay(_ context.Context, filter storage.UserFilter) ([]api.DailyCount, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -178,7 +179,7 @@ func (m *mockUserRepo) CountByDay(_ context.Context, filter port.UserFilter) ([]
 	return counts, nil
 }
 
-func userMatchesFilter(u *domain.User, filter port.UserFilter) bool {
+func userMatchesFilter(u *domain.User, filter storage.UserFilter) bool {
 	if len(filter.IDs) > 0 && !slices.Contains(filter.IDs, u.ID) {
 		return false
 	}
@@ -268,7 +269,7 @@ func (m *mockUserRepo) UpdatePasswordHash(_ context.Context, userID, oldHash str
 	return true, nil
 }
 
-func (m *mockUserRepo) SetPasswordAndVerify(_ context.Context, input port.SetPasswordAndVerifyInput) (bool, error) {
+func (m *mockUserRepo) SetPasswordAndVerify(_ context.Context, input storage.SetPasswordAndVerifyInput) (bool, error) {
 	userID, passwordHash, pepperVersion, tokenID := input.UserID, input.PasswordHash, input.PepperVersion, input.TokenID
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -416,7 +417,7 @@ func (m *mockAuditLogRepo) AddEntry(e api.AuditLogEntry) {
 	m.entries = append(m.entries, e)
 }
 
-func (m *mockAuditLogRepo) Count(_ context.Context, filter port.AuditLogFilter) (int, error) {
+func (m *mockAuditLogRepo) Count(_ context.Context, filter storage.AuditLogFilter) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0
@@ -428,7 +429,7 @@ func (m *mockAuditLogRepo) Count(_ context.Context, filter port.AuditLogFilter) 
 	return n, nil
 }
 
-func (m *mockAuditLogRepo) List(_ context.Context, filter port.AuditLogFilter) ([]api.AuditLogEntry, error) {
+func (m *mockAuditLogRepo) List(_ context.Context, filter storage.AuditLogFilter) ([]api.AuditLogEntry, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -466,7 +467,7 @@ func (m *mockAuditLogRepo) GetByID(_ context.Context, id string) (*api.AuditLogE
 	return nil, nil
 }
 
-func (m *mockAuditLogRepo) CountByDay(_ context.Context, filter port.AuditLogFilter) ([]api.DailyCount, error) {
+func (m *mockAuditLogRepo) CountByDay(_ context.Context, filter storage.AuditLogFilter) ([]api.DailyCount, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -487,7 +488,7 @@ func (m *mockAuditLogRepo) CountByDay(_ context.Context, filter port.AuditLogFil
 	return counts, nil
 }
 
-func auditEntryMatchesFilter(e api.AuditLogEntry, filter port.AuditLogFilter) bool {
+func auditEntryMatchesFilter(e api.AuditLogEntry, filter storage.AuditLogFilter) bool {
 	if len(filter.Types) > 0 && !slices.Contains(filter.Types, e.Type) {
 		return false
 	}
@@ -657,7 +658,7 @@ func (m *mockSessionRepo) ListAllByUserID(_ context.Context, userID string) ([]d
 	return res, nil
 }
 
-func (m *mockSessionRepo) CountAll(_ context.Context, filter port.SessionFilter) (int, error) {
+func (m *mockSessionRepo) CountAll(_ context.Context, filter storage.SessionFilter) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n := 0
@@ -670,7 +671,7 @@ func (m *mockSessionRepo) CountAll(_ context.Context, filter port.SessionFilter)
 	return n, nil
 }
 
-func (m *mockSessionRepo) ListAll(_ context.Context, filter port.SessionFilter) ([]domain.Session, error) {
+func (m *mockSessionRepo) ListAll(_ context.Context, filter storage.SessionFilter) ([]domain.Session, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var res []domain.Session
@@ -799,7 +800,7 @@ func (m *mockSessionRepo) UpdateLastActiveAt(_ context.Context, tokenHash string
 	return nil
 }
 
-func (m *mockSessionRepo) UpdateRefreshToken(_ context.Context, input port.UpdateRefreshInput) (*domain.Session, error) {
+func (m *mockSessionRepo) UpdateRefreshToken(_ context.Context, input storage.UpdateRefreshInput) (*domain.Session, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -844,7 +845,7 @@ func (m *mockSessionRepo) UpdateRefreshToken(_ context.Context, input port.Updat
 			delete(m.byID, prev.ID)
 			delete(m.sessions, prev.TokenHash)
 			delete(m.byRefreshHash, prev.RefreshTokenHash)
-			return nil, &port.ErrRefreshTokenReused{UserID: prev.UserID, SessionID: prev.ID}
+			return nil, &storage.ErrRefreshTokenReused{UserID: prev.UserID, SessionID: prev.ID}
 		}
 	}
 
@@ -924,7 +925,7 @@ func (m *mockTokenRepo) MarkUsedIfUnused(_ context.Context, id string) (bool, er
 	return true, nil
 }
 
-func (m *mockTokenRepo) ConsumeIfValid(_ context.Context, input port.ConsumeTokenInput) (bool, error) {
+func (m *mockTokenRepo) ConsumeIfValid(_ context.Context, input storage.ConsumeTokenInput) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	t, ok := m.tokens[input.ID]
@@ -1154,7 +1155,7 @@ func (m *mockOrgRepo) AddMember(_ context.Context, member *domain.OrgMember) err
 	defer m.mu.Unlock()
 	key := member.OrgID + ":" + member.UserID
 	if _, ok := m.members[key]; ok {
-		return port.ErrDuplicateKey
+		return storage.ErrDuplicateKey
 	}
 	m.members[key] = member
 	return nil
@@ -1201,7 +1202,7 @@ func (m *mockOrgRepo) LockMembership(ctx context.Context, orgID, userID string) 
 	return m.GetMembership(ctx, orgID, userID)
 }
 
-func (m *mockOrgRepo) ListMembers(ctx context.Context, orgID string, filter port.OrgMemberFilter) ([]domain.OrgMemberDetail, error) {
+func (m *mockOrgRepo) ListMembers(ctx context.Context, orgID string, filter storage.OrgMemberFilter) ([]domain.OrgMemberDetail, error) {
 	m.mu.Lock()
 	var all []domain.OrgMemberDetail
 	for _, mem := range m.members {
@@ -1292,7 +1293,7 @@ func (m *mockOrgRepo) ListMembers(ctx context.Context, orgID string, filter port
 	return page, nil
 }
 
-func (m *mockOrgRepo) ListUserOrgs(_ context.Context, userID string, filter port.UserOrgFilter) ([]domain.Organization, error) {
+func (m *mockOrgRepo) ListUserOrgs(_ context.Context, userID string, filter storage.UserOrgFilter) ([]domain.Organization, error) {
 	m.mu.Lock()
 	var all []domain.Organization
 	for _, mem := range m.members {
@@ -1358,7 +1359,7 @@ func (m *mockOrgRepo) ListUserOrgs(_ context.Context, userID string, filter port
 	return page, nil
 }
 
-func (m *mockOrgRepo) List(_ context.Context, filter port.OrgFilter) ([]domain.Organization, error) {
+func (m *mockOrgRepo) List(_ context.Context, filter storage.OrgFilter) ([]domain.Organization, error) {
 	m.mu.Lock()
 	seen := make(map[string]bool)
 	var all []domain.Organization
@@ -1532,14 +1533,14 @@ func (m *mockOrgInviteRepo) GetByCodeHash(_ context.Context, codeHash string) (*
 	return inv, nil
 }
 
-func (m *mockOrgInviteRepo) CountByOrgID(ctx context.Context, orgID string, filter port.OrgInviteFilter) (int, error) {
+func (m *mockOrgInviteRepo) CountByOrgID(ctx context.Context, orgID string, filter storage.OrgInviteFilter) (int, error) {
 	f := filter
 	f.Limit, f.Offset = 0, 0
 	items, err := m.ListByOrgID(ctx, orgID, f)
 	return len(items), err
 }
 
-func (m *mockOrgInviteRepo) ListByOrgID(_ context.Context, orgID string, filter port.OrgInviteFilter) ([]domain.OrgInvite, error) {
+func (m *mockOrgInviteRepo) ListByOrgID(_ context.Context, orgID string, filter storage.OrgInviteFilter) ([]domain.OrgInvite, error) {
 	m.mu.Lock()
 	var all []domain.OrgInvite
 	seen := make(map[string]bool)
@@ -1757,21 +1758,21 @@ func newTestHarness() *testHarness {
 	return &testHarness{handler: h, users: users, sessions: sessions, tokens: tokens, mailer: mailer, orgs: orgs, orgInvites: orgInvites, providers: providers, auditLogs: auditLogs, twoFactor: twoFactorSvc}
 }
 
-func (m *mockOrgRepo) CountMembers(ctx context.Context, orgID string, filter port.OrgMemberFilter) (int, error) {
+func (m *mockOrgRepo) CountMembers(ctx context.Context, orgID string, filter storage.OrgMemberFilter) (int, error) {
 	f := filter
 	f.Limit, f.Offset = 0, 0
 	items, err := m.ListMembers(ctx, orgID, f)
 	return len(items), err
 }
 
-func (m *mockOrgRepo) CountUserOrgs(ctx context.Context, userID string, filter port.UserOrgFilter) (int, error) {
+func (m *mockOrgRepo) CountUserOrgs(ctx context.Context, userID string, filter storage.UserOrgFilter) (int, error) {
 	f := filter
 	f.Limit, f.Offset = 0, 0
 	items, err := m.ListUserOrgs(ctx, userID, f)
 	return len(items), err
 }
 
-func (m *mockOrgRepo) Count(ctx context.Context, filter port.OrgFilter) (int, error) {
+func (m *mockOrgRepo) Count(ctx context.Context, filter storage.OrgFilter) (int, error) {
 	f := filter
 	f.Limit, f.Offset = 0, 0
 	items, err := m.List(ctx, f)

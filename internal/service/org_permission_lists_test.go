@@ -9,11 +9,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 type orgRoleReadCounter struct {
-	port.OrgPermissionRoleStore
+	storage.OrgPermissionRoleStore
 	reads int
 }
 

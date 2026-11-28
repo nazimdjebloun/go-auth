@@ -13,6 +13,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/otp"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
@@ -36,11 +37,11 @@ type emailSessions interface {
 
 // EmailService changes login/recovery addresses only after dual mailbox proof.
 type EmailService struct {
-	tx         port.TxManager
+	tx         storage.TxManager
 	users      emailUsers
 	sessions   emailSessions
-	store      port.EmailChangeStore
-	notices    port.RecoveryEnqueuer
+	store      storage.EmailChangeStore
+	notices    storage.RecoveryEnqueuer
 	sessionSvc *SessionService
 	twoFactor  *TwoFactorService
 	hasher     port.Hasher
@@ -52,8 +53,8 @@ type EmailService struct {
 }
 
 // NewEmailService reuses the credential pipeline, live sessions and durable queue.
-func NewEmailService(tx port.TxManager, users emailUsers, sessions emailSessions, store port.EmailChangeStore,
-	notices port.RecoveryEnqueuer, sessionSvc *SessionService, twoFactor *TwoFactorService,
+func NewEmailService(tx storage.TxManager, users emailUsers, sessions emailSessions, store storage.EmailChangeStore,
+	notices storage.RecoveryEnqueuer, sessionSvc *SessionService, twoFactor *TwoFactorService,
 	hasher port.Hasher, mailer port.Mailer, config Config) *EmailService {
 	requireTxManager(tx)
 	return &EmailService{tx: tx, users: users, sessions: sessions, store: store, notices: notices,
@@ -159,7 +160,7 @@ func (s *EmailService) RequestEmailChange(ctx context.Context, input api.Request
 	if err != nil {
 		return nil, domain.ErrInternal
 	}
-	var request *port.EmailChangeRequest
+	var request *storage.EmailChangeRequest
 	err = s.run(ctx, func(ctx context.Context) error {
 		u, err := s.actor(ctx, input.Actor)
 		if err != nil {
@@ -184,7 +185,7 @@ func (s *EmailService) RequestEmailChange(ctx context.Context, input api.Request
 			return domain.ErrRateLimitExceeded
 		}
 		id := generateID()
-		request = &port.EmailChangeRequest{UserID: u.ID, ID: id, SessionID: input.Actor.SessionID, Scope: string(sessioncontext.Current(ctx)),
+		request = &storage.EmailChangeRequest{UserID: u.ID, ID: id, SessionID: input.Actor.SessionID, Scope: string(sessioncontext.Current(ctx)),
 			CurrentEmail: u.Email, NewEmail: input.NewEmail, IdentityHash: s.identity(u), Status: "pending", CreatedAt: now, ExpiresAt: now.Add(emailChangeTTL),
 			BudgetStartedAt: budget, Starts: starts + 1, CurrentSentAt: now, NewSentAt: now,
 			CurrentCodeHash: hashOTP(emailCodeInput(id, "current", currentCode), s.config.OTPPepper), NewCodeHash: hashOTP(emailCodeInput(id, "new", newCode), s.config.OTPPepper)}
@@ -205,7 +206,7 @@ func (s *EmailService) RequestEmailChange(ctx context.Context, input api.Request
 	return &api.EmailChangeResult{RequestID: request.ID, ExpiresAt: request.ExpiresAt}, nil
 }
 
-func (s *EmailService) pending(ctx context.Context, actor api.Actor, requestID string) (*port.EmailChangeRequest, error) {
+func (s *EmailService) pending(ctx context.Context, actor api.Actor, requestID string) (*storage.EmailChangeRequest, error) {
 	u, err := s.actor(ctx, actor)
 	if err != nil {
 		return nil, err
@@ -252,7 +253,7 @@ func (s *EmailService) ConfirmEmailChange(ctx context.Context, input api.Confirm
 			return domain.ErrEmailChangeExpired
 		}
 		changed, err := s.store.ChangeAddress(ctx, v.UserID, v.CurrentEmail, v.NewEmail, now)
-		if errors.Is(err, port.ErrDuplicateKey) {
+		if errors.Is(err, storage.ErrDuplicateKey) {
 			return domain.ErrEmailChangeUnavailable
 		}
 		if err != nil {
@@ -272,7 +273,7 @@ func (s *EmailService) ConfirmEmailChange(ctx context.Context, input api.Confirm
 			return err
 		}
 		for _, email := range []string{v.CurrentEmail, v.NewEmail} {
-			if err := s.notices.Enqueue(ctx, port.RecoveryEmailChanged, email); err != nil {
+			if err := s.notices.Enqueue(ctx, storage.RecoveryEmailChanged, email); err != nil {
 				return err
 			}
 		}
@@ -293,7 +294,7 @@ func (s *EmailService) ResendEmailChange(ctx context.Context, input api.ResendEm
 	if err != nil {
 		return nil, domain.ErrInternal
 	}
-	var v *port.EmailChangeRequest
+	var v *storage.EmailChangeRequest
 	err = s.run(ctx, func(ctx context.Context) error {
 		var err error
 		v, err = s.pending(ctx, input.Actor, input.RequestID)
@@ -372,7 +373,7 @@ func (s *EmailService) CancelEmailChange(ctx context.Context, input api.CancelEm
 	})
 }
 
-func (s *EmailService) deliver(ctx context.Context, v *port.EmailChangeRequest, destination, code string) error {
+func (s *EmailService) deliver(ctx context.Context, v *storage.EmailChangeRequest, destination, code string) error {
 	email := v.CurrentEmail
 	if destination == "new" {
 		email = v.NewEmail
@@ -386,7 +387,7 @@ func (s *EmailService) deliver(ctx context.Context, v *port.EmailChangeRequest, 
 	return s.mailer.Send(deliveryCtx, email, message.Subject, message.HTML, message.Text)
 }
 
-func (s *EmailService) deliveryFailure(ctx context.Context, v *port.EmailChangeRequest, cause error) error {
+func (s *EmailService) deliveryFailure(ctx context.Context, v *storage.EmailChangeRequest, cause error) error {
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	if err := s.store.DiscardVersion(cleanupCtx, v); err != nil {

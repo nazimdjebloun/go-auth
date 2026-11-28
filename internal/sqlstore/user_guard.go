@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
-var _ port.AdminGuardStore = (*UserRepository)(nil)
+var _ storage.AdminGuardStore = (*UserRepository)(nil)
 
 type adminGuardKey struct{}
 type adminGuardState struct{ db *DB }

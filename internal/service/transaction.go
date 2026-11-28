@@ -3,14 +3,14 @@ package service
 import (
 	"reflect"
 
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // requireTxManager rejects incomplete internal wiring before a service can
 // handle requests. A missing manager is a programming error, not an optional
 // autocommit mode. Check typed nils too: an interface holding a nil pointer is
 // non-nil but cannot provide the required transaction boundary.
-func requireTxManager(tx port.TxManager) {
+func requireTxManager(tx storage.TxManager) {
 	if tx != nil {
 		value := reflect.ValueOf(tx)
 		switch value.Kind() {

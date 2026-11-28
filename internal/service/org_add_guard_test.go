@@ -8,11 +8,11 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 type orgAddGuardStore struct {
-	port.OrgRepository
+	storage.OrgRepository
 	users *orgRemovalGuardUsers
 }
 

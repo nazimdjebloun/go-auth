@@ -17,9 +17,9 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func TestPermissionSyncIdempotenceAndReappearance(t *testing.T) {
@@ -276,7 +276,7 @@ func TestPermissionSyncRollback(t *testing.T) {
 }
 
 type failingCatalogStore struct {
-	port.PermissionCatalogStore
+	storage.PermissionCatalogStore
 	writes int
 }
 
@@ -340,13 +340,13 @@ func TestPermissionSyncUnchangedHasNoLocksOrWrites(t *testing.T) {
 	}
 }
 
-type noCatalogGuard struct{ port.AdminGuardStore }
+type noCatalogGuard struct{ storage.AdminGuardStore }
 
 func (noCatalogGuard) WithAdminGuard(context.Context, func(context.Context) error) error {
 	return errors.New("unchanged sync acquired account locks")
 }
 
-type readOnlyCatalogStore struct{ port.PermissionCatalogStore }
+type readOnlyCatalogStore struct{ storage.PermissionCatalogStore }
 
 func (*readOnlyCatalogStore) LockPermissionCatalog(context.Context) error {
 	return errors.New("unchanged sync locked catalog")
@@ -362,7 +362,7 @@ func (*readOnlyCatalogStore) InsertPermissionDefaults(context.Context, permissio
 }
 
 type countedCatalogStore struct {
-	port.PermissionCatalogStore
+	storage.PermissionCatalogStore
 	applied, upserts *atomic.Int32
 }
 
@@ -437,9 +437,9 @@ func TestPermissionSyncDiagnosticsFailureRollsBack(t *testing.T) {
 	}
 }
 
-type failedCatalogDiagnostics struct{ port.PermissionCatalogStore }
+type failedCatalogDiagnostics struct{ storage.PermissionCatalogStore }
 
-func (*failedCatalogDiagnostics) PermissionCatalogStatus(context.Context) ([]port.PermissionCatalogStatus, error) {
+func (*failedCatalogDiagnostics) PermissionCatalogStatus(context.Context) ([]storage.PermissionCatalogStatus, error) {
 	return nil, errors.New("injected diagnostics read failure")
 }
 

@@ -32,7 +32,7 @@ var (
 	tokenDeleteUnusedByIDQuery          = sqlText(`DELETE FROM verification_tokens WHERE id=$1 AND used_at IS NULL`)
 
 	// The three queries below apply their cap in the WHERE clause and are
-	// gated on RowsAffected. See port.TokenRepository for why they are not
+	// gated on RowsAffected. See storage.TokenRepository for why they are not
 	// read-then-write, and why they report a bool rather than a count.
 	tokenIncrementAttemptsQuery = sqlText(`UPDATE verification_tokens SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2`)
 

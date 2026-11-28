@@ -9,7 +9,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/service"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // Deps is the set of services a Handler needs. It is named for what it is —
@@ -30,7 +30,7 @@ type Deps struct {
 	Org                      *service.OrgService
 	OrgInvite                *service.OrgInviteService
 	TwoFactor                *service.TwoFactorService
-	AuditLog                 port.AuditLogRepository
+	AuditLog                 storage.AuditLogRepository
 }
 
 // Handler serves the go-auth HTTP endpoints.

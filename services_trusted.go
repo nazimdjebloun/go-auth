@@ -7,7 +7,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/service"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // TrustedServices exposes backend primitives, including unchecked session
@@ -220,12 +220,12 @@ type TrustedAuditOperations interface {
 	CountByDay(ctx context.Context, input api.ListAuditLogsInput) ([]api.DailyCount, error)
 }
 
-type trustedAuditLog struct{ repo port.AuditLogRepository }
+type trustedAuditLog struct{ repo storage.AuditLogRepository }
 
 var _ TrustedAuditOperations = trustedAuditLog{}
 
-func auditFilter(input api.ListAuditLogsInput) port.AuditLogFilter {
-	return port.AuditLogFilter{
+func auditFilter(input api.ListAuditLogsInput) storage.AuditLogFilter {
+	return storage.AuditLogFilter{
 		Types: input.EventTypes, ActorID: input.EventActorID, TargetUserID: input.TargetUserID,
 		SessionID: input.SessionID, OrgID: input.OrgID, DeviceType: input.DeviceType, IP: input.IP,
 		Success: input.Success, Search: input.Search, FromDate: input.FromDate, ToDate: input.ToDate,

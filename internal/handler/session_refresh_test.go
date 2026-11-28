@@ -11,7 +11,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/service"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 func registerForRefresh(t *testing.T, th *testHarness) string {
@@ -72,7 +72,7 @@ type failingRefreshRepo struct {
 	*mockSessionRepo
 }
 
-func (failingRefreshRepo) UpdateRefreshToken(context.Context, port.UpdateRefreshInput) (*domain.Session, error) {
+func (failingRefreshRepo) UpdateRefreshToken(context.Context, storage.UpdateRefreshInput) (*domain.Session, error) {
 	return nil, errors.New("database unavailable")
 }
 

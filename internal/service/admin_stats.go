@@ -8,7 +8,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // GetStats returns exact platform-wide counts after authorization and required
@@ -21,42 +21,42 @@ func (s *AdminService) GetStats(ctx context.Context, input api.GetAdminStatsInpu
 	yes := true
 	stats := &api.AdminStats{}
 
-	total, err := s.users.Count(ctx, port.UserFilter{})
+	total, err := s.users.Count(ctx, storage.UserFilter{})
 	if err != nil {
 		s.log.Error("failed to count users", "err", err)
 		return nil, domain.ErrInternal
 	}
 	stats.TotalUsers = total
 
-	verified, err := s.users.Count(ctx, port.UserFilter{IsVerified: &yes})
+	verified, err := s.users.Count(ctx, storage.UserFilter{IsVerified: &yes})
 	if err != nil {
 		s.log.Error("failed to count verified users", "err", err)
 		return nil, domain.ErrInternal
 	}
 	stats.VerifiedUsers = verified
 
-	banned, err := s.users.Count(ctx, port.UserFilter{IsBanned: &yes})
+	banned, err := s.users.Count(ctx, storage.UserFilter{IsBanned: &yes})
 	if err != nil {
 		s.log.Error("failed to count banned users", "err", err)
 		return nil, domain.ErrInternal
 	}
 	stats.BannedUsers = banned
 
-	twoFactor, err := s.users.Count(ctx, port.UserFilter{TwoFactorEnabled: &yes})
+	twoFactor, err := s.users.Count(ctx, storage.UserFilter{TwoFactorEnabled: &yes})
 	if err != nil {
 		s.log.Error("failed to count two-factor users", "err", err)
 		return nil, domain.ErrInternal
 	}
 	stats.TwoFactorEnabledUsers = twoFactor
 
-	neverLoggedIn, err := s.users.Count(ctx, port.UserFilter{NeverLoggedIn: &yes})
+	neverLoggedIn, err := s.users.Count(ctx, storage.UserFilter{NeverLoggedIn: &yes})
 	if err != nil {
 		s.log.Error("failed to count never-logged-in users", "err", err)
 		return nil, domain.ErrInternal
 	}
 	stats.NeverLoggedInUsers = neverLoggedIn
 
-	activeSessions, err := s.sessions.CountAll(ctx, port.SessionFilter{})
+	activeSessions, err := s.sessions.CountAll(ctx, storage.SessionFilter{})
 	if err != nil {
 		s.log.Error("failed to count active sessions", "err", err)
 		return nil, domain.ErrInternal
@@ -88,7 +88,7 @@ func (s *AdminService) GetRegistrationTrend(ctx context.Context, input api.GetRe
 	if err := validateStatsRangeInput(input); err != nil {
 		return nil, err
 	}
-	counts, err := s.users.CountByDay(ctx, port.UserFilter{CreatedAfter: &input.From, CreatedBefore: &input.To})
+	counts, err := s.users.CountByDay(ctx, storage.UserFilter{CreatedAfter: &input.From, CreatedBefore: &input.To})
 	if err != nil {
 		s.log.Error("failed to count registrations by day", "err", err)
 		return nil, domain.ErrInternal
@@ -108,7 +108,7 @@ func (s *AdminService) GetLoginActivity(ctx context.Context, input api.GetLoginA
 	if err := validateStatsRangeInput(rangeInput); err != nil {
 		return nil, err
 	}
-	counts, err := s.auditLogs.CountByDay(ctx, port.AuditLogFilter{
+	counts, err := s.auditLogs.CountByDay(ctx, storage.AuditLogFilter{
 		Types:    []string{string(audit.EventLoginSuccess)},
 		ActorID:  input.UserID,
 		FromDate: &input.From,

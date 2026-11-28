@@ -77,7 +77,7 @@ configuration hooks.
 
 - New business rule on an existing aggregate → add/edit a method in the
   matching `internal/service/*.go` file. If it needs new data access, add the
-  method to the relevant narrow `port` capability first, then
+  method to the relevant narrow `internal/storage` capability first, then
   implement it in `internal/sqlstore`.
 - New HTTP-reachable operation → service method (above), then a handler
   in `internal/handler`, a pattern constant in `internal/routes`, and an

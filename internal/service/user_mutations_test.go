@@ -9,7 +9,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 type mutationReadHook struct {
@@ -85,4 +85,4 @@ func TestUserMutations_VerificationPreservesConcurrentName(t *testing.T) {
 	}
 }
 
-var _ port.UserRepository = (*mutationReadHook)(nil)
+var _ storage.UserRepository = (*mutationReadHook)(nil)

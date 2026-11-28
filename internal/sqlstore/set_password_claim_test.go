@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func TestSetPasswordAndVerifyRequiresExactLiveToken(t *testing.T) {
@@ -18,7 +18,7 @@ func TestSetPasswordAndVerifyRequiresExactLiveToken(t *testing.T) {
 			userID := backendUser(t, db)
 			now := time.Now().UTC()
 			token := &domain.VerificationToken{ID: "00000000-0000-4000-8000-000000000213", UserID: &userID, Email: userID + "@example.com", TokenHash: "validated-code-hash", Type: domain.TokenSetPass, ExpiresAt: now.Add(time.Hour)}
-			input := port.SetPasswordAndVerifyInput{UserID: userID, Email: token.Email, PasswordHash: "new-password-hash", TokenID: token.ID, TokenHash: token.TokenHash}
+			input := storage.SetPasswordAndVerifyInput{UserID: userID, Email: token.Email, PasswordHash: "new-password-hash", TokenID: token.ID, TokenHash: token.TokenHash}
 			switch name {
 			case "hash":
 				input.TokenHash = "previous-code-hash"
@@ -119,7 +119,7 @@ func testSetPasswordExpiryAfterTokenLockWait(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		claimed, err := NewUserRepository(db).SetPasswordAndVerify(ctx, port.SetPasswordAndVerifyInput{UserID: userID, Email: token.Email, PasswordHash: "new-password", TokenID: token.ID, TokenHash: token.TokenHash})
+		claimed, err := NewUserRepository(db).SetPasswordAndVerify(ctx, storage.SetPasswordAndVerifyInput{UserID: userID, Email: token.Email, PasswordHash: "new-password", TokenID: token.ID, TokenHash: token.TokenHash})
 		done <- result{claimed, err}
 	}()
 	// Observe the actual database wait before changing expiry, so the claim
@@ -188,7 +188,7 @@ func TestSetPasswordAndVerifyJoinsOuterTransaction(t *testing.T) {
 	}
 	want := errors.New("later transaction failure")
 	err := db.WithTx(t.Context(), func(ctx context.Context) error {
-		ok, err := NewUserRepository(db).SetPasswordAndVerify(ctx, port.SetPasswordAndVerifyInput{UserID: userID, Email: token.Email, PasswordHash: "new-password", TokenID: token.ID, TokenHash: token.TokenHash})
+		ok, err := NewUserRepository(db).SetPasswordAndVerify(ctx, storage.SetPasswordAndVerifyInput{UserID: userID, Email: token.Email, PasswordHash: "new-password", TokenID: token.ID, TokenHash: token.TokenHash})
 		if err != nil {
 			return err
 		}

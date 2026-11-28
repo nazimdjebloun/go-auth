@@ -12,6 +12,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/crypto"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 )
@@ -271,7 +272,9 @@ func TestOAuthInvitationRejectsWrongRecipientAndChangedPolicy(t *testing.T) {
 }
 
 // A failed provider insert must roll back both the invitation and provisional user.
-type failingSQLProviderInsert struct{ port.ProviderAccountRepository }
+type failingSQLProviderInsert struct {
+	storage.ProviderAccountRepository
+}
 
 func (f failingSQLProviderInsert) Create(context.Context, *domain.ProviderAccount) error {
 	return errors.New("provider insert failed")

@@ -9,7 +9,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 func TestOrgAdminCannotCreateOrRemoveOwner(t *testing.T) {
@@ -50,7 +50,7 @@ func TestOrgAdminCannotCreateOrRemoveOwner(t *testing.T) {
 }
 
 type orgAuthorizationTxBoundary struct {
-	port.TxManager
+	storage.TxManager
 	before func() error
 }
 

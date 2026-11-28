@@ -6,7 +6,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // Platform-admin oversight of organizations.
@@ -44,7 +44,7 @@ func (s *OrgService) AdminListOrgs(ctx context.Context, input api.AdminListOrgsI
 			limit = 100
 		}
 	}
-	orgs, err := s.orgs.List(ctx, port.OrgFilter{
+	orgs, err := s.orgs.List(ctx, storage.OrgFilter{
 		Search:         input.Search,
 		CreatedAfter:   input.CreatedAfter,
 		CreatedBefore:  input.CreatedBefore,
@@ -68,7 +68,7 @@ func (s *OrgService) CountOrgs(ctx context.Context, input api.AdminListOrgsInput
 	if err := s.requirePlatformAdmin(ctx, input.ActorID, input.ActorSessionID); err != nil {
 		return 0, err
 	}
-	return s.orgs.Count(ctx, port.OrgFilter{
+	return s.orgs.Count(ctx, storage.OrgFilter{
 		Search:        input.Search,
 		CreatedAfter:  input.CreatedAfter,
 		CreatedBefore: input.CreatedBefore,
@@ -83,7 +83,7 @@ func (s *OrgService) CountMembers(ctx context.Context, input api.ListMembersInpu
 	if err := s.requireRole(ctx, input.OrgID, input.ActorID, domain.OrgRoleMember); err != nil {
 		return 0, err
 	}
-	return s.orgs.CountMembers(ctx, input.OrgID, port.OrgMemberFilter{
+	return s.orgs.CountMembers(ctx, input.OrgID, storage.OrgMemberFilter{
 		Role:   input.Role,
 		Search: input.Search,
 	})
@@ -91,7 +91,7 @@ func (s *OrgService) CountMembers(ctx context.Context, input api.ListMembersInpu
 
 // CountUserOrgs returns how many orgs the user belongs to that match search/role.
 func (s *OrgService) CountUserOrgs(ctx context.Context, input api.ListUserOrgsInput) (int, error) {
-	return s.orgs.CountUserOrgs(ctx, input.UserID, port.UserOrgFilter{Search: input.Search, Role: input.Role})
+	return s.orgs.CountUserOrgs(ctx, input.UserID, storage.UserOrgFilter{Search: input.Search, Role: input.Role})
 }
 
 // AdminListUserOrgs returns a user's organizations to an administrator.
@@ -114,7 +114,7 @@ func (s *OrgService) AdminListUserOrgs(ctx context.Context, input api.AdminListU
 			limit = 100
 		}
 	}
-	orgs, err := s.orgs.ListUserOrgs(ctx, input.UserID, port.UserOrgFilter{
+	orgs, err := s.orgs.ListUserOrgs(ctx, input.UserID, storage.UserOrgFilter{
 		Search:         input.Search,
 		Role:           input.Role,
 		OrderBy:        input.OrderBy,
@@ -139,7 +139,7 @@ func (s *OrgService) AdminCountUserOrgs(ctx context.Context, input api.AdminList
 	if user, err := s.users.GetByID(ctx, input.UserID); err != nil || user == nil {
 		return 0, domain.ErrUserNotFound
 	}
-	return s.orgs.CountUserOrgs(ctx, input.UserID, port.UserOrgFilter{Search: input.Search, Role: input.Role})
+	return s.orgs.CountUserOrgs(ctx, input.UserID, storage.UserOrgFilter{Search: input.Search, Role: input.Role})
 }
 
 // AdminGetOrg fetches one organization regardless of the caller's membership
@@ -186,7 +186,7 @@ func (s *OrgService) AdminListOrgMembers(ctx context.Context, input api.AdminLis
 			limit = 100
 		}
 	}
-	members, err := s.orgs.ListMembers(ctx, input.OrgID, port.OrgMemberFilter{
+	members, err := s.orgs.ListMembers(ctx, input.OrgID, storage.OrgMemberFilter{
 		Role:           input.Role,
 		Search:         input.Search,
 		OrderBy:        input.OrderBy,
@@ -218,7 +218,7 @@ func (s *OrgService) AdminCountOrgMembers(ctx context.Context, input api.AdminLi
 	if err := s.requirePlatformAdmin(ctx, input.ActorID, input.ActorSessionID); err != nil {
 		return 0, err
 	}
-	return s.orgs.CountMembers(ctx, input.OrgID, port.OrgMemberFilter{
+	return s.orgs.CountMembers(ctx, input.OrgID, storage.OrgMemberFilter{
 		Role:   input.Role,
 		Search: input.Search,
 	})

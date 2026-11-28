@@ -16,20 +16,20 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // AppPermissionsService owns current-role authorization and transactional management.
 type AppPermissionsService struct {
-	permissions port.AppPermissionReader
-	defaults    port.PermissionDefaults
-	roles       port.AppRoleStore
-	state       port.AppAuthorizationState
-	users       port.UserRepository
-	sessions    port.SessionIdentityReader
+	permissions storage.AppPermissionReader
+	defaults    storage.PermissionDefaults
+	roles       storage.AppRoleStore
+	state       storage.AppAuthorizationState
+	users       storage.UserRepository
+	sessions    storage.SessionIdentityReader
 	sessionSvc  *SessionService
-	tx          port.TxManager
+	tx          storage.TxManager
 	config      AppPermissionsServiceConfig
 }
 
@@ -44,7 +44,7 @@ type AppPermissionsServiceConfig struct {
 }
 
 // NewAppPermissionsService reuses SQL transaction, session and audit dependencies.
-func NewAppPermissionsService(tx port.TxManager, users port.UserRepository, sessions port.SessionIdentityReader, sessionSvc *SessionService, permissions port.AppPermissionReader, defaults port.PermissionDefaults, roles port.AppRoleStore, state port.AppAuthorizationState, cfg AppPermissionsServiceConfig) *AppPermissionsService {
+func NewAppPermissionsService(tx storage.TxManager, users storage.UserRepository, sessions storage.SessionIdentityReader, sessionSvc *SessionService, permissions storage.AppPermissionReader, defaults storage.PermissionDefaults, roles storage.AppRoleStore, state storage.AppAuthorizationState, cfg AppPermissionsServiceConfig) *AppPermissionsService {
 	if cfg.Catalog == nil {
 		cfg.Catalog = permissioncatalog.Default()
 	}

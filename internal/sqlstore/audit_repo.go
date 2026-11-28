@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // AuditLogRepository reads stored audit events.
@@ -23,7 +23,7 @@ func NewAuditLogRepository(db *DB) *AuditLogRepository {
 }
 
 // List returns audit events matching the filter.
-func (r *AuditLogRepository) List(ctx context.Context, filter port.AuditLogFilter) ([]api.AuditLogEntry, error) {
+func (r *AuditLogRepository) List(ctx context.Context, filter storage.AuditLogFilter) ([]api.AuditLogEntry, error) {
 	where, args := r.buildWhere(filter)
 
 	argIdx := len(args) + 1
@@ -73,7 +73,7 @@ func (r *AuditLogRepository) List(ctx context.Context, filter port.AuditLogFilte
 }
 
 // Count returns how many audit entries match filter (Offset/Limit ignored).
-func (r *AuditLogRepository) Count(ctx context.Context, filter port.AuditLogFilter) (int, error) {
+func (r *AuditLogRepository) Count(ctx context.Context, filter storage.AuditLogFilter) (int, error) {
 	where, args := r.buildWhere(filter)
 	q := auditLogCountQuery
 	if where != "" {
@@ -88,7 +88,7 @@ func (r *AuditLogRepository) Count(ctx context.Context, filter port.AuditLogFilt
 
 // CountByDay returns event counts per day matching filter — Offset/Limit on
 // filter are ignored, the result is naturally bounded by filter.FromDate/ToDate.
-func (r *AuditLogRepository) CountByDay(ctx context.Context, filter port.AuditLogFilter) ([]api.DailyCount, error) {
+func (r *AuditLogRepository) CountByDay(ctx context.Context, filter storage.AuditLogFilter) ([]api.DailyCount, error) {
 	where, args := r.buildWhere(filter)
 
 	var dayExpr string
@@ -195,7 +195,7 @@ func (r *AuditLogRepository) deviceTypeExpr() string {
 	}
 }
 
-func (r *AuditLogRepository) buildWhere(filter port.AuditLogFilter) (string, []any) {
+func (r *AuditLogRepository) buildWhere(filter storage.AuditLogFilter) (string, []any) {
 	var conditions []string
 	var args []any
 	argIdx := 1

@@ -11,10 +11,10 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
-var _ port.OrgRepository = (*OrgRepository)(nil)
+var _ storage.OrgRepository = (*OrgRepository)(nil)
 
 // orgMemberOrderByWhitelist and orgOrderByWhitelist map caller-supplied
 // OrderBy strings to the real (table-qualified) SQL column they're allowed
@@ -215,7 +215,7 @@ func scanMembership(row *sql.Row) (*domain.OrgMember, error) {
 	return m, nil
 }
 
-func (r *OrgRepository) membersWhere(orgID string, filter port.OrgMemberFilter) (string, []any) {
+func (r *OrgRepository) membersWhere(orgID string, filter storage.OrgMemberFilter) (string, []any) {
 	where := []string{"om.org_id = $1"}
 	args := []any{orgID}
 	argIdx := 2
@@ -238,7 +238,7 @@ func (r *OrgRepository) membersWhere(orgID string, filter port.OrgMemberFilter) 
 }
 
 // CountMembers returns how many members of orgID match filter.
-func (r *OrgRepository) CountMembers(ctx context.Context, orgID string, filter port.OrgMemberFilter) (int, error) {
+func (r *OrgRepository) CountMembers(ctx context.Context, orgID string, filter storage.OrgMemberFilter) (int, error) {
 	whereClause, args := r.membersWhere(orgID, filter)
 	var total int
 	q := fmt.Sprintf(`SELECT COUNT(*) FROM organization_members om
@@ -250,7 +250,7 @@ func (r *OrgRepository) CountMembers(ctx context.Context, orgID string, filter p
 }
 
 // ListMembers returns organization members matching the filter.
-func (r *OrgRepository) ListMembers(ctx context.Context, orgID string, filter port.OrgMemberFilter) ([]domain.OrgMemberDetail, error) {
+func (r *OrgRepository) ListMembers(ctx context.Context, orgID string, filter storage.OrgMemberFilter) ([]domain.OrgMemberDetail, error) {
 	whereClause, args := r.membersWhere(orgID, filter)
 	argIdx := len(args) + 1
 
@@ -342,7 +342,7 @@ func (r *OrgRepository) userOrgsWhere(userID string, search *string, role *domai
 }
 
 // CountUserOrgs returns how many orgs the user belongs to that match search/role.
-func (r *OrgRepository) CountUserOrgs(ctx context.Context, userID string, filter port.UserOrgFilter) (int, error) {
+func (r *OrgRepository) CountUserOrgs(ctx context.Context, userID string, filter storage.UserOrgFilter) (int, error) {
 	whereClause, args := r.userOrgsWhere(userID, filter.Search, filter.Role)
 	var total int
 	q := fmt.Sprintf(`SELECT COUNT(*) FROM organizations o
@@ -354,7 +354,7 @@ func (r *OrgRepository) CountUserOrgs(ctx context.Context, userID string, filter
 }
 
 // ListUserOrgs returns a user's organizations matching the filter.
-func (r *OrgRepository) ListUserOrgs(ctx context.Context, userID string, filter port.UserOrgFilter) ([]domain.Organization, error) {
+func (r *OrgRepository) ListUserOrgs(ctx context.Context, userID string, filter storage.UserOrgFilter) ([]domain.Organization, error) {
 	whereClause, args := r.userOrgsWhere(userID, filter.Search, filter.Role)
 	argIdx := len(args) + 1
 
@@ -406,7 +406,7 @@ func (r *OrgRepository) ListUserOrgs(ctx context.Context, userID string, filter 
 // List returns every organization matching filter — the platform-admin,
 // cross-org listing. Unlike ListUserOrgs, there is no organization_members
 // join: this queries organizations directly.
-func (r *OrgRepository) buildListWhere(filter port.OrgFilter) (string, []any) {
+func (r *OrgRepository) buildListWhere(filter storage.OrgFilter) (string, []any) {
 	where := []string{"1=1"}
 	args := []any{}
 	argIdx := 1
@@ -434,7 +434,7 @@ func (r *OrgRepository) buildListWhere(filter port.OrgFilter) (string, []any) {
 }
 
 // Count returns how many organizations match filter (Offset/Limit ignored).
-func (r *OrgRepository) Count(ctx context.Context, filter port.OrgFilter) (int, error) {
+func (r *OrgRepository) Count(ctx context.Context, filter storage.OrgFilter) (int, error) {
 	whereClause, args := r.buildListWhere(filter)
 	var total int
 	q := fmt.Sprintf(`SELECT COUNT(*) FROM organizations o WHERE %s`, whereClause)
@@ -445,7 +445,7 @@ func (r *OrgRepository) Count(ctx context.Context, filter port.OrgFilter) (int, 
 }
 
 // List returns organizations matching the filter.
-func (r *OrgRepository) List(ctx context.Context, filter port.OrgFilter) ([]domain.Organization, error) {
+func (r *OrgRepository) List(ctx context.Context, filter storage.OrgFilter) ([]domain.Organization, error) {
 	whereClause, args := r.buildListWhere(filter)
 	argIdx := len(args) + 1
 
@@ -562,14 +562,14 @@ func (r *OrgRepository) IncrementOrgOwnerCount(ctx context.Context, orgID string
 // ListUserMemberships returns every (org, role) pair the user is a member
 // of. Used by account deletion to walk and unwind all memberships inside
 // one transaction.
-func (r *OrgRepository) ListUserMemberships(ctx context.Context, userID string) ([]port.AccountOrgMembership, error) {
+func (r *OrgRepository) ListUserMemberships(ctx context.Context, userID string) ([]storage.AccountOrgMembership, error) {
 	rows, err := r.db.QueryContext(ctx, orgUserMembershipsQuery, userID)
 	if err != nil {
 		return nil, err
 	}
-	var out []port.AccountOrgMembership
+	var out []storage.AccountOrgMembership
 	for rows.Next() {
-		var m port.AccountOrgMembership
+		var m storage.AccountOrgMembership
 		var role string
 		if err := rows.Scan(&m.OrgID, &role); err != nil {
 			_ = rows.Close()
@@ -641,7 +641,7 @@ func (r *OrgInviteRepository) GetByCodeHash(ctx context.Context, codeHash string
 
 // orgInvitesWhere builds the predicate scoped to the organization_invites alias i
 // and args shared by ListByOrgID and CountByOrgID.
-func (r *OrgInviteRepository) orgInvitesWhere(orgID string, filter port.OrgInviteFilter) (string, []any) {
+func (r *OrgInviteRepository) orgInvitesWhere(orgID string, filter storage.OrgInviteFilter) (string, []any) {
 	where := []string{"i.org_id = $1"}
 	args := []any{orgID}
 	argIdx := 2
@@ -681,7 +681,7 @@ func (r *OrgInviteRepository) orgInvitesWhere(orgID string, filter port.OrgInvit
 
 // CountByOrgID returns how many of orgID's invites match filter (Offset/Limit
 // on filter are ignored).
-func (r *OrgInviteRepository) CountByOrgID(ctx context.Context, orgID string, filter port.OrgInviteFilter) (int, error) {
+func (r *OrgInviteRepository) CountByOrgID(ctx context.Context, orgID string, filter storage.OrgInviteFilter) (int, error) {
 	whereClause, args := r.orgInvitesWhere(orgID, filter)
 	var total int
 	q := fmt.Sprintf("SELECT COUNT(*) FROM organization_invites i WHERE %s", whereClause)
@@ -692,7 +692,7 @@ func (r *OrgInviteRepository) CountByOrgID(ctx context.Context, orgID string, fi
 }
 
 // ListByOrgID returns an organization's invitations matching the filter.
-func (r *OrgInviteRepository) ListByOrgID(ctx context.Context, orgID string, filter port.OrgInviteFilter) ([]domain.OrgInvite, error) {
+func (r *OrgInviteRepository) ListByOrgID(ctx context.Context, orgID string, filter storage.OrgInviteFilter) ([]domain.OrgInvite, error) {
 	whereClause, args := r.orgInvitesWhere(orgID, filter)
 	argIdx := len(args) + 1
 

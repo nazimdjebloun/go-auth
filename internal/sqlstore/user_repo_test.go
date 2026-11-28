@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 func TestUpdatePasswordHash_GuardsHashAndPepperVersion(t *testing.T) {
@@ -98,7 +98,7 @@ func TestSetPasswordAndVerify_ClaimsTokenOnce(t *testing.T) {
 	repo := NewUserRepository(db)
 	ctx := context.Background()
 
-	input := port.SetPasswordAndVerifyInput{UserID: userID, PasswordHash: "hash-A", TokenID: tokenIDs[0], TokenHash: tokenIDs[0], Email: userID + "@example.com"}
+	input := storage.SetPasswordAndVerifyInput{UserID: userID, PasswordHash: "hash-A", TokenID: tokenIDs[0], TokenHash: tokenIDs[0], Email: userID + "@example.com"}
 	claimed, err := repo.SetPasswordAndVerify(ctx, input)
 	if err != nil {
 		t.Fatal(err)

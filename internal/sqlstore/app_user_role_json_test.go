@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 func TestAppUserRoleRepresentation(t *testing.T) {
@@ -82,7 +82,7 @@ func TestAppUserRoleRepresentation(t *testing.T) {
 				check(t, u)
 			})
 			t.Run("list", func(t *testing.T) {
-				users, err := repo.List(ctx, port.UserFilter{})
+				users, err := repo.List(ctx, storage.UserFilter{})
 				if err != nil || len(users) != 1 {
 					t.Fatalf("list=%+v: %v", users, err)
 				}
@@ -118,7 +118,7 @@ func TestAppUserRoleRepresentation(t *testing.T) {
 				if err := orgs.AddMember(ctx, &domain.OrgMember{OrgID: orgID, UserID: id, Role: domain.OrgRoleOwner, JoinedAt: now}); err != nil {
 					t.Fatal(err)
 				}
-				members, err := orgs.ListMembers(ctx, orgID, port.OrgMemberFilter{})
+				members, err := orgs.ListMembers(ctx, orgID, storage.OrgMemberFilter{})
 				if err != nil || len(members) != 1 || members[0].Role != domain.OrgRoleOwner {
 					t.Fatalf("membership changed: %+v, %v", members, err)
 				}

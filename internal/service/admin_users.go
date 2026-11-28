@@ -10,7 +10,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // ListUsers returns users matching the input filters.
@@ -32,7 +32,7 @@ func (s *AdminService) ListUsers(ctx context.Context, input api.AdminListUsersIn
 	} else if limit > 100 {
 		limit = 100
 	}
-	filter := port.UserFilter{
+	filter := storage.UserFilter{
 		Email:            input.Email,
 		Role:             input.Role,
 		AppRoleID:        input.AppRoleID,
@@ -76,7 +76,7 @@ func (s *AdminService) CountUsers(ctx context.Context, input api.AdminListUsersI
 			return 0, err
 		}
 	}
-	n, err := s.users.Count(ctx, port.UserFilter{
+	n, err := s.users.Count(ctx, storage.UserFilter{
 		Email:            input.Email,
 		Role:             input.Role,
 		AppRoleID:        input.AppRoleID,
@@ -364,7 +364,7 @@ func (s *AdminService) CreateUser(ctx context.Context, input api.CreateUserInput
 		}
 	}
 	if err := s.users.Create(ctx, user); err != nil {
-		if errors.Is(err, port.ErrDuplicateKey) {
+		if errors.Is(err, storage.ErrDuplicateKey) {
 			return nil, domain.ErrEmailAlreadyExists
 		}
 		s.log.Error("failed to create user", "err", err, "email", input.Email)

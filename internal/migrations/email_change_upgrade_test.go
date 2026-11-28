@@ -7,8 +7,8 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func TestEmailChangeUpgradePreservesIdentityAndCredentials(t *testing.T) {
@@ -64,7 +64,7 @@ func TestEmailChangeUpgradePreservesIdentityAndCredentials(t *testing.T) {
 		if v, err := repo.Load(ctx, userID); err != nil || v != nil {
 			t.Fatalf("new account slot: %v %v", v, err)
 		}
-		return repo.Save(ctx, &port.EmailChangeRequest{UserID: userID, ID: "request", SessionID: "session", Scope: "app", CurrentEmail: u.Email, NewEmail: "new@example.com", Status: "pending", CurrentCodeHash: "hash-a", NewCodeHash: "hash-b", IdentityHash: "identity", CreatedAt: now, ExpiresAt: now.Add(time.Minute), BudgetStartedAt: now, CurrentSentAt: now, NewSentAt: now, Starts: 1})
+		return repo.Save(ctx, &storage.EmailChangeRequest{UserID: userID, ID: "request", SessionID: "session", Scope: "app", CurrentEmail: u.Email, NewEmail: "new@example.com", Status: "pending", CurrentCodeHash: "hash-a", NewCodeHash: "hash-b", IdentityHash: "identity", CreatedAt: now, ExpiresAt: now.Add(time.Minute), BudgetStartedAt: now, CurrentSentAt: now, NewSentAt: now, Starts: 1})
 	}); err != nil {
 		t.Fatal(err)
 	}

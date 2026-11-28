@@ -19,6 +19,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/hasher"
 	"github.com/nazimdjebloun/go-auth/internal/sqldriver"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/mailer"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/spf13/cobra"
@@ -414,7 +415,7 @@ func resolveMailer(env goauth.Environment, smtp smtpConfig, skipCheck bool) (por
 
 type seedAdminDeps struct {
 	appDB  *sqlstore.DB
-	repo   port.UserRepository
+	repo   storage.UserRepository
 	mailer port.Mailer // nil only when skipMailerCheck left no mailer to build
 	hash   func(string) (string, error)
 	now    func() time.Time
@@ -443,7 +444,7 @@ func seedAdmin(ctx context.Context, p seedAdminParams, d seedAdminDeps) (*domain
 
 	if !p.force && d.appDB == nil {
 		adminRole := domain.RoleAdmin
-		total, err := d.repo.Count(ctx, port.UserFilter{Role: &adminRole})
+		total, err := d.repo.Count(ctx, storage.UserFilter{Role: &adminRole})
 		if err != nil {
 			return nil, fmt.Errorf("seed-admin: checking for existing admin: %w", err)
 		}

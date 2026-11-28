@@ -9,13 +9,13 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 var errInjectedRevocationAfterDelete = errors.New("test: revocation failed after deleting sessions")
 
 type failingAfterDeleteSessions struct {
-	port.SessionRepository
+	storage.SessionRepository
 }
 
 func (s *failingAfterDeleteSessions) DeleteAllForUser(ctx context.Context, userID string) error {

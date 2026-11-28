@@ -9,18 +9,18 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // OrgService manages organizations and memberships.
 type OrgService struct {
 	appPermissions  *AppPermissionsService
 	orgPermissions  *OrgPermissionsService
-	roleAssignments port.OrgMemberRoleStore
-	orgs            port.OrgRepository
-	users           port.UserRepository
-	sessions        port.ActiveOrgSessionStore
-	txManager       port.TxManager
+	roleAssignments storage.OrgMemberRoleStore
+	orgs            storage.OrgRepository
+	users           storage.UserRepository
+	sessions        storage.ActiveOrgSessionStore
+	txManager       storage.TxManager
 	maxOrgs         int
 	log             *slog.Logger
 	audit           AuditPublisher
@@ -30,7 +30,7 @@ type OrgService struct {
 type OrgServiceConfig struct {
 	AppPermissions  *AppPermissionsService
 	OrgPermissions  *OrgPermissionsService
-	RoleAssignments port.OrgMemberRoleStore
+	RoleAssignments storage.OrgMemberRoleStore
 	MaxOrgsPerUser  int
 	Logger          *slog.Logger
 	Audit           AuditPublisher
@@ -38,10 +38,10 @@ type OrgServiceConfig struct {
 
 // NewOrgService returns an organization service.
 func NewOrgService(
-	orgs port.OrgRepository,
-	users port.UserRepository,
-	sessions port.ActiveOrgSessionStore,
-	txManager port.TxManager,
+	orgs storage.OrgRepository,
+	users storage.UserRepository,
+	sessions storage.ActiveOrgSessionStore,
+	txManager storage.TxManager,
 	cfg OrgServiceConfig,
 ) *OrgService {
 	if cfg.Logger == nil {
@@ -138,7 +138,7 @@ func (s *OrgService) CreateOrg(ctx context.Context, input api.CreateOrgInput) (*
 		}
 
 		if err := s.orgs.Create(txCtx, org); err != nil {
-			if errors.Is(err, port.ErrDuplicateKey) {
+			if errors.Is(err, storage.ErrDuplicateKey) {
 				// The GetBySlug check above lost a race — another request
 				// created this slug between the check and this Create.
 				return domain.ErrOrgSlugExists
@@ -352,7 +352,7 @@ func (s *OrgService) ListUserOrgs(ctx context.Context, input api.ListUserOrgsInp
 			limit = 100
 		}
 	}
-	orgs, err := s.orgs.ListUserOrgs(ctx, input.UserID, port.UserOrgFilter{
+	orgs, err := s.orgs.ListUserOrgs(ctx, input.UserID, storage.UserOrgFilter{
 		Search:         input.Search,
 		Role:           input.Role,
 		OrderBy:        input.OrderBy,
@@ -461,7 +461,7 @@ func (s *OrgService) addMemberTx(ctx context.Context, orgID, userID string, role
 			// Lost a same-member add race after the existence check above:
 			// the unique constraint is the backstop, and the loser's
 			// counter upkeep rolls back with it.
-			if errors.Is(err, port.ErrDuplicateKey) {
+			if errors.Is(err, storage.ErrDuplicateKey) {
 				return domain.ErrOrgMemberExists
 			}
 			return err
@@ -866,7 +866,7 @@ func (s *OrgService) ListMembers(ctx context.Context, input api.ListMembersInput
 			limit = 100
 		}
 	}
-	members, err := s.orgs.ListMembers(ctx, input.OrgID, port.OrgMemberFilter{
+	members, err := s.orgs.ListMembers(ctx, input.OrgID, storage.OrgMemberFilter{
 		Role:           input.Role,
 		Search:         input.Search,
 		OrderBy:        input.OrderBy,

@@ -19,6 +19,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/otp"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
@@ -51,10 +52,10 @@ const (
 // round-trip. It is NOT the brute-force control — per-IP rate limiting is, with
 // the residual distributed case accepted and documented in docs/security.mdx.
 type TwoFactorService struct {
-	settingsSessions port.SessionIdentityReader
-	users            port.UserRepository
-	sessions         port.SessionRevoker // DeleteAllForUserExcept (Enable/Disable revoke other sessions)
-	tokens           port.TokenRepository
+	settingsSessions storage.SessionIdentityReader
+	users            storage.UserRepository
+	sessions         storage.SessionRevoker // DeleteAllForUserExcept (Enable/Disable revoke other sessions)
+	tokens           storage.TokenRepository
 	hasher           port.Hasher
 	mailer           port.Mailer
 	templates        port.TemplateProvider
@@ -66,17 +67,17 @@ type TwoFactorService struct {
 	log        *slog.Logger
 	audit      AuditPublisher
 	sessionSvc *SessionService
-	txManager  port.TxManager
+	txManager  storage.TxManager
 	now        func() time.Time
 }
 
 // NewTwoFactorService returns a two-factor service.
 // It panics if txManager is nil, including a typed nil.
 func NewTwoFactorService(
-	txManager port.TxManager,
-	users port.UserRepository,
-	sessions port.SessionRevoker,
-	tokens port.TokenRepository,
+	txManager storage.TxManager,
+	users storage.UserRepository,
+	sessions storage.SessionRevoker,
+	tokens storage.TokenRepository,
 	hasher port.Hasher,
 	mailer port.Mailer,
 	store ratelimit.Store,
@@ -405,7 +406,7 @@ func (s *TwoFactorService) Verify(ctx context.Context, input api.VerifyTwoFactor
 		if s.config.RequireEmailVerification && !user.IsVerified {
 			return domain.ErrEmailNotVerified
 		}
-		ok, err := s.tokens.ConsumeIfValidUnderCap(txCtx, port.ConsumeTokenInput{
+		ok, err := s.tokens.ConsumeIfValidUnderCap(txCtx, storage.ConsumeTokenInput{
 			ID: token.ID, TokenHash: token.TokenHash, UserID: *token.UserID,
 			Type: domain.TokenTwoFactor, UsedAt: s.now().UTC(),
 		}, maxAttemptsPerChallenge)

@@ -9,18 +9,18 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 var errDeletionCodeWrite = errors.New("test: deletion-code write failed")
 
-type failingDeletionCodeStore struct{ port.TokenRepository }
+type failingDeletionCodeStore struct{ storage.TokenRepository }
 
 func (s *failingDeletionCodeStore) MarkUsed(context.Context, string) error {
 	return errDeletionCodeWrite
 }
 
-func (s *failingDeletionCodeStore) ConsumeIfValid(ctx context.Context, input port.ConsumeTokenInput) (bool, error) {
+func (s *failingDeletionCodeStore) ConsumeIfValid(ctx context.Context, input storage.ConsumeTokenInput) (bool, error) {
 	// Fail after the real write to prove the claim itself is rolled back.
 	if _, err := s.TokenRepository.ConsumeIfValid(ctx, input); err != nil {
 		return false, err

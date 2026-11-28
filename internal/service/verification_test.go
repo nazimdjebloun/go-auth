@@ -11,6 +11,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/service"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 )
@@ -91,7 +92,7 @@ type alreadyClaimedTokenRepo struct {
 	*testutil.MockTokenRepo
 }
 
-func (r *alreadyClaimedTokenRepo) ConsumeIfValid(context.Context, port.ConsumeTokenInput) (bool, error) {
+func (r *alreadyClaimedTokenRepo) ConsumeIfValid(context.Context, storage.ConsumeTokenInput) (bool, error) {
 	return false, nil
 }
 

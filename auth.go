@@ -18,6 +18,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
@@ -78,7 +79,7 @@ type serviceSet struct {
 	Org            *service.OrgService
 	OrgInvite      *service.OrgInviteService
 	TwoFactor      *service.TwoFactorService
-	AuditLog       port.AuditLogRepository
+	AuditLog       storage.AuditLogRepository
 	AppPermissions *service.AppPermissionsService
 	OrgPermissions *service.OrgPermissionsService
 }

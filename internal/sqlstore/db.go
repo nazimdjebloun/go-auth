@@ -6,10 +6,10 @@ import (
 	"database/sql"
 	"strings"
 
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
-var _ port.TxManager = (*DB)(nil)
+var _ storage.TxManager = (*DB)(nil)
 
 // DB wraps sql.DB with driver-aware queries and transactions.
 type DB struct {

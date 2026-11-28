@@ -15,12 +15,12 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/service"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type infrastructureSessionRepo struct {
-	port.SessionRepository
+	storage.SessionRepository
 	validateErr, refreshErr error
 	refreshCalls            int
 }
@@ -39,7 +39,7 @@ func (s *infrastructureSessionRepo) GetByPreviousRefreshHash(context.Context, st
 	return nil, nil
 }
 
-func (s *infrastructureSessionRepo) UpdateRefreshToken(context.Context, port.UpdateRefreshInput) (*domain.Session, error) {
+func (s *infrastructureSessionRepo) UpdateRefreshToken(context.Context, storage.UpdateRefreshInput) (*domain.Session, error) {
 	s.refreshCalls++
 	if s.refreshErr != nil {
 		return nil, s.refreshErr

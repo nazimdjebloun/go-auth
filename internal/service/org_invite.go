@@ -12,6 +12,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
@@ -29,11 +30,11 @@ func (g *defaultTokenGen) Generate() (string, error) {
 // OrgInviteService manages organization invitations.
 type OrgInviteService struct {
 	orgPermissions *OrgPermissionsService
-	orgInvites     port.OrgInviteRepository
-	orgs           port.OrgRepository
-	users          port.UserRepository
-	txManager      port.TxManager
-	gen            port.TokenGenerator
+	orgInvites     storage.OrgInviteRepository
+	orgs           storage.OrgRepository
+	users          storage.UserRepository
+	txManager      storage.TxManager
+	gen            storage.TokenGenerator
 	mailer         port.Mailer
 	templates      port.TemplateProvider
 	maxOrgs        int
@@ -59,11 +60,11 @@ type OrgInviteServiceConfig struct {
 
 // NewOrgInviteService returns an organization invitation service.
 func NewOrgInviteService(
-	orgInvites port.OrgInviteRepository,
-	orgs port.OrgRepository,
-	users port.UserRepository,
-	txManager port.TxManager,
-	gen port.TokenGenerator,
+	orgInvites storage.OrgInviteRepository,
+	orgs storage.OrgRepository,
+	users storage.UserRepository,
+	txManager storage.TxManager,
+	gen storage.TokenGenerator,
 	mailer port.Mailer,
 	cfg OrgInviteServiceConfig,
 ) *OrgInviteService {
@@ -288,8 +289,8 @@ func (s *OrgInviteService) AcceptInvite(ctx context.Context, input api.AcceptOrg
 
 // orgInviteFilterFromInput builds the repository filter shared by
 // ListOrgInvites and CountOrgInvites. limit is only meaningful for the list.
-func orgInviteFilterFromInput(input api.ListOrgInvitesInput, limit int) port.OrgInviteFilter {
-	return port.OrgInviteFilter{
+func orgInviteFilterFromInput(input api.ListOrgInvitesInput, limit int) storage.OrgInviteFilter {
+	return storage.OrgInviteFilter{
 		Role:           input.Role,
 		Status:         input.Status,
 		Search:         input.Search,

@@ -8,8 +8,8 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func TestPasswordChangeRevokesOutstandingResetTokens(t *testing.T) {
@@ -43,7 +43,7 @@ func TestPasswordChangeRevokesOutstandingResetTokens(t *testing.T) {
 	}
 }
 
-type resetRevocationFailure struct{ port.TokenRepository }
+type resetRevocationFailure struct{ storage.TokenRepository }
 
 func (r resetRevocationFailure) DeleteUnusedByUserAndType(ctx context.Context, userID string, kind domain.TokenType) error {
 	if kind == domain.TokenResetPass {

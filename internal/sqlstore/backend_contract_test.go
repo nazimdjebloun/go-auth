@@ -12,8 +12,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func TestBackendTokenClaimConcurrentAcrossPools(t *testing.T) {
@@ -38,7 +38,7 @@ func TestBackendTokenClaimConcurrentAcrossPools(t *testing.T) {
 	for i := range 16 {
 		wg.Go(func() {
 			<-start
-			claimed, err := repos[i%2].ConsumeIfValidUnderCap(ctx, port.ConsumeTokenInput{ID: id, UserID: user, TokenHash: "one-time-hash", Type: domain.TokenTwoFactor, UsedAt: now}, 5)
+			claimed, err := repos[i%2].ConsumeIfValidUnderCap(ctx, storage.ConsumeTokenInput{ID: id, UserID: user, TokenHash: "one-time-hash", Type: domain.TokenTwoFactor, UsedAt: now}, 5)
 			results <- result{claimed, err}
 		})
 	}
@@ -309,7 +309,7 @@ func TestBackendUserPaginationAndDailyCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for offset := 0; offset < size+pageSize; offset += pageSize {
-		page, err := repo.List(t.Context(), port.UserFilter{OrderBy: api.UserSortCreatedAt, OrderDirection: api.SortAscending, Offset: offset, Limit: pageSize})
+		page, err := repo.List(t.Context(), storage.UserFilter{OrderBy: api.UserSortCreatedAt, OrderDirection: api.SortAscending, Offset: offset, Limit: pageSize})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -325,11 +325,11 @@ func TestBackendUserPaginationAndDailyCounts(t *testing.T) {
 	}
 	verified := true
 	search := "USER-0"
-	filter := port.UserFilter{IsVerified: &verified, Search: &search, Offset: 400, Limit: 1}
+	filter := storage.UserFilter{IsVerified: &verified, Search: &search, Offset: 400, Limit: 1}
 	if count, err := repo.Count(t.Context(), filter); err != nil || count != (size+2)/3 {
 		t.Fatalf("filtered count ignores pagination: count=%d err=%v", count, err)
 	}
-	days, err := repo.CountByDay(t.Context(), port.UserFilter{Limit: 1, Offset: 400})
+	days, err := repo.CountByDay(t.Context(), storage.UserFilter{Limit: 1, Offset: 400})
 	if err != nil || len(days) != 2 {
 		t.Fatalf("daily counts=%v err=%v", days, err)
 	}

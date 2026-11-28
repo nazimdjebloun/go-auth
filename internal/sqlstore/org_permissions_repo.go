@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // OrgPermissionsRepository shares the existing DB's transaction context.
@@ -21,9 +21,9 @@ func NewOrgPermissionsRepository(db *DB) *OrgPermissionsRepository {
 }
 
 var (
-	_ port.OrgPermissionReader    = (*OrgPermissionsRepository)(nil)
-	_ port.OrgPermissionRoleStore = (*OrgPermissionsRepository)(nil)
-	_ port.OrgAuthorizationState  = (*OrgPermissionsRepository)(nil)
+	_ storage.OrgPermissionReader    = (*OrgPermissionsRepository)(nil)
+	_ storage.OrgPermissionRoleStore = (*OrgPermissionsRepository)(nil)
+	_ storage.OrgAuthorizationState  = (*OrgPermissionsRepository)(nil)
 )
 
 const orgPermissionColumns = "id, permission_key, name, description, is_enabled, is_system, revision, created_at, updated_at"

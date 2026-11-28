@@ -335,7 +335,7 @@ Notable recent changes:
 - The current schema is revision 6 (permissions as code). Apply it before
   upgrading; see [migration instructions](docs/migrations.mdx#revision-6-permissions-as-code)
   for enabled-state conflicts.
-- Permission middleware and scope helpers take typed `permission.AppPermission` /
+- Permission guards and scope helpers take typed `permission.AppPermission` /
   `permission.OrgPermission` values instead of string keys. Definition HTTP
   writers and the CLI `permissions seed/update` commands were removed.
 - Permission/role HTTP updates, grant replacement and deletion require
@@ -345,8 +345,10 @@ Notable recent changes:
 - `DatabaseConfig` no longer accepts both a URL and a borrowed handle; remove the
   unused source.
 - `PepperRotatedAt` was renamed to `SecretRotatedAt`; `WithPepperRotatedAt` was removed.
-- Repository test doubles implementing `port.UserRepository` must use the
-  `SetPasswordAndVerify(ctx, port.SetPasswordAndVerifyInput)` contract.
+- The public API is narrower: `middleware` only reads the authenticated request,
+  `port` only holds the extension points (`Mailer`, `OAuthProvider`,
+  `TemplateProvider`, `Hasher`), and the repository interfaces and `token`
+  package are internal. See the [v0.5.6 changelog](docs/changelog/v0.5.6.mdx).
 
 ## Documentation
 

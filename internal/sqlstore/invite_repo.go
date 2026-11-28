@@ -9,7 +9,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // InviteRepository stores account invitations.
@@ -104,7 +104,7 @@ func (r *InviteRepository) GetByEmail(ctx context.Context, email string) (*domai
 // Filtering therefore treats pending-and-past-due as expired, and pending as
 // pending-and-still-valid — otherwise the counts and the status column
 // disagree with each other.
-func (r *InviteRepository) buildInviteWhere(filter port.InviteFilter, now time.Time) (string, []any) {
+func (r *InviteRepository) buildInviteWhere(filter storage.InviteFilter, now time.Time) (string, []any) {
 	var where []string
 	var args []any
 	argIdx := 1
@@ -160,7 +160,7 @@ func deriveInviteStatus(inv *domain.Invite, now time.Time) {
 }
 
 // Count returns how many invites match filter (Offset/Limit ignored).
-func (r *InviteRepository) Count(ctx context.Context, filter port.InviteFilter) (int, error) {
+func (r *InviteRepository) Count(ctx context.Context, filter storage.InviteFilter) (int, error) {
 	where, args := r.buildInviteWhere(filter, time.Now().UTC())
 	var total int
 	q := r.db.Rebind("SELECT COUNT(*) FROM invites" + where)
@@ -171,7 +171,7 @@ func (r *InviteRepository) Count(ctx context.Context, filter port.InviteFilter) 
 }
 
 // List returns invitations matching the filter.
-func (r *InviteRepository) List(ctx context.Context, filter port.InviteFilter) ([]domain.Invite, error) {
+func (r *InviteRepository) List(ctx context.Context, filter storage.InviteFilter) ([]domain.Invite, error) {
 	now := time.Now().UTC()
 	where, args := r.buildInviteWhere(filter, now)
 	argIdx := len(args) + 1

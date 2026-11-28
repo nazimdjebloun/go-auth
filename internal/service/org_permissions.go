@@ -15,19 +15,19 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/permission"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // OrgPermissionsService evaluates live, organization-scoped authorization.
 type OrgPermissionsService struct {
-	permissions port.OrgPermissionReader
-	defaults    port.PermissionDefaults
-	roles       port.OrgPermissionRoleStore
-	state       port.OrgAuthorizationState
-	orgs        port.OrgRepository
-	users       port.UserRepository
-	sessions    port.SessionIdentityReader
+	permissions storage.OrgPermissionReader
+	defaults    storage.PermissionDefaults
+	roles       storage.OrgPermissionRoleStore
+	state       storage.OrgAuthorizationState
+	orgs        storage.OrgRepository
+	users       storage.UserRepository
+	sessions    storage.SessionIdentityReader
 	sessionSvc  *SessionService
 	orgSvc      *OrgService
 	config      OrgPermissionsServiceConfig
@@ -42,7 +42,7 @@ type OrgPermissionsServiceConfig struct {
 }
 
 // NewOrgPermissionsService shares existing transaction, membership and session stores.
-func NewOrgPermissionsService(users port.UserRepository, orgs port.OrgRepository, sessions port.SessionIdentityReader, sessionSvc *SessionService, permissions port.OrgPermissionReader, defaults port.PermissionDefaults, roles port.OrgPermissionRoleStore, state port.OrgAuthorizationState, cfg OrgPermissionsServiceConfig) *OrgPermissionsService {
+func NewOrgPermissionsService(users storage.UserRepository, orgs storage.OrgRepository, sessions storage.SessionIdentityReader, sessionSvc *SessionService, permissions storage.OrgPermissionReader, defaults storage.PermissionDefaults, roles storage.OrgPermissionRoleStore, state storage.OrgAuthorizationState, cfg OrgPermissionsServiceConfig) *OrgPermissionsService {
 	if cfg.Catalog == nil {
 		cfg.Catalog = permissioncatalog.Default()
 	}
@@ -334,7 +334,7 @@ func (s *OrgPermissionsService) initializeNew(ctx context.Context, actor api.Org
 	}
 	now := time.Now().UTC()
 	if err := s.state.InitializeOrgState(ctx, actor.OrgID, now); err != nil {
-		if errors.Is(err, port.ErrDuplicateKey) {
+		if errors.Is(err, storage.ErrDuplicateKey) {
 			return domain.ErrOrgPermissionsInitialized
 		}
 		return err

@@ -8,12 +8,12 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type registrationDeliveryTokens struct {
-	port.TokenRepository
+	storage.TokenRepository
 	failure string
 }
 

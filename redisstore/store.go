@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 	"github.com/redis/go-redis/v9"
 )
@@ -47,7 +47,7 @@ type Store struct {
 	allowed, denied, failures atomic.Uint64
 }
 
-var _ port.SnapshotCache = (*Store)(nil)
+var _ storage.SnapshotCache = (*Store)(nil)
 var _ ratelimit.Store = (*Store)(nil)
 
 // BackendError keeps client addresses and server-provided text out of ordinary

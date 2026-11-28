@@ -10,6 +10,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 )
@@ -74,14 +75,14 @@ func TestPublicRecoveryQueuesWithoutLookupOrDelivery(t *testing.T) {
 func TestRecoveryWorkerSkipsIneligibleAccounts(t *testing.T) {
 	for _, test := range []struct {
 		name         string
-		kind         port.RecoveryKind
+		kind         storage.RecoveryKind
 		email        string
 		passwordless bool
 	}{
-		{"unknown reset", port.RecoveryPasswordReset, "missing@example.com", false},
-		{"unknown verification", port.RecoveryVerification, "missing@example.com", false},
-		{"passwordless reset", port.RecoveryPasswordReset, "password-transaction@example.com", true},
-		{"already verified", port.RecoveryVerification, "password-transaction@example.com", false},
+		{"unknown reset", storage.RecoveryPasswordReset, "missing@example.com", false},
+		{"unknown verification", storage.RecoveryVerification, "missing@example.com", false},
+		{"passwordless reset", storage.RecoveryPasswordReset, "password-transaction@example.com", true},
+		{"already verified", storage.RecoveryVerification, "password-transaction@example.com", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			f, _, _, mailer, worker := recoveryFixture(t)
@@ -131,7 +132,7 @@ func TestPublicRecoveryFailsClosedWithoutQueue(t *testing.T) {
 }
 
 func TestRecoveryPersistsAcrossWorkerReplacementAndRetriesDelivery(t *testing.T) {
-	for _, kind := range []port.RecoveryKind{port.RecoveryPasswordReset, port.RecoveryVerification} {
+	for _, kind := range []storage.RecoveryKind{storage.RecoveryPasswordReset, storage.RecoveryVerification} {
 		t.Run(string(kind), func(t *testing.T) {
 			f, password, verify, mailer, _ := recoveryFixture(t)
 			ctx := context.Background()

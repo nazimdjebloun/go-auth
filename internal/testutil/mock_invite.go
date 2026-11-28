@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // MockInviteRepo stores platform invites in memory for tests.
@@ -68,7 +68,7 @@ func (m *MockInviteRepo) GetByEmail(ctx context.Context, email string) (*domain.
 	return inv, nil
 }
 
-func (m *MockInviteRepo) inviteMatches(inv *domain.Invite, filter port.InviteFilter) bool {
+func (m *MockInviteRepo) inviteMatches(inv *domain.Invite, filter storage.InviteFilter) bool {
 	if inv.ID == "" || inv.Code == "" {
 		return false
 	}
@@ -82,7 +82,7 @@ func (m *MockInviteRepo) inviteMatches(inv *domain.Invite, filter port.InviteFil
 }
 
 // List returns invites matching filter.
-func (m *MockInviteRepo) List(ctx context.Context, filter port.InviteFilter) ([]domain.Invite, error) {
+func (m *MockInviteRepo) List(ctx context.Context, filter storage.InviteFilter) ([]domain.Invite, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -96,7 +96,7 @@ func (m *MockInviteRepo) List(ctx context.Context, filter port.InviteFilter) ([]
 }
 
 // Count returns the number of invites matching filter.
-func (m *MockInviteRepo) Count(ctx context.Context, filter port.InviteFilter) (int, error) {
+func (m *MockInviteRepo) Count(ctx context.Context, filter storage.InviteFilter) (int, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()

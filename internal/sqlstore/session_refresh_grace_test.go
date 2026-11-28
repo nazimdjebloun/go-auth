@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 func TestBackendRefreshZeroGraceRejectsFutureRotation(t *testing.T) {
@@ -24,11 +24,11 @@ func TestBackendRefreshZeroGraceRejectsFutureRotation(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := repo.UpdateRefreshToken(t.Context(), port.UpdateRefreshInput{
+	_, err := repo.UpdateRefreshToken(t.Context(), storage.UpdateRefreshInput{
 		OldRefreshHash: "previous-hash", NewRefreshHash: "next-hash", NewTokenHash: "next-access",
 		RotatedAt: now, NewExpiresAt: now.Add(time.Hour), GraceWindow: 0,
 	})
-	var replay *port.ErrRefreshTokenReused
+	var replay *storage.ErrRefreshTokenReused
 	if !errors.As(err, &replay) {
 		t.Fatalf("zero-grace replay=%v, want replay revocation", err)
 	}

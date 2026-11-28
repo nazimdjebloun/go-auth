@@ -6,11 +6,11 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // AttachAccountSessions supplies authoritative session identity for self-service.
-func (s *AuthService) AttachAccountSessions(sessions port.SessionIdentityReader) {
+func (s *AuthService) AttachAccountSessions(sessions storage.SessionIdentityReader) {
 	s.accountSessions = sessions
 }
 

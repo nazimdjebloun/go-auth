@@ -5,7 +5,7 @@ import (
 	"context"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // Narrow capability interfaces for account deletion. Each is satisfied by
@@ -13,7 +13,7 @@ import (
 // coordinator testable with small doubles and keeps dependencies minimal.
 
 type deletionOrgs interface {
-	ListUserMemberships(ctx context.Context, userID string) ([]port.AccountOrgMembership, error)
+	ListUserMemberships(ctx context.Context, userID string) ([]storage.AccountOrgMembership, error)
 	GetMembership(ctx context.Context, orgID, userID string) (*domain.OrgMember, error)
 	RemoveMember(ctx context.Context, orgID, userID string, expectRole domain.OrgRole) (bool, error)
 	TryDecrementOrgOwnerCount(ctx context.Context, orgID string) error
@@ -26,7 +26,7 @@ type deletionSessions interface {
 }
 
 type deletionUsers interface {
-	port.AdminGuardStore
+	storage.AdminGuardStore
 	GetByID(ctx context.Context, userID string) (*domain.User, error)
 }
 
@@ -40,14 +40,14 @@ type deletionUsers interface {
 // Services receive this coordinator through AttachAccountDeletion. Missing
 // wiring fails closed; there is no non-transactional deletion fallback.
 type AccountDeletion struct {
-	tx       port.TxManager
+	tx       storage.TxManager
 	orgs     deletionOrgs // nil when organizations are disabled
 	sessions deletionSessions
 	users    deletionUsers
 }
 
 // NewAccountDeletion returns an account deletion coordinator.
-func NewAccountDeletion(tx port.TxManager, orgs deletionOrgs, sessions deletionSessions, users deletionUsers) *AccountDeletion {
+func NewAccountDeletion(tx storage.TxManager, orgs deletionOrgs, sessions deletionSessions, users deletionUsers) *AccountDeletion {
 	return &AccountDeletion{tx: tx, orgs: orgs, sessions: sessions, users: users}
 }
 

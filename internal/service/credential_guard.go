@@ -5,12 +5,12 @@ import (
 	"fmt"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // lockPasswordIdentity reasserts the KDF's snapshot under the same row lock that
 // credential replacement takes. Call only inside the protected transaction.
-func lockPasswordIdentity(ctx context.Context, users port.UserAuthenticationLocker, expected *domain.User) (*domain.User, error) {
+func lockPasswordIdentity(ctx context.Context, users storage.UserAuthenticationLocker, expected *domain.User) (*domain.User, error) {
 	current, err := users.GetByIDForUpdate(ctx, expected.ID)
 	if err != nil {
 		return nil, fmt.Errorf("locking password identity: %w", err)

@@ -9,12 +9,12 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type inviteGenerationBoundary struct {
-	port.TokenGenerator
+	storage.TokenGenerator
 	before func() error
 }
 
@@ -30,7 +30,7 @@ func (g *inviteGenerationBoundary) Generate() (string, error) {
 }
 
 type inviteExpiryReadBoundary struct {
-	port.InviteRepository
+	storage.InviteRepository
 	after func() error
 }
 

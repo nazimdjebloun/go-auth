@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // EmailChangeRepository persists confirmation state under the user lock.
@@ -15,14 +15,14 @@ type EmailChangeRepository struct{ db *DB }
 // NewEmailChangeRepository uses the pre-applied email_change_requests table.
 func NewEmailChangeRepository(db *DB) *EmailChangeRepository { return &EmailChangeRepository{db: db} }
 
-var _ port.EmailChangeStore = (*EmailChangeRepository)(nil)
+var _ storage.EmailChangeStore = (*EmailChangeRepository)(nil)
 
 const emailChangeColumns = `user_id, id, session_id, scope, current_email, new_email,
 	current_code_hash, new_code_hash, identity_hash, status, created_at, expires_at,
 	budget_started_at, current_sent_at, new_sent_at, starts, attempts, current_resends, new_resends`
 
 // Load locks a lineage after its owning user has been locked.
-func (r *EmailChangeRepository) Load(ctx context.Context, userID string) (*port.EmailChangeRequest, error) {
+func (r *EmailChangeRepository) Load(ctx context.Context, userID string) (*storage.EmailChangeRequest, error) {
 	if _, ok := txFromContext(ctx); !ok {
 		return nil, errors.New("email change load requires a transaction")
 	}
@@ -30,7 +30,7 @@ func (r *EmailChangeRepository) Load(ctx context.Context, userID string) (*port.
 	if r.db.Driver() != "sqlite" && r.db.Driver() != "sqlite3" {
 		query += " FOR UPDATE"
 	}
-	var v port.EmailChangeRequest
+	var v storage.EmailChangeRequest
 	var created, expires, budget, currentSent, newSent int64
 	err := r.db.QueryRowContext(ctx, query, userID).Scan(&v.UserID, &v.ID, &v.SessionID, &v.Scope,
 		&v.CurrentEmail, &v.NewEmail, &v.CurrentCodeHash, &v.NewCodeHash, &v.IdentityHash, &v.Status,
@@ -47,7 +47,7 @@ func (r *EmailChangeRepository) Load(ctx context.Context, userID string) (*port.
 }
 
 // Save replaces the account slot without resetting its caller-managed budget.
-func (r *EmailChangeRepository) Save(ctx context.Context, v *port.EmailChangeRequest) error {
+func (r *EmailChangeRepository) Save(ctx context.Context, v *storage.EmailChangeRequest) error {
 	if _, ok := txFromContext(ctx); !ok {
 		return errors.New("email change save requires a transaction")
 	}
@@ -95,7 +95,7 @@ func (r *EmailChangeRepository) InvalidateCredentials(ctx context.Context, userI
 }
 
 // DiscardVersion cannot cancel a replacement request or a newer resend.
-func (r *EmailChangeRepository) DiscardVersion(ctx context.Context, v *port.EmailChangeRequest) error {
+func (r *EmailChangeRepository) DiscardVersion(ctx context.Context, v *storage.EmailChangeRequest) error {
 	_, err := r.db.ExecContext(ctx, `UPDATE email_change_requests SET status='cancelled', current_code_hash='', new_code_hash=''
 		WHERE user_id=$1 AND id=$2 AND current_code_hash=$3 AND new_code_hash=$4 AND status='pending'`,
 		v.UserID, v.ID, v.CurrentCodeHash, v.NewCodeHash)

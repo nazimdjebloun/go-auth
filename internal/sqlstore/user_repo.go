@@ -10,7 +10,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // UserRepository stores user accounts.
@@ -151,7 +151,7 @@ func (r *UserRepository) SetTwoFactorEnabled(ctx context.Context, userID string,
 }
 
 // SetPasswordAndVerify consumes a token, sets the password, and verifies the user.
-func (r *UserRepository) SetPasswordAndVerify(ctx context.Context, input port.SetPasswordAndVerifyInput) (bool, error) {
+func (r *UserRepository) SetPasswordAndVerify(ctx context.Context, input storage.SetPasswordAndVerifyInput) (bool, error) {
 	var updated bool
 	err := r.db.WithTx(ctx, func(ctx context.Context) error {
 		// Match credential replacement's user-before-token lock order. Sampling
@@ -176,7 +176,7 @@ func (r *UserRepository) SetPasswordAndVerify(ctx context.Context, input port.Se
 			}
 		}
 		now := time.Now().UTC()
-		claimed, err := NewTokenRepository(r.db).ConsumeIfValid(ctx, port.ConsumeTokenInput{
+		claimed, err := NewTokenRepository(r.db).ConsumeIfValid(ctx, storage.ConsumeTokenInput{
 			ID: input.TokenID, TokenHash: input.TokenHash, UserID: input.UserID,
 			Type: domain.TokenSetPass, UsedAt: now,
 		})
@@ -273,7 +273,7 @@ func (r *UserRepository) UpdateLastLoginAt(ctx context.Context, userID string, t
 
 // buildWhere is shared by List and CountByDay — both need the exact same
 // filter->SQL translation, only what they do with the resulting rows differs.
-func (r *UserRepository) buildWhere(filter port.UserFilter) (string, []any) {
+func (r *UserRepository) buildWhere(filter storage.UserFilter) (string, []any) {
 	where := []string{"1=1"}
 	args := []any{}
 	argIdx := 1
@@ -359,7 +359,7 @@ func (r *UserRepository) buildWhere(filter port.UserFilter) (string, []any) {
 }
 
 // List returns users matching the filter.
-func (r *UserRepository) List(ctx context.Context, filter port.UserFilter) ([]domain.User, error) {
+func (r *UserRepository) List(ctx context.Context, filter storage.UserFilter) ([]domain.User, error) {
 	whereClause, args := r.buildWhere(filter)
 	argIdx := len(args) + 1
 
@@ -407,7 +407,7 @@ func (r *UserRepository) List(ctx context.Context, filter port.UserFilter) ([]do
 
 // Count returns how many users match filter. Pagination/order on filter are
 // irrelevant here; only the WHERE predicates matter.
-func (r *UserRepository) Count(ctx context.Context, filter port.UserFilter) (int, error) {
+func (r *UserRepository) Count(ctx context.Context, filter storage.UserFilter) (int, error) {
 	whereClause, args := r.buildWhere(filter)
 	var total int
 	q := fmt.Sprintf("SELECT COUNT(*) FROM users WHERE %s", whereClause)
@@ -420,7 +420,7 @@ func (r *UserRepository) Count(ctx context.Context, filter port.UserFilter) (int
 // CountByDay returns registrations per day matching filter — Offset/Limit on
 // filter are ignored, the result is naturally bounded by whatever date range
 // filter.CreatedAfter/CreatedBefore narrows it to.
-func (r *UserRepository) CountByDay(ctx context.Context, filter port.UserFilter) ([]api.DailyCount, error) {
+func (r *UserRepository) CountByDay(ctx context.Context, filter storage.UserFilter) ([]api.DailyCount, error) {
 	whereClause, args := r.buildWhere(filter)
 
 	var dayExpr string

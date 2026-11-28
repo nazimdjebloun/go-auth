@@ -20,22 +20,23 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/crypto"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // OAuthService manages OAuth login and account linking.
 type OAuthService struct {
 	providers    map[string]port.OAuthProvider
-	invites      port.InviteRepository
-	providerRepo port.ProviderAccountRepository
-	userRepo     port.UserRepository
-	tokenRepo    port.TokenRepository
+	invites      storage.InviteRepository
+	providerRepo storage.ProviderAccountRepository
+	userRepo     storage.UserRepository
+	tokenRepo    storage.TokenRepository
 	hasher       port.Hasher
-	gen          port.TokenGenerator
+	gen          storage.TokenGenerator
 	sessionSvc   *SessionService
 	verifySvc    *VerificationService
 	twoFactorSvc *TwoFactorService
-	txManager    port.TxManager
+	txManager    storage.TxManager
 	encryptor    *crypto.Encryptor
 	config       OAuthServiceConfig
 	log          *slog.Logger
@@ -64,14 +65,14 @@ func (s *OAuthService) AttachTwoFactor(twoFactor *TwoFactorService) { s.twoFacto
 // NewOAuthService returns an OAuth service.
 func NewOAuthService(
 	providers map[string]port.OAuthProvider,
-	providerRepo port.ProviderAccountRepository,
-	userRepo port.UserRepository,
-	tokenRepo port.TokenRepository,
+	providerRepo storage.ProviderAccountRepository,
+	userRepo storage.UserRepository,
+	tokenRepo storage.TokenRepository,
 	hasher port.Hasher,
-	gen port.TokenGenerator,
+	gen storage.TokenGenerator,
 	sessionSvc *SessionService,
 	verifySvc *VerificationService,
-	txManager port.TxManager,
+	txManager storage.TxManager,
 	config OAuthServiceConfig,
 ) *OAuthService {
 	logger := config.Logger
@@ -470,7 +471,7 @@ func (s *OAuthService) createOAuthAccount(ctx context.Context, input api.Complet
 	// row behind that subsequent retries reject as an existing email.
 	if err := s.txManager.WithTx(ctx, func(txCtx context.Context) error {
 		if err := s.userRepo.Create(txCtx, newUser); err != nil {
-			if errors.Is(err, port.ErrDuplicateKey) {
+			if errors.Is(err, storage.ErrDuplicateKey) {
 				return domain.ErrEmailAlreadyExists
 			}
 			s.log.Error("failed to create user", "err", err, "email", info.Email)
@@ -613,7 +614,7 @@ func (s *OAuthService) createProviderAccount(ctx context.Context, userID string,
 		UpdatedAt:      now,
 	}
 	if err := s.providerRepo.Create(ctx, pa); err != nil {
-		if errors.Is(err, port.ErrDuplicateKey) {
+		if errors.Is(err, storage.ErrDuplicateKey) {
 			return nil, domain.ErrProviderAccountExists
 		}
 		s.log.Error("failed to store provider account", "err", err, "user_id", userID, "provider", info.Provider)

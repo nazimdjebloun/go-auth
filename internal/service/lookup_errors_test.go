@@ -8,6 +8,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/port"
 )
@@ -91,7 +92,7 @@ func (r *lookupFaultSessions) GetByTokenHashWithUser(ctx context.Context, hash s
 }
 
 type lookupFaultInvites struct {
-	port.InviteRepository
+	storage.InviteRepository
 	err error
 }
 
@@ -100,7 +101,7 @@ func (r *lookupFaultInvites) GetByCode(context.Context, string) (*domain.Invite,
 }
 
 type lookupFaultOrgInvites struct {
-	port.OrgInviteRepository
+	storage.OrgInviteRepository
 	err error
 }
 

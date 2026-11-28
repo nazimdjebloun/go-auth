@@ -9,7 +9,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/otp"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 func settingsTokenType(action api.TwoFactorAction) (domain.TokenType, error) {
@@ -24,7 +24,7 @@ func settingsTokenType(action api.TwoFactorAction) (domain.TokenType, error) {
 }
 
 // AttachSettingsSessions provides live session lookup for preference confirmations.
-func (s *TwoFactorService) AttachSettingsSessions(sessions port.SessionIdentityReader) {
+func (s *TwoFactorService) AttachSettingsSessions(sessions storage.SessionIdentityReader) {
 	s.settingsSessions = sessions
 }
 
@@ -152,7 +152,7 @@ func (s *TwoFactorService) authorizeSettingChange(ctx context.Context, userID, p
 		}
 		return nil, domain.ErrTwoFactorCodeInvalid
 	}
-	claimed, err := s.tokens.ConsumeIfValidUnderCap(ctx, port.ConsumeTokenInput{ID: token.ID, TokenHash: token.TokenHash, UserID: user.ID, Type: kind, UsedAt: s.now().UTC()}, maxAttemptsPerChallenge)
+	claimed, err := s.tokens.ConsumeIfValidUnderCap(ctx, storage.ConsumeTokenInput{ID: token.ID, TokenHash: token.TokenHash, UserID: user.ID, Type: kind, UsedAt: s.now().UTC()}, maxAttemptsPerChallenge)
 	if err != nil {
 		return nil, err
 	}

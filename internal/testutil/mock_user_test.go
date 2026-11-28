@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 func snapshotUserFixture() *domain.User {
@@ -41,7 +41,7 @@ func TestMockUserRepoDetachedSnapshots(t *testing.T) {
 		func() (*domain.User, error) { return repo.GetByEmail(t.Context(), "user@example.com") },
 		func() (*domain.User, error) { return repo.GetByIDForUpdate(t.Context(), "user") },
 		func() (*domain.User, error) {
-			users, err := repo.List(t.Context(), port.UserFilter{})
+			users, err := repo.List(t.Context(), storage.UserFilter{})
 			if err != nil || len(users) != 1 {
 				t.Fatalf("list = %+v, %v", users, err)
 			}

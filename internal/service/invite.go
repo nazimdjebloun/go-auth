@@ -12,18 +12,19 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // InviteService manages account invitations.
 type InviteService struct {
-	users        port.UserRepository
-	sessions     port.SessionRepository
-	invites      port.InviteRepository
+	users        storage.UserRepository
+	sessions     storage.SessionRepository
+	invites      storage.InviteRepository
 	hasher       port.Hasher
-	gen          port.TokenGenerator
+	gen          storage.TokenGenerator
 	mailer       port.Mailer
-	txManager    port.TxManager
+	txManager    storage.TxManager
 	templates    port.TemplateProvider
 	config       Config
 	sessionSvc   *SessionService
@@ -34,13 +35,13 @@ type InviteService struct {
 
 // NewInviteService returns an account invitation service.
 func NewInviteService(
-	users port.UserRepository,
-	sessions port.SessionRepository,
-	invites port.InviteRepository,
+	users storage.UserRepository,
+	sessions storage.SessionRepository,
+	invites storage.InviteRepository,
 	hasher port.Hasher,
-	gen port.TokenGenerator,
+	gen storage.TokenGenerator,
 	mailer port.Mailer,
-	txManager port.TxManager,
+	txManager storage.TxManager,
 	config Config,
 	sessionSvc *SessionService,
 	twoFactorSvc *TwoFactorService,
@@ -266,7 +267,7 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 
 	createAccount := func(txCtx context.Context) error {
 		if err := s.users.Create(txCtx, user); err != nil {
-			if errors.Is(err, port.ErrDuplicateKey) {
+			if errors.Is(err, storage.ErrDuplicateKey) {
 				return domain.ErrEmailAlreadyExists
 			}
 			return err
@@ -397,7 +398,7 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 	}, nil
 }
 
-func inviteFilterFromInput(input api.ListInvitesInput) port.InviteFilter {
+func inviteFilterFromInput(input api.ListInvitesInput) storage.InviteFilter {
 	var search *string
 	if input.Search != "" {
 		search = &input.Search
@@ -406,7 +407,7 @@ func inviteFilterFromInput(input api.ListInvitesInput) port.InviteFilter {
 	if input.Status != "" {
 		status = &input.Status
 	}
-	return port.InviteFilter{
+	return storage.InviteFilter{
 		Offset:         input.Offset,
 		Limit:          input.Limit,
 		Search:         search,

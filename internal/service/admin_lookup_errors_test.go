@@ -9,12 +9,12 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type adminLookupFailureRepo struct {
-	port.UserRepository
+	storage.UserRepository
 	failure     error
 	afterGuard  bool
 	targetReads int

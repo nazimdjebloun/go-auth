@@ -10,6 +10,7 @@ import (
 	goauth "github.com/nazimdjebloun/go-auth"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/mailer"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/spf13/cobra"
@@ -57,14 +58,14 @@ func (f *fakeUserRepo) GetByEmail(_ context.Context, email string) (*domain.User
 func (f *fakeUserRepo) Update(_ context.Context, _ *domain.User) error { return nil }
 func (f *fakeUserRepo) Delete(_ context.Context, _ string) error       { return nil }
 
-func (f *fakeUserRepo) List(_ context.Context, _ port.UserFilter) ([]domain.User, error) {
+func (f *fakeUserRepo) List(_ context.Context, _ storage.UserFilter) ([]domain.User, error) {
 	if f.listErr != nil {
 		return nil, f.listErr
 	}
 	return nil, nil
 }
 
-func (f *fakeUserRepo) Count(_ context.Context, filter port.UserFilter) (int, error) {
+func (f *fakeUserRepo) Count(_ context.Context, filter storage.UserFilter) (int, error) {
 	if f.listErr != nil {
 		return 0, f.listErr
 	}
@@ -74,10 +75,10 @@ func (f *fakeUserRepo) Count(_ context.Context, filter port.UserFilter) (int, er
 	return len(f.byEmail), nil
 }
 
-func (f *fakeUserRepo) CountByDay(_ context.Context, _ port.UserFilter) ([]api.DailyCount, error) {
+func (f *fakeUserRepo) CountByDay(_ context.Context, _ storage.UserFilter) ([]api.DailyCount, error) {
 	return nil, nil
 }
-func (f *fakeUserRepo) SetPasswordAndVerify(_ context.Context, _ port.SetPasswordAndVerifyInput) (bool, error) {
+func (f *fakeUserRepo) SetPasswordAndVerify(_ context.Context, _ storage.SetPasswordAndVerifyInput) (bool, error) {
 	return true, nil
 }
 func (f *fakeUserRepo) SetBanStatus(_ context.Context, _ string, _ bool, _ *time.Time, _ time.Time) error {

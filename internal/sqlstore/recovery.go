@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/internal/id"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // RecoveryRepository persists public requests independently of account lookup.
@@ -16,10 +16,10 @@ type RecoveryRepository struct{ db *DB }
 // NewRecoveryRepository uses the pre-applied recovery_requests schema.
 func NewRecoveryRepository(db *DB) *RecoveryRepository { return &RecoveryRepository{db: db} }
 
-var _ port.RecoveryStore = (*RecoveryRepository)(nil)
+var _ storage.RecoveryStore = (*RecoveryRepository)(nil)
 
 // Enqueue writes only caller input, without consulting account state.
-func (r *RecoveryRepository) Enqueue(ctx context.Context, kind port.RecoveryKind, email string) error {
+func (r *RecoveryRepository) Enqueue(ctx context.Context, kind storage.RecoveryKind, email string) error {
 	now := time.Now().Unix()
 	_, err := r.db.ExecContext(ctx, `INSERT INTO recovery_requests
 		(id, kind, email, attempts, available_at, lease_until, claim_owner, dead_lettered, created_at)
@@ -29,8 +29,8 @@ func (r *RecoveryRepository) Enqueue(ctx context.Context, kind port.RecoveryKind
 
 // Claim guards acquisition with an atomic update so competing instances cannot
 // both own a live lease. Every acquired lease spends one attempt.
-func (r *RecoveryRepository) Claim(ctx context.Context, now time.Time, lease time.Duration) (*port.RecoveryRequest, error) {
-	var request port.RecoveryRequest
+func (r *RecoveryRepository) Claim(ctx context.Context, now time.Time, lease time.Duration) (*storage.RecoveryRequest, error) {
+	var request storage.RecoveryRequest
 	err := r.db.QueryRowContext(ctx, `SELECT id, kind, email, attempts FROM recovery_requests
 		WHERE dead_lettered = 0 AND available_at <= $1 AND lease_until <= $2
 		AND created_at > $3 ORDER BY available_at, id LIMIT 1`, now.Unix(), now.Unix(), now.Add(-24*time.Hour).Unix()).
@@ -67,7 +67,7 @@ func (r *RecoveryRepository) Claim(ctx context.Context, now time.Time, lease tim
 
 // Complete acknowledges only the supplied claim owner, deleting success or
 // scheduling failure without changing a newer worker's claim.
-func (r *RecoveryRepository) Complete(ctx context.Context, request port.RecoveryRequest, succeeded bool, now time.Time) error {
+func (r *RecoveryRepository) Complete(ctx context.Context, request storage.RecoveryRequest, succeeded bool, now time.Time) error {
 	if succeeded {
 		_, err := r.db.ExecContext(ctx, `DELETE FROM recovery_requests WHERE id = $1 AND claim_owner = $2`, request.ID, request.Owner)
 		return err

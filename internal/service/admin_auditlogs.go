@@ -6,7 +6,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // resolveEmailsForEntries batch-looks-up every distinct actor/target ID
@@ -29,7 +29,7 @@ func (s *AdminService) resolveEmailsForEntries(ctx context.Context, entries []ap
 		for id := range idSet {
 			ids = append(ids, id)
 		}
-		users, err := s.users.List(ctx, port.UserFilter{IDs: ids})
+		users, err := s.users.List(ctx, storage.UserFilter{IDs: ids})
 		if err != nil {
 			s.log.Error("failed to resolve audit log actor/target emails", "err", err)
 			return nil, domain.ErrInternal
@@ -115,12 +115,12 @@ func (s *AdminService) ListAuditLogs(ctx context.Context, input api.AdminListAud
 // auditFilterFromInput resolves any actor/target emails to IDs and builds the
 // repository filter (without Offset/Limit) shared by ListAuditLogs and
 // CountAuditLogs.
-func (s *AdminService) auditFilterFromInput(ctx context.Context, input api.AdminListAuditLogsInput) (port.AuditLogFilter, error) {
+func (s *AdminService) auditFilterFromInput(ctx context.Context, input api.AdminListAuditLogsInput) (storage.AuditLogFilter, error) {
 	eventActorID := input.EventActorID
 	if input.EventActorEmail != nil {
 		resolved, err := s.resolveUserEmail(ctx, input.EventActorEmail)
 		if err != nil {
-			return port.AuditLogFilter{}, err
+			return storage.AuditLogFilter{}, err
 		}
 		eventActorID = resolved
 	}
@@ -129,12 +129,12 @@ func (s *AdminService) auditFilterFromInput(ctx context.Context, input api.Admin
 	if input.TargetEmail != nil {
 		resolved, err := s.resolveUserEmail(ctx, input.TargetEmail)
 		if err != nil {
-			return port.AuditLogFilter{}, err
+			return storage.AuditLogFilter{}, err
 		}
 		targetUserID = resolved
 	}
 
-	return port.AuditLogFilter{
+	return storage.AuditLogFilter{
 		Types:        input.EventTypes,
 		ActorID:      eventActorID,
 		TargetUserID: targetUserID,

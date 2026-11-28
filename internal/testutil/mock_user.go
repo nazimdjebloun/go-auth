@@ -10,7 +10,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // MockUserRepo is an in-memory user repository for tests. Stored users and
@@ -35,12 +35,12 @@ func (m *MockUserRepo) Create(ctx context.Context, user *domain.User) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	// Check for duplicate email — mirrors sqlstore's unique-constraint
-	// translation (port.ErrDuplicateKey), not a pre-built domain error, so a
+	// translation (storage.ErrDuplicateKey), not a pre-built domain error, so a
 	// test against this mock exercises the same contract the real
 	// UserRepository.Create honors.
 	for _, u := range m.users {
 		if u.Email == user.Email && u.ID != user.ID {
-			return port.ErrDuplicateKey
+			return storage.ErrDuplicateKey
 		}
 	}
 	stored := cloneUser(user)
@@ -101,7 +101,7 @@ func (m *MockUserRepo) Delete(ctx context.Context, id string) error {
 }
 
 // List returns matching users.
-func (m *MockUserRepo) List(ctx context.Context, filter port.UserFilter) ([]domain.User, error) {
+func (m *MockUserRepo) List(ctx context.Context, filter storage.UserFilter) ([]domain.User, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -147,7 +147,7 @@ func (m *MockUserRepo) List(ctx context.Context, filter port.UserFilter) ([]doma
 }
 
 // Count returns the number of matching users.
-func (m *MockUserRepo) Count(ctx context.Context, filter port.UserFilter) (int, error) {
+func (m *MockUserRepo) Count(ctx context.Context, filter storage.UserFilter) (int, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -168,7 +168,7 @@ func (m *MockUserRepo) Count(ctx context.Context, filter port.UserFilter) (int, 
 
 // CountByDay groups matched users by their CreatedAt day — a small in-memory
 // stand-in for the real GROUP BY date_trunc('day', ...) query.
-func (m *MockUserRepo) CountByDay(ctx context.Context, filter port.UserFilter) ([]api.DailyCount, error) {
+func (m *MockUserRepo) CountByDay(ctx context.Context, filter storage.UserFilter) ([]api.DailyCount, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -195,7 +195,7 @@ func (m *MockUserRepo) CountByDay(ctx context.Context, filter port.UserFilter) (
 	return counts, nil
 }
 
-func userMatchesFilter(u *domain.User, filter port.UserFilter) bool {
+func userMatchesFilter(u *domain.User, filter storage.UserFilter) bool {
 	if len(filter.IDs) > 0 && !slices.Contains(filter.IDs, u.ID) {
 		return false
 	}
@@ -399,7 +399,7 @@ func (m *MockUserRepo) DemoteWithAdminGuard(ctx context.Context, userID string, 
 }
 
 // SetPasswordAndVerify consumes a token, sets a password, and verifies a user.
-func (m *MockUserRepo) SetPasswordAndVerify(ctx context.Context, input port.SetPasswordAndVerifyInput) (bool, error) {
+func (m *MockUserRepo) SetPasswordAndVerify(ctx context.Context, input storage.SetPasswordAndVerifyInput) (bool, error) {
 	userID, passwordHash, pepperVersion, tokenID := input.UserID, input.PasswordHash, input.PepperVersion, input.TokenID
 	recordMockTx(ctx, m)
 	m.mu.Lock()

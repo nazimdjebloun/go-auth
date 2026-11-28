@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func recoveryRepositoryFixture(t *testing.T) (*DB, *RecoveryRepository) {
@@ -21,12 +21,12 @@ func recoveryRepositoryFixture(t *testing.T) (*DB, *RecoveryRepository) {
 func TestRecoveryClaimIsExclusiveAndStaleCompletionCannotDeleteReclaimedJob(t *testing.T) {
 	db, repo := recoveryRepositoryFixture(t)
 	ctx := context.Background()
-	if err := repo.Enqueue(ctx, port.RecoveryPasswordReset, "requested@example.com"); err != nil {
+	if err := repo.Enqueue(ctx, storage.RecoveryPasswordReset, "requested@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
 	start := make(chan struct{})
-	results := make(chan *port.RecoveryRequest, 8)
+	results := make(chan *storage.RecoveryRequest, 8)
 	errChan := make(chan error, 8)
 	var wg sync.WaitGroup
 	for range 8 {
@@ -46,7 +46,7 @@ func TestRecoveryClaimIsExclusiveAndStaleCompletionCannotDeleteReclaimedJob(t *t
 			t.Fatal(err)
 		}
 	}
-	var winner *port.RecoveryRequest
+	var winner *storage.RecoveryRequest
 	for request := range results {
 		if request != nil {
 			if winner != nil {
@@ -80,7 +80,7 @@ func TestRecoveryClaimIsExclusiveAndStaleCompletionCannotDeleteReclaimedJob(t *t
 func TestRecoveryRetryBudgetAndRetention(t *testing.T) {
 	db, repo := recoveryRepositoryFixture(t)
 	ctx := context.Background()
-	if err := repo.Enqueue(ctx, port.RecoveryVerification, "requested@example.com"); err != nil {
+	if err := repo.Enqueue(ctx, storage.RecoveryVerification, "requested@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	created := time.Now()
@@ -105,7 +105,7 @@ func TestRecoveryRetryBudgetAndRetention(t *testing.T) {
 	if err := db.QueryRow("SELECT dead_lettered FROM recovery_requests").Scan(&dead); err != nil || dead != 1 {
 		t.Fatalf("missing failure evidence: %d, %v", dead, err)
 	}
-	if err := repo.Enqueue(ctx, port.RecoveryPasswordReset, "old@example.com"); err != nil {
+	if err := repo.Enqueue(ctx, storage.RecoveryPasswordReset, "old@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	if request, err := repo.Claim(ctx, created.Add(25*time.Hour), 2*time.Minute); err != nil || request != nil {

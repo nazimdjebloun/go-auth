@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func TestConsumeIfValidUnderCapGuardsEveryPredicate(t *testing.T) {
@@ -20,7 +20,7 @@ func TestConsumeIfValidUnderCapGuardsEveryPredicate(t *testing.T) {
 			expires := now.Add(time.Minute)
 			var used *time.Time
 			attempts := 0
-			input := port.ConsumeTokenInput{ID: "00000000-0000-4000-8000-000000000041", UserID: "00000000-0000-4000-8000-000000000042", TokenHash: "hash", Type: domain.TokenTwoFactor, UsedAt: now}
+			input := storage.ConsumeTokenInput{ID: "00000000-0000-4000-8000-000000000041", UserID: "00000000-0000-4000-8000-000000000042", TokenHash: "hash", Type: domain.TokenTwoFactor, UsedAt: now}
 			switch name {
 			case "hash":
 				input.TokenHash = "old hash"

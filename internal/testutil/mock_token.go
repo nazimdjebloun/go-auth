@@ -8,7 +8,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 // MockTokenRepo stores verification tokens in memory for tests.
@@ -72,7 +72,7 @@ func (m *MockTokenRepo) MarkUsedIfUnused(ctx context.Context, id string) (bool, 
 }
 
 // ConsumeIfValid claims a token when every input predicate matches.
-func (m *MockTokenRepo) ConsumeIfValid(ctx context.Context, input port.ConsumeTokenInput) (bool, error) {
+func (m *MockTokenRepo) ConsumeIfValid(ctx context.Context, input storage.ConsumeTokenInput) (bool, error) {
 	recordMockTx(ctx, m)
 	m.mu.Lock()
 	defer m.mu.Unlock()

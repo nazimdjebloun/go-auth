@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
 func createOrgMembersTable(t *testing.T, db *DB) {
@@ -380,7 +380,7 @@ func TestAddMember_DuplicateKeySurfaces(t *testing.T) {
 		t.Fatalf("first add failed: %v", err)
 	}
 	err := repo.AddMember(ctx, member)
-	if !errors.Is(err, port.ErrDuplicateKey) {
-		t.Fatalf("second add err = %v, want port.ErrDuplicateKey", err)
+	if !errors.Is(err, storage.ErrDuplicateKey) {
+		t.Fatalf("second add err = %v, want storage.ErrDuplicateKey", err)
 	}
 }

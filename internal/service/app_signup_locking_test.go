@@ -12,19 +12,20 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
+	"github.com/nazimdjebloun/go-auth/internal/token"
 	"github.com/nazimdjebloun/go-auth/port"
-	"github.com/nazimdjebloun/go-auth/token"
 )
 
-type signupUsersWithoutGlobalGuard struct{ port.UserRepository }
+type signupUsersWithoutGlobalGuard struct{ storage.UserRepository }
 
 func (signupUsersWithoutGlobalGuard) WithAdminGuard(context.Context, func(context.Context) error) error {
 	return errors.New("ordinary signup must not lock all users")
 }
 
-type signupStateWithoutExclusiveLock struct{ port.AppAuthorizationState }
+type signupStateWithoutExclusiveLock struct{ storage.AppAuthorizationState }
 
 func (signupStateWithoutExclusiveLock) LockAppState(context.Context) error {
 	return errors.New("ordinary signup must not exclusively lock app state")
@@ -180,7 +181,7 @@ func TestAppSignupBaselineFailureRollsBack(t *testing.T) {
 }
 
 type signupStaleInviteReader struct {
-	port.InviteRepository
+	storage.InviteRepository
 	snapshot domain.Invite
 }
 
@@ -303,12 +304,12 @@ func appSecondPool(t *testing.T, f appFixture) appFixture {
 }
 
 type signupSharedRoleSignal struct {
-	port.AppRoleStore
+	storage.AppRoleStore
 	reached chan struct{}
 }
 
 type signupCreateSignal struct {
-	port.UserRepository
+	storage.UserRepository
 	reached chan struct{}
 }
 
