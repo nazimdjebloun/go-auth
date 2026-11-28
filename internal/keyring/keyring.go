@@ -20,6 +20,11 @@ type Keys struct {
 	OTPPepper  []byte
 	RedisCache []byte
 	RedisNames []byte
+
+	// Previous holds the keys of the secret Current replaced during a planned
+	// rotation: values signed or encrypted with them still verify, while new
+	// ones use the keys above. Nil when no previous secret is configured.
+	Previous *Keys
 }
 
 // Derive is pure: the same secret always yields the same keys, on every

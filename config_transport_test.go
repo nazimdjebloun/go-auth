@@ -32,7 +32,7 @@ func newServiceOnlyAuth(t *testing.T, options ...Option) (*Auth, *sql.DB) {
 		WithApp(AppConfig{
 			Name: "backend", BaseURL: "https://app.example.com", Database: DatabaseConfig{Driver: DriverSQLite, DB: db},
 		}),
-		WithSecret("0123456789abcdef0123456789abcdef"), WithMailer(noopMailer{}),
+		WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithMailer(noopMailer{}),
 		WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}),
 		WithRegistration(RegistrationConfig{EmailPassword: true, AllowPublic: true}),
 	}
@@ -351,7 +351,7 @@ func TestServiceOnlyDefaultMailerPolicyIsPreserved(t *testing.T) {
 	opts := []Option{
 		WithTransport(TransportServices), WithApp(AppConfig{
 			Name: "worker", Database: DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
-		}), WithSecret("0123456789abcdef0123456789abcdef"),
+		}), WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}),
 	}
 	if _, err := NewConfig(opts...); err == nil || !strings.Contains(err.Error(), "Email") {
 		t.Fatalf("service-only mode disabled mandatory admin MFA/mail policy: %v", err)

@@ -1052,8 +1052,10 @@ func TestConfirmSetPassword_StalePepperReturnsExpired(t *testing.T) {
 	if code == "" {
 		t.Fatal("expected code in email")
 	}
+	// The code was issued before the rotation, under the retired pepper.
 	for _, tok := range tokens.List() {
 		tok.CreatedAt = time.Now().UTC().Add(-time.Hour)
+		tok.TokenHash = hashOTP(code, retiredOTPPepper)
 	}
 
 	err := svc.ConfirmSetPassword(context.Background(), api.ConfirmSetPasswordInput{

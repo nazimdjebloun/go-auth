@@ -134,7 +134,7 @@ func newTestAuthWithOptions(db *sql.DB, mailer port.Mailer, options ...goauth.Op
 		}),
 
 		goauth.WithMailer(mailer),
-		goauth.WithSecret("0123456789abcdef0123456789abcdef"),
+		goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}),
 		goauth.WithAudit(goauth.AuditConfig{Enabled: true}),
 	}
 	cfg, err := goauth.NewConfig(append(defaults, options...)...)
@@ -208,7 +208,7 @@ func newTestAuth2FA(db *sql.DB, mailer port.Mailer, twoFactor goauth.TwoFactorCo
 		goauth.WithRegistration(reg),
 
 		goauth.WithMailer(mailer),
-		goauth.WithSecret("0123456789abcdef0123456789abcdef"),
+		goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}),
 		goauth.WithAudit(goauth.AuditConfig{Enabled: true}),
 	)
 	if err != nil {
@@ -788,7 +788,7 @@ func TestCheckSession_ExpiredSession(t *testing.T) {
 		}),
 
 		goauth.WithMailer(&testMailer{}),
-		goauth.WithSecret("0123456789abcdef0123456789abcdef"),
+		goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -968,7 +968,7 @@ func TestGetSession_ExpiredToken(t *testing.T) {
 		}),
 
 		goauth.WithMailer(&testMailer{}),
-		goauth.WithSecret("0123456789abcdef0123456789abcdef"),
+		goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -2291,7 +2291,7 @@ func TestCSRFTopology_JSONBootstrap(t *testing.T) {
 			db, cleanup := newTestDB(t)
 			defer cleanup()
 			migrateDB(t, db, testdb.Driver(db))
-			cfg, err := goauth.NewConfig(goauth.WithApp(goauth.AppConfig{Name: "Test", BaseURL: "https://api.example.com", Database: goauth.DatabaseConfig{DB: db, Driver: testAuthDriver(db)}}), goauth.WithSecret("0123456789abcdef0123456789abcdef"), goauth.WithMailer(&testMailer{}), goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"https://panel.example.com"}, Cookies: goauth.CookieConfig{SameSite: sameSite}}))
+			cfg, err := goauth.NewConfig(goauth.WithApp(goauth.AppConfig{Name: "Test", BaseURL: "https://api.example.com", Database: goauth.DatabaseConfig{DB: db, Driver: testAuthDriver(db)}}), goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}), goauth.WithMailer(&testMailer{}), goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"https://panel.example.com"}, Cookies: goauth.CookieConfig{SameSite: sameSite}}))
 			if err != nil {
 				t.Fatal(err)
 			}

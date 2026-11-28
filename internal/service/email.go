@@ -100,6 +100,19 @@ func (s *EmailService) actor(ctx context.Context, actor api.Actor) (*domain.User
 // identity binds pending requests to password and authentication metadata without
 // retaining password verifiers. A credential change invalidates even a kept session.
 func (s *EmailService) identity(u *domain.User) string {
+	return s.identityWith(u, s.config.OTPPepper)
+}
+
+// identityMatches reports whether stored is u's identity hash under the
+// current pepper or, during a planned secret rotation, the previous one.
+func (s *EmailService) identityMatches(stored string, u *domain.User) bool {
+	if stored == s.identity(u) {
+		return true
+	}
+	return len(s.config.PreviousOTPPepper) > 0 && stored == s.identityWith(u, s.config.PreviousOTPPepper)
+}
+
+func (s *EmailService) identityWith(u *domain.User, pepper []byte) string {
 	data, _ := json.Marshal(struct {
 		Email               string
 		Password            *string // #nosec G117 -- Existing password hash is only local HMAC input, never returned or logged.
@@ -109,7 +122,7 @@ func (s *EmailService) identity(u *domain.User) string {
 		AppRole             *string
 		Revision            uint64
 	}{u.Email, u.PasswordHash, u.PasswordPepperVersion, u.IsVerified, u.TwoFactorEnabled, u.Role, u.AppRoleID, u.AppRoleAssignmentRevision})
-	return hashOTP("email-change:identity:"+string(data), s.config.OTPPepper)
+	return hashOTP("email-change:identity:"+string(data), pepper)
 }
 
 func emailCodeInput(id, destination, code string) string {
@@ -215,10 +228,18 @@ func (s *EmailService) pending(ctx context.Context, actor api.Actor, requestID s
 	if err != nil {
 		return nil, err
 	}
-	if v == nil || v.ID != requestID || v.Status != "pending" || v.SessionID != actor.SessionID || v.Scope != string(sessioncontext.Current(ctx)) || v.CurrentEmail != u.Email || v.IdentityHash != s.identity(u) {
+	if v == nil || v.ID != requestID || v.Status != "pending" || v.SessionID != actor.SessionID || v.Scope != string(sessioncontext.Current(ctx)) || v.CurrentEmail != u.Email {
 		return nil, domain.ErrEmailChangeInvalid
 	}
-	if !s.now().UTC().Before(v.ExpiresAt) || stalePepper(v.CreatedAt, s.config.SecretRotatedAt) {
+	if !s.identityMatches(v.IdentityHash, u) {
+		// A request from before a secret rotation that no known pepper
+		// matches was bound under a retired one: expired, not invalid.
+		if stalePepper(v.CreatedAt, s.config.SecretRotatedAt) {
+			return nil, domain.ErrEmailChangeExpired
+		}
+		return nil, domain.ErrEmailChangeInvalid
+	}
+	if !s.now().UTC().Before(v.ExpiresAt) {
 		return nil, domain.ErrEmailChangeExpired
 	}
 	if v.Attempts >= emailChangeAttempts {
@@ -235,8 +256,8 @@ func (s *EmailService) ConfirmEmailChange(ctx context.Context, input api.Confirm
 		if err != nil {
 			return err
 		}
-		currentOK := verifyOTP(emailCodeInput(v.ID, "current", input.CurrentEmailCode), v.CurrentCodeHash, s.config.OTPPepper)
-		newOK := verifyOTP(emailCodeInput(v.ID, "new", input.NewEmailCode), v.NewCodeHash, s.config.OTPPepper)
+		currentOK := s.config.verifyCode(emailCodeInput(v.ID, "current", input.CurrentEmailCode), v.CurrentCodeHash)
+		newOK := s.config.verifyCode(emailCodeInput(v.ID, "new", input.NewEmailCode), v.NewCodeHash)
 		if !currentOK || !newOK {
 			v.Attempts++
 			if v.Attempts >= emailChangeAttempts {
@@ -315,8 +336,8 @@ func (s *EmailService) ResendEmailChange(ctx context.Context, input api.ResendEm
 			otherDestination, otherHash = "current", v.CurrentCodeHash
 		}
 		collides := func(candidate string) bool {
-			return verifyOTP(emailCodeInput(v.ID, input.Destination, candidate), *hash, s.config.OTPPepper) ||
-				verifyOTP(emailCodeInput(v.ID, otherDestination, candidate), otherHash, s.config.OTPPepper)
+			return s.config.verifyCode(emailCodeInput(v.ID, input.Destination, candidate), *hash) ||
+				s.config.verifyCode(emailCodeInput(v.ID, otherDestination, candidate), otherHash)
 		}
 		if collides(code) {
 			code, err = s.differentCode(collides)

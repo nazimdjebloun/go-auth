@@ -13,7 +13,7 @@ func ExampleConfigError() {
 			Name: "example", BaseURL: "https://app.example.com",
 			Database: goauth.DatabaseConfig{Driver: goauth.DriverPostgres, URL: "postgres://unused:1/example"},
 		}),
-		goauth.WithSecret("short"),
+		goauth.WithSecret(goauth.Secret{Current: "short"}),
 		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"https://app.example.com/path"}}),
 		goauth.WithTwoFactor(goauth.TwoFactorConfig{DisableAdminTwoFactor: true}),
 	)

@@ -857,7 +857,7 @@ func openOAuthAuth(t *testing.T, db *sql.DB, mailer port.Mailer, providers ...po
 		}),
 
 		goauth.WithMailer(mailer),
-		goauth.WithSecret("0123456789abcdef0123456789abcdef"),
+		goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}),
 		goauth.WithAudit(goauth.AuditConfig{Enabled: true}),
 	}
 	for _, p := range providers {

@@ -14,7 +14,7 @@ func ExampleConfig_Describe() {
 				Driver: goauth.DriverPostgres, URL: "postgres://unused:1/example",
 			},
 		}),
-		goauth.WithSecret("example-only-secret-at-least-32-bytes"),
+		goauth.WithSecret(goauth.Secret{Current: "example-only-secret-at-least-32-bytes"}),
 		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"https://app.example.com"}}),
 		goauth.WithTwoFactor(goauth.TwoFactorConfig{DisableAdminTwoFactor: true}),
 		goauth.WithSession(goauth.SessionConfig{GraceWindow: goauth.Duration(0)}),

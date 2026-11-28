@@ -34,3 +34,23 @@ as each change lands.
   | Before | After |
   |---|---|
   | `goauth.WithStartupTimeout(30 * time.Second)` and `goauth.New(ctx, cfg)` | `ctx, cancel := context.WithTimeout(ctx, 30*time.Second)`, then `goauth.New(ctx, cfg)` |
+- `WithSecret` takes a `goauth.Secret` and can rotate the application secret
+  without breaking work in progress. `Secret.Previous` is the secret that
+  `Current` replaced: CSRF tokens, two-factor challenges, emailed codes and
+  stored OAuth provider tokens made with it are still accepted, while
+  everything new is made with `Current`. Before, changing the secret
+  invalidated every CSRF token and pending code at once, so a planned
+  rotation signed out sign-ins in progress across the fleet. Leave `Previous`
+  unset to rotate away from a leaked secret: then nothing made with the old
+  secret is accepted. `SecurityConfig.SecretRotatedAt` moves to
+  `Secret.RotatedAt`. It now applies only to a code that no configured secret
+  verifies, so a correct code issued just before `RotatedAt` is accepted
+  instead of refused as expired. Email verification codes from a retired
+  secret return `code_invalid`, as they always did in practice. `Previous` must be at least 32 bytes and differ
+  from `Current`. See [Secret rotation](../security.mdx#secret-rotation).
+
+  | Before | After |
+  |---|---|
+  | `goauth.WithSecret(os.Getenv("AUTH_SECRET"))` | `goauth.WithSecret(goauth.Secret{Current: os.Getenv("AUTH_SECRET")})` |
+  | `goauth.WithSecurity(goauth.SecurityConfig{SecretRotatedAt: rotatedAt})` | `goauth.WithSecret(goauth.Secret{Current: newSecret, RotatedAt: rotatedAt})` |
+  | not possible | `goauth.WithSecret(goauth.Secret{Current: newSecret, Previous: oldSecret})` |

@@ -120,10 +120,14 @@ func (s *OAuthService) VerifyInviteEmail(ctx context.Context, input api.VerifyOA
 	if err != nil {
 		return nil, err
 	}
-	if token == nil || token.Type != domain.TokenInviteVerify || token.UserID != nil || token.UsedAt != nil || !token.ExpiresAt.After(time.Now().UTC()) || stalePepper(token.CreatedAt, s.twoFactorSvc.config.SecretRotatedAt) {
+	if token == nil || token.Type != domain.TokenInviteVerify || token.UserID != nil || token.UsedAt != nil || !token.ExpiresAt.After(time.Now().UTC()) {
 		return nil, domain.ErrVerificationCodeInvalid
 	}
-	if !verifyOTP(input.Code, token.TokenHash, s.twoFactorSvc.config.OTPPepper) {
+	if !s.twoFactorSvc.config.verifyCode(input.Code, token.TokenHash) {
+		// Hashed under a retired pepper: rejected without counting an attempt.
+		if stalePepper(token.CreatedAt, s.twoFactorSvc.config.SecretRotatedAt) {
+			return nil, domain.ErrVerificationCodeInvalid
+		}
 		if _, err := s.tokenRepo.IncrementAttempts(ctx, token.ID, maxAttemptsPerChallenge); err != nil {
 			return nil, err
 		}

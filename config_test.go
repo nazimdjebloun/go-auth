@@ -29,7 +29,7 @@ func validTestConfig() Config {
 			TokenTTL:        time.Hour,
 		},
 		browser: BrowserConfig{Cookies: CookieConfig{Name: "s"}, AllowedOrigins: []string{"http://localhost"}},
-		secret:  "0123456789abcdef0123456789abcdef",
+		secret:  Secret{Current: "0123456789abcdef0123456789abcdef"},
 	}
 	cfg.applyDefaults()
 	return cfg
@@ -612,7 +612,7 @@ func validConfigOpts() []Option {
 			c.browser.Cookies.Name = "goauth_session"
 			c.browser.AllowedOrigins = []string{"http://localhost"}
 			c.registration.InviteSignup = false
-			c.secret = "0123456789abcdef0123456789abcdef"
+			c.secret = Secret{Current: "0123456789abcdef0123456789abcdef"}
 			// EnvironmentDev so applyDefaults auto-fills a log mailer when a
 			// test doesn't provide its own WithMailer/WithEmail — the mailer
 			// requirement is unconditional now (AdminLogin always needs it).
@@ -688,7 +688,7 @@ func TestNew_RejectsDefaultConfigWithoutNewConfig(t *testing.T) {
 	cfg.app.BaseURL = "http://localhost"
 	cfg.app.Database.Driver = DriverSQLite
 	cfg.app.Database.DB = &sql.DB{}
-	cfg.secret = "0123456789abcdef0123456789abcdef"
+	cfg.secret = Secret{Current: "0123456789abcdef0123456789abcdef"}
 	cfg.browser.AllowedOrigins = []string{"http://localhost"}
 
 	_, err := New(t.Context(), &cfg)
@@ -719,7 +719,7 @@ func TestNewConfig_OverridesDefault(t *testing.T) {
 			c.browser.Cookies.Name = "goauth_session"
 			c.browser.AllowedOrigins = []string{"http://localhost"}
 			c.registration.InviteSignup = false
-			c.secret = "0123456789abcdef0123456789abcdef"
+			c.secret = Secret{Current: "0123456789abcdef0123456789abcdef"}
 		},
 	)
 	if err != nil {
@@ -782,7 +782,7 @@ func TestWithCookie_ExplicitOverridesDefaults(t *testing.T) {
 
 func TestValidate_SecretRequired(t *testing.T) {
 	cfg := validTestConfig()
-	cfg.secret = ""
+	cfg.secret = Secret{Current: ""}
 	err := cfg.validate()
 	if err == nil {
 		t.Fatal("expected error for missing secret")
@@ -794,7 +794,7 @@ func TestValidate_SecretRequired(t *testing.T) {
 
 func TestValidate_SecretTooShort(t *testing.T) {
 	cfg := validTestConfig()
-	cfg.secret = "0123456789abcdef0123456789abcde"
+	cfg.secret = Secret{Current: "0123456789abcdef0123456789abcde"}
 	err := cfg.validate()
 	if err == nil {
 		t.Fatal("expected error for 31-byte secret")
@@ -815,8 +815,8 @@ func TestValidate_Secret32BytesOK(t *testing.T) {
 
 func TestWithSecret_SetsSecret(t *testing.T) {
 	var cfg Config
-	WithSecret("0123456789abcdef0123456789abcdef")(&cfg)
-	if cfg.secret != "0123456789abcdef0123456789abcdef" {
+	WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"})(&cfg)
+	if cfg.secret.Current != "0123456789abcdef0123456789abcdef" {
 		t.Fatal("expected secret to be set")
 	}
 }
@@ -902,34 +902,34 @@ func TestNew_RejectsPasswordPepperMutatedAfterValidation(t *testing.T) {
 	}
 }
 
-func TestSecuritySecretRotatedAt_SetsTimestamp(t *testing.T) {
+func TestSecretRotatedAt_SetsTimestamp(t *testing.T) {
 	var cfg Config
 	rotatedAt := time.Date(2026, 9, 11, 18, 0, 0, 0, time.UTC)
-	WithSecurity(SecurityConfig{SecretRotatedAt: rotatedAt})(&cfg)
-	if !cfg.security.SecretRotatedAt.Equal(rotatedAt) {
-		t.Fatalf("expected SecretRotatedAt %v, got %v", rotatedAt, cfg.security.SecretRotatedAt)
+	WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef", RotatedAt: rotatedAt})(&cfg)
+	if !cfg.secret.RotatedAt.Equal(rotatedAt) {
+		t.Fatalf("expected RotatedAt %v, got %v", rotatedAt, cfg.secret.RotatedAt)
 	}
 }
 
-func TestSecuritySecretRotatedAt_DefaultIsZero(t *testing.T) {
+func TestSecretRotatedAt_DefaultIsZero(t *testing.T) {
 	// Never configured: the fixed-epoch zero default keeps the stale-pepper
 	// branch dormant rather than stamping boot time (which would disagree
 	// across instances behind a load balancer).
 	var cfg Config
-	if !cfg.security.SecretRotatedAt.IsZero() {
-		t.Fatalf("expected zero SecretRotatedAt by default, got %v", cfg.security.SecretRotatedAt)
+	if !cfg.secret.RotatedAt.IsZero() {
+		t.Fatalf("expected zero RotatedAt by default, got %v", cfg.secret.RotatedAt)
 	}
 }
 
-func TestSecuritySecretRotatedAt_SurvivesClone(t *testing.T) {
+func TestSecretRotation_SurvivesClone(t *testing.T) {
 	// Rotation metadata must reach New() identically for every Auth built
 	// from one Config — clone() must not drop it.
 	cfg := validTestConfig()
 	rotatedAt := time.Date(2026, 9, 11, 18, 0, 0, 0, time.UTC)
-	WithSecurity(SecurityConfig{SecretRotatedAt: rotatedAt})(&cfg)
+	WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef", Previous: "fedcba9876543210fedcba9876543210", RotatedAt: rotatedAt})(&cfg)
 	cloned := cfg.clone()
-	if !cloned.security.SecretRotatedAt.Equal(rotatedAt) {
-		t.Fatalf("expected cloned SecretRotatedAt %v, got %v", rotatedAt, cloned.security.SecretRotatedAt)
+	if !cloned.secret.RotatedAt.Equal(rotatedAt) || cloned.secret.Previous != "fedcba9876543210fedcba9876543210" {
+		t.Fatalf("clone lost rotation settings: %+v", cloned.secret)
 	}
 }
 

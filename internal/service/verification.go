@@ -70,7 +70,12 @@ func (s *VerificationService) VerifyEmail(ctx context.Context, code string) (*do
 		s.log.Error("email verification refused: no OTP pepper derived — refusing")
 		return nil, domain.ErrInternal
 	}
+	// The code is looked up by its hash, so during a secret rotation a code
+	// stored under the previous pepper needs a second lookup.
 	token, err := s.tokens.GetByHash(ctx, hashOTP(code, s.config.OTPPepper))
+	if err == nil && token == nil && len(s.config.PreviousOTPPepper) > 0 {
+		token, err = s.tokens.GetByHash(ctx, hashOTP(code, s.config.PreviousOTPPepper))
+	}
 	if err != nil {
 		return nil, fmt.Errorf("verify email: lookup: %w", err)
 	}
@@ -90,16 +95,11 @@ func (s *VerificationService) VerifyEmail(ctx context.Context, code string) (*do
 		return nil, domain.ErrVerificationCodeExpired
 	}
 
-	// A rotation-stale code predates the live pepper and can never verify —
-	// the old pepper is gone, so the HMAC below couldn't distinguish right
-	// from wrong anyway. Answer expired (resend, don't retry) without running
-	// it. code_expired vs code_invalid is the client's resend-vs-retype
-	// branch, so the two must stay distinct here.
-	if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
-		return nil, domain.ErrVerificationCodeExpired
-	}
-
-	if !verifyOTP(code, token.TokenHash, s.config.OTPPepper) {
+	// Found by its hash, the code verifies under the pepper that found it, so
+	// a code stored under a retired pepper was never found: it is invalid,
+	// whatever Secret.RotatedAt says. The comparison stays as a check on the
+	// lookup.
+	if !s.config.verifyCode(code, token.TokenHash) {
 		return nil, domain.ErrVerificationCodeInvalid
 	}
 

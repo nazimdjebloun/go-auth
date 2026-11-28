@@ -20,7 +20,11 @@ func prepareConfig(in *Config) (Config, keyring.Keys, error) {
 	if cfg.app.Environment.normalize() == EnvironmentDev && cfg.logger != nil {
 		cfg.logger.Warn("goauth: running in dev environment", "cookie_secure", cfg.resolved.cookieSecure)
 	}
-	keys := keyring.Derive([]byte(cfg.secret))
+	keys := keyring.Derive([]byte(cfg.secret.Current))
+	if cfg.secret.Previous != "" {
+		previous := keyring.Derive([]byte(cfg.secret.Previous))
+		keys.Previous = &previous
+	}
 	cfg.csrf = nil
 	if cfg.browserEnabled() {
 		applyCSRFTokenDefaults(&cfg, keys)
@@ -93,6 +97,24 @@ func applyCSRFTokenDefaults(cfg *Config, keys keyring.Keys) {
 	cfg.csrf = &httpmw.CSRFTokenConfig{
 
 		CookieSecure: cfg.resolved.cookieSecure, CookieSameSite: cfg.browser.Cookies.SameSite,
-		Secret: keys.CSRF, Logger: cfg.logger,
+		Secret: keys.CSRF, PreviousSecret: previousKey(keys, func(k *keyring.Keys) []byte { return k.CSRF }), Logger: cfg.logger,
 	}
+}
+
+// previousKey returns one purpose key of the previous secret, or nil when no
+// previous secret is configured.
+func previousKey(keys keyring.Keys, pick func(*keyring.Keys) []byte) []byte {
+	if keys.Previous == nil {
+		return nil
+	}
+	return pick(keys.Previous)
+}
+
+// previousKeys is previousKey as a list, empty when no previous secret is
+// configured, for constructors that take optional extra keys.
+func previousKeys(keys keyring.Keys, pick func(*keyring.Keys) []byte) [][]byte {
+	if key := previousKey(keys, pick); key != nil {
+		return [][]byte{key}
+	}
+	return nil
 }

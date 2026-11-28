@@ -97,6 +97,9 @@ type Config struct {
 	// no key was derived, and the signer fails closed rather than signing with
 	// nothing.
 	TwoFactorBindingKey []byte
+	// PreviousTwoFactorBindingKey is the binding key of the previous secret
+	// during a planned rotation; bindings it signed still verify. Nil otherwise.
+	PreviousTwoFactorBindingKey []byte
 
 	DisableTwoFactorChallengeBinding bool
 	TwoFactorChallengeCookieName     string
@@ -109,16 +112,19 @@ type Config struct {
 	// secret. Empty fails closed at verify/store time. High-entropy tokens
 	// (session, reset, invite, OAuth state) do not use it; see token.go.
 	OTPPepper []byte
+	// PreviousOTPPepper is the OTP pepper of the previous secret during a
+	// planned rotation: codes stored under it still verify (see verifyCode),
+	// while new codes use OTPPepper. Nil otherwise.
+	PreviousOTPPepper []byte
 
 	// SecretRotatedAt is when the current application secret became live,
-	// operator-set via WithSecurity to the same UTC value on every instance (see
-	// SecurityConfig.SecretRotatedAt). A stored code issued before it was
-	// hashed under a gone pepper and can never verify, so verifiers answer
-	// expired-style (resend, don't retry) without running the HMAC or burning
-	// attempt budget — see stalePepper. Zero (never configured) disables the
-	// stale branch: verification is purely by HMAC. It must be operator-set
-	// rather than boot-stamped so instances behind a load balancer agree —
-	// per-process timestamps would disagree during rolling deploys.
+	// operator-set via Secret.RotatedAt to the same UTC value on every
+	// instance. A code that verifies under neither pepper and was issued before
+	// it was hashed under a retired pepper, so verifiers answer expired-style
+	// (resend, don't retry) without burning attempt budget — see stalePepper.
+	// Zero (never configured) disables that classification. It must be
+	// operator-set rather than boot-stamped so instances behind a load
+	// balancer agree.
 	SecretRotatedAt time.Time
 }
 
@@ -916,14 +922,13 @@ func (s *AuthService) ConfirmDeleteAccount(ctx context.Context, input api.Confir
 		return domain.ErrDeleteCodeExpired
 	}
 
-	// A rotation-stale code predates the live pepper and can never verify.
-	// Answer expired (request a new code, don't retry) without running the
-	// HMAC — the old pepper is gone, so the outcome is unknowable either way.
-	if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
-		return domain.ErrDeleteCodeExpired
-	}
-
-	if !verifyOTP(input.Code, token.TokenHash, s.config.OTPPepper) {
+	if !s.config.verifyCode(input.Code, token.TokenHash) {
+		// A code from before a secret rotation that no known pepper verifies
+		// was hashed under a retired one: expired (request a new code), not
+		// invalid (retype it).
+		if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
+			return domain.ErrDeleteCodeExpired
+		}
 		return domain.ErrDeleteCodeInvalid
 	}
 

@@ -778,8 +778,10 @@ func TestConfirmDeleteAccount_StalePepperReturnsExpired(t *testing.T) {
 		t.Fatalf("RequestDeleteAccount failed: %v", reqErr)
 	}
 	code := testutil.GetLastVerificationCode(mailer)
+	// The code was issued before the rotation, under the retired pepper.
 	for _, tok := range tokens.List() {
 		tok.CreatedAt = time.Now().UTC().Add(-time.Hour)
+		tok.TokenHash = hashOTP(code, retiredOTPPepper)
 	}
 
 	err := svc.ConfirmDeleteAccount(context.Background(), api.ConfirmDeleteAccountInput{

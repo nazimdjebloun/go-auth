@@ -156,6 +156,9 @@ func TestEmailChangeRejectsInvalidProofAndIdentity(t *testing.T) {
 			case "expired":
 				f.clock = r.ExpiresAt
 			case "pepper rotation":
+				// The secret was rotated away, without Previous, after the
+				// codes were stored.
+				f.svc.config.OTPPepper = []byte("new-secret-otp-pepper-32-bytes!!")
 				f.svc.config.SecretRotatedAt = f.clock.Add(time.Second)
 			case "password replaced":
 				query = "UPDATE users SET password_hash=$1 WHERE id=$2"

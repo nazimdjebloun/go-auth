@@ -68,7 +68,7 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 	inviteRepo := sqlstore.NewInviteRepository(sqlDB)
 	providerAccountRepo := sqlstore.NewProviderAccountRepository(sqlDB)
 	if keys.OAuthEnc != nil {
-		enc, err := crypto.NewEncryptor(keys.OAuthEnc)
+		enc, err := crypto.NewEncryptor(keys.OAuthEnc, previousKeys(keys, func(k *keyring.Keys) []byte { return k.OAuthEnc })...)
 		if err != nil {
 			return serviceWiring{}, fmt.Errorf("goauth: oauth encryptor: %w", err)
 		}
@@ -128,8 +128,10 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 		DefaultTwoFactorEnabled:          cfg.twoFactor.DefaultEnabled,
 		TwoFactorCodeTTL:                 cfg.twoFactor.CodeTTL,
 		TwoFactorBindingKey:              keys.TwoFactor,
+		PreviousTwoFactorBindingKey:      previousKey(keys, func(k *keyring.Keys) []byte { return k.TwoFactor }),
 		OTPPepper:                        keys.OTPPepper,
-		SecretRotatedAt:                  cfg.security.SecretRotatedAt,
+		PreviousOTPPepper:                previousKey(keys, func(k *keyring.Keys) []byte { return k.OTPPepper }),
+		SecretRotatedAt:                  cfg.secret.RotatedAt,
 		DisableTwoFactorChallengeBinding: false,
 		TwoFactorChallengeCookieName:     cfg.browser.Cookies.ChallengeName,
 		DisableAdminTwoFactor:            cfg.twoFactor.DisableAdminTwoFactor,
@@ -211,7 +213,7 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 	if len(oauthProviders) > 0 {
 		var encryptor *crypto.Encryptor
 		if keys.OAuthEnc != nil {
-			encryptor, err = crypto.NewEncryptor(keys.OAuthEnc)
+			encryptor, err = crypto.NewEncryptor(keys.OAuthEnc, previousKeys(keys, func(k *keyring.Keys) []byte { return k.OAuthEnc })...)
 			if err != nil {
 				return serviceWiring{}, fmt.Errorf("goauth: oauth encryptor: %w", err)
 			}

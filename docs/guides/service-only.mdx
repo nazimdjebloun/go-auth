@@ -25,7 +25,7 @@ cfg, err := goauth.NewConfig(
             URL:    os.Getenv("DATABASE_URL"),
         },
     }),
-    goauth.WithSecret(os.Getenv("AUTH_SECRET")),
+    goauth.WithSecret(goauth.Secret{Current: os.Getenv("AUTH_SECRET")}),
     goauth.WithMailer(mailDelivery), // your application's configured mailer
 )
 if err != nil {

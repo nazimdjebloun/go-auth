@@ -39,7 +39,7 @@ func minimalOpts(extra ...Option) []Option {
 			BaseURL:  "https://example.com",
 			Database: DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
 		}),
-		WithSecret("0123456789abcdef0123456789abcdef"), WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://example.com"}}), WithMailer(noopMailer{}),
+		WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://example.com"}}), WithMailer(noopMailer{}),
 	}
 	return append(base, extra...)
 }
@@ -297,7 +297,7 @@ func TestCookieSecure_Resolution(t *testing.T) {
 					Environment: tt.env,
 					Database:    DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
 				}),
-				WithSecret("0123456789abcdef0123456789abcdef"), WithBrowser(BrowserConfig{AllowedOrigins: []string{tt.url}, Cookies: CookieConfig{Secure: tt.set}}), WithMailer(noopMailer{}),
+				WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithBrowser(BrowserConfig{AllowedOrigins: []string{tt.url}, Cookies: CookieConfig{Secure: tt.set}}), WithMailer(noopMailer{}),
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -341,7 +341,7 @@ func TestValidate_RejectsNegativeSessionDurations(t *testing.T) {
 			MaxLifetime:     -time.Hour,
 		},
 		browser:      BrowserConfig{Cookies: CookieConfig{Name: "s"}, AllowedOrigins: []string{"https://example.com"}},
-		secret:       "0123456789abcdef0123456789abcdef",
+		secret:       Secret{Current: "0123456789abcdef0123456789abcdef"},
 		registration: RegistrationConfig{InviteTTL: time.Hour, VerificationCodeTTL: time.Hour},
 	}
 	if err := cfg.validate(); err == nil {
@@ -383,7 +383,7 @@ func TestAllowHTTPURLs_Resolution(t *testing.T) {
 					Environment: tt.env,
 					Database:    DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
 				}),
-				WithSecret("0123456789abcdef0123456789abcdef"), WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://example.com"}}), WithSecurity(SecurityConfig{
+				WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://example.com"}}), WithSecurity(SecurityConfig{
 
 					AllowHTTPURLs: tt.set,
 				}),
@@ -407,7 +407,7 @@ func TestDefaults_DevImpliesAllowHTTPURLs(t *testing.T) {
 			Environment: EnvironmentDev,
 			Database:    DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
 		}),
-		WithSecret("0123456789abcdef0123456789abcdef"), WithBrowser(BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}}), WithMailer(noopMailer{}), // custom mailer, no EmailConfig anywhere
+		WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithBrowser(BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}}), WithMailer(noopMailer{}), // custom mailer, no EmailConfig anywhere
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -425,7 +425,7 @@ func TestDefaults_NoMailerOK_WhenNoEmailFeatureNeedsOne(t *testing.T) {
 			Environment: EnvironmentProd,
 			Database:    DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
 		}),
-		WithSecret("0123456789abcdef0123456789abcdef"), WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://example.com"}}), WithTwoFactor(TwoFactorConfig{DisableAdminTwoFactor: true}),
+		WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://example.com"}}), WithTwoFactor(TwoFactorConfig{DisableAdminTwoFactor: true}),
 		// No WithMailer/WithEmail, no RequireEmailVerification/InviteSignup/
 		// RequireEmail2FA/DefaultTwoFactorEnabled — an API-only deployment.
 	)
@@ -442,7 +442,7 @@ func TestDefaults_NoMailerFails_WhenAdminTwoFactorStillOn(t *testing.T) {
 			Environment: EnvironmentProd,
 			Database:    DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
 		}),
-		WithSecret("0123456789abcdef0123456789abcdef"), WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://example.com"}}),
+		WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://example.com"}}),
 		// DisableAdminTwoFactor left at its secure zero value (false).
 	)
 	if err == nil {
@@ -461,7 +461,7 @@ func TestDefaults_NoMailerFails_WhenInviteSignupOn(t *testing.T) {
 			Environment: EnvironmentProd,
 			Database:    DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
 		}),
-		WithSecret("0123456789abcdef0123456789abcdef"), WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://example.com"}}), WithTwoFactor(TwoFactorConfig{DisableAdminTwoFactor: true}),
+		WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://example.com"}}), WithTwoFactor(TwoFactorConfig{DisableAdminTwoFactor: true}),
 		WithRegistration(RegistrationConfig{EmailPassword: true, InviteSignup: true}),
 	)
 	if err == nil {

@@ -26,8 +26,8 @@ func TestConfigIssuePublicPathsAndCodes(t *testing.T) {
 		field   string
 		code    ConfigIssueCode
 	}{
-		{"missing secret", []Option{WithSecret("")}, "Secret", ConfigRequired},
-		{"short secret", []Option{WithSecret("short")}, "Secret", ConfigRange},
+		{"missing secret", []Option{WithSecret(Secret{Current: ""})}, "Secret", ConfigRequired},
+		{"short secret", []Option{WithSecret(Secret{Current: "short"})}, "Secret", ConfigRange},
 		{
 			"missing database", []Option{WithApp(AppConfig{Name: "app", BaseURL: "https://example.com"})},
 			"App.Database", ConfigRequired,
@@ -176,7 +176,7 @@ func (*nilOAuthConfigProvider) OAuth2Config() *oauth2.Config { return nil }
 
 func TestConfigErrorAggregatesAllSectionsAndNestedGroups(t *testing.T) {
 	_, err := NewConfig(minimalOpts(
-		WithSecret("short"),
+		WithSecret(Secret{Current: "short"}),
 		WithSession(SessionConfig{TTL: -time.Second, IdleTTL: -time.Second}),
 		WithBrowser(BrowserConfig{AllowedOrigins: []string{"bad", "http://example.com"}}),
 		WithMaintenance(MaintenanceConfig{Interval: -time.Second}),
@@ -218,7 +218,7 @@ func TestConfigErrorSurvivesStartupAndDescriptionWrapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	WithSecret("short")(cfg)
+	WithSecret(Secret{Current: "short"})(cfg)
 	_, describeErr := cfg.Describe()
 	a, startupErr := New(t.Context(), cfg)
 	if a != nil {
@@ -258,7 +258,7 @@ func TestConfigErrorPresentationIsDeterministic(t *testing.T) {
 			"GET /a": {Requests: -1, Window: -time.Second},
 			"GET /b": {Requests: -2, Window: -time.Minute},
 		}
-		_, err := NewConfig(minimalOpts(WithRateLimit(rl), WithSecret("short"))...)
+		_, err := NewConfig(minimalOpts(WithRateLimit(rl), WithSecret(Secret{Current: "short"}))...)
 		var failure *ConfigError
 		if !errors.As(err, &failure) {
 			t.Fatal(err)
@@ -279,7 +279,7 @@ func TestConfigErrorPresentationIsDeterministic(t *testing.T) {
 func TestConfigErrorsOmitSubmittedStringsAndCredentials(t *testing.T) {
 	const marker = "DO-NOT-LOG-CREDENTIAL"
 	_, err := NewConfig(minimalOpts(
-		WithSecret(marker), WithMailer(nil),
+		WithSecret(Secret{Current: marker}), WithMailer(nil),
 		WithApp(AppConfig{
 			Name: "app", Environment: Environment(marker), BaseURL: "https://example.com",
 			Database: DatabaseConfig{Driver: Driver(marker), URL: "postgres://user:" + marker + "@example.com/db"},
@@ -386,7 +386,7 @@ func TestNewConfigWithoutOptionsExplainsFirstRunFields(t *testing.T) {
 		"App.Database":        `goauth.DatabaseConfig{Driver: goauth.DriverSQLite`,
 		"App.Database.Driver": "DriverPostgres, DriverSQLite or DriverMySQL",
 	}
-	want["Secret"] = `goauth.WithSecret(os.Getenv("GOAUTH_SECRET"))`
+	want["Secret"] = `goauth.WithSecret(goauth.Secret{Current: os.Getenv("GOAUTH_SECRET")})`
 	for _, issue := range failure.Issues {
 		requireGoNamedIssueMessage(t, issue)
 		if issue.Field == "Browser.APIURL" {
@@ -417,7 +417,7 @@ func TestUnsetEnvironmentExplainsProductionRules(t *testing.T) {
 				Name: "app", BaseURL: "http://localhost:3000", Environment: env,
 				Database: DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
 			}),
-			WithSecret("0123456789abcdef0123456789abcdef"),
+			WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}),
 			WithBrowser(BrowserConfig{AllowedOrigins: []string{"http://localhost:3000"}}),
 		}
 	}

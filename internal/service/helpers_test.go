@@ -63,6 +63,10 @@ func testOTPPepper() []byte {
 	return []byte("test-otp-pepper-32-bytes-long!!!")
 }
 
+// retiredOTPPepper stands for the pepper of a secret that has since been
+// rotated away: codes stored under it verify with no configured pepper.
+var retiredOTPPepper = []byte("retired-otp-pepper-32-bytes-long")
+
 func newTestSessionService(repo storage.SessionRepository, gen storage.TokenGenerator) *SessionService {
 	return NewSessionService(&testutil.MockTxManager{}, repo, gen, DefaultSessionConfig())
 }

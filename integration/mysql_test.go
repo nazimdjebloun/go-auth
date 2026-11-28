@@ -52,7 +52,7 @@ func newMySQLTestAuth(db *sql.DB, mailer port.Mailer) (*goauth.Auth, error) {
 		}),
 
 		goauth.WithMailer(mailer),
-		goauth.WithSecret("0123456789abcdef0123456789abcdef"),
+		goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}),
 	)
 	if err != nil {
 		return nil, err

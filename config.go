@@ -40,7 +40,7 @@ type Config struct {
 	audit          AuditConfig
 	maintenance    MaintenanceConfig
 	email          *EmailConfig
-	secret         string               // app-wide root key; cryptographic consumers receive purpose-derived subkeys
+	secret         Secret               // app-wide root key; cryptographic consumers receive purpose-derived subkeys
 	passwordPepper PasswordPepperConfig // independent, versioned key material; zero value disables password peppering
 
 	// Live objects the consumer supplied, not data to snapshot.

@@ -75,8 +75,7 @@ func wrongTwoFactorCode(actualCode string) string {
 	return "0" + actualCode[1:]
 }
 
-// backdateLineage simulates a pepper rotation after issuance: every stored
-// row predates rotatedAt, so the stale-pepper branch must trigger.
+// backdateLineage moves every stored row d into the past, before rotatedAt.
 func backdateLineage(t *testing.T, tokens *testutil.MockTokenRepo, d time.Duration) {
 	t.Helper()
 	list := tokens.List()
@@ -102,6 +101,9 @@ func TestVerify_StalePepperReturnsExpiredWithoutBurningAttempts(t *testing.T) {
 	}
 	backdateLineage(t, tokens, time.Hour)
 	code := lastTwoFactorCode(t, mailer)
+	// The challenge was issued before the rotation, under the retired pepper.
+	stored, _ := tokens.GetByID(context.Background(), ch.ID)
+	stored.TokenHash = retiredPepperHash(code)
 
 	_, err = svc.Verify(context.Background(), api.VerifyTwoFactorInput{
 		ChallengeID:  ch.ID,
@@ -117,7 +119,7 @@ func TestVerify_StalePepperReturnsExpiredWithoutBurningAttempts(t *testing.T) {
 		t.Fatalf("expected two_factor_code_expired, got %s", authErrCode(err))
 	}
 
-	stored, _ := tokens.GetByID(context.Background(), ch.ID)
+	stored, _ = tokens.GetByID(context.Background(), ch.ID)
 	if stored.Attempts != 0 {
 		t.Fatalf("stale-pepper failure must not burn attempt budget, attempts=%d", stored.Attempts)
 	}

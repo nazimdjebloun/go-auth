@@ -100,7 +100,7 @@ func TestBaseURLOriginFollowsTheOriginRules(t *testing.T) {
 	app := func(baseURL string, env Environment) Option {
 		return WithApp(AppConfig{Name: "app", BaseURL: baseURL, Environment: env, Database: DatabaseConfig{Driver: DriverSQLite, DB: db}})
 	}
-	base := []Option{WithSecret("0123456789abcdef0123456789abcdef"), WithMailer(noopMailer{})}
+	base := []Option{WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithMailer(noopMailer{})}
 
 	// Outside development an http:// BaseURL is not allowed implicitly, so an
 	// origin must still be listed, and the issue says why.

@@ -86,7 +86,7 @@ func TestConfigDescribeRejectsUnvalidatedAndInvalidLateOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	WithSecret("short")(cfg)
+	WithSecret(Secret{Current: "short"})(cfg)
 	WithSession(SessionConfig{TTL: -time.Second})(cfg)
 	d, err := cfg.Describe()
 	if err == nil || !strings.Contains(err.Error(), "Secret:") || !strings.Contains(err.Error(), "Session.TTL:") ||
@@ -362,7 +362,7 @@ func TestDescribeOmitsCredentialsAndLiveObjectsInEveryRepresentation(t *testing.
 			Name: "app", BaseURL: "https://example.com/private-link-path",
 			Database: DatabaseConfig{Driver: DriverPostgres, URL: dsn},
 		}),
-		WithSecret(root), WithMailer(sensitiveDescriptionMailer{}),
+		WithSecret(Secret{Current: root}), WithMailer(sensitiveDescriptionMailer{}),
 		WithEmail(EmailConfig{Host: "SMTP-HOST", User: "SMTP-USER", Pass: "SMTP-PASSWORD"}),
 		WithProvider(google.New(google.Config{
 			ClientID: "OAUTH-CLIENT-ID", ClientSecret: "oauth-secret-" + throwaway, RedirectURL: "https://example.com/callback",

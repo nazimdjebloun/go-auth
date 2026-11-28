@@ -51,7 +51,7 @@ func openOrgAuth(t *testing.T, db *sql.DB, mailer port.Mailer) *goauth.Auth {
 		}),
 
 		goauth.WithMailer(mailer),
-		goauth.WithSecret("0123456789abcdef0123456789abcdef"),
+		goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}),
 		goauth.WithOrganizations(goauth.OrganizationConfig{
 			Enable: true,
 		}),

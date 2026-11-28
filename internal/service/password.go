@@ -489,14 +489,12 @@ func (s *PasswordService) ConfirmSetPassword(ctx context.Context, input api.Conf
 		return domain.ErrResetTokenExpired
 	}
 
-	// A rotation-stale code predates the live pepper and can never verify.
-	// Answer expired (request a new code, don't retry) without running the
-	// HMAC — the old pepper is gone, so the outcome is unknowable either way.
-	if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
-		return domain.ErrResetTokenExpired
-	}
-
-	if !verifyOTP(input.Code, token.TokenHash, s.config.OTPPepper) {
+	if !s.config.verifyCode(input.Code, token.TokenHash) {
+		// A code from before a secret rotation that no known pepper verifies
+		// was hashed under a retired one: expired, not invalid.
+		if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
+			return domain.ErrResetTokenExpired
+		}
 		return domain.ErrInvalidSetPasswordCode
 	}
 

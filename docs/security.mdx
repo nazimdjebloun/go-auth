@@ -342,7 +342,7 @@ Rotating `WithSecret` invalidates every outstanding CSRF token and 2FA challenge
 
 Password peppering is optional defense in depth against a database-only disclosure; bcrypt or Argon2id remains mandatory underneath it. Enable it with `WithPasswordHashing(PasswordHashingConfig{Pepper: PasswordPepperConfig{...}})`, using at least 32 bytes of independently generated secret material per version, stored outside the password database and separately from `WithSecret`. Omitting `Pepper` leaves passwords unpeppered and skips the HMAC operation entirely. Selecting a current version whose key is missing or empty fails configuration at startup, so an unset environment variable cannot silently weaken a deployment that intended to opt in.
 
-All instances must receive the same version-to-secret mapping. Key derivation is pure and deterministic and introduces no boot time or other per-process state, so password peppering has no rotation-timestamp field. `SecurityConfig.SecretRotatedAt` instead records when the current application secret (`WithSecret`) became active. It classifies older short-lived codes and has no role in password verification.
+All instances must receive the same version-to-secret mapping. Key derivation is pure and deterministic and introduces no boot time or other per-process state, so password peppering has no rotation-timestamp field. `Secret.RotatedAt` instead records when the current application secret (`WithSecret`) became active. It classifies older short-lived codes and has no role in password verification.
 
 New registration, invite registration, set-password, and admin-created users pass through the same password pipeline and persist its current version beside the hash. Password change and reset normally use that version too, but an older rolling-deploy node preserves the row's higher version when it has the preloaded key; if that key is unavailable, hashing fails closed instead of falling back to a lower version. Existing `NULL` rows verify unpeppered and then use the same guarded rehash path described under [Password hashing and hasher migration](#password-hashing-and-hasher-migration). Versioned rows select one exact historical key; verification never loops over the keyring.
 
@@ -360,7 +360,7 @@ authentication-state change that wins that race rejects the stale deletion as
 all membership, counter, session and user deletion writes and their audit event.
 
 
-`New()` validates distinct stored versions whenever a keyring is configured. The database ping and stored-version query share the configurable startup deadline (default 10 seconds), so an unavailable database fails construction instead of leaving startup blocked indefinitely. Never replace key material under an existing version. Losing a referenced key locks out those rows; if a pepper is compromised, forced password resets may still be appropriate because rotating it cannot revoke an attacker's copy of the leaked database and old key. `SecurityConfig.SecretRotatedAt` cannot solve that: a timestamp can classify a short-lived OTP as stale but cannot recreate password-verification key material. See [OWASP's password pepper guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#peppering) before opting in.
+`New()` validates distinct stored versions whenever a keyring is configured. The database ping and stored-version query share the startup deadline (the context passed to `New`, or ten seconds when it has none), so an unavailable database fails construction instead of leaving startup blocked indefinitely. Never replace key material under an existing version. Losing a referenced key locks out those rows; if a pepper is compromised, forced password resets may still be appropriate because rotating it cannot revoke an attacker's copy of the leaked database and old key. `Secret.RotatedAt` cannot solve that: a timestamp can classify a short-lived OTP as stale but cannot recreate password-verification key material. See [OWASP's password pepper guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#peppering) before opting in.
 
 Set-password confirmation also requires the stored password hash to be NULL when writing. If a distinct live code or another credential write installed a password first, the losing confirmation rolls back its code claim and leaves that password unchanged.
 
@@ -371,43 +371,64 @@ code's lifetime. The user's current email must match the address proved by the
 code. Token consumption and password installation join the same transaction,
 including an existing caller transaction; outer rollback restores both rows.
 
-## Secret rotation and the OTP pepper timestamp
+## Secret rotation
 
-Rotating `WithSecret` changes its derived OTP pepper. Codes hashed under the old pepper can no longer verify. Record the UTC moment the new application secret became active in `SecurityConfig.SecretRotatedAt`. Include it in your existing `WithSecurity` call alongside your other settings; each call replaces the whole group. For example, these options use the default security policy and record a rotation:
+`WithSecret` derives purpose-separated keys for short-lived values: CSRF tokens,
+OAuth sign-ins in progress, emailed codes, 2FA challenge bindings and the Redis
+cache namespace, plus the encryption of stored OAuth provider tokens. Session
+cookies are hashed without it, so changing the secret signs no one out, and
+password hashes are unaffected; password peppering uses its own versioned keys
+under `WithPasswordHashing`.
+
+### Planned rotation
+
+Deploy the new secret as `Current` and the old one as `Previous` on every
+instance:
 
 ```go
-goauth.WithSecret(os.Getenv("AUTH_SECRET")),
-goauth.WithSecurity(goauth.SecurityConfig{
-    PasswordPolicy: domain.PasswordPolicy{ // optional; all-zero selects defaults
-        MinLength:        8,     // optional, default 8
-        MaxLength:        128,   // optional, default 128
-        RequireLetter:    true,  // optional; default true for an all-zero policy
-        RequireUppercase: false, // optional; default false for an all-zero policy
-        RequireDigit:     true,  // optional; default true for an all-zero policy
-        RequireSpecial:   false, // optional; default false for an all-zero policy
-    },
-    AllowEmailChange: false, // optional, default false
-    AllowHTTPURLs: nil,      // optional, default nil: allow HTTP only in development
-    SecretRotatedAt: time.Date(2026, 9, 11, 18, 0, 0, 0, time.UTC), // optional, default zero
+goauth.WithSecret(goauth.Secret{
+    Current:  os.Getenv("AUTH_SECRET"),
+    Previous: os.Getenv("AUTH_SECRET_PREVIOUS"),
 }),
 ```
 
-`SecretRotatedAt` is metadata: setting it does not rotate any key. There is no separate OTP-pepper timestamp or password-pepper timestamp. Password pepper rotation uses `WithPasswordHashing`'s versioned `Pepper` keys independently of `WithSecret`.
+Everything new is signed and encrypted with `Current`. CSRF tokens, OAuth states,
+emailed codes, 2FA bindings, email-change requests and stored provider tokens made
+with `Previous` keep verifying, so nothing a user started before the rotation
+breaks. Remove `Previous` once your longest code or challenge lifetime has passed;
+a day covers the defaults. After that, a browser still holding an old CSRF token
+gets `csrf_token_invalid` once and fetches a new one, and provider tokens stored
+before the rotation stay unreadable until that user's next OAuth sign-in. The Redis
+cache moves to a new namespace immediately; misses fall back to SQL.
 
-Pre-rotation 2FA codes return `two_factor_code_expired`; set-password and
-delete-account codes return their expiry errors. Those flows locate the stored
-challenge by ID or account before checking its creation time, without comparing
-the submitted code or consuming its attempt budget.
+### Rotating away from a leaked secret
 
-Email verification has a different lookup: it hashes the submitted code with the
-**current** pepper before finding a row. After an actual pepper change, an old
-code cannot locate its old hash and returns `code_invalid`, even with the
-rotation timestamp configured. Request a fresh verification code for that
-response as well. Resends generate codes under the live pepper. Leaving the
-timestamp unset disables timestamp-based expiry classification; invalid-code
-errors still reject codes that no longer match the current pepper.
+Deploy only the new secret, with `RotatedAt` set to the moment it took over:
 
-This value **must be identical on every instance** behind a load balancer: it is a shared fact about when rotation happened, not a per-process observation. Source it the way you source the secret itself: one environment variable (or secrets-manager entry) read by all instances, never per-instance config files that can drift. Two instances holding different timestamps disagree per-request about whether the same code is stale, which is exactly the failure this mechanism exists to prevent. Stating "issued before last rotation" in a response is not an information leak: it reveals no keyspace bits, confirms no account existence, and the stale branch performs no comparison an attacker could oracle.
+```go
+goauth.WithSecret(goauth.Secret{
+    Current:   os.Getenv("AUTH_SECRET"),
+    RotatedAt: rotatedAt, // the same UTC value on every instance
+}),
+```
+
+Nothing signed with the leaked secret is accepted. An emailed code issued before
+`RotatedAt` that verifies with no configured secret is answered as expired, so the
+user requests a new one instead of retyping it, and the attempt is not counted:
+set-password and delete-account codes return their expiry errors, and email-change
+requests return `email_change_expired`. 2FA settings and OAuth-invite codes are
+rejected as invalid without counting an attempt. Email verification looks a code
+up by its hash, so an old code returns `code_invalid`. A 2FA sign-in in progress
+fails at its browser binding, also with `two_factor_code_invalid`; the user signs in
+again. Without `RotatedAt`, these codes are ordinary mismatches.
+
+`RotatedAt` is metadata: setting it does not rotate any key. It **must be identical
+on every instance** behind a load balancer, because it is a shared fact about when
+rotation happened, not a per-process observation. Source it the way you source the
+secret itself: one environment variable or secrets-manager entry read by all
+instances, never per-instance files or boot time. Answering "issued before the
+last rotation" is not an information leak: it reveals no key material and confirms
+no account.
 
 ## Profile and email-verification writes
 

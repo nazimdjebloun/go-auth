@@ -27,7 +27,7 @@ func ExampleTransport_services() {
 		goauth.WithApp(goauth.AppConfig{
 			Name: "Backend", Database: goauth.DatabaseConfig{Driver: goauth.DriverSQLite, DB: db},
 		}),
-		goauth.WithSecret("example-only-secret-at-least-32-bytes"),
+		goauth.WithSecret(goauth.Secret{Current: "example-only-secret-at-least-32-bytes"}),
 		goauth.WithRegistration(goauth.RegistrationConfig{EmailPassword: true, AllowPublic: true}),
 		// This mail-free example explicitly opts out of administrator email MFA.
 		// Configuring a mailer lets applications retain the default admin policy.

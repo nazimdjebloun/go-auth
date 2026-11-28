@@ -17,7 +17,7 @@ func TestNewConfigDoesNotAllocateOwnedRateLimitResources(t *testing.T) {
 		var captured *Config
 		opts := minimalOpts(func(c *Config) { captured = c })
 		if !valid {
-			opts = append(opts, WithSecret("short"))
+			opts = append(opts, WithSecret(Secret{Current: "short"}))
 		}
 		cfg, err := NewConfig(opts...)
 		if (err == nil) != valid {

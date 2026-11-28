@@ -88,7 +88,7 @@ func main() {
 				Driver: goauth.DriverSQLite,
 			},
 		}),
-		goauth.WithSecret(os.Getenv("GOAUTH_SECRET")),
+		goauth.WithSecret(goauth.Secret{Current: os.Getenv("GOAUTH_SECRET")}),
 		// The frontend at BaseURL is allowed automatically; the API runs on its own origin.
 		goauth.WithBrowser(goauth.BrowserConfig{APIURL: "http://localhost:8080"}),
 		goauth.WithRegistration(goauth.RegistrationConfig{
@@ -312,9 +312,10 @@ browser protections.
   [password work limits](docs/configuration.mdx#password-work-limits).
 - Password changes invalidate outstanding reset links. Reset completion also
   invalidates any other outstanding reset links for that account.
-- Record application-secret rotations with `WithSecurity`'s optional
-  `SecretRotatedAt` timestamp. Password-pepper rotation uses independent
-  versioned keys. See [secret rotation](docs/security.mdx#secret-rotation-and-the-otp-pepper-timestamp).
+- Rotate the application secret without breaking sign-ins in progress by
+  keeping the old one as `Secret.Previous`; after a leak, rotate without it and
+  set `Secret.RotatedAt`. Password-pepper rotation uses independent versioned
+  keys. See [secret rotation](docs/security.mdx#secret-rotation).
 - Password-confirmed account deletion rechecks the verified credential inside
   its transaction before removing account data.
 - Password setup rechecks the exact code's purpose, ownership, hash, expiry and

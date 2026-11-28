@@ -143,10 +143,14 @@ func (s *TwoFactorService) authorizeSettingChange(ctx context.Context, userID, p
 	if err != nil {
 		return nil, err
 	}
-	if token == nil || token.Type != kind || token.UserID == nil || *token.UserID != userID || token.ContextHash != hashToken(session.ID) || token.Email != user.Email || token.UsedAt != nil || !token.ExpiresAt.After(s.now().UTC()) || stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
+	if token == nil || token.Type != kind || token.UserID == nil || *token.UserID != userID || token.ContextHash != hashToken(session.ID) || token.Email != user.Email || token.UsedAt != nil || !token.ExpiresAt.After(s.now().UTC()) {
 		return nil, domain.ErrTwoFactorCodeInvalid
 	}
-	if !verifyOTP(code, token.TokenHash, s.config.OTPPepper) {
+	if !s.config.verifyCode(code, token.TokenHash) {
+		// Hashed under a retired pepper: rejected without counting an attempt.
+		if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
+			return nil, domain.ErrTwoFactorCodeInvalid
+		}
 		if _, err := s.tokens.IncrementAttempts(ctx, token.ID, maxAttemptsPerChallenge); err != nil {
 			return nil, err
 		}

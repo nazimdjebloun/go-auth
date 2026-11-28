@@ -27,13 +27,12 @@ func hashOTP(code string, pepper []byte) string {
 }
 
 // stalePepper reports whether a stored low-entropy code predates the live OTP
-// pepper, i.e. it was hashed under a pepper that is gone and can never verify
-// again. Either timestamp being zero (hand-built configs, legacy rows without
-// a created_at) means "unknown" and returns false — the caller falls through
-// to the normal HMAC comparison rather than expiring something it cannot
-// judge. Callers must return an expired-style error on true WITHOUT running
-// the HMAC comparison (the outcome is unknowable either way) and WITHOUT
-// touching any attempt/rate-limit counter (the user did nothing wrong).
+// pepper. Callers ask it only after the code failed verifyCode under every
+// known pepper: such a code was hashed under a retired pepper and can never
+// verify, so they answer expired-style WITHOUT touching any attempt or
+// rate-limit counter (the user did nothing wrong). Either timestamp being
+// zero (hand-built configs, legacy rows without a created_at) means
+// "unknown" and returns false, so the failure stays an ordinary mismatch.
 func stalePepper(issuedAt, secretRotatedAt time.Time) bool {
 	if issuedAt.IsZero() || secretRotatedAt.IsZero() {
 		return false
@@ -59,4 +58,11 @@ func verifyOTP(code, storedHex string, pepper []byte) bool {
 		return false
 	}
 	return hmac.Equal(mac.Sum(nil), want)
+}
+
+// verifyCode reports whether code matches storedHex under the current OTP
+// pepper or, during a planned secret rotation, the previous one.
+func (c *Config) verifyCode(code, storedHex string) bool {
+	return verifyOTP(code, storedHex, c.OTPPepper) ||
+		(len(c.PreviousOTPPepper) > 0 && verifyOTP(code, storedHex, c.PreviousOTPPepper))
 }

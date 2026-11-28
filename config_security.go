@@ -29,18 +29,6 @@ type SecurityConfig struct {
 	// to allow plaintext links outside a dev environment, or
 	// RequireHTTPSEmailLinks to enforce https:// even in development.
 	AllowHTTPURLs *bool
-
-	// SecretRotatedAt records the UTC time the current WithSecret value became
-	// active. Set it in WithSecurity when rotating that secret, using the same
-	// value on every instance, never each instance's boot time.
-	//
-	// It classifies older low-entropy codes as stale before HMAC comparison
-	// where the flow can locate the stored challenge. Email verification first
-	// looks up the submitted code's current-pepper hash, so an old-secret code
-	// still returns code_invalid. Zero (the default) disables timestamp-based
-	// expiry classification. This metadata does not rotate any key and is
-	// unrelated to versioned password peppering.
-	SecretRotatedAt time.Time
 }
 
 // PasswordPepperConfig configures optional, versioned password peppering.
@@ -103,16 +91,38 @@ func WithTwoFactor(cfg TwoFactorConfig) Option {
 	}
 }
 
-// WithSecret sets the app-wide root secret from which CSRF, OAuth, two-factor,
-// and OTP keys are derived. It is required and must be at least 32 bytes for
-// HMAC-SHA256. The optional password pepper is deliberately separate; enable
-// it with PasswordHashingConfig.Pepper. Do not commit secrets to source control; supply
-// them from the environment or a secrets manager.
+// Secret is the application secret go-auth derives its signing and encryption
+// keys from: CSRF tokens, OAuth sign-ins in progress, emailed codes and 2FA
+// challenge bindings. Session cookies are hashed without it, so changing it
+// signs no one out. The optional password pepper is separate; see
+// PasswordHashingConfig.Pepper. Supply secrets from the environment or a
+// secrets manager, never from source control.
+type Secret struct {
+	// Current signs and encrypts everything new. Required: at least 32
+	// random bytes, e.g. from openssl rand -base64 32.
+	Current string
+
+	// Previous is the secret Current replaced, during a planned rotation.
+	// Values signed or encrypted with it keep verifying, so nothing a user
+	// started before the rotation breaks. Remove it once your longest code
+	// or challenge lifetime has passed. Leave it empty when rotating away
+	// from a leaked secret, so nothing signed with that secret is accepted.
+	Previous string
+
+	// RotatedAt is when Current took over, the same value on every instance.
+	// An emailed code created before it that verifies with neither secret is
+	// answered as expired rather than invalid, so the user requests a new one
+	// instead of retyping it, and the attempt is not counted. Zero disables
+	// that.
+	RotatedAt time.Time
+}
+
+// WithSecret sets the application secret. It is required.
 //
-// When rotating the secret, also set SecurityConfig.SecretRotatedAt in
-// WithSecurity to the moment the new secret became active. See that field for
-// how the timestamp classifies in-flight low-entropy codes.
-func WithSecret(secret string) Option {
+// A planned rotation deploys Current = the new secret and Previous = the old
+// one, waits out the longest code lifetime, then removes Previous. After a
+// leak, deploy only Current = the new secret and RotatedAt = now.
+func WithSecret(secret Secret) Option {
 	return func(c *Config) {
 		c.secret = secret
 	}
@@ -138,13 +148,20 @@ func (c *Config) validateSecurity() []error {
 			))
 		}
 	}
-	if len(c.secret) == 0 {
-		errs = append(errs, configIssue("Secret", ConfigRequired, "required; at least 32 random bytes, e.g. goauth.WithSecret(os.Getenv(\"GOAUTH_SECRET\")) with a value from openssl rand -base64 32"))
-	} else if len(c.secret) < 32 {
+	if len(c.secret.Current) == 0 {
+		errs = append(errs, configIssue("Secret", ConfigRequired, "required; at least 32 random bytes, e.g. goauth.WithSecret(goauth.Secret{Current: os.Getenv(\"GOAUTH_SECRET\")}) with a value from openssl rand -base64 32"))
+	} else if len(c.secret.Current) < 32 {
 		errs = append(errs, configIssue(
 			"Secret", ConfigRange,
 			"must be at least 32 bytes for HMAC-SHA256; generate one with openssl rand -base64 32",
 		))
+	}
+	if c.secret.Previous != "" {
+		if len(c.secret.Previous) < 32 {
+			errs = append(errs, configIssue("Secret.Previous", ConfigRange, "must be at least 32 bytes, like Current"))
+		} else if c.secret.Previous == c.secret.Current {
+			errs = append(errs, configIssue("Secret.Previous", ConfigConflict, "must differ from Current; leave it empty when not rotating"))
+		}
 	}
 
 	return errs

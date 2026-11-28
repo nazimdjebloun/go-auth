@@ -39,6 +39,7 @@ type CSRFTokenConfig struct {
 	CookieSecure       bool
 	CookieSameSite     http.SameSite
 	Secret             []byte
+	PreviousSecret     []byte // accepted when verifying during a secret rotation; never used to sign
 	Logger             *slog.Logger
 	SessionCookie      string
 	RefreshCookie      string
@@ -178,7 +179,7 @@ func csrfBinding(r *http.Request, c *CSRFTokenConfig) (*http.Request, string, er
 			}
 		}
 	}
-	if cookie, err := r.Cookie(c.browserCookieName()); err == nil && verifyCSRFToken(cookie.Value, c.Secret, c.bindingPurpose()) {
+	if cookie, err := r.Cookie(c.browserCookieName()); err == nil && c.verify(cookie.Value, c.bindingPurpose()) {
 		return r, "browser:" + cookie.Value, nil
 	}
 	return r, "", nil
@@ -246,13 +247,16 @@ func CSRFToken(config *CSRFTokenConfig) func(http.Handler) http.Handler {
 				active = cookie.Value
 			}
 			if !safe {
-				if binding == "" || !verifyCSRFToken(active, cfg.Secret, binding) {
+				if binding == "" || !cfg.verify(active, binding) {
 					httperr.Write(w, 403, "csrf_token_invalid", "CSRF token is invalid for this browser or session. GET /auth/csrf-token for a new one.", cfg.Logger)
 					return
 				}
 			} else {
 				w.Header().Set("Cache-Control", "no-store")
-				if !verifyCSRFToken(active, cfg.Secret, binding) {
+				// A token signed with the previous secret is kept, not
+				// replaced: the frontend still holds it, and replacing only
+				// the cookie would fail its next write as a mismatch.
+				if !cfg.verify(active, binding) {
 					active, err = generateCSRFToken(32, cfg.Secret, binding)
 					if err != nil {
 						csrfError(w, cfg, err)
@@ -381,6 +385,13 @@ func csrfSignature(secret []byte, binding, nonce string) string {
 	// Length prefixes separate purpose/binding from the random nonce.
 	_, _ = mac.Write([]byte("goauth-csrf-v2:" + strconv.Itoa(len(binding)) + ":" + binding + ":" + nonce))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// verify reports whether token was signed for binding with the current
+// secret or, during a secret rotation, the previous one.
+func (c *CSRFTokenConfig) verify(token string, binding ...string) bool {
+	return verifyCSRFToken(token, c.Secret, binding...) ||
+		(len(c.PreviousSecret) > 0 && verifyCSRFToken(token, c.PreviousSecret, binding...))
 }
 
 func verifyCSRFToken(token string, secret []byte, binding ...string) bool {

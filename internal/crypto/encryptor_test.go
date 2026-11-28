@@ -1,6 +1,7 @@
 package crypto
 
 import (
+	"bytes"
 	"encoding/base64"
 	"testing"
 )
@@ -138,4 +139,44 @@ func TestEncrypt_DifferentKeysProduceIncompatibleCiphertext(t *testing.T) {
 	if _, err := e2.Decrypt(ct1); err == nil {
 		t.Error("expected decryption under a different key to fail")
 	}
+}
+
+// During a secret rotation the encryptor still opens ciphertext made with the
+// previous key, while new ciphertext uses the current key only.
+func TestEncryptor_DecryptsWithPreviousKey(t *testing.T) {
+	oldKey, newKey := bytes.Repeat([]byte{0x01}, 32), bytes.Repeat([]byte{0x02}, 32)
+	before, _ := NewEncryptor(oldKey)
+	sealed, err := before.Encrypt("oauth state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotating, err := NewEncryptor(newKey, oldKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := rotating.Decrypt(sealed); err != nil || got != "oauth state" {
+		t.Fatalf("previous-key ciphertext: %q, %v", got, err)
+	}
+	fresh, err := rotating.Encrypt("new state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := before.Decrypt(fresh); err == nil {
+		t.Fatal("new ciphertext opened with the old key: Encrypt must use the current key")
+	}
+	if _, err := mustEncryptor(t, newKey).Decrypt(sealed); err == nil {
+		t.Fatal("old ciphertext opened without the previous key")
+	}
+	if _, err := NewEncryptor(newKey, []byte("short")); err == nil {
+		t.Fatal("short previous key accepted")
+	}
+}
+
+func mustEncryptor(t *testing.T, key []byte) *Encryptor {
+	t.Helper()
+	e, err := NewEncryptor(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
 }

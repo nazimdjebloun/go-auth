@@ -27,7 +27,17 @@ func hashToken(token string) string {
 var testOTPPepper = []byte("test-otp-pepper-32-bytes-long!!!")
 
 func hashOTP(code string) string {
-	mac := hmac.New(sha256.New, testOTPPepper)
+	return hashOTPWith(code, testOTPPepper)
+}
+
+// retiredPepperHash is code as a row stored before a secret rotation holds it:
+// hashed under a pepper the service no longer has.
+func retiredPepperHash(code string) string {
+	return hashOTPWith(code, []byte("retired-otp-pepper-32-bytes-long"))
+}
+
+func hashOTPWith(code string, pepper []byte) string {
+	mac := hmac.New(sha256.New, pepper)
 	mac.Write([]byte(code))
 	return hex.EncodeToString(mac.Sum(nil))
 }
@@ -538,7 +548,9 @@ func TestVerifyEmail_Expired(t *testing.T) {
 	}
 }
 
-func TestVerifyEmail_StalePepperReturnsExpired(t *testing.T) {
+// Email verification finds a code by its hash, so a code stored under a
+// retired pepper is not found at all: invalid, whatever RotatedAt says.
+func TestVerifyEmail_RetiredPepperCodeIsInvalid(t *testing.T) {
 	users := testutil.NewMockUserRepo()
 	tokens := testutil.NewMockTokenRepo()
 	gen := &testutil.MockTokenGen{Length: 32}
@@ -549,27 +561,21 @@ func TestVerifyEmail_StalePepperReturnsExpired(t *testing.T) {
 
 	user := createUnverifiedUser(users, "stale@example.com")
 
-	// Correct code, but issued under a gone pepper: the HMAC below could not
-	// distinguish right from wrong anyway, so the answer is expired (resend),
-	// never invalid (retype).
 	code := "ABC123"
 	now := time.Now().UTC()
 	checkTestErrors(t).noError(tokens.Create(context.Background(), &domain.VerificationToken{
 		ID:        "tok-stale",
 		UserID:    &user.ID,
 		Email:     user.Email,
-		TokenHash: hashOTP(code),
+		TokenHash: retiredPepperHash(code),
 		Type:      domain.TokenVerifyEmail,
 		ExpiresAt: now.Add(15 * time.Minute),
 		CreatedAt: now.Add(-time.Hour),
 	}))
 
 	_, err := svc.VerifyEmail(context.Background(), code)
-	if err == nil {
-		t.Fatal("expected error, got nil")
-	}
-	if authErrCode(err) != "code_expired" {
-		t.Fatalf("expected code_expired, got %s", authErrCode(err))
+	if authErrCode(err) != "code_invalid" {
+		t.Fatalf("expected code_invalid, got %v", err)
 	}
 }
 

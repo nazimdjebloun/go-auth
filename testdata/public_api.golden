@@ -846,6 +846,7 @@ goauth: RegistrationConfig
 goauth: RepairMigration
 goauth: RequireHTTPSEmailLinks
 goauth: RetryMigration
+goauth: Secret
 goauth: SecureAlways
 goauth: SecureNever
 goauth: SecurityConfig

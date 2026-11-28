@@ -322,7 +322,18 @@ func (s *TwoFactorService) checkBinding(challengeID, supplied string) bool {
 		return false
 	}
 	want := s.bindingToken(challengeID)
-	return subtle.ConstantTimeCompare([]byte(want), []byte(supplied)) == 1
+	if subtle.ConstantTimeCompare([]byte(want), []byte(supplied)) == 1 {
+		return true
+	}
+	// During a planned secret rotation, a challenge bound before it still
+	// verifies with the previous key.
+	if len(s.config.PreviousTwoFactorBindingKey) == 0 {
+		return false
+	}
+	mac := hmac.New(sha256.New, s.config.PreviousTwoFactorBindingKey)
+	mac.Write([]byte(challengeID))
+	previous := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return subtle.ConstantTimeCompare([]byte(previous), []byte(supplied)) == 1
 }
 
 // ─── Verify ─────────────────────────────────────────────────
@@ -366,15 +377,14 @@ func (s *TwoFactorService) Verify(ctx context.Context, input api.VerifyTwoFactor
 	// (see verifyOTP) — never a SQL `=` lookup, never bcrypt. The row is
 	// already fetched by challenge ID above, so the per-lineage attempt cap
 	// below still applies to every guess.
-	//
-	// A rotation-stale code predates the live pepper and can never verify —
-	// the old pepper is gone, so running the HMAC couldn't distinguish right
-	// from wrong anyway. Answer expired (resend, don't retry) without burning
-	// attempt budget or recording a failure: the user did nothing wrong.
-	if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
-		return nil, domain.ErrTwoFactorCodeExpired
-	}
-	if !verifyOTP(input.Code, strings.TrimPrefix(token.TokenHash, "ga-admin."), s.config.OTPPepper) {
+	if !s.config.verifyCode(input.Code, strings.TrimPrefix(token.TokenHash, "ga-admin.")) {
+		// A code from before a secret rotation that no known pepper verifies
+		// was hashed under a retired one: answer expired (resend, don't
+		// retry) without burning attempt budget, since the user did nothing
+		// wrong.
+		if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
+			return nil, domain.ErrTwoFactorCodeExpired
+		}
 		// A false return means the cap was already reached, by an earlier
 		// guess or a concurrent one. Either way the caller learns only
 		// "invalid" — the distinction is not theirs to see.
