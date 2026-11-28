@@ -272,18 +272,18 @@ func TestDefaults_CookieNamesAndPath(t *testing.T) {
 
 func TestCookieSecure_Resolution(t *testing.T) {
 	tests := []struct {
-		name string
-		env  Environment
-		url  string
-		set  *bool
-		want bool
+		name     string
+		env      Environment
+		url      string
+		insecure bool
+		want     bool
 	}{
-		{"prod https derives secure", EnvironmentProd, "https://example.com", nil, true},
+		{"prod https derives secure", EnvironmentProd, "https://example.com", false, true},
 
-		{"dev http derives insecure", EnvironmentDev, "http://localhost:8080", nil, false},
-		{"dev https derives secure", EnvironmentDev, "https://localhost:8080", nil, true},
-		{"explicit never in dev", EnvironmentDev, "https://example.com", SecureNever(), false},
-		{"explicit always is honoured", EnvironmentDev, "http://localhost", SecureAlways(), true},
+		{"dev http derives insecure", EnvironmentDev, "http://localhost:8080", false, false},
+		{"dev https derives secure", EnvironmentDev, "https://localhost:8080", false, true},
+		{"insecure in dev over https", EnvironmentDev, "https://example.com", true, false},
+		{"insecure in dev over http", EnvironmentDev, "http://localhost:8080", true, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -294,7 +294,7 @@ func TestCookieSecure_Resolution(t *testing.T) {
 					Environment: tt.env,
 					Database:    DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}},
 				}),
-				WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithBrowser(BrowserConfig{AllowedOrigins: []string{tt.url}, Cookies: CookieConfig{Secure: tt.set}}), WithMailer(noopMailer{}),
+				WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}), WithBrowser(BrowserConfig{AllowedOrigins: []string{tt.url}, Cookies: CookieConfig{Insecure: tt.insecure}}), WithMailer(noopMailer{}),
 			)
 			if err != nil {
 				t.Fatal(err)

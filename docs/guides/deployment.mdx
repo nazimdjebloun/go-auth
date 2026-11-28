@@ -28,7 +28,6 @@ goauth.WithBrowser(goauth.BrowserConfig{
         AdminChallengeName: "_goauth_admin_2fa_challenge",
         Domain:             "",
         SameSite:           http.SameSiteLaxMode,
-        Secure:             goauth.SecureAlways(),
     },
 })
 ```
@@ -54,8 +53,7 @@ goauth.WithBrowser(goauth.BrowserConfig{
     APIURL: "https://api.example.com",
     AllowedOrigins: []string{"https://panel.acme.com"},
     Cookies: goauth.CookieConfig{
-        SameSite:           http.SameSiteNoneMode,
-        Secure:             goauth.SecureAlways(),
+        SameSite: http.SameSiteNoneMode,
     },
 })
 ```
@@ -78,13 +76,12 @@ goauth.WithBrowser(goauth.BrowserConfig{
         "http://localhost:5173",
     },
     Cookies: goauth.CookieConfig{
-        SameSite:           http.SameSiteLaxMode,
-        Secure:             goauth.SecureNever(),
+        SameSite: http.SameSiteLaxMode,
     },
 }),
 ```
 
-These are options inside `NewConfig`, alongside your secret and other required settings. `Secure: nil` would also derive false for this HTTP development API. Point both frontends at `http://localhost:8080`; use `VITE_API_URL=http://localhost:8080` for the panel. Bare `localhost` on different ports works because the two contexts use different cookie names, even though ports do not isolate cookies. Use the same hostname consistently. Genuine cross-site development needs HTTPS and secure `SameSite=None` cookies. Insecure `SameSite=None` is rejected even in development because browsers reject that combination.
+These are options inside `NewConfig`, alongside your secret and other required settings. Cookies are sent without `Secure` because the API is `http://` in `EnvironmentDev`; nothing needs to be set. Point both frontends at `http://localhost:8080`; use `VITE_API_URL=http://localhost:8080` for the panel. Bare `localhost` on different ports works because the two contexts use different cookie names, even though ports do not isolate cookies. Use the same hostname consistently. Genuine cross-site development needs HTTPS and secure `SameSite=None` cookies. Insecure `SameSite=None` is rejected even in development because browsers reject that combination. `Cookies.Insecure: true` drops `Secure` even from an `https://` API, and is rejected outside `EnvironmentDev`.
 
 Outside `EnvironmentDev`, API and frontend origins must use HTTPS and cookies must be secure. `SecurityConfig.AllowHTTPURLs` controls email links separately and does not enable HTTP cookies.
 

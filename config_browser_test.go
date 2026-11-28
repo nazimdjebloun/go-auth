@@ -36,7 +36,7 @@ func TestBrowserValidation(t *testing.T) {
 		{"CSRF names collide", BrowserConfig{AllowedOrigins: []string{"https://app.example.com"}, Cookies: CookieConfig{CSRFName: "shop_csrf", AdminCSRFName: "shop_csrf"}}, "Browser.Cookies.AdminCSRFName:"},
 		{"reserved binding cookie", BrowserConfig{AllowedOrigins: []string{"https://app.example.com"}, Cookies: CookieConfig{CSRFName: "__Host-goauth_browser"}}, "Browser.Cookies.CSRFName:"},
 		{"cookie wrong domain", BrowserConfig{AllowedOrigins: []string{"https://app.example.com"}, Cookies: CookieConfig{Domain: "other.example"}}, "domain"},
-		{"insecure production cookie", BrowserConfig{AllowedOrigins: []string{"https://app.example.com"}, Cookies: CookieConfig{Secure: SecureNever()}}, "EnvironmentDev"},
+		{"insecure production cookie", BrowserConfig{AllowedOrigins: []string{"https://app.example.com"}, Cookies: CookieConfig{Insecure: true}}, "Browser.Cookies.Insecure: is only allowed in EnvironmentDev"},
 		{"cross-site secure", BrowserConfig{AllowedOrigins: []string{"https://app.example.com"}, Cookies: CookieConfig{SameSite: http.SameSiteNoneMode}}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -57,7 +57,7 @@ func TestBrowserValidation(t *testing.T) {
 func TestBrowserDevelopmentAndAPIURLResolution(t *testing.T) {
 	for _, sameSite := range []http.SameSite{http.SameSiteLaxMode, http.SameSiteNoneMode} {
 		t.Run(map[http.SameSite]string{http.SameSiteLaxMode: "HTTP development", http.SameSiteNoneMode: "insecure cross-site rejected"}[sameSite], func(t *testing.T) {
-			cfg, err := NewConfig(minimalOpts(WithApp(AppConfig{Name: "dev", BaseURL: "http://localhost:3000", Environment: EnvironmentDev, Database: validTestConfig().app.Database}), WithBrowser(BrowserConfig{APIURL: "http://localhost:8080", AllowedOrigins: []string{"http://localhost:3000"}, Cookies: CookieConfig{SameSite: sameSite, Secure: SecureNever()}}))...)
+			cfg, err := NewConfig(minimalOpts(WithApp(AppConfig{Name: "dev", BaseURL: "http://localhost:3000", Environment: EnvironmentDev, Database: validTestConfig().app.Database}), WithBrowser(BrowserConfig{APIURL: "http://localhost:8080", AllowedOrigins: []string{"http://localhost:3000"}, Cookies: CookieConfig{SameSite: sameSite}}))...)
 			if sameSite == http.SameSiteNoneMode {
 				if err == nil {
 					t.Fatal("None without Secure accepted")
@@ -91,20 +91,18 @@ func TestBrowserDevelopmentAndAPIURLResolution(t *testing.T) {
 
 func TestBrowserCopiesConsumerIntent(t *testing.T) {
 	origins := []string{"https://app.example.com"}
-	secure := true
 	cors := CORSConfig{
 		AllowedHeaders: []string{"Idempotency-Key"},
 		ExposedHeaders: []string{"Content-Disposition"},
 		AllowedMethods: []string{"PROPFIND"},
 	}
 	cfg, err := NewConfig(minimalOpts(WithBrowser(BrowserConfig{
-		AllowedOrigins: origins, CORS: cors, Cookies: CookieConfig{Secure: &secure},
+		AllowedOrigins: origins, CORS: cors,
 	}))...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	origins[0] = "https://changed.example"
-	secure = false
 	cors.AllowedHeaders[0] = "X-Changed"
 	cors.ExposedHeaders[0] = "X-Changed"
 	cors.AllowedMethods[0] = "CHANGED"
@@ -112,7 +110,7 @@ func TestBrowserCopiesConsumerIntent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prepared.browser.AllowedOrigins[0] != "https://app.example.com" || !prepared.resolved.cookieSecure {
+	if prepared.browser.AllowedOrigins[0] != "https://app.example.com" {
 		t.Fatal("consumer mutation changed configuration")
 	}
 	if prepared.browser.CORS.AllowedHeaders[0] != "Idempotency-Key" || prepared.browser.CORS.ExposedHeaders[0] != "Content-Disposition" || prepared.browser.CORS.AllowedMethods[0] != "PROPFIND" {
@@ -199,5 +197,28 @@ func TestBrowserCORSSectionReplacement(t *testing.T) {
 	}
 	if len(cfg.browser.CORS.AllowedHeaders) != 0 {
 		t.Fatal("replaced browser section retained previous CORS additions")
+	}
+}
+
+// SameSite=None needs Secure cookies, and the issue names whichever setting
+// took them away: the http:// API, or Cookies.Insecure.
+func TestSameSiteNoneNamesWhatDroppedSecure(t *testing.T) {
+	for _, tc := range []struct {
+		name, apiURL string
+		insecure     bool
+		want         string
+	}{
+		{"http API", "http://localhost:8080", false, "serve the API from an https:// Browser.APIURL"},
+		{"Insecure set", "https://localhost:8080", true, "remove Browser.Cookies.Insecure"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := NewConfig(minimalOpts(
+				WithApp(AppConfig{Name: "dev", BaseURL: "http://localhost:3000", Environment: EnvironmentDev, Database: validTestConfig().app.Database}),
+				WithBrowser(BrowserConfig{APIURL: tc.apiURL, Cookies: CookieConfig{SameSite: http.SameSiteNoneMode, Insecure: tc.insecure}}),
+			)...)
+			if err == nil || !strings.Contains(err.Error(), "Browser.Cookies.SameSite: http.SameSiteNoneMode requires Secure cookies") || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want the SameSite issue naming %q", err, tc.want)
+			}
+		})
 	}
 }

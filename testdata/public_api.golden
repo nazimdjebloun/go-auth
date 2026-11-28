@@ -848,8 +848,6 @@ goauth: RepairMigration
 goauth: RequireHTTPSEmailLinks
 goauth: RetryMigration
 goauth: Secret
-goauth: SecureAlways
-goauth: SecureNever
 goauth: SecurityConfig
 goauth: Services
 goauth: SessionConfig

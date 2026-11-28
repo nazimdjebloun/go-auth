@@ -755,7 +755,7 @@ func TestWithCookie_ExplicitOverridesDefaults(t *testing.T) {
 		// Secure accompanies SameSite=None because browsers reject the pair
 		// without it, and config.validate() now says so rather than letting
 		// it fail silently in a browser.
-		BrowserConfig{AllowedOrigins: []string{"http://localhost"}, Cookies: CookieConfig{Name: "custom", Domain: "localhost", SameSite: http.SameSiteNoneMode, Secure: SecureAlways()}}),
+		BrowserConfig{APIURL: "https://localhost", AllowedOrigins: []string{"http://localhost"}, Cookies: CookieConfig{Name: "custom", Domain: "localhost", SameSite: http.SameSiteNoneMode}}),
 	)...)
 	if err != nil {
 		t.Fatal(err)
@@ -947,7 +947,8 @@ func TestValidate_SameSiteNoneRequiresSecure(t *testing.T) {
 // The pairing the cross-site deployment actually needs.
 func TestValidate_SameSiteNoneWithSecureIsAccepted(t *testing.T) {
 	cfg := validTestConfig()
-	cfg.browser.Cookies = CookieConfig{Name: "s", SameSite: http.SameSiteNoneMode, Secure: SecureAlways()}
+	cfg.browser.APIURL = "https://localhost"
+	cfg.browser.Cookies = CookieConfig{Name: "s", SameSite: http.SameSiteNoneMode}
 	cfg.applyDefaults()
 	if err := cfg.validate(); err != nil {
 		t.Fatalf("SameSite=None with Secure must be accepted, got: %v", err)

@@ -417,7 +417,7 @@ goauth.WithBrowser(goauth.BrowserConfig{
         AdminCSRFName:      "_goauth_admin_csrf",
         Domain:             "", // host-only; recommended
         SameSite:           http.SameSiteLaxMode,
-        Secure:             nil, // derive from APIURL and Environment
+        Insecure:           false, // true is EnvironmentDev only
     },
 })
 ```
@@ -441,7 +441,7 @@ Import `net/http` when setting `SameSite`. All cookie fields can be omitted.
 | `Cookies.AdminCSRFName` | `_goauth_admin_csrf` | Independent admin CSRF cookie name. |
 | `Cookies.Domain` | Empty (host-only) | Session/refresh scope only. The browser must accept it for the API host; keep empty unless sharing those credentials deliberately. |
 | `Cookies.SameSite` | Lax | Applies to session, refresh, challenge, CSRF, and anonymous browser binding cookies. |
-| `Cookies.Secure` | Derived | `nil`: false only for an HTTP API in `EnvironmentDev`; true otherwise. `SecureAlways()` forces true; `SecureNever()` is development-only. |
+| `Cookies.Insecure` | `false` | `false`: cookies are Secure, except for an `http://` `APIURL` in `EnvironmentDev`. `true` drops Secure from every cookie and is allowed only in `EnvironmentDev`. |
 
 All these cookies are HttpOnly and use Path `/`, which covers the built-in `/auth` and `/admin` routes. Both contexts inherit the same Domain, SameSite, Secure, and session lifetime policy. CSRF cookies, anonymous browser binding cookies, and challenge binding cookies are always host-only; they do not inherit `Cookies.Domain`. All eight configurable names must be valid and distinct and must not collide with the reserved browser binding names (`_goauth_browser`, `__Host-goauth_browser`, `_goauth_admin_browser`, `__Host-goauth_admin_browser`). Cookie prefix requirements are validated: a `__Host-` name needs Secure cookies and, for a session or refresh cookie, an empty `Domain`; a `__Secure-` name needs Secure cookies.
 

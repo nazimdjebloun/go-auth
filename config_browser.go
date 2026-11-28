@@ -42,7 +42,12 @@ type CookieConfig struct {
 	AdminCSRFName      string        // default _goauth_admin_csrf
 	Domain             string        // session/refresh scope; empty means host-only
 	SameSite           http.SameSite // default Lax
-	Secure             *bool         // nil derives from APIURL and Environment; false is development-only
+
+	// Insecure drops the Secure attribute from every cookie. It is allowed
+	// only in EnvironmentDev, where an http:// APIURL already implies it.
+	// Left false, cookies are Secure unless the API is http:// in
+	// EnvironmentDev.
+	Insecure bool
 }
 
 // WithBrowser configures browser origins and cookie delivery. Repeated calls
@@ -57,18 +62,8 @@ func WithBrowser(cfg BrowserConfig) Option {
 		c.browser.CORS.AllowedHeaders = append([]string(nil), cfg.CORS.AllowedHeaders...)
 		c.browser.CORS.ExposedHeaders = append([]string(nil), cfg.CORS.ExposedHeaders...)
 		c.browser.CORS.AllowedMethods = append([]string(nil), cfg.CORS.AllowedMethods...)
-		if cfg.Cookies.Secure != nil {
-			v := *cfg.Cookies.Secure
-			c.browser.Cookies.Secure = &v
-		}
 	}
 }
-
-// SecureAlways requires secure cookies, including in development.
-func SecureAlways() *bool { return boolPtr(true) }
-
-// SecureNever permits ordinary HTTP cookies in EnvironmentDev only.
-func SecureNever() *bool { return boolPtr(false) }
 
 // allowedOrigins is the effective browser origin list: App.BaseURL's origin
 // followed by Browser.AllowedOrigins, without repeats. BaseURL is the frontend
@@ -131,8 +126,8 @@ func (c *Config) applyBrowserDefaults() {
 }
 
 func (c *Config) resolveCookieSecure() bool {
-	if c.browser.Cookies.Secure != nil {
-		return *c.browser.Cookies.Secure
+	if c.browser.Cookies.Insecure {
+		return false
 	}
 	u, err := url.Parse(c.resolved.apiURL)
 	return c.app.Environment.normalize() != EnvironmentDev || err != nil || u.Scheme != "http"
@@ -246,15 +241,19 @@ func (c *Config) validateBrowser() []error {
 		))
 	}
 	if b.SameSite == http.SameSiteNoneMode && !c.resolved.cookieSecure {
+		fix := "serve the API from an https:// Browser.APIURL"
+		if b.Insecure {
+			fix = "remove Browser.Cookies.Insecure"
+		}
 		errs = append(errs, configIssue(
 			"Browser.Cookies.SameSite", ConfigConflict,
-			"http.SameSiteNoneMode requires Secure cookies, including in EnvironmentDev",
+			"http.SameSiteNoneMode requires Secure cookies, including in EnvironmentDev; %s", fix,
 		))
 	}
-	if !dev && !c.resolved.cookieSecure {
+	if !dev && b.Insecure {
 		errs = append(errs, configIssue(
-			"Browser.Cookies.Secure", ConfigInsecure,
-			"insecure cookies are only allowed in EnvironmentDev; use SecureAlways() or HTTPS origins"+c.environmentHint(),
+			"Browser.Cookies.Insecure", ConfigInsecure,
+			"is only allowed in EnvironmentDev"+c.environmentHint(),
 		))
 	}
 	return errs

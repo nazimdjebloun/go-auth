@@ -97,3 +97,18 @@ as each change lands.
   | Before | After |
   |---|---|
   | not possible | `CookieConfig{CSRFName: "shop_csrf", AdminCSRFName: "shop_admin_csrf"}` |
+- `CookieConfig.Secure *bool`, `goauth.SecureAlways()` and
+  `goauth.SecureNever()` are replaced by `CookieConfig.Insecure bool`. The
+  zero value is the safe one: cookies are Secure, except for an `http://`
+  `APIURL` in `EnvironmentDev`, as `nil` derived before. `Insecure: true`
+  drops Secure and is still allowed only in `EnvironmentDev`; the issue is
+  reported on `Browser.Cookies.Insecure`. `SecureAlways()` is gone because
+  an `https://` API is already Secure; the only case it changed was Secure
+  cookies over `http://` in development. A `SameSite=None` issue now names
+  the fix: an `https://` `APIURL`, or removing `Insecure`.
+
+  | Before | After |
+  |---|---|
+  | `CookieConfig{Secure: goauth.SecureAlways()}` with an `https://` API | `CookieConfig{}` |
+  | `CookieConfig{Secure: goauth.SecureNever()}` | `CookieConfig{Insecure: true}` |
+  | `CookieConfig{Secure: nil}` | `CookieConfig{}` |

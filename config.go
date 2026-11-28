@@ -74,7 +74,7 @@ type resolved struct {
 	graceWindow   time.Duration // from session.GraceWindow (nil = 5s)
 	touchDebounce time.Duration // from session.TouchDebounce (nil = 5m)
 	allowHTTPURLs bool          // from security.AllowHTTPURLs (nil = dev only)
-	cookieSecure  bool          // from browser.Cookies.Secure (nil = derived from APIURL and Environment)
+	cookieSecure  bool          // false for browser.Cookies.Insecure or an http:// APIURL in EnvironmentDev
 
 	// validated is set only by NewConfig() after validate() succeeds. New()
 	// checks it, which is what stops a hand-built &Config{} — the fields are
@@ -151,10 +151,6 @@ func (c *Config) clone() Config {
 	if c.session.TouchDebounce != nil {
 		v := *c.session.TouchDebounce
 		cfg.session.TouchDebounce = &v
-	}
-	if c.browser.Cookies.Secure != nil {
-		v := *c.browser.Cookies.Secure
-		cfg.browser.Cookies.Secure = &v
 	}
 	if c.email != nil {
 		e := *c.email

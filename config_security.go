@@ -251,9 +251,8 @@ func (c *Config) validatePasswordPepper() error {
 }
 
 // boolPtr returns a pointer to v — the shared implementation behind the
-// readable spellings below, for the tri-state config fields where nil means
-// "derive from the environment": CookieConfig.Secure and
-// SecurityConfig.AllowHTTPURLs.
+// readable spellings below, for the tri-state SecurityConfig.AllowHTTPURLs,
+// where nil means "derive from the environment".
 func boolPtr(v bool) *bool { return &v }
 
 // AllowPlaintextEmailLinks and RequireHTTPSEmailLinks are readable spellings

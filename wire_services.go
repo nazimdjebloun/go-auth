@@ -361,7 +361,7 @@ func startAuditService(cfg *Config, sqlDB *sqlstore.DB) (*audit.Service, service
 
 // buildSessionConfig maps the public SessionConfig/CookieConfig fields onto
 // the service layer's own shape. It reads cfg.resolved.cookieSecure, never
-// cfg.browser.Cookies.Secure — the former is the value applyDefaults resolved, the
+// cfg.browser.Cookies.Insecure — the former is the value applyDefaults resolved, the
 // latter is unresolved consumer intent.
 func buildSessionConfig(cfg *Config, auditPub service.AuditPublisher) service.SessionConfig {
 	sessionCfg := service.DefaultSessionConfig()
