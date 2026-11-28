@@ -137,7 +137,7 @@ export async function apiRequest<T = unknown>(
 }
 ```
 
-`credentials: "include"` sends and stores the HttpOnly cookies. The fixed `_csrf` cookie is echoed through the fixed `X-CSRF-Token` header using the JSON bootstrap value. Cache it in memory, update it from replacement response headers, and bootstrap once after a reserved CSRF rejection. There are no application-level CSRF overrides or opt-outs. The cache above is scoped by API base URL.
+`credentials: "include"` sends and stores the HttpOnly cookies. The `_csrf` cookie (`Cookies.CSRFName`) is echoed through the fixed `X-CSRF-Token` header using the JSON bootstrap value. Cache it in memory, update it from replacement response headers, and bootstrap once after a reserved CSRF rejection. There are no application-level CSRF overrides or opt-outs. The cache above is scoped by API base URL.
 
 The token rotates whenever the session changes or credentials change: login, registration, invite signup, OAuth sign-in, linking and unlinking, 2FA verification, enabling and disabling 2FA, password change, reset and set, email-change confirmation, logout, and account deletion. Each of those responses carries the replacement in `X-CSRF-Token`. OAuth callbacks are redirects your code cannot read, so fetch a new token after one. Refresh and ordinary requests keep the token. A write that still sends the previous token gets `403 csrf_token_mismatch`; the wrapper above recovers by bootstrapping once and retrying.
 

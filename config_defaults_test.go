@@ -268,9 +268,6 @@ func TestDefaults_CookieNamesAndPath(t *testing.T) {
 	if cfg.browser.Cookies.RefreshName != "goauth_refresh" {
 		t.Errorf("refresh cookie name = %q, want goauth_refresh", cfg.browser.Cookies.RefreshName)
 	}
-	if cfg.browser.Cookies.Path != "/" {
-		t.Errorf("cookie path = %q, want /", cfg.browser.Cookies.Path)
-	}
 }
 
 func TestCookieSecure_Resolution(t *testing.T) {

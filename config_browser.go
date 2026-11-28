@@ -28,18 +28,19 @@ type BrowserConfig struct {
 // the defaults. Origins and cookie policy remain in BrowserConfig.
 type CORSConfig = httpmw.CORSConfig
 
-// CookieConfig controls authentication-cookie delivery. CSRF and browser
-// binding cookies remain host-only at / and inherit Secure and SameSite.
-// Every authentication, challenge, and CSRF cookie is HttpOnly.
+// CookieConfig controls authentication-cookie delivery. Every cookie uses
+// Path /. Challenge, CSRF and browser-binding cookies are host-only and
+// inherit Secure and SameSite. Every cookie is HttpOnly.
 type CookieConfig struct {
 	Name               string        // default goauth_session
 	RefreshName        string        // default goauth_refresh
 	ChallengeName      string        // default _2fa_challenge
+	CSRFName           string        // default _csrf
 	AdminName          string        // default goauth_admin_session
 	AdminRefreshName   string        // default goauth_admin_refresh
 	AdminChallengeName string        // default _goauth_admin_2fa_challenge
+	AdminCSRFName      string        // default _goauth_admin_csrf
 	Domain             string        // session/refresh scope; empty means host-only
-	Path               string        // session/refresh path; default /; must be / for built-in routes
 	SameSite           http.SameSite // default Lax
 	Secure             *bool         // nil derives from APIURL and Environment; false is development-only
 }
@@ -108,6 +109,9 @@ func (c *Config) applyBrowserDefaults() {
 	if b.ChallengeName == "" {
 		b.ChallengeName = "_2fa_challenge"
 	}
+	if b.CSRFName == "" {
+		b.CSRFName = "_csrf"
+	}
 	if b.AdminName == "" {
 		b.AdminName = "goauth_admin_session"
 	}
@@ -117,8 +121,8 @@ func (c *Config) applyBrowserDefaults() {
 	if b.AdminChallengeName == "" {
 		b.AdminChallengeName = "_goauth_admin_2fa_challenge"
 	}
-	if b.Path == "" {
-		b.Path = "/"
+	if b.AdminCSRFName == "" {
+		b.AdminCSRFName = "_goauth_admin_csrf"
 	}
 	if b.SameSite == 0 {
 		b.SameSite = http.SameSiteLaxMode
@@ -191,40 +195,39 @@ func (c *Config) validateBrowser() []error {
 		}
 	}
 	b := c.browser.Cookies
-	seen := map[string]bool{"_csrf": true, "_goauth_browser": true, "__Host-goauth_browser": true, "_goauth_admin_csrf": true, "_goauth_admin_browser": true, "__Host-goauth_admin_browser": true}
-	fields := []string{
-		"Name", "RefreshName", "ChallengeName",
-		"AdminName", "AdminRefreshName", "AdminChallengeName",
-	}
-	for index, name := range []string{b.Name, b.RefreshName, b.ChallengeName, b.AdminName, b.AdminRefreshName, b.AdminChallengeName} {
-		field := "Browser.Cookies." + fields[index]
-		if err := (&http.Cookie{Name: name, Value: "valid", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}).Valid(); err != nil {
+	// The browser-binding cookies are named by go-auth alone.
+	seen := map[string]bool{"_goauth_browser": true, "__Host-goauth_browser": true, "_goauth_admin_browser": true, "__Host-goauth_admin_browser": true}
+	for _, cookie := range []struct {
+		field, name string
+		hostOnly    bool // challenge and CSRF cookies ignore Domain
+	}{
+		{"Name", b.Name, false},
+		{"RefreshName", b.RefreshName, false},
+		{"ChallengeName", b.ChallengeName, true},
+		{"CSRFName", b.CSRFName, true},
+		{"AdminName", b.AdminName, false},
+		{"AdminRefreshName", b.AdminRefreshName, false},
+		{"AdminChallengeName", b.AdminChallengeName, true},
+		{"AdminCSRFName", b.AdminCSRFName, true},
+	} {
+		field := "Browser.Cookies." + cookie.field
+		if err := (&http.Cookie{Name: cookie.name, Value: "valid", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}).Valid(); err != nil {
 			errs = append(errs, configIssue(field, ConfigInvalid, "is not a valid cookie name"))
 		}
-		if seen[name] {
+		if seen[cookie.name] {
 			errs = append(errs, configIssue(field, ConfigDuplicate, "duplicates another go-auth cookie name"))
 		}
-		seen[name] = true
-		domain, path := b.Domain, b.Path
-		if index == 2 || index == 5 {
-			domain, path = "", "/" // challenge binding is always host-only
-		}
-		if strings.HasPrefix(name, "__Host-") && (!c.resolved.cookieSecure || domain != "" || path != "/") {
+		seen[cookie.name] = true
+		if strings.HasPrefix(cookie.name, "__Host-") && (!c.resolved.cookieSecure || (b.Domain != "" && !cookie.hostOnly)) {
 			errs = append(errs, configIssue(field, ConfigConflict,
-				"a __Host- name requires Secure cookies, Path \"/\" and no Domain"))
+				"a __Host- name requires Secure cookies and no Domain"))
 		}
-		if strings.HasPrefix(name, "__Secure-") && !c.resolved.cookieSecure {
+		if strings.HasPrefix(cookie.name, "__Secure-") && !c.resolved.cookieSecure {
 			errs = append(errs, configIssue(field, ConfigConflict, "a __Secure- name requires Secure cookies"))
 		}
 	}
-	if b.Path != "/" {
-		errs = append(errs, configIssue(
-			"Browser.Cookies.Path", ConfigInvalid,
-			"must be \"/\" to cover the built-in /auth and /admin routes",
-		))
-	}
-	if err := (&http.Cookie{Name: b.Name, Value: "valid", Domain: b.Domain, Path: b.Path, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}).Valid(); err != nil {
-		errs = append(errs, configIssue("Browser.Cookies", ConfigInvalid, "Domain and Path do not form a valid cookie scope"))
+	if err := (&http.Cookie{Name: b.Name, Value: "valid", Domain: b.Domain, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}).Valid(); err != nil {
+		errs = append(errs, configIssue("Browser.Cookies.Domain", ConfigInvalid, "is not a valid cookie domain"))
 	}
 	if b.Domain != "" && u != nil {
 		domain := strings.TrimPrefix(b.Domain, ".")

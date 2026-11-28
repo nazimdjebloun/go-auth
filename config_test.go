@@ -53,9 +53,6 @@ func TestApplyDefaults_Valid(t *testing.T) {
 	if cfg.browser.Cookies.Name != "goauth_session" {
 		t.Errorf("expected cookie name goauth_session, got %s", cfg.browser.Cookies.Name)
 	}
-	if cfg.browser.Cookies.Path != "/" {
-		t.Errorf("expected cookie path /, got %s", cfg.browser.Cookies.Path)
-	}
 }
 
 func TestValidate_EmptyDriver(t *testing.T) {
@@ -748,9 +745,6 @@ func TestWithCookie_PartialConfigKeepsDefaults(t *testing.T) {
 	if cfg.browser.Cookies.Name != "custom_session" {
 		t.Errorf("expected cookie name custom_session, got %q", cfg.browser.Cookies.Name)
 	}
-	if cfg.browser.Cookies.Path != "/" {
-		t.Errorf("expected default cookie path /, got %q", cfg.browser.Cookies.Path)
-	}
 	if cfg.browser.Cookies.SameSite != http.SameSiteLaxMode {
 		t.Errorf("expected default SameSiteLaxMode, got %v", cfg.browser.Cookies.SameSite)
 	}
@@ -761,7 +755,7 @@ func TestWithCookie_ExplicitOverridesDefaults(t *testing.T) {
 		// Secure accompanies SameSite=None because browsers reject the pair
 		// without it, and config.validate() now says so rather than letting
 		// it fail silently in a browser.
-		BrowserConfig{AllowedOrigins: []string{"http://localhost"}, Cookies: CookieConfig{Name: "custom", Domain: "localhost", Path: "/", SameSite: http.SameSiteNoneMode, Secure: SecureAlways()}}),
+		BrowserConfig{AllowedOrigins: []string{"http://localhost"}, Cookies: CookieConfig{Name: "custom", Domain: "localhost", SameSite: http.SameSiteNoneMode, Secure: SecureAlways()}}),
 	)...)
 	if err != nil {
 		t.Fatal(err)
@@ -771,9 +765,6 @@ func TestWithCookie_ExplicitOverridesDefaults(t *testing.T) {
 	}
 	if cfg.browser.Cookies.Domain != "localhost" {
 		t.Errorf("expected cookie domain example.com, got %q", cfg.browser.Cookies.Domain)
-	}
-	if cfg.browser.Cookies.Path != "/" {
-		t.Errorf("expected cookie path /api, got %q", cfg.browser.Cookies.Path)
 	}
 	if cfg.browser.Cookies.SameSite != http.SameSiteNoneMode {
 		t.Errorf("expected SameSiteNoneMode, got %v", cfg.browser.Cookies.SameSite)

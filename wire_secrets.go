@@ -97,6 +97,7 @@ func applyCSRFTokenDefaults(cfg *Config, keys keyring.Keys) {
 	cfg.csrf = &httpmw.CSRFTokenConfig{
 
 		CookieSecure: cfg.resolved.cookieSecure, CookieSameSite: cfg.browser.Cookies.SameSite,
+		CookieName: cfg.browser.Cookies.CSRFName, AdminCookieName: cfg.browser.Cookies.AdminCSRFName,
 		Secret: keys.CSRF, PreviousSecret: previousKey(keys, func(k *keyring.Keys) []byte { return k.CSRF }), Logger: cfg.logger,
 	}
 }

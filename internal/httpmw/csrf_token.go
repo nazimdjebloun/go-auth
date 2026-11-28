@@ -22,7 +22,6 @@ import (
 
 // CSRFHeaderName is the required browser mutation header and rotation response header.
 const CSRFHeaderName = "X-CSRF-Token"
-const csrfCookieName = "_csrf"
 
 // CSRFSessionReader resolves session identity without authorizing a request.
 // Expiry and account policy remain the authentication middleware's responsibility.
@@ -38,6 +37,8 @@ type CSRFSessionReader interface {
 type CSRFTokenConfig struct {
 	CookieSecure       bool
 	CookieSameSite     http.SameSite
+	CookieName         string // default _csrf
+	AdminCookieName    string // default _goauth_admin_csrf
 	Secret             []byte
 	PreviousSecret     []byte // accepted when verifying during a secret rotation; never used to sign
 	Logger             *slog.Logger
@@ -78,9 +79,15 @@ func (c *CSRFTokenConfig) forRequest(r *http.Request) *CSRFTokenConfig {
 }
 func (c *CSRFTokenConfig) cookieName() string {
 	if c.scope == sessioncontext.Admin {
+		if c.AdminCookieName != "" {
+			return c.AdminCookieName
+		}
 		return "_goauth_admin_csrf"
 	}
-	return csrfCookieName
+	if c.CookieName != "" {
+		return c.CookieName
+	}
+	return "_csrf"
 }
 func (c *CSRFTokenConfig) bindingPurpose() string {
 	if c.scope == sessioncontext.Admin {

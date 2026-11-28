@@ -376,7 +376,7 @@ func buildSessionConfig(cfg *Config, auditPub service.AuditPublisher) service.Se
 		sessionCfg.CookieName = cfg.browser.Cookies.Name
 		sessionCfg.RefreshCookieName = cfg.browser.Cookies.RefreshName
 		sessionCfg.Domain = cfg.browser.Cookies.Domain
-		sessionCfg.Path = cfg.browser.Cookies.Path
+		sessionCfg.Path = "/"
 		sessionCfg.Secure = cfg.resolved.cookieSecure
 		sessionCfg.SameSite = cfg.browser.Cookies.SameSite
 	}

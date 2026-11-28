@@ -124,7 +124,7 @@ cookies readable by JavaScript.
 
 Ordinary unsafe browser routes enforce both an exact origin allow-list and a signed double-submit token. Neither layer can be disabled. The origin comes from `Origin`, falling back to `Referer`; a mutation with neither is rejected. The effective API request origin itself is also accepted, honoring forwarded host/scheme only through configured trusted proxies. OAuth callbacks instead use their existing single-use, browser-bound OAuth state.
 
-The frontend calls `GET /auth/csrf-token` with credentials and receives `200 {"token":"..."}` and `Cache-Control: no-store`. The server sets a matching HttpOnly `_csrf` cookie, host-only at `/`. JavaScript keeps the JSON value in memory and echoes it in `X-CSRF-Token` on unsafe requests. It never reads `document.cookie` for CSRF.
+The frontend calls `GET /auth/csrf-token` with credentials and receives `200 {"token":"..."}` and `Cache-Control: no-store`. The server sets a matching HttpOnly `_csrf` cookie (`Cookies.CSRFName`), host-only at `/`. JavaScript keeps the JSON value in memory and echoes it in `X-CSRF-Token` on unsafe requests. It never reads `document.cookie` for CSRF.
 
 Tokens contain a cryptographically random nonce and an HMAC-SHA256 signature under a CSRF-specific key derived from `WithSecret`. The signed input includes a purpose prefix, a length-delimited binding, and the nonce. Before login the binding is a signed, random HttpOnly browser cookie; after login it is the stable session ID. A token from another browser or session is rejected even when its cookie and header match. Refreshing raw session credentials preserves the session binding.
 

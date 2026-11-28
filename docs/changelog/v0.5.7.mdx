@@ -75,3 +75,25 @@ as each change lands.
   |---|---|
   | `idle := 5` and `MaxIdleConns: &idle` | `MaxIdleConns: 5` |
   | `zero := 0` and `MaxIdleConns: &zero` | `MaxIdleConns: goauth.NoIdleConns` |
+- `CookieConfig.Path` is removed. `"/"` was the only value it accepted,
+  because the built-in `/auth` and `/admin` routes need every cookie, so the
+  field could only be set to the default or fail validation. Every cookie
+  uses Path `/`. The `__Host-` prefix issue now reads "requires Secure
+  cookies and no Domain", and an invalid `Domain` is reported on
+  `Browser.Cookies.Domain` instead of `Browser.Cookies`.
+
+  | Before | After |
+  |---|---|
+  | `CookieConfig{Domain: "", Path: "/"}` | `CookieConfig{Domain: ""}` |
+- The CSRF cookies can be renamed with `CookieConfig.CSRFName` (default
+  `_csrf`) and `CookieConfig.AdminCSRFName` (default `_goauth_admin_csrf`),
+  like the other six cookie names. Before, they were fixed, so an
+  application could prefix every go-auth cookie except these two, and one
+  whose own framework already used `_csrf` had no way around the clash.
+  Clients need no change: they echo the bootstrap JSON token, never the
+  cookie. The names are validated like the others; the browser binding
+  names stay reserved.
+
+  | Before | After |
+  |---|---|
+  | not possible | `CookieConfig{CSRFName: "shop_csrf", AdminCSRFName: "shop_admin_csrf"}` |

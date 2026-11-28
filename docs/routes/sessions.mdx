@@ -154,7 +154,7 @@ Initializes or reads the browser/session-bound double-submit token. `Auth:` Publ
 { "token": "opaque-csrf-token" }
 ```
 
-The response has `Cache-Control: no-store`. `_csrf` is HttpOnly, host-only at `/`; use the JSON value, not `document.cookie`. Echo it in `X-CSRF-Token` on unsafe requests. Login/logout and credential changes return replacement tokens in the same response header. Ordinary bootstrap requests reuse a valid token. CORS exposes `X-CSRF-Token` and `Retry-After` to allowed origins.
+The response has `Cache-Control: no-store`. `_csrf` (`_goauth_admin_csrf` in the admin context; renamed by `Cookies.CSRFName` and `Cookies.AdminCSRFName`) is HttpOnly, host-only at `/`; use the JSON value, not `document.cookie`. Echo it in `X-CSRF-Token` on unsafe requests. Login/logout and credential changes return replacement tokens in the same response header. Ordinary bootstrap requests reuse a valid token. CORS exposes `X-CSRF-Token` and `Retry-After` to allowed origins.
 
 ## Next
 

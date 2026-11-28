@@ -275,7 +275,7 @@ func describeBrowser(c *Config) *BrowserDescription {
 		Cookies: CookieDescription{
 			Name: b.Name, RefreshName: b.RefreshName, ChallengeName: b.ChallengeName,
 			AdminName: b.AdminName, AdminRefreshName: b.AdminRefreshName, AdminChallengeName: b.AdminChallengeName,
-			Domain: b.Domain, Path: b.Path, SameSite: sameSite, Secure: c.resolved.cookieSecure, HTTPOnly: true,
+			Domain: b.Domain, Path: "/", SameSite: sameSite, Secure: c.resolved.cookieSecure, HTTPOnly: true,
 		},
 	}
 }
