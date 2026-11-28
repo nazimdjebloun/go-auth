@@ -40,7 +40,9 @@ For the Vite panel, build with `VITE_API_URL=https://api.example.com` and host i
 
 ## Same-origin frontend proxy
 
-Use a relative API base in the client, such as `""` when `/auth` is proxied, or `/api` when the proxy strips that prefix. The frontend host owns the cookies. The backend still requires the original frontend origin in `AllowedOrigins`. The same JSON bootstrap works; no browser-specific CSRF flags are needed.
+Use a relative API base in the client, such as `""` when `/auth` is proxied, or `/api` when the proxy strips that prefix. The frontend host owns the cookies. The browser only ever calls the frontend, so `APIURL` is the frontend origin; that is the default when `AppConfig.BaseURL` is the frontend. The backend still checks the frontend's `Origin`, which `BaseURL`'s origin satisfies. The same JSON bootstrap works; no browser-specific CSRF flags are needed.
+
+With the default `SameSite=Lax`, every frontend must be on the same site as `APIURL`. Two proxied frontends on different sites, such as `https://shop.com` and `https://shop-admin.netlify.app`, need `SameSite: http.SameSiteNoneMode`; the CSRF token and Origin check still protect every mutation.
 
 This is an optional deployment alternative. Preserve `Origin`, `X-GoAuth-Session`, and all `Set-Cookie` headers, and avoid caching authentication responses. For client IP recording and rate limiting, trust only your actual proxy addresses.
 
@@ -58,7 +60,7 @@ goauth.WithBrowser(goauth.BrowserConfig{
 })
 ```
 
-Cookie domains cannot span unrelated sites. JSON already supplies the CSRF token, so there is no extra token-delivery option. Browser privacy settings can still block the credential cookies; `SameSite=None` does not override third-party-cookie blocking. Prefer a same-origin proxy when you need reliable support across those browser policies.
+With the default `SameSite=Lax`, `NewConfig` rejects this configuration and names the origin: browsers would neither store nor send its cookies, and every sign-in would fail the CSRF check. Cookie domains cannot span unrelated sites. JSON already supplies the CSRF token, so there is no extra token-delivery option. Browser privacy settings can still block the credential cookies; `SameSite=None` does not override third-party-cookie blocking. Prefer a same-origin proxy when you need reliable support across those browser policies.
 
 ## HTTP development
 
@@ -81,7 +83,7 @@ goauth.WithBrowser(goauth.BrowserConfig{
 }),
 ```
 
-These are options inside `NewConfig`, alongside your secret and other required settings. Cookies are sent without `Secure` because the API is `http://` in `EnvironmentDev`; nothing needs to be set. Point both frontends at `http://localhost:8080`; use `VITE_API_URL=http://localhost:8080` for the panel. Bare `localhost` on different ports works because the two contexts use different cookie names, even though ports do not isolate cookies. Use the same hostname consistently. Genuine cross-site development needs HTTPS and secure `SameSite=None` cookies. Insecure `SameSite=None` is rejected even in development because browsers reject that combination. `Cookies.Insecure: true` drops `Secure` even from an `https://` API, and is rejected outside `EnvironmentDev`.
+These are options inside `NewConfig`, alongside your secret and other required settings. Cookies are sent without `Secure` because the API is `http://` in `EnvironmentDev`; nothing needs to be set. Point both frontends at `http://localhost:8080`; use `VITE_API_URL=http://localhost:8080` for the panel. Bare `localhost` on different ports works because the two contexts use different cookie names, even though ports do not isolate cookies. Use one hostname: `localhost` and `127.0.0.1` are different sites, and `SameSite=None` needs HTTPS, so `NewConfig` rejects an HTTP development configuration that lists both. Genuine cross-site development needs HTTPS and secure `SameSite=None` cookies. Insecure `SameSite=None` is rejected even in development because browsers reject that combination. `Cookies.Insecure: true` drops `Secure` even from an `https://` API, and is rejected outside `EnvironmentDev`.
 
 Outside `EnvironmentDev`, API and frontend origins must use HTTPS and cookies must be secure. `SecurityConfig.AllowHTTPURLs` controls email links separately and does not enable HTTP cookies.
 

@@ -112,3 +112,19 @@ as each change lands.
   | `CookieConfig{Secure: goauth.SecureAlways()}` with an `https://` API | `CookieConfig{}` |
   | `CookieConfig{Secure: goauth.SecureNever()}` | `CookieConfig{Insecure: true}` |
   | `CookieConfig{Secure: nil}` | `CookieConfig{}` |
+- `NewConfig` rejects a frontend origin on a different site from
+  `Browser.APIURL` while `Cookies.SameSite` is Lax or Strict. Browsers
+  neither store nor send those cookies on cross-site requests, so before,
+  such a deployment started cleanly and then failed every sign-in with a
+  CSRF rejection, typically only once deployed, since `localhost` is one
+  site. The issue names the origin and the fixes: `SameSite=None`, one site
+  for frontend and API, or, behind a same-origin proxy, `APIURL` set to the
+  frontend origin. Sites compare the registrable domain, so sibling
+  subdomains such as `app.example.com` and `api.example.com` still pass;
+  `localhost` and `127.0.0.1` are different sites, so a development
+  configuration must use one hostname.
+
+  | Before | After |
+  |---|---|
+  | `BaseURL: "https://myshop.vercel.app"`, `APIURL: "https://api.myshop.com"`, Lax: starts, every sign-in returns 403 | rejected at startup; set `SameSite: http.SameSiteNoneMode` |
+  | `BaseURL: "http://localhost:3001"` and `AllowedOrigins: []string{"http://127.0.0.1:3001"}` behind a proxy | rejected; use one hostname, `BaseURL: "http://127.0.0.1:3001"` |
