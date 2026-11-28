@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,8 +15,11 @@ import (
 // BrowserConfig describes the public HTTP deployment. CSRF and challenge
 // binding are mandatory; this section only configures browser transport.
 type BrowserConfig struct {
-	APIURL         string     // public API origin; defaults to the origin of AppConfig.BaseURL
-	AllowedOrigins []string   // exact frontend origins; no wildcards
+	APIURL string // public API origin; defaults to the origin of AppConfig.BaseURL
+	// AllowedOrigins lists frontend origins besides AppConfig.BaseURL's, which
+	// is always allowed when it is https:// (or http:// in EnvironmentDev).
+	// Exact origins only; no wildcards.
+	AllowedOrigins []string
 	CORS           CORSConfig // additional application headers and methods
 	Cookies        CookieConfig
 }
@@ -65,7 +69,29 @@ func SecureAlways() *bool { return boolPtr(true) }
 // SecureNever permits ordinary HTTP cookies in EnvironmentDev only.
 func SecureNever() *bool { return boolPtr(false) }
 
+// allowedOrigins is the effective browser origin list: App.BaseURL's origin
+// followed by Browser.AllowedOrigins, without repeats. BaseURL is the frontend
+// that email links open, so it always calls the API; listing it again is not
+// required. Its origin is added only when a listed origin could be the same:
+// HTTPS, or HTTP in EnvironmentDev.
+func (c *Config) allowedOrigins() []string {
+	var out []string
+	if u, err := url.Parse(c.app.BaseURL); err == nil && u.Host != "" {
+		origin := u.Scheme + "://" + u.Host
+		if _, err := parseBrowserOrigin(origin); err == nil && (u.Scheme == "https" || c.app.Environment.normalize() == EnvironmentDev) {
+			out = append(out, origin)
+		}
+	}
+	for _, origin := range c.browser.AllowedOrigins {
+		if !slices.Contains(out, origin) {
+			out = append(out, origin)
+		}
+	}
+	return out
+}
+
 func (c *Config) applyBrowserDefaults() {
+	c.resolved.origins = c.allowedOrigins()
 	c.resolved.apiURL = c.browser.APIURL
 	if c.resolved.apiURL == "" {
 		if u, err := url.Parse(c.app.BaseURL); err == nil {
@@ -143,11 +169,16 @@ func (c *Config) validateBrowser() []error {
 			"must use https:// outside EnvironmentDev"+c.environmentHint(),
 		))
 	}
-	if len(c.browser.AllowedOrigins) == 0 {
-		errs = append(errs, configIssue(
-			"Browser.AllowedOrigins", ConfigRequired,
-			"must list at least one frontend origin, e.g. goauth.BrowserConfig{AllowedOrigins: []string{\"http://localhost:3000\"}}",
-		))
+	// App.BaseURL's origin is allowed automatically. When BaseURL is missing
+	// or invalid its own issue explains the gap; an origin is required here
+	// only when BaseURL is set but cannot be used as one.
+	if len(c.resolved.origins) == 0 && c.app.BaseURL != "" {
+		if _, err := url.Parse(c.app.BaseURL); err == nil {
+			errs = append(errs, configIssue(
+				"Browser.AllowedOrigins", ConfigRequired,
+				"must list at least one frontend origin because App.BaseURL's origin is used only when it is https:// or in EnvironmentDev, e.g. goauth.BrowserConfig{AllowedOrigins: []string{\"https://app.example.com\"}}",
+			))
+		}
 	}
 	for index, origin := range c.browser.AllowedOrigins {
 		field := fmt.Sprintf("Browser.AllowedOrigins[%d]", index)

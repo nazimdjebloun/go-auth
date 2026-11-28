@@ -1,0 +1,26 @@
+---
+title: "v0.5.7"
+description: "Configuration improvements."
+date: "unreleased"
+---
+
+Changes since v0.5.6. This release is still being prepared; entries are added
+as each change lands.
+
+## Configuration
+
+- The frontend at `AppConfig.BaseURL` is an allowed browser origin
+  automatically, so `Browser.AllowedOrigins` is no longer required and lists
+  only additional frontends. Before, every browser configuration had to repeat
+  `BaseURL`'s origin in `AllowedOrigins`, and the two could drift apart. The
+  origin is added only when it is `https://`, or `http://` in
+  `EnvironmentDev`; an `http://` `BaseURL` outside development still needs an
+  `https://` origin listed, and that issue now says why. Listing `BaseURL`'s
+  origin as well is harmless. CORS, the Origin check and `Describe()` use the
+  combined list, and a configuration without `BaseURL` reports only the
+  missing `App.BaseURL`.
+
+  | Before | After |
+  |---|---|
+  | `goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"https://app.example.com"}})` with `BaseURL: "https://app.example.com"` | nothing; omit `WithBrowser` or `AllowedOrigins` |
+  | `AllowedOrigins: []string{"https://app.example.com", "https://admin.example.com"}` | `AllowedOrigins: []string{"https://admin.example.com"}` |

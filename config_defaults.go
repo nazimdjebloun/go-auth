@@ -39,6 +39,7 @@ func (c *Config) applyDefaults() {
 		c.applyBrowserDefaults()
 	} else {
 		c.resolved.apiURL = ""
+		c.resolved.origins = nil
 		c.resolved.cookieSecure = false
 	}
 	c.applyRateLimitDefaults()

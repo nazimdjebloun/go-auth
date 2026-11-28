@@ -381,17 +381,21 @@ func TestNewConfigWithoutOptionsExplainsFirstRunFields(t *testing.T) {
 		t.Fatalf("expected structured configuration failure, got %v", err)
 	}
 	want := map[string]string{
-		"App.Name":               `goauth.AppConfig{Name: "Acme"}`,
-		"App.BaseURL":            `goauth.AppConfig{BaseURL: "http://localhost:3000"}`,
-		"App.Database":           `goauth.DatabaseConfig{Driver: goauth.DriverSQLite`,
-		"App.Database.Driver":    "DriverPostgres, DriverSQLite or DriverMySQL",
-		"Browser.AllowedOrigins": `goauth.BrowserConfig{AllowedOrigins:`,
+		"App.Name":            `goauth.AppConfig{Name: "Acme"}`,
+		"App.BaseURL":         `goauth.AppConfig{BaseURL: "http://localhost:3000"}`,
+		"App.Database":        `goauth.DatabaseConfig{Driver: goauth.DriverSQLite`,
+		"App.Database.Driver": "DriverPostgres, DriverSQLite or DriverMySQL",
 	}
 	want["Secret"] = `goauth.WithSecret(os.Getenv("GOAUTH_SECRET"))`
 	for _, issue := range failure.Issues {
 		requireGoNamedIssueMessage(t, issue)
 		if issue.Field == "Browser.APIURL" {
 			t.Errorf("unset APIURL repeated the missing BaseURL: %s", issue.Message)
+		}
+		// AllowedOrigins defaults to BaseURL's origin, so a missing BaseURL
+		// is reported once, on App.BaseURL.
+		if issue.Field == "Browser.AllowedOrigins" {
+			t.Errorf("unset AllowedOrigins repeated the missing BaseURL: %s", issue.Message)
 		}
 		if example, ok := want[issue.Field]; ok {
 			if !strings.Contains(issue.Message, example) {

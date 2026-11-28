@@ -89,10 +89,8 @@ func main() {
 			},
 		}),
 		goauth.WithSecret(os.Getenv("GOAUTH_SECRET")),
-		goauth.WithBrowser(goauth.BrowserConfig{
-			APIURL:         "http://localhost:8080",
-			AllowedOrigins: []string{"http://localhost:3000"},
-		}),
+		// The frontend at BaseURL is allowed automatically; the API runs on its own origin.
+		goauth.WithBrowser(goauth.BrowserConfig{APIURL: "http://localhost:8080"}),
 		goauth.WithRegistration(goauth.RegistrationConfig{
 			EmailPassword: true,
 			AllowPublic:   true,

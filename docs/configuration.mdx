@@ -382,20 +382,23 @@ When rotating the root secret, set `SecretRotatedAt` in your existing [WithSecur
 - `Secret: required; at least 32 random bytes, ...`: nothing was passed.
 - `Secret: must be at least 32 bytes for HMAC-SHA256; generate one with openssl rand -base64 32`: shorter than 32 bytes.
 
-### `WithBrowser`: Required (`AllowedOrigins`)
+### `WithBrowser`: Optional
 
-Required in `TransportBrowser` (the default); inactive in `TransportServices`.
+Applies in `TransportBrowser` (the default); inactive in `TransportServices`.
 This option configures browser policy without changing the selected transport.
+Every field is optional: the frontend at `AppConfig.BaseURL` is an allowed
+origin automatically, and the API origin defaults to the same origin, so an
+application with one frontend and the API on its origin needs no `WithBrowser`
+at all.
 
 Configure the public API origin, exact frontend origins, and browser cookie delivery together. Session lifetimes stay in `WithSession`; password and email-link policy stay in `WithSecurity`.
 
 ```go
 goauth.WithBrowser(goauth.BrowserConfig{
     APIURL: "https://api.example.com",
-    AllowedOrigins: []string{
-        "https://app.example.com",
-        "https://admin.example.com",
-    },
+    // AppConfig.BaseURL's origin (https://app.example.com) is already
+    // allowed; list only the other frontends.
+    AllowedOrigins: []string{"https://admin.example.com"},
     CORS: goauth.CORSConfig{ // optional additions to the built-in policy
         AllowedHeaders: []string{"Idempotency-Key", "X-Request-ID"},
         ExposedHeaders: []string{"Content-Disposition", "ETag"},
@@ -421,7 +424,7 @@ Import `net/http` when setting `SameSite`. All cookie fields can be omitted.
 | Field | Default | Meaning |
 |---|---|---|
 | `APIURL` | Origin of `AppConfig.BaseURL` | Public HTTP(S) API origin; set explicitly when the API has a different origin. No path, query, fragment, or credentials. |
-| `AllowedOrigins` | Required | Exact frontend origins, including scheme and port. At least one; no wildcards. Drives CORS and mutation origin checks. |
+| `AllowedOrigins` | `AppConfig.BaseURL`'s origin only | Frontend origins besides `BaseURL`'s, which is always allowed when it is `https://` (or `http://` in `EnvironmentDev`). Exact origins including scheme and port; no wildcards. Drives CORS and mutation origin checks. An `http://` `BaseURL` outside development is not allowed implicitly, so list an `https://` frontend origin then. |
 | `CORS.AllowedHeaders` | No additions | Additional request header names browsers may send. Defaults retain `Content-Type`, `Authorization`, `X-CSRF-Token`, `X-GoAuth-Session`, and `If-Match`. |
 | `CORS.ExposedHeaders` | No additions | Additional response header names JavaScript may read. Defaults retain `X-CSRF-Token` and `Retry-After`. |
 | `CORS.AllowedMethods` | No additions | Additional case-sensitive HTTP methods. Defaults retain `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and `OPTIONS`. |

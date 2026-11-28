@@ -57,7 +57,7 @@ type OrgPermissionsDescription struct {
 // Challenge, CSRF and browser-binding cookies are always host-only at /.
 type BrowserDescription struct {
 	APIURL         string            `json:"apiUrl"`
-	AllowedOrigins []string          `json:"allowedOrigins"`
+	AllowedOrigins []string          `json:"allowedOrigins"` // effective: App.BaseURL's origin plus Browser.AllowedOrigins
 	Cookies        CookieDescription `json:"cookies"`
 }
 
@@ -273,7 +273,7 @@ func describeBrowser(c *Config) *BrowserDescription {
 		sameSite = "none"
 	}
 	return &BrowserDescription{
-		APIURL: c.resolved.apiURL, AllowedOrigins: append([]string(nil), c.browser.AllowedOrigins...),
+		APIURL: c.resolved.apiURL, AllowedOrigins: append([]string(nil), c.resolved.origins...),
 		Cookies: CookieDescription{
 			Name: b.Name, RefreshName: b.RefreshName, ChallengeName: b.ChallengeName,
 			AdminName: b.AdminName, AdminRefreshName: b.AdminRefreshName, AdminChallengeName: b.AdminChallengeName,

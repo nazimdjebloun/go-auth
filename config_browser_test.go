@@ -16,7 +16,7 @@ func TestBrowserValidation(t *testing.T) {
 		{"sibling frontend", BrowserConfig{APIURL: "https://api.example.com", AllowedOrigins: []string{"https://app.example.com", "https://admin.example.com"}}, ""},
 		{"hostless API", BrowserConfig{APIURL: "https://", AllowedOrigins: []string{"https://app.example.com"}}, "Browser.APIURL:"},
 		{"HTTP API in production", BrowserConfig{APIURL: "http://api.example.com", AllowedOrigins: []string{"https://app.example.com"}}, "must use https:// outside EnvironmentDev"},
-		{"missing origins", BrowserConfig{}, "Browser.AllowedOrigins"},
+		{"origins default to BaseURL's", BrowserConfig{}, ""},
 		{"wildcard", BrowserConfig{AllowedOrigins: []string{"*"}}, "Browser.AllowedOrigins"},
 		{"wildcard host", BrowserConfig{AllowedOrigins: []string{"https://*.example.com"}}, "Browser.AllowedOrigins"},
 		{"fragment", BrowserConfig{AllowedOrigins: []string{"https://app.example.com#"}}, "Browser.AllowedOrigins"},

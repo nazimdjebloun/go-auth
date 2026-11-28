@@ -124,12 +124,14 @@ func TestValidate_RefreshTTLLessThanSessionTTL(t *testing.T) {
 	}
 }
 
-func TestValidate_EmptyAllowedOrigins(t *testing.T) {
+func TestValidate_EmptyAllowedOriginsUsesBaseURL(t *testing.T) {
 	cfg := validTestConfig()
 	cfg.browser.AllowedOrigins = nil
-	err := cfg.validate()
-	if err == nil {
-		t.Fatal("expected error for empty allowed origins")
+	if err := cfg.validate(); err != nil {
+		t.Fatalf("BaseURL's origin should satisfy the origin requirement: %v", err)
+	}
+	if got := cfg.resolved.origins; len(got) != 1 || got[0] != "http://localhost" {
+		t.Fatalf("effective origins = %v, want [http://localhost]", got)
 	}
 }
 

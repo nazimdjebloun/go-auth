@@ -65,7 +65,7 @@ func (a *Auth) Handler(pattern string) (http.Handler, bool) {
 // Handle on one mux, registers its twin once; any route sharing the path
 // answers it, because CORS returns 204 before the route's handler runs.
 func (a *Auth) registerPreflight(mux *http.ServeMux, pattern string, h http.Handler) {
-	if len(a.cfg.browser.AllowedOrigins) == 0 {
+	if len(a.cfg.resolved.origins) == 0 {
 		return
 	}
 	i := strings.IndexAny(pattern, " \t")

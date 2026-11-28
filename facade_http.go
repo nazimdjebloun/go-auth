@@ -79,7 +79,7 @@ func (a *Auth) RequireCSRF(next http.Handler) http.Handler {
 	if a.cfg.rateLimit != nil {
 		trusted = a.cfg.rateLimit.TrustedIPs
 	}
-	origin := httpmw.OriginCheck(a.cfg.browser.AllowedOrigins, false, trusted, a.cfg.logger)
+	origin := httpmw.OriginCheck(a.cfg.resolved.origins, false, trusted, a.cfg.logger)
 	return httpmw.BrowserSession(a.cfg.logger, false)(origin(httpmw.CSRFToken(a.cfg.csrf)(next)))
 }
 

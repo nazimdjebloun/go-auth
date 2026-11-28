@@ -95,9 +95,9 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 		}
 	}
 	rateLimitMW := httpmw.RateLimit(cfg.rateLimit)
-	csrfMW := httpmw.OriginCheck(cfg.browser.AllowedOrigins, false, trustedIPs, cfg.logger)
+	csrfMW := httpmw.OriginCheck(cfg.resolved.origins, false, trustedIPs, cfg.logger)
 	csrfTokenMW := httpmw.CSRFToken(cfg.csrf)
-	corsMW := httpmw.CORS(cfg.browser.AllowedOrigins, cfg.browser.CORS)
+	corsMW := httpmw.CORS(cfg.resolved.origins, cfg.browser.CORS)
 
 	// Org authorization: orgMemberMW verifies the authenticated user is a
 	// member of the {orgID} path segment; orgAdminMW/orgOwnerMW additionally

@@ -70,6 +70,7 @@ type Config struct {
 // defaulted in place and never appears here, which is why TTLs do not.
 type resolved struct {
 	apiURL        string        // resolved public API origin; preserves omitted intent across revalidation
+	origins       []string      // App.BaseURL's origin plus Browser.AllowedOrigins; see allowedOrigins
 	graceWindow   time.Duration // from session.GraceWindow (nil = 5s)
 	touchDebounce time.Duration // from session.TouchDebounce (nil = 5m)
 	allowHTTPURLs bool          // from security.AllowHTTPURLs (nil = dev only)
