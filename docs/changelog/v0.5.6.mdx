@@ -1,7 +1,7 @@
 ---
 title: "v0.5.6"
 description: "Permissions as code, service-only backends, session-bound capabilities, configuration diagnostics, and authorization/migration fixes."
-date: "2026-11-12"
+date: "2026-11-28"
 ---
 
 Changes since v0.5.5, including the permission-catalog redesign and its follow-up
@@ -16,7 +16,7 @@ Go and HTTP integration changes; review the compatibility section before upgradi
   Scope comes from the type/configuration; cross-scope placement fails compilation.
   Names remain required. Library catalogs are merged internally and always installed;
   applications cannot register reserved `goauth.app.*` or `goauth.org.*` keys.
-- Public permission middleware, scope helpers and `AuthorizeOrg` accept typed
+- Permission guards, scope helpers and `AuthorizeOrg` accept typed
   declarations. Unknown keys deny access and log an error, including for full
   access roles. Business keys do not require an `app.` or `org.` prefix.
 - In browser mode, the permission route guards (`goauth.AppPermission`,
@@ -24,8 +24,7 @@ Go and HTTP integration changes; review the compatibility section before upgradi
   setup for a scope/key absent from the catalog captured by `New`. The panic names the scope and quoted key. This
   in-memory check performs no SQL and grants nothing: installed/enabled state,
   membership and grants remain request-time checks. Service-only HTTP keeps its
-  `503 http_disabled`, and the lower-level `middleware`
-  package still validates through its checker on requests. See
+  `503 http_disabled`. See
   [permission guard setup](../guides/application-routes.mdx#permission-guard-setup).
 - Startup validates declarations before database work and synchronizes definitions
   additively in one transaction. IDs, grants and operational enabled state survive;
@@ -208,8 +207,7 @@ See [service capabilities](../guides/service-capabilities.mdx) and
   case or on a backend failure, where it could delete the winner's new cookies.
   It still clears them when the refresh token is rejected.
 - A rotated refresh cookie now expires with the session's fixed refresh deadline
-  instead of a full `RefreshTokenTTL` from the rotation. Added
-  `middleware.SetRefreshCookieUntil` for custom handlers that rotate tokens.
+  instead of a full `RefreshTokenTTL` from the rotation.
 - Corrected the session lifetime documentation: `TTL` is the lifetime of each
   session token, not an absolute limit. A session lasts at most
   `RefreshTokenTTL` plus one `TTL` after sign-in, or `MaxLifetime`. The defaults
@@ -324,7 +322,7 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   organization). `HandleOrg` and `ProtectOrg` require one as a separate argument,
   and guards that mix the two sources on one route panic at setup, as do nil
   guards and invalid roles. Permission keys are still checked against the
-  catalog at setup. The `middleware` package functions are unchanged.
+  catalog at setup.
 - Twenty `api` types are renamed so every input name starts with its verb and
   matches the method it feeds. `Own` still marks the
   `Account(actor)` version and `Admin` the platform-admin twin of an
@@ -546,9 +544,9 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   or `ActiveOrgPermission` without `WithOrgPermissions`. The panic names the
   guard and the option to enable, for example `goauth: AppPermission("tasks.read")
   used but app permissions are disabled; enable WithAppPermissions`. Register
-  such routes only when the feature is enabled. Service-only instances and the
-  `middleware` package functions keep their `503`.
-- Update middleware/check calls to typed permissions and migrate target-based
+  such routes only when the feature is enabled. Service-only instances keep
+  their `503`.
+- Update guard and check calls to typed permissions and migrate target-based
   self-service calls to `Account(actor)` or deliberately trusted backend wiring.
   Baseline user/member roles no longer gain authority from forbidden library grants.
 - An `Auth` permission guard built with an undeclared, mistyped, malformed or zero
@@ -558,9 +556,10 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   built-in keys need no application declaration.
 - The module's minimum Go version is now `go 1.26.0`, the real floor of its code
   and dependencies, instead of a patch-level `go 1.26.10` that forced consuming
-  modules onto that exact toolchain. A `toolchain go1.26.10` line keeps this
+  modules onto that exact toolchain. A `toolchain go1.26.11` line keeps this
   repository's own builds on the patched release; Go ignores it when go-auth is a
-  dependency. Applications should still build with the latest 1.26 patch release.
+  dependency. Applications should still build with the latest 1.26 patch release,
+  1.26.11 or later, which fixes GO-2026-6859 in `net/http`.
 - Run the CLI from a consuming module with `go get -tool
   github.com/nazimdjebloun/go-auth/cmd/goauth`, then `go tool goauth ...`. The
   previously documented `go run github.com/nazimdjebloun/go-auth/cmd/goauth` fails
