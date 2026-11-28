@@ -131,10 +131,6 @@ func (c *Config) clone() Config {
 	cfg.appPermissions = cloneAppPermissions(c.appPermissions)
 	cfg.orgPermissions = cloneOrgPermissions(c.orgPermissions)
 	cfg.redis = cloneRedis(c.redis)
-	if c.app.Database.MaxIdleConns != nil {
-		idle := *c.app.Database.MaxIdleConns
-		cfg.app.Database.MaxIdleConns = &idle
-	}
 
 	cfg.browser.AllowedOrigins = append([]string(nil), c.browser.AllowedOrigins...)
 	cfg.browser.CORS.AllowedHeaders = append([]string(nil), c.browser.CORS.AllowedHeaders...)

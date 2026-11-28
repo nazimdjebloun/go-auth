@@ -288,16 +288,16 @@ goauth.WithApp(goauth.AppConfig{
     Database: goauth.DatabaseConfig{  // required
         URL: os.Getenv("DATABASE_URL"), // exactly one of URL / DB / Pool
         // DB:   preOpenedSQLDB,       // alternative to URL; do not set both
-        // Pool: preOpenedPgxPool,     // alternative to URL/DB; requires DriverPostgres
-        Driver: goauth.DriverPostgres, // required: DriverPostgres | DriverSQLite | DriverMySQL
+        // Pool: preOpenedPgxPool,     // alternative to URL/DB; PostgreSQL only
+        Driver: goauth.DriverPostgres, // DriverPostgres | DriverSQLite | DriverMySQL; required with URL or DB, defaults to DriverPostgres with Pool
 
-        // Optional pool settings: apply only to URL-created connections.
-        // Borrowed DB / Pool keep the caller's settings. Values below use defaults.
+        // Optional pool settings: URL only. Setting one with a borrowed DB or
+        // Pool is rejected; configure that handle instead. Values below use defaults.
         MaxOpenConns:    0,   // 0 selects 25 for PostgreSQL/MySQL, 1 for SQLite; negative invalid
-        MaxIdleConns:    nil, // nil selects min(2, resolved MaxOpenConns); *int allows explicit 0 (no idle retention)
+        MaxIdleConns:    0,   // 0 selects min(2, resolved MaxOpenConns); goauth.NoIdleConns keeps none
         ConnMaxLifetime: 0,   // time.Duration; 0 disables recycling by age; negative invalid
         ConnMaxIdleTime: 0,   // time.Duration; 0 disables recycling by idle time; negative invalid
-        // An explicit MaxIdleConns must be between 0 and resolved MaxOpenConns.
+        // An explicit MaxIdleConns must be between 1 and resolved MaxOpenConns, or goauth.NoIdleConns.
         // For private SQLite :memory:, retain one idle connection and leave recycling disabled.
     },
     Environment: goauth.EnvironmentProd, // optional, default EnvironmentProd
@@ -317,22 +317,23 @@ goauth.WithApp(goauth.AppConfig{
 |---|---|---|---|
 | `URL` | `string` | Exactly one of `URL` / `DB` / `Pool` | Connection string. The library opens and closes the connection itself. |
 | `DB` | `*sql.DB` | Exactly one of `URL` / `DB` / `Pool` | Pre-opened; the library borrows it and never closes it. |
-| `Pool` | `*pgxpool.Pool` | Exactly one of `URL` / `DB` / `Pool` | Requires `DriverPostgres`. Pre-opened; borrowed, not closed. |
-| `Driver` | `Driver` | Required | One of `DriverPostgres`, `DriverSQLite`, `DriverMySQL`. |
+| `Pool` | `*pgxpool.Pool` | Exactly one of `URL` / `DB` / `Pool` | PostgreSQL only. Pre-opened; borrowed, not closed. |
+| `Driver` | `Driver` | Required with `URL` or `DB` | One of `DriverPostgres`, `DriverSQLite`, `DriverMySQL`. Defaults to `DriverPostgres` with `Pool`, the only driver a pool can be. |
 | `MaxOpenConns` | `int` | Optional | URL-created databases only. Zero selects 25 for PostgreSQL/MySQL or 1 for SQLite. Negative values are rejected. |
-| `MaxIdleConns` | `*int` | Optional | URL-created databases only. Nil selects `min(2, MaxOpenConns)` after defaults; pointer to zero disables idle retention. Must be between zero and the resolved open limit. |
+| `MaxIdleConns` | `int` | Optional | URL-created databases only. Zero selects `min(2, MaxOpenConns)` after defaults; `goauth.NoIdleConns` keeps no idle connections. Otherwise must be between 1 and the resolved open limit. |
 | `ConnMaxLifetime` | `time.Duration` | Optional | URL-created databases only. Zero disables lifetime recycling; negative values are rejected. |
 | `ConnMaxIdleTime` | `time.Duration` | Optional | URL-created databases only. Zero disables idle-time recycling; negative values are rejected. |
 
 Each Auth instance created from a URL owns one bounded `sql.DB`; PostgreSQL no longer creates a second pgx pool. Budget connections across all application instances and other database clients. Once the limit is reached, operations wait for a free connection until their context expires. These defaults are starting points, not measured capacity recommendations.
 
-Borrowed `DB` and `Pool` retain the caller's connection settings and remain open after `Auth.Close()` or failed construction. For a borrowed pgx pool, the library closes only its own `database/sql` adapter; the adapter does not retain idle connections. Configure the supplied pgx pool directly. Budget fields are validated even when a borrowed handle makes them inapplicable.
+Borrowed `DB` and `Pool` retain the caller's connection settings and remain open after `Auth.Close()` or failed construction. For a borrowed pgx pool, the library closes only its own `database/sql` adapter; the adapter does not retain idle connections. Set limits on the borrowed handle itself: `NewConfig` rejects any of the four budget fields set alongside `DB` or `Pool`, because go-auth would silently ignore them.
 
-SQLite defaults keep one idle connection with no lifetime recycling, preserving an in-memory database between operations. For private `:memory:` databases, keep one open connection, retain it idle, and leave lifetime limits disabled. Increasing connections creates independent private databases; zero idle retention or connection recycling can destroy the database. Use a file-backed database for durable data. Constructor failures release library-owned SQL handles; successful instances release them on `Auth.Close()`.
+SQLite defaults keep one idle connection with no lifetime recycling, preserving an in-memory database between operations. For private `:memory:` databases, keep one open connection, retain it idle, and leave lifetime limits disabled. Increasing connections creates independent private databases; `NoIdleConns` or connection recycling can destroy the database. Use a file-backed database for durable data. Constructor failures release library-owned SQL handles; successful instances release them on `Auth.Close()`.
 
 
-`NewConfig` rejects multiple connection sources, unsupported drivers, and a `Pool`
-paired with any driver other than `DriverPostgres`. Use the Go driver constants;
+`NewConfig` rejects multiple connection sources, unsupported drivers, a `Pool`
+paired with any driver other than `DriverPostgres`, and budget fields set with a
+borrowed `DB` or `Pool`. Use the Go driver constants;
 CLI aliases such as `sqlite` and `pg` are not accepted as Go `Driver` values.
 These checks do not open or ping connections. `New` repeats configuration
 validation, including options applied after `NewConfig`.
@@ -352,11 +353,12 @@ Run [auth migrations](./migrations.mdx) explicitly with deployment credentials. 
 - `App.Name: required; the application name shown in emails, e.g. goauth.AppConfig{Name: "Acme"}`
 - `App.BaseURL: required for browser mode, email and OAuth providers; ...`: `BaseURL` was left blank while a browser, mail or provider integration needs it.
 - `App.BaseURL: must be an http:// or https:// URL with a host, ...`: `BaseURL` does not parse as `http://` or `https://` with a host.
-- `App.Database.Driver: required; use DriverPostgres, DriverSQLite or DriverMySQL`
+- `App.Database.Driver: required; use DriverPostgres, DriverSQLite or DriverMySQL`: `URL` or `DB` was set without a driver.
 - `App.Database.Driver: is not supported; use DriverPostgres, DriverSQLite or DriverMySQL`: `Driver` is not a supported Go driver constant.
 - `App.Database: requires one of URL, DB or Pool, ...`: none of the three connection fields were set.
 - `App.Database: must set exactly one of URL, DB or Pool`: multiple connection sources were supplied; remove the unused ones.
 - `App.Database.Pool: requires Driver: DriverPostgres`: a pgx pool was paired with another driver.
+- `App.Database.MaxOpenConns: applies only to URL and would be ignored with a borrowed DB; set it on the *sql.DB before passing it`: a budget field was set with a borrowed handle. `MaxIdleConns`, `ConnMaxLifetime` and `ConnMaxIdleTime` report the same way; with `Pool` the hint names `pgxpool.Config`.
 - `App.Environment: must be EnvironmentDev, EnvironmentStaging or EnvironmentProd`: `Environment` was set to something other than the recognized values. Leaving it blank selects `EnvironmentProd`.
 
 ### `WithSecret`: Required

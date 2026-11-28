@@ -54,3 +54,24 @@ as each change lands.
   | `goauth.WithSecret(os.Getenv("AUTH_SECRET"))` | `goauth.WithSecret(goauth.Secret{Current: os.Getenv("AUTH_SECRET")})` |
   | `goauth.WithSecurity(goauth.SecurityConfig{SecretRotatedAt: rotatedAt})` | `goauth.WithSecret(goauth.Secret{Current: newSecret, RotatedAt: rotatedAt})` |
   | not possible | `goauth.WithSecret(goauth.Secret{Current: newSecret, Previous: oldSecret})` |
+- `NewConfig` rejects connection limits (`MaxOpenConns`, `MaxIdleConns`,
+  `ConnMaxLifetime`, `ConnMaxIdleTime`) set alongside a borrowed `DB` or
+  `Pool`. They apply only to a database go-auth opens from `URL`, so before
+  they were silently ignored and a deployment could believe it ran with a
+  limit it never had. The error names where to set the limit instead. A
+  `Pool` no longer needs `Driver`: it can only be PostgreSQL, so `Driver`
+  defaults to `DriverPostgres`. An explicit `DriverPostgres` still works.
+
+  | Before | After |
+  |---|---|
+  | `DatabaseConfig{Driver: goauth.DriverPostgres, DB: db, MaxOpenConns: 50}` accepted, limit ignored | rejected; call `db.SetMaxOpenConns(50)` and pass `DatabaseConfig{Driver: goauth.DriverPostgres, DB: db}` |
+  | `DatabaseConfig{Driver: goauth.DriverPostgres, Pool: pool}` | `DatabaseConfig{Pool: pool}` |
+- `DatabaseConfig.MaxIdleConns` is an `int` instead of a `*int`. Zero still
+  selects the default, `min(2, MaxOpenConns)`; the new `goauth.NoIdleConns`
+  keeps no idle connections, which before needed a pointer to a zero
+  variable.
+
+  | Before | After |
+  |---|---|
+  | `idle := 5` and `MaxIdleConns: &idle` | `MaxIdleConns: 5` |
+  | `zero := 0` and `MaxIdleConns: &zero` | `MaxIdleConns: goauth.NoIdleConns` |

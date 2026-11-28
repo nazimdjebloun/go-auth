@@ -17,9 +17,15 @@ const (
 	DriverMySQL    Driver = "mysql"
 )
 
+// NoIdleConns is the DatabaseConfig.MaxIdleConns value that keeps no idle
+// connections, since 0 selects the default.
+const NoIdleConns = -1
+
 // DatabaseConfig configures the database connection.
-// Provide exactly one of URL, DB, or Pool. Pool requires DriverPostgres.
-// NewConfig rejects unsupported drivers and conflicting connection sources.
+// Provide exactly one of URL, DB, or Pool. Pool is always PostgreSQL, so
+// Driver may be left empty with it. NewConfig rejects unsupported drivers,
+// conflicting connection sources, and connection limits on a borrowed DB or
+// Pool.
 // URL is the preferred option: the library opens, validates, and closes the
 // connection automatically.
 // New checks connectivity and recorded migration compatibility for every source
@@ -28,11 +34,12 @@ type DatabaseConfig struct {
 	URL    string        // connection string (preferred)
 	DB     *sql.DB       // pre-opened *sql.DB (library borrows, does not close)
 	Pool   *pgxpool.Pool // pre-opened pgx pool (library borrows, does not close)
-	Driver Driver        // DriverPostgres, DriverSQLite, DriverMySQL (required: NewConfig rejects an empty driver)
+	Driver Driver        // DriverPostgres, DriverSQLite, DriverMySQL (required with URL or DB; defaults to DriverPostgres with Pool)
 
-	// Limits apply only to URL-created databases, not borrowed DB or Pool.
+	// Limits apply only to URL-created databases. A borrowed DB or Pool keeps
+	// its own settings, so NewConfig rejects limits set alongside one.
 	MaxOpenConns    int           // 0 defaults to 25 (PostgreSQL/MySQL), 1 (SQLite)
-	MaxIdleConns    *int          // nil defaults to min(2, MaxOpenConns); explicit 0 disables idle retention
+	MaxIdleConns    int           // 0 defaults to min(2, MaxOpenConns); NoIdleConns keeps none
 	ConnMaxLifetime time.Duration // 0 disables lifetime-based recycling
 	ConnMaxIdleTime time.Duration // 0 disables idle-time recycling
 
@@ -77,7 +84,47 @@ func (c *Config) validateDatabase() []error {
 	if db.Pool != nil && db.Driver != DriverPostgres {
 		errs = append(errs, configIssue("App.Database.Pool", ConfigConflict, "requires Driver: DriverPostgres"))
 	}
+	errs = append(errs, db.borrowedLimitIssues()...)
 	return errs
+}
+
+// borrowedLimitIssues reports connection limits set alongside a borrowed DB or
+// Pool: they would be silently ignored, since go-auth does not reconfigure a
+// handle it does not own.
+func (c DatabaseConfig) borrowedLimitIssues() []error {
+	var source, where string
+	switch {
+	case c.Pool != nil:
+		source, where = "Pool", "set it on the pgxpool.Config before opening the pool"
+	case c.DB != nil:
+		source, where = "DB", "set it on the *sql.DB before passing it"
+	default:
+		return nil
+	}
+	var errs []error
+	for _, limit := range []struct {
+		name string
+		set  bool
+	}{
+		{"MaxOpenConns", c.MaxOpenConns != 0},
+		{"MaxIdleConns", c.MaxIdleConns != 0},
+		{"ConnMaxLifetime", c.ConnMaxLifetime != 0},
+		{"ConnMaxIdleTime", c.ConnMaxIdleTime != 0},
+	} {
+		if limit.set {
+			errs = append(errs, configIssue("App.Database."+limit.name, ConfigConflict,
+				"applies only to URL and would be ignored with a borrowed "+source+"; "+where))
+		}
+	}
+	return errs
+}
+
+// applyDatabaseDefaults selects DriverPostgres for a pgx pool, the only driver
+// a pool can be.
+func (c *Config) applyDatabaseDefaults() {
+	if c.app.Database.Pool != nil && c.app.Database.Driver == "" {
+		c.app.Database.Driver = DriverPostgres
+	}
 }
 
 // connectionLimits resolves defaults without mutating caller configuration.
@@ -91,16 +138,19 @@ func (c DatabaseConfig) connectionLimits() (int, int, error) {
 		}
 	}
 	idle := min(2, open)
-	if c.MaxIdleConns != nil {
-		idle = *c.MaxIdleConns
+	switch {
+	case c.MaxIdleConns == NoIdleConns:
+		idle = 0
+	case c.MaxIdleConns != 0:
+		idle = c.MaxIdleConns
 	}
 	if open < 1 {
 		errs = append(errs, configIssue("App.Database.MaxOpenConns", ConfigRange,
 			"must not be negative"))
 	}
-	if c.MaxIdleConns != nil && (idle < 0 || (open > 0 && idle > open)) {
+	if idle < 0 || (open > 0 && idle > open) {
 		errs = append(errs, configIssue("App.Database.MaxIdleConns", ConfigRange,
-			"must be between 0 and MaxOpenConns"))
+			"must be between 1 and MaxOpenConns, or goauth.NoIdleConns to keep none"))
 	}
 	if c.ConnMaxLifetime < 0 {
 		errs = append(errs, configIssue("App.Database.ConnMaxLifetime", ConfigRange,

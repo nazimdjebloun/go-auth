@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -33,6 +34,28 @@ func TestNewConfigDatabaseValidation(t *testing.T) {
 		{name: "mysql DB", database: DatabaseConfig{Driver: DriverMySQL, DB: db}},
 		{name: "sqlite DB", database: DatabaseConfig{Driver: DriverSQLite, DB: db}},
 		{name: "postgres Pool", database: DatabaseConfig{Driver: DriverPostgres, Pool: pool}},
+		{name: "Pool without Driver", database: DatabaseConfig{Pool: pool}},
+		{name: "URL with limits", database: DatabaseConfig{Driver: DriverPostgres, URL: dsn, MaxOpenConns: 50, MaxIdleConns: NoIdleConns, ConnMaxLifetime: time.Hour, ConnMaxIdleTime: time.Minute}},
+		{
+			name:     "DB with MaxOpenConns",
+			database: DatabaseConfig{Driver: DriverPostgres, DB: db, MaxOpenConns: 50},
+			want:     "App.Database.MaxOpenConns: applies only to URL and would be ignored with a borrowed DB; set it on the *sql.DB before passing it",
+		},
+		{
+			name:     "DB with NoIdleConns",
+			database: DatabaseConfig{Driver: DriverPostgres, DB: db, MaxIdleConns: NoIdleConns},
+			want:     "App.Database.MaxIdleConns: applies only to URL",
+		},
+		{
+			name:     "DB with ConnMaxIdleTime",
+			database: DatabaseConfig{Driver: DriverMySQL, DB: db, ConnMaxIdleTime: time.Minute},
+			want:     "App.Database.ConnMaxIdleTime: applies only to URL",
+		},
+		{
+			name:     "Pool with ConnMaxLifetime",
+			database: DatabaseConfig{Pool: pool, ConnMaxLifetime: time.Hour},
+			want:     "App.Database.ConnMaxLifetime: applies only to URL and would be ignored with a borrowed Pool; set it on the pgxpool.Config before opening the pool",
+		},
 		{
 			name:     "no source",
 			database: DatabaseConfig{Driver: DriverPostgres},
@@ -104,6 +127,23 @@ func TestNewConfigDatabaseValidation(t *testing.T) {
 				t.Fatal("database configuration error exposed connection credentials")
 			}
 		})
+	}
+}
+
+// A pgx pool can only be PostgreSQL, so Driver may be left out with it.
+func TestPoolDefaultsToPostgres(t *testing.T) {
+	cfg, err := NewConfig(minimalOpts(WithApp(AppConfig{
+		Name: "app", BaseURL: "https://example.com", Database: DatabaseConfig{Pool: &pgxpool.Pool{}},
+	}))...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := cfg.Describe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Database.Driver != DriverPostgres || d.Database.Source != "pool" {
+		t.Fatalf("database = %+v, want a postgres pool", d.Database)
 	}
 }
 

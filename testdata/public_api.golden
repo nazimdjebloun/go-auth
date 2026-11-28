@@ -783,6 +783,7 @@ goauth: MigrationRetryPolicy
 goauth: MigrationStatus
 goauth: New
 goauth: NewConfig
+goauth: NoIdleConns
 goauth: OAuthOperations
 goauth: OAuthOperations.Callback
 goauth: OAuthOperations.Initiate

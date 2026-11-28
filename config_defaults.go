@@ -26,6 +26,7 @@ func (c *Config) applyDefaults() {
 	if c.transport == "" {
 		c.transport = TransportBrowser
 	}
+	c.applyDatabaseDefaults()
 	c.applyRedisDefaults()
 	c.applyMailerDefaults()
 	c.applyAuthenticationDefaults()

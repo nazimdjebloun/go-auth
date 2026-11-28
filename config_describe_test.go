@@ -96,7 +96,6 @@ func TestConfigDescribeRejectsUnvalidatedAndInvalidLateOptions(t *testing.T) {
 }
 
 func TestConfigDescribeDatabaseOwnershipAndEffectiveLimits(t *testing.T) {
-	zero := 0
 	for _, tc := range []struct {
 		name     string
 		database DatabaseConfig
@@ -118,16 +117,16 @@ func TestConfigDescribeDatabaseOwnershipAndEffectiveLimits(t *testing.T) {
 			source: "url", closeSQL: true, open: 1, idle: 1,
 		},
 		{
-			name: "explicit zero idle",
+			name: "NoIdleConns",
 			database: DatabaseConfig{
-				Driver: DriverPostgres, URL: "unused", MaxOpenConns: 8, MaxIdleConns: &zero,
+				Driver: DriverPostgres, URL: "unused", MaxOpenConns: 8, MaxIdleConns: NoIdleConns,
 				ConnMaxLifetime: time.Hour, ConnMaxIdleTime: time.Minute,
 			},
 			source: "url", closeSQL: true, open: 8,
 		},
 		{
-			name:     "borrowed db ignores configured limits",
-			database: DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}, MaxOpenConns: 9}, source: "db",
+			name:     "borrowed db reports no limits",
+			database: DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}}, source: "db",
 		},
 		{
 			name:     "borrowed pgx pool owns only SQL adapter",

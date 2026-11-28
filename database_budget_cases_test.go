@@ -72,7 +72,7 @@ func TestDatabaseBudget_BorrowedSQLUnchanged(t *testing.T) {
 	}
 	cfg, err := NewConfig(minimalOpts(WithApp(AppConfig{
 		Name: "app", BaseURL: "https://example.com",
-		Database: DatabaseConfig{Driver: DriverSQLite, DB: db, MaxOpenConns: 1},
+		Database: DatabaseConfig{Driver: DriverSQLite, DB: db},
 	}))...)
 	if err != nil {
 		t.Fatal(err)
@@ -102,10 +102,9 @@ func TestDatabaseBudget_ValidationAndDefaults(t *testing.T) {
 			t.Fatalf("%s: %d %d %v", driver, open, idle, err)
 		}
 	}
-	negative, excessive, zero := -1, 4, 0
 	for _, c := range []DatabaseConfig{
-		{MaxOpenConns: -1}, {MaxIdleConns: &negative},
-		{MaxOpenConns: 2, MaxIdleConns: &excessive},
+		{MaxOpenConns: -1}, {MaxIdleConns: -2},
+		{MaxOpenConns: 2, MaxIdleConns: 4},
 		{ConnMaxLifetime: -time.Second}, {ConnMaxIdleTime: -time.Second},
 	} {
 		cfg := validTestConfig()
@@ -115,14 +114,12 @@ func TestDatabaseBudget_ValidationAndDefaults(t *testing.T) {
 			t.Fatalf("accepted invalid budget: %+v", c)
 		}
 	}
-	c := DatabaseConfig{MaxIdleConns: &zero}
+	c := DatabaseConfig{MaxIdleConns: NoIdleConns}
 	if _, idle, err := c.connectionLimits(); err != nil || idle != 0 {
-		t.Fatalf("explicit zero: %d %v", idle, err)
+		t.Fatalf("NoIdleConns: %d %v", idle, err)
 	}
-	cfg := &Config{app: AppConfig{Database: c}}
-	clone := cfg.clone()
-	*clone.app.Database.MaxIdleConns = 1
-	if zero != 0 {
-		t.Fatal("clone shares idle configuration pointer")
+	c = DatabaseConfig{MaxOpenConns: 10, MaxIdleConns: 4}
+	if _, idle, err := c.connectionLimits(); err != nil || idle != 4 {
+		t.Fatalf("explicit idle: %d %v", idle, err)
 	}
 }
