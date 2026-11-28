@@ -81,6 +81,7 @@ var byCode = map[string]int{
 	"password_required":                   http.StatusBadRequest,
 	"password_update_conflict":            http.StatusConflict,
 	"org_not_found":                       http.StatusNotFound,
+	"audit_log_not_found":                 http.StatusNotFound,
 	"org_slug_exists":                     http.StatusConflict,
 	"org_slug_reserved":                   http.StatusBadRequest,
 	"org_member_not_found":                http.StatusNotFound,

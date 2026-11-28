@@ -8,12 +8,12 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 func emailActor(r *http.Request) api.Actor {
 	a := api.Actor{SessionID: actorSessionID(r)}
-	if u := middleware.User(r.Context()); u != nil {
+	if u := httpmw.User(r.Context()); u != nil {
 		a.UserID = u.ID
 	}
 	return a

@@ -439,8 +439,7 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   affixes; the package name already says where they read from. Behavior is
   unchanged. `middleware.Actor` is the one to use for services; `User` and
   `Session` return the records for a handler that needs one of their fields.
-  `CSRFTokenFromContext` keeps its name because `middleware.CSRFToken` is
-  the CSRF middleware.
+  `CSRFTokenFromContext` keeps its name.
 
   | Before | After |
   |---|---|
@@ -449,6 +448,41 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   | `middleware.GetSessionFromContext(ctx)` | `middleware.Session(ctx)` |
   | `middleware.GetOrgID(ctx)` | `middleware.OrgID(ctx)` |
   | `middleware.GetOrgRole(ctx)` | `middleware.OrgRole(ctx)` |
+- The `middleware` package now only reads the authenticated request: `Actor`,
+  `User`, `Session`, `OrgID`, `OrgRole`, `CSRFTokenFromContext` and
+  `CSRFHeaderName`. Everything else it exported moved to an internal package:
+  `AuthMiddleware`, `RequireRole`, `RequireAdminSession`,
+  `RequireVerifiedEmail`, `RequireOrgMember`, `RequireOrgRole`,
+  `RequireActiveOrg`, the checker-based `RequireAppPermission`,
+  `RequireOrgPermission`, `RequireActiveOrgPermission` and
+  `RequireProtectedAppAdmin`, `OriginCheck`, `CSRFToken`, `RotateCSRFToken`,
+  `CORS`, `ClientIP`, `RateLimit`, `BrowserSession`, the cookie helpers, and
+  their config and checker types. go-auth uses them exactly as before; each
+  job has an `Auth` equivalent that is already wired to your configuration.
+  Before, an application could assemble them by hand with settings that
+  drifted from its go-auth configuration, and some, such as `RequireRole`
+  with app permissions on, denied everyone. `goauth.CORSConfig` still works.
+
+  | Before | After |
+  |---|---|
+  | `middleware.OriginCheck(origins, …)` or `middleware.CSRFToken(cfg)` around a route | `auth.RequireCSRF(handler)`, or `auth.Protect`/`Handle` |
+  | `middleware.RequireAppPermission(checker, key)` | the `goauth.AppPermission(key)` guard with `Protect`/`Handle` |
+  | `middleware.RequireOrgRole`, `RequireOrgMember`, `RequireActiveOrg` | the `goauth.OrgRole`/`ActiveOrgRole` guards, or `ProtectOrg`/`HandleOrg` |
+  | `middleware.AuthMiddleware(…)` | `auth.RequireAuth(handler)` |
+  | `middleware.CORS(…)`, `middleware.RateLimit(…)` | `auth.CORS(handler)`, `auth.RateLimit(handler)` |
+  | `middleware.ContextWithUser(ctx, u)` in a test | `middlewaretest.WithIdentity(ctx, u, s)` |
+- The setters `ContextWithUser` and `ContextWithSession` left `middleware`. A
+  test that fakes a signed-in caller uses the new test-only package
+  `middleware/middlewaretest`: `WithIdentity(ctx, user, session)` and
+  `WithOrg(ctx, orgID, role)`. Your handlers trust whatever these contexts
+  carry, so the package name keeps them out of production code.
+- `Trusted().AuditLog` is a `TrustedAuditOperations` instead of the storage
+  interface `port.AuditLogRepository`. It has `List`, `Count`, `Get` and
+  `CountByDay` taking the new `api.ListAuditLogsInput` (IDs only, newest
+  first, `Limit` 0 selects 50 and larger values are capped at 200), and
+  `Get` returns the new `domain.ErrAuditLogNotFound`
+  (`audit_log_not_found`, 404) instead of a nil entry. `port.AuditLogFilter`
+  field `Types` is `EventTypes` there, matching `AdminListAuditLogsInput`.
 - Every parameter of the `Services()`, `Account(actor)` and `Trusted()`
   capability interfaces is named, so godoc and editor hints show what a bare
   string is, for example `DeleteAccount(ctx, password string)`,
@@ -541,3 +575,8 @@ See [migration and rollout instructions](../migrations.mdx#revision-6-permission
   type. Domain types are also response bodies, so a new storage field fails
   `TestJSONContract` until it is tagged `json:"-"` or accepted with
   `go test ./domain -run JSONContract -update`.
+- `testdata/public_api.golden` pins every exported name in every public
+  package, including methods and interface methods. A new export fails
+  `TestPublicAPISurface` until it is accepted with
+  `go test . -run PublicAPISurface -update-public-api`, so the public surface
+  grows only on purpose.

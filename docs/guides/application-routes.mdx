@@ -220,9 +220,7 @@ successful setup is not an authorization decision. Use permission lists and
 startup diagnostics to inspect provisioning and enabled state.
 
 Service-only HTTP helpers retain `503 http_disabled` and skip these setup
-checks. The lower-level `middleware` package delegates validation to its supplied checker
-at request time; it has no `Auth` catalog, and a nil checker answers the
-feature's `503 *_disabled`. Direct service checks and `AuthorizeOrg`
+checks. Direct service checks and `AuthorizeOrg`
 also retain request/call-time errors and denial rather than setup panics.
 
 ## Route helper reference
@@ -270,6 +268,31 @@ or role is not continuing authority. For custom transports, `Auth.Authenticate`
 validates a raw session credential. See the
 [shared service pattern](./integration.mdx#actors-and-tenant-scopes), trust rules,
 and Go serialization migration notes.
+
+### Testing handlers
+
+A handler that reads these accessors can be unit-tested without a database or
+a session cookie. `middleware/middlewaretest` builds the context that
+authentication and an org guard would have produced:
+
+```go
+import (
+    "github.com/nazimdjebloun/go-auth/domain"
+    "github.com/nazimdjebloun/go-auth/middleware/middlewaretest"
+)
+
+ctx := middlewaretest.WithIdentity(context.Background(),
+    &domain.User{ID: "user-1", Email: "ada@example.com"},
+    &domain.Session{ID: "session-1", UserID: "user-1"})
+ctx = middlewaretest.WithOrg(ctx, "org-1", domain.OrgRoleAdmin)
+req := httptest.NewRequest(http.MethodGet, "/widgets", nil).WithContext(ctx)
+```
+
+`middleware.Actor` then returns `user-1` and `session-1`, and `OrgID`/`OrgRole`
+return the tenant. The package is for tests only: go-auth's own middleware
+ignores these contexts, but your handlers trust them, so never call it from
+production code or with identity taken from a request. To test the route's
+protection itself, send a real session cookie through `Protect` or `Handle`.
 
 ## Client flow and failures
 

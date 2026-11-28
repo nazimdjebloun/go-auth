@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // BrowserConfig describes the public HTTP deployment. CSRF and challenge
@@ -22,7 +22,7 @@ type BrowserConfig struct {
 
 // CORSConfig extends the default CORS headers and methods. Empty slices keep
 // the defaults. Origins and cookie policy remain in BrowserConfig.
-type CORSConfig = middleware.CORSConfig
+type CORSConfig = httpmw.CORSConfig
 
 // CookieConfig controls authentication-cookie delivery. CSRF and browser
 // binding cookies remain host-only at / and inherit Secure and SameSite.

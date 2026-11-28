@@ -5,7 +5,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // ForgotPassword starts a password reset.
@@ -43,7 +43,7 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	if err := middleware.RotateCSRFToken(w, r, h.csrfTokenCfg); err != nil {
+	if err := httpmw.RotateCSRFToken(w, r, h.csrfTokenCfg); err != nil {
 		h.log.Error("rotate CSRF token", "err", err)
 		h.writeError(w, domain.ErrInternal)
 		return
@@ -53,12 +53,12 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 
 // ChangePassword changes the authenticated user's password.
 func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	currentSession := middleware.Session(r.Context())
+	currentSession := httpmw.Session(r.Context())
 
 	var body struct {
 		OldPassword string `json:"oldPassword"`
@@ -81,7 +81,7 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	if err := middleware.RotateCSRFToken(w, r, h.csrfTokenCfg); err != nil {
+	if err := httpmw.RotateCSRFToken(w, r, h.csrfTokenCfg); err != nil {
 		h.log.Error("rotate CSRF token", "err", err)
 		h.writeError(w, domain.ErrInternal)
 		return
@@ -91,7 +91,7 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 
 // SetPasswordRequest starts password setup for the authenticated user.
 func (h *Handler) SetPasswordRequest(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -123,7 +123,7 @@ func (h *Handler) SetPasswordConfirm(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	if err := middleware.RotateCSRFToken(w, r, h.csrfTokenCfg); err != nil {
+	if err := httpmw.RotateCSRFToken(w, r, h.csrfTokenCfg); err != nil {
 		h.log.Error("rotate CSRF token", "err", err)
 		h.writeError(w, domain.ErrInternal)
 		return
@@ -133,7 +133,7 @@ func (h *Handler) SetPasswordConfirm(w http.ResponseWriter, r *http.Request) {
 
 // DeleteAccount deletes the authenticated user's account with a password.
 func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -161,7 +161,7 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 
 // RequestDeleteAccount starts email confirmation for account deletion.
 func (h *Handler) RequestDeleteAccount(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -177,7 +177,7 @@ func (h *Handler) RequestDeleteAccount(w http.ResponseWriter, r *http.Request) {
 
 // ConfirmDeleteAccount completes account deletion.
 func (h *Handler) ConfirmDeleteAccount(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

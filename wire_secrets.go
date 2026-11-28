@@ -5,9 +5,9 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/hasher"
 	"github.com/nazimdjebloun/go-auth/hasher/registry"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/keyring"
 	"github.com/nazimdjebloun/go-auth/internal/service"
-	"github.com/nazimdjebloun/go-auth/middleware"
 )
 
 // prepareConfig clones and checks the caller's config before New mutates its
@@ -90,7 +90,7 @@ func buildPasswordHasher(cfg *Config) (*service.PasswordHasher, map[uint32][]byt
 
 // applyCSRFTokenDefaults builds the mandatory browser protection settings.
 func applyCSRFTokenDefaults(cfg *Config, keys keyring.Keys) {
-	cfg.csrf = &middleware.CSRFTokenConfig{
+	cfg.csrf = &httpmw.CSRFTokenConfig{
 
 		CookieSecure: cfg.resolved.cookieSecure, CookieSameSite: cfg.browser.Cookies.SameSite,
 		Secret: keys.CSRF, Logger: cfg.logger,

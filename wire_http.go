@@ -8,10 +8,10 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/handler"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/httproutes"
 	routepatterns "github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/internal/service"
-	"github.com/nazimdjebloun/go-auth/middleware"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
 
@@ -40,9 +40,9 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 	// CSRF origin check recovers the original scheme/host with it, and the
 	// handlers below record it on sessions and audit events. Nil rateLimit
 	// leaves it zero, which trusts no forwarding header at all.
-	var clientIPCfg middleware.ClientIPConfig
+	var clientIPCfg httpmw.ClientIPConfig
 	if cfg.rateLimit != nil {
-		clientIPCfg = middleware.ClientIPConfig{
+		clientIPCfg = httpmw.ClientIPConfig{
 			Header:     cfg.rateLimit.IPAddressHeader,
 			TrustedIPs: cfg.rateLimit.TrustedIPs,
 		}
@@ -70,13 +70,13 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 	oauthHandlers := handler.NewOAuthHandlers(oauthSvc, cfg.app.BaseURL, cfg.csrf, clientIPCfg, cookies, cfg.logger)
 	oauthHandlers.AttachTwoFactor(svc.TwoFactor)
 
-	pendingMW := middleware.AuthMiddleware(sessSvc, cookies, userRepo, cfg.logger)
+	pendingMW := httpmw.AuthMiddleware(sessSvc, cookies, userRepo, cfg.logger)
 	authMW := func(next http.Handler) http.Handler {
-		return pendingMW(middleware.RequireVerifiedEmail(cfg.registration.RequireEmailVerification)(next))
+		return pendingMW(httpmw.RequireVerifiedEmail(cfg.registration.RequireEmailVerification)(next))
 	}
-	adminMW := middleware.RequireAdminSession(!cfg.twoFactor.DisableAdminTwoFactor || cfg.twoFactor.RequireEmail2FA, cfg.logger)
+	adminMW := httpmw.RequireAdminSession(!cfg.twoFactor.DisableAdminTwoFactor || cfg.twoFactor.RequireEmail2FA, cfg.logger)
 	if svc.AppPermissions != nil {
-		adminMW = middleware.RequireProtectedAppAdmin(svc.AppPermissions)
+		adminMW = httpmw.RequireProtectedAppAdmin(svc.AppPermissions)
 	}
 	var trustedIPs []string
 	if cfg.rateLimit != nil {
@@ -94,10 +94,10 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 				"fix", "if you run more than one instance behind a load balancer, use WithRateLimitStore with a shared store (e.g. Redis) or limits apply per-instance rather than globally")
 		}
 	}
-	rateLimitMW := middleware.RateLimit(cfg.rateLimit)
-	csrfMW := middleware.OriginCheck(cfg.browser.AllowedOrigins, false, trustedIPs, cfg.logger)
-	csrfTokenMW := middleware.CSRFToken(cfg.csrf)
-	corsMW := middleware.CORS(cfg.browser.AllowedOrigins, cfg.browser.CORS)
+	rateLimitMW := httpmw.RateLimit(cfg.rateLimit)
+	csrfMW := httpmw.OriginCheck(cfg.browser.AllowedOrigins, false, trustedIPs, cfg.logger)
+	csrfTokenMW := httpmw.CSRFToken(cfg.csrf)
+	corsMW := httpmw.CORS(cfg.browser.AllowedOrigins, cfg.browser.CORS)
 
 	// Org authorization: orgMemberMW verifies the authenticated user is a
 	// member of the {orgID} path segment; orgAdminMW/orgOwnerMW additionally
@@ -107,14 +107,14 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 	// are only registered by Mount when organizations are enabled, so the
 	// underlying orgs.GetMembership call is never reached.
 	orgUserID := func(ctx context.Context) string {
-		if u := middleware.User(ctx); u != nil {
+		if u := httpmw.User(ctx); u != nil {
 			return u.ID
 		}
 		return ""
 	}
-	orgMemberMW := middleware.RequireOrgMember(orgRepo, orgUserID)
-	orgAdminMW := middleware.RequireOrgRole(domain.OrgRoleAdmin)
-	orgOwnerMW := middleware.RequireOrgRole(domain.OrgRoleOwner)
+	orgMemberMW := httpmw.RequireOrgMember(orgRepo, orgUserID)
+	orgAdminMW := httpmw.RequireOrgRole(domain.OrgRoleAdmin)
+	orgOwnerMW := httpmw.RequireOrgRole(domain.OrgRoleOwner)
 	routes := httproutes.Build(httproutes.Features{
 		EmailChange:    cfg.security.AllowEmailChange,
 		AppPermissions: cfg.appPermissions.Enable,
@@ -126,11 +126,11 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 		Organizations:           orgSvc != nil,
 	}, h, oauthHandlers, httproutes.Middleware{
 		OrgOperation: func(key string) func(http.Handler) http.Handler {
-			return middleware.RequireOrgPermission(svc.OrgPermissions, permission.Org(key, "", ""))
+			return httpmw.RequireOrgPermission(svc.OrgPermissions, permission.Org(key, "", ""))
 		},
 		AppOperation: func(key string) func(http.Handler) http.Handler {
 			if svc.AppPermissions != nil {
-				return middleware.RequireAppPermission(svc.AppPermissions, permission.App(key, "", ""))
+				return httpmw.RequireAppPermission(svc.AppPermissions, permission.App(key, "", ""))
 			}
 			return adminMW
 		},
@@ -140,7 +140,7 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 	})
 
 	for i := range routes {
-		routes[i].Handler = corsMW(middleware.BrowserSession(cfg.logger, routes[i].Pattern == routepatterns.AdminLogin)(routes[i].Handler))
+		routes[i].Handler = corsMW(httpmw.BrowserSession(cfg.logger, routes[i].Pattern == routepatterns.AdminLogin)(routes[i].Handler))
 	}
 
 	return httpWiring{
@@ -153,9 +153,9 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 // middleware writes from. Called once in New() — handlers and middleware
 // receive the result at construction and never touch the service config for
 // cookie names again. The two shapes stay separate by design; see
-// middleware.CookieSettings.
-func cookiesFromSession(cfg service.SessionConfig) middleware.CookieSettings {
-	return middleware.CookieSettings{
+// httpmw.CookieSettings.
+func cookiesFromSession(cfg service.SessionConfig) httpmw.CookieSettings {
+	return httpmw.CookieSettings{
 		Name:        cfg.CookieName,
 		RefreshName: cfg.RefreshCookieName,
 		Domain:      cfg.Domain,

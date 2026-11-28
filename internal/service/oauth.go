@@ -43,7 +43,7 @@ type OAuthService struct {
 }
 
 // OAuthServiceConfig has no cookie settings — cookies are written by the
-// HTTP layer (see middleware.SetSessionCookie / auth.go's Mount wiring)
+// HTTP layer (see httpmw.SetSessionCookie / auth.go's Mount wiring)
 // using the top-level CookieConfig, not by OAuthService itself.
 type OAuthServiceConfig struct {
 	CommonConfig

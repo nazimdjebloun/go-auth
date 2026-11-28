@@ -42,7 +42,7 @@ The codes are `http_disabled`, `organizations_disabled`,
 sign-in, email/password registration, invite signup or OAuth sign-in). `Mount` registers no routes for a disabled feature, such
 as organizations or email changes, so its paths get ServeMux's 404 (or
 `not_found` with [`auth.JSONErrors`](./guides/application-routes.mdx)). The
-`503` comes from `middleware` package functions, from Go calls on a disabled
+`503` comes from Go calls on a disabled
 capability (`Services()`, `Account(actor)` and `Trusted()` fields are never nil;
 a disabled one returns its feature's error from every method) and `AuthorizeOrg`,
 and from sign-in routes that stay mounted while their method
@@ -287,6 +287,7 @@ The org-membership middleware (`RequireOrgMember`, `RequireOrgRole`) uses the no
 | `user_not_found` | 404 | User not found | No user with that `{userID}`. Returned by detail, ban/unban, role change, delete, and the per-user session and audit-log routes. A failed database read while checking the target is `internal_error` 500, not this code. |
 | `forbidden` | 403 | You do not have permission | A non-admin hit an admin-only route. |
 | `two_factor_required` | 403 | Sign in again and complete two-factor authentication | The admin session lacks required second-factor assurance. |
+| `audit_log_not_found` | 404 | Audit log entry not found | Go only: `Trusted().AuditLog.Get` with an ID that has no entry. No HTTP route returns it. |
 
 ## CSRF and rate limiting
 

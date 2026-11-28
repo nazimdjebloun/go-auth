@@ -55,7 +55,7 @@ The **Client** examples below call a small `apiRequest(baseUrl, method, path, bo
 
 ## Origin checking
 
-Routes protected by `middleware.OriginCheck` check state-changing requests (`POST`/`PUT`/`PATCH`/`DELETE`) before they reach a handler. A request with **neither** an `Origin` nor a `Referer` header gets a JSON `403` with error code `csrf_headers_missing` — which is why every `curl` example on this page below sets `-H "Origin: https://myapp.com"`. Without it, they 403 against any real deployment.
+Routes behind go-auth's Origin check (the built-in routes, `Protect`, `Handle` and `RequireCSRF`) check state-changing requests (`POST`/`PUT`/`PATCH`/`DELETE`) before they reach a handler. A request with **neither** an `Origin` nor a `Referer` header gets a JSON `403` with error code `csrf_headers_missing` — which is why every `curl` example on this page below sets `-H "Origin: https://myapp.com"`. Without it, they 403 against any real deployment.
 
 <Callout type="warn" title="This is a plausibility check, not proof the request came from a browser">
   `Origin` is a browser signal, not a credential: a command-line client can send the same header. It protects a victim's browser from cross-site requests; it does not restrict direct API clients. CSRF tokens, rate limits, and application rules enforce the remaining controls.

@@ -7,7 +7,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // parseListUsersInput reads the shared /admin/users query params. Offset,
@@ -94,7 +94,7 @@ func parseListUsersInput(r *http.Request, actorID string) (api.AdminListUsersInp
 
 // ListUsers returns users matching the request filters.
 func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -114,7 +114,7 @@ func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
 
 // CountUsers — GET /admin/users/count
 func (h *Handler) CountUsers(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -134,7 +134,7 @@ func (h *Handler) CountUsers(w http.ResponseWriter, r *http.Request) {
 
 // BanUser bans a user.
 func (h *Handler) BanUser(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -149,7 +149,7 @@ func (h *Handler) BanUser(w http.ResponseWriter, r *http.Request) {
 
 // UnbanUser unbans a user.
 func (h *Handler) UnbanUser(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -164,7 +164,7 @@ func (h *Handler) UnbanUser(w http.ResponseWriter, r *http.Request) {
 
 // UpdateUserRole changes a user's role.
 func (h *Handler) UpdateUserRole(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -188,7 +188,7 @@ func (h *Handler) UpdateUserRole(w http.ResponseWriter, r *http.Request) {
 
 // DeleteUser deletes a user.
 func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -203,7 +203,7 @@ func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 
 // RevokeUserSessions revokes every session for a user.
 func (h *Handler) RevokeUserSessions(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -218,7 +218,7 @@ func (h *Handler) RevokeUserSessions(w http.ResponseWriter, r *http.Request) {
 
 // AdminCreateUser creates a user as an administrator.
 func (h *Handler) AdminCreateUser(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -253,7 +253,7 @@ func (h *Handler) AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 
 // AdminListUserSessions returns a user's sessions to an administrator.
 func (h *Handler) AdminListUserSessions(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -282,7 +282,7 @@ func (h *Handler) AdminListUserSessions(w http.ResponseWriter, r *http.Request) 
 
 // GetUserDetail returns one user's administrative details.
 func (h *Handler) GetUserDetail(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -299,7 +299,7 @@ func (h *Handler) GetUserDetail(w http.ResponseWriter, r *http.Request) {
 
 // AdminRevokeUserSession revokes one user session as an administrator.
 func (h *Handler) AdminRevokeUserSession(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

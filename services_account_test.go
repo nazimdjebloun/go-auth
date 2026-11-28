@@ -12,8 +12,8 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
-	"github.com/nazimdjebloun/go-auth/middleware"
 )
 
 func TestServicesDoNotExposeOrWidenTrustedPrimitives(t *testing.T) {
@@ -253,7 +253,7 @@ func TestAccountHTTPMutationCannotSelectAnotherUser(t *testing.T) {
 	bob := registerForScopedRoute(t, f.a, "http-bob@example.test")
 	pattern := "POST /app/account/name"
 	f.mux.Handle(pattern, f.a.Protect(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		actor, ok := middleware.Actor(r.Context())
+		actor, ok := httpmw.Actor(r.Context())
 		if !ok {
 			t.Error("missing authenticated actor")
 			w.WriteHeader(500)

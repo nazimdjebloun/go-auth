@@ -26,7 +26,7 @@ type TrustedServices struct {
 	Org            TrustedOrgOperations
 	OrgInvite      TrustedOrgInviteOperations
 	TwoFactor      TrustedTwoFactorOperations
-	AuditLog       port.AuditLogRepository
+	AuditLog       TrustedAuditOperations
 	AppPermissions AppPermissionsOperations
 	OrgPermissions OrgPermissionsOperations
 }
@@ -203,4 +203,62 @@ type trustedSessionOperations struct {
 
 func (s trustedSessionOperations) Create(ctx context.Context, input api.CreateSessionInput) (*api.SessionResult, error) {
 	return s.auth.CreateTrustedSession(ctx, input)
+}
+
+// TrustedAuditOperations reads the persisted audit log without checking a
+// caller. Services().Admin.ListAuditLogs is the checked equivalent for an
+// administrator, and also resolves actor and target emails to IDs. With
+// audit logging off the log is simply empty.
+type TrustedAuditOperations interface {
+	// List returns a page of entries, newest first.
+	List(ctx context.Context, input api.ListAuditLogsInput) ([]api.AuditLogEntry, error)
+	// Count returns how many entries match the filters.
+	Count(ctx context.Context, input api.ListAuditLogsInput) (int, error)
+	// Get returns one entry, or domain.ErrAuditLogNotFound.
+	Get(ctx context.Context, id string) (*api.AuditLogEntry, error)
+	// CountByDay returns per-day counts of the matching entries.
+	CountByDay(ctx context.Context, input api.ListAuditLogsInput) ([]api.DailyCount, error)
+}
+
+type trustedAuditLog struct{ repo port.AuditLogRepository }
+
+var _ TrustedAuditOperations = trustedAuditLog{}
+
+func auditFilter(input api.ListAuditLogsInput) port.AuditLogFilter {
+	return port.AuditLogFilter{
+		Types: input.EventTypes, ActorID: input.EventActorID, TargetUserID: input.TargetUserID,
+		SessionID: input.SessionID, OrgID: input.OrgID, DeviceType: input.DeviceType, IP: input.IP,
+		Success: input.Success, Search: input.Search, FromDate: input.FromDate, ToDate: input.ToDate,
+	}
+}
+
+func (l trustedAuditLog) List(ctx context.Context, input api.ListAuditLogsInput) ([]api.AuditLogEntry, error) {
+	filter := auditFilter(input)
+	filter.Offset = max(input.Offset, 0)
+	filter.Limit = input.Limit
+	if filter.Limit <= 0 {
+		filter.Limit = 50
+	} else if filter.Limit > 200 {
+		filter.Limit = 200
+	}
+	return l.repo.List(ctx, filter)
+}
+
+func (l trustedAuditLog) Count(ctx context.Context, input api.ListAuditLogsInput) (int, error) {
+	return l.repo.Count(ctx, auditFilter(input))
+}
+
+func (l trustedAuditLog) Get(ctx context.Context, id string) (*api.AuditLogEntry, error) {
+	entry, err := l.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if entry == nil {
+		return nil, domain.ErrAuditLogNotFound
+	}
+	return entry, nil
+}
+
+func (l trustedAuditLog) CountByDay(ctx context.Context, input api.ListAuditLogsInput) ([]api.DailyCount, error) {
+	return l.repo.CountByDay(ctx, auditFilter(input))
 }

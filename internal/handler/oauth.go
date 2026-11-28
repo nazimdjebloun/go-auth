@@ -13,21 +13,21 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
-	"github.com/nazimdjebloun/go-auth/middleware"
 )
 
 // OAuthHandlers serves OAuth endpoints.
 type OAuthHandlers struct {
 	oauth        *service.OAuthService
 	baseURL      string
-	csrfTokenCfg *middleware.CSRFTokenConfig
+	csrfTokenCfg *httpmw.CSRFTokenConfig
 	// cookies is the resolved session/refresh cookie scope, pushed at
 	// construction like Handler.cookies — see handler.go.
-	cookies middleware.CookieSettings
+	cookies httpmw.CookieSettings
 	// clientIP — see Handler.clientIP.
-	clientIP  middleware.ClientIPConfig
+	clientIP  httpmw.ClientIPConfig
 	log       *slog.Logger
 	twoFactor *service.TwoFactorService
 }
@@ -36,7 +36,7 @@ type OAuthHandlers struct {
 func (h *OAuthHandlers) AttachTwoFactor(twoFactor *service.TwoFactorService) { h.twoFactor = twoFactor }
 
 // NewOAuthHandlers returns OAuth HTTP handlers.
-func NewOAuthHandlers(oauth *service.OAuthService, baseURL string, csrfTokenCfg *middleware.CSRFTokenConfig, clientIP middleware.ClientIPConfig, cookies middleware.CookieSettings, logger *slog.Logger) *OAuthHandlers {
+func NewOAuthHandlers(oauth *service.OAuthService, baseURL string, csrfTokenCfg *httpmw.CSRFTokenConfig, clientIP httpmw.ClientIPConfig, cookies httpmw.CookieSettings, logger *slog.Logger) *OAuthHandlers {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -78,8 +78,8 @@ func (h *OAuthHandlers) InitiateLink(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrProviderNotFound)
 		return
 	}
-	user := middleware.User(r.Context())
-	session := middleware.Session(r.Context())
+	user := httpmw.User(r.Context())
+	session := httpmw.Session(r.Context())
 	if user == nil || session == nil {
 		h.writeError(w, domain.NewError("unauthorized", "Authentication required"))
 		return
@@ -175,7 +175,7 @@ func (h *OAuthHandlers) Callback(w http.ResponseWriter, r *http.Request) {
 		State:        state,
 		BrowserState: browserState,
 		SessionToken: sessionToken,
-		IP:           middleware.ClientIP(r, h.clientIP),
+		IP:           httpmw.ClientIP(r, h.clientIP),
 		UserAgent:    r.UserAgent(),
 	})
 	if err != nil {
@@ -244,7 +244,7 @@ func (h *OAuthHandlers) Callback(w http.ResponseWriter, r *http.Request) {
 // then redirects via JS. This is needed because Set-Cookie headers on cross-origin
 // 302 redirects are unreliable in some browsers.
 func (h *OAuthHandlers) writeCookieRedirect(w http.ResponseWriter, r *http.Request, sessionID, sessionToken, refreshToken, redirectURL string) {
-	if err := middleware.SetAuthenticationCookies(w, r, h.cookies, h.csrfTokenCfg, sessionID, sessionToken, refreshToken); err != nil {
+	if err := httpmw.SetAuthenticationCookies(w, r, h.cookies, h.csrfTokenCfg, sessionID, sessionToken, refreshToken); err != nil {
 		h.log.Error("issue OAuth cookies", "err", err)
 		h.writeError(w, domain.ErrInternal)
 		return
@@ -272,7 +272,7 @@ func (h *OAuthHandlers) Unlink(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrProviderNotFound)
 		return
 	}
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeError(w, domain.NewError("unauthorized", "Authentication required"))
 		return
@@ -299,7 +299,7 @@ func (h *OAuthHandlers) ListConnected(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrProviderNotFound)
 		return
 	}
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeError(w, domain.NewError("unauthorized", "Authentication required"))
 		return
@@ -333,7 +333,7 @@ func (h *OAuthHandlers) ListConnected(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *OAuthHandlers) rotateCSRF(w http.ResponseWriter, r *http.Request) bool {
-	if err := middleware.RotateCSRFToken(w, r, h.csrfTokenCfg); err != nil {
+	if err := httpmw.RotateCSRFToken(w, r, h.csrfTokenCfg); err != nil {
 		h.log.Error("rotate OAuth CSRF token", "err", err)
 		h.writeError(w, domain.ErrInternal)
 		return false

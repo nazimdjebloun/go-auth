@@ -84,8 +84,13 @@ configuration hooks.
   entry in `internal/httproutes` (the entry exposes the handler).
 - New OAuth provider → a new package under `provider/`, implementing
   `port.OAuthProvider` (`Name()`, `AuthURL()`, `Exchange()`).
-- New middleware / cross-cutting HTTP concern → `middleware/`, then construct
-  it in `wire_http.go` and apply it to the relevant `internal/httproutes` entries.
+- New middleware / cross-cutting HTTP concern → `internal/httpmw/`, then
+  construct it in `wire_http.go` and apply it to the relevant
+  `internal/httproutes` entries. The public `middleware/` package only reads
+  the authenticated request; expose new behavior through `Auth` instead.
+- New exported name in a public package → `TestPublicAPISurface` fails until
+  you accept it with `go test . -run PublicAPISurface -update-public-api`.
+  Each export is a compatibility promise, so prefer `internal/`.
 - Schema change → `internal/schema` (embedded SQL, one file per driver)
   plus reviewed numbered migrations and full verification fixtures under
   `internal/migrations`. Canonical bootstrap definitions retain `IF NOT EXISTS`;

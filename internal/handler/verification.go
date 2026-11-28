@@ -8,7 +8,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // VerifyEmail confirms a user's email address.
@@ -92,7 +92,7 @@ func (h *Handler) ResendVerification(signedIn http.Handler) http.Handler {
 // ResendVerificationToAccount sends a verification email to the authenticated
 // user.
 func (h *Handler) ResendVerificationToAccount(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeError(w, domain.NewError("forbidden", "Not authenticated"))
 		return

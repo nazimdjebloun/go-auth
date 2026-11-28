@@ -220,7 +220,26 @@ result, err := auth.Services().Admin.ListAuditLogs(ctx, api.AdminListAuditLogsIn
 // result.Events
 ```
 
-`auth.Services().Admin.ListAuditLogs` — not `auth.Trusted().AuditLog.List` directly — is the supported programmatic path: it resolves `EventActorEmail`/`TargetEmail` to IDs and enforces that the calling actor is an admin, like the other `auth.Services().Admin` methods.
+`auth.Services().Admin.ListAuditLogs` is the programmatic path for an administrator: it resolves `EventActorEmail`/`TargetEmail` to IDs and enforces that the calling actor is an admin, like the other `auth.Services().Admin` methods.
+
+Backend code with no admin caller, such as a nightly export job, reads the log through `auth.Trusted().AuditLog`. It checks no caller and resolves no email, so its filters take IDs only:
+
+```go
+input := api.ListAuditLogsInput{EventTypes: []string{"login.failed"}, Limit: 200}
+for {
+    events, err := auth.Trusted().AuditLog.List(ctx, input)
+    if err != nil {
+        return err
+    }
+    // export events
+    if len(events) < input.Limit {
+        break
+    }
+    input.Offset += len(events)
+}
+```
+
+`List` returns entries newest first; `Limit` 0 selects 50 and larger values are capped at 200. `Count` and `CountByDay` take the same filters and ignore `Offset` and `Limit`, and `Get(ctx, id)` returns one entry or `domain.ErrAuditLogNotFound`.
 
 ---
 

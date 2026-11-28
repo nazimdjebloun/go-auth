@@ -16,7 +16,8 @@
 | Schema | `internal/schema/` | Embedded schemas for all three SQL dialects |
 | Migrations | `migrations.go`, `internal/migrations/`, `internal/migrationtool/`, `tools/migrations/` | Public schema operations, immutable dialect histories, verification/recovery, and maintainer authoring tools |
 | Permission declarations | `permission/`, `internal/permissioncatalog/` | Distinct public app/org types and the validated merged catalog, built-ins, defaults, and fingerprint |
-| Middleware | `middleware/` | Authentication, CSRF, CORS, rate limiting, cookies, organization checks, and live app/org permission checks |
+| Middleware | `internal/httpmw/` | Authentication, CSRF, CORS, rate limiting, cookies, organization checks, and live app/org permission checks |
+| Request accessors | `middleware/`, `middleware/middlewaretest/` | Public read-only accessors over `internal/httpmw` (`Actor`, `User`, `Session`, `OrgID`, `OrgRole`) and test-only context builders |
 | Adapters and support | `audit/`, `domain/`, `emailtemplate/`, `hasher/`, `mailer/`, `provider/`, `ratelimit/`, `token/`, `internal/{crypto,keyring,otp,httperr}` | Domain types and built-in implementations |
 | CLI | `cmd/goauth/` | Schema operations/exports, initial-admin seeding, and read-only `permissions catalog` (part of the root module) |
 
@@ -43,7 +44,7 @@ outermost so preflight requests short-circuit before rate-limit accounting.
 With app permissions enabled, admin operations use live app-permission checks
 instead of the legacy `user.Role` gate. Protected app-admin checks guard
 non-delegable administration. Follow the existing route policies in
-`internal/httproutes` and the checks in `middleware/app_permissions.go` when
+`internal/httproutes` and the checks in `internal/httpmw/app_permissions.go` when
 adding an operation; a cached user role is insufficient in this mode.
 
 ## Public use
@@ -66,8 +67,10 @@ returns `OrgScope`; application repositories must still constrain queries by
 HTTP integration uses `Auth.Mount`; custom routers can call
 `Auth.Handler(pattern)` for an enabled wrapped route and must
 populate `PathValue` for parameterized routes. The handler lookup sets
-`Request.Pattern` for route-aware rate limiting. Applications can also use the
-public middleware and service methods for their own routes.
+`Request.Pattern` for route-aware rate limiting. Applications protect their own
+routes with `Auth` (`Protect`, `Handle`, guards, `RequireAuth`, `RequireCSRF`,
+`RateLimit`, `CORS`), read the request with the `middleware` accessors, and call
+service methods. New exports fail `TestPublicAPISurface` until accepted.
 
 `WithTransport(TransportBrowser)` is the default. `TransportServices` constructs
 Go services without browser HTTP wiring; it does not relax authentication,
@@ -93,7 +96,7 @@ role-grant management remain.
 
 `Auth.InitializeAppPermissions` initializes protected app roles and the first
 app-admin assignment for a trusted installation flow; it has no HTTP route.
-It is separate from catalog synchronization. Checks and public middleware take
+It is separate from catalog synchronization. Checks and route guards take
 typed declarations, resolve the running catalog, and read installed definitions
 and current authority in SQL. The deprecated raw `PermissionKey` input still
 passes through the same registry check. Unknown keys fail closed even for full

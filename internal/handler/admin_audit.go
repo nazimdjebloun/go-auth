@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // AdminListAuditLogs returns audit events visible to administrators.
@@ -22,7 +22,7 @@ func (h *Handler) AdminListUserAuditLogs(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *Handler) listAuditLogs(w http.ResponseWriter, r *http.Request, userID *string) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

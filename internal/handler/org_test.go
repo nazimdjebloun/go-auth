@@ -12,7 +12,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 func seedOrgUser(t *testing.T, th *testHarness) *domain.User {
@@ -83,7 +83,7 @@ func TestCreateOrg_HappyPath(t *testing.T) {
 	body := `{"name":"NewOrg","slug":"new-org"}`
 	req := httptest.NewRequest(http.MethodPost, "/orgs", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.CreateOrg(w, req)
 
@@ -121,7 +121,7 @@ func TestCreateOrg_InvalidBody(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/orgs", strings.NewReader(`not json`))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.CreateOrg(w, req)
 
@@ -138,7 +138,7 @@ func TestGetOrg_HappyPath(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID, nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.GetOrg(w, req)
 
@@ -161,7 +161,7 @@ func TestGetOrg_NotFound(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs/nonexistent", nil)
 	req.SetPathValue("orgID", "nonexistent")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.GetOrg(w, req)
 
@@ -180,7 +180,7 @@ func TestUpdateOrg_HappyPath(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPatch, "/orgs/"+org.ID, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.UpdateOrg(w, req)
 
@@ -205,7 +205,7 @@ func TestUpdateOrg_NotFound(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPatch, "/orgs/bad-id", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", "bad-id")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.UpdateOrg(w, req)
 
@@ -222,7 +222,7 @@ func TestDeleteOrg_HappyPath(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodDelete, "/orgs/"+org.ID, nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.DeleteOrg(w, req)
 
@@ -243,7 +243,7 @@ func TestDeleteOrg_NotFound(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodDelete, "/orgs/bad-id", nil)
 	req.SetPathValue("orgID", "bad-id")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.DeleteOrg(w, req)
 
@@ -259,7 +259,7 @@ func TestListUserOrgs_HappyPath(t *testing.T) {
 	org := seedOrg(t, th, user.ID)
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.ListUserOrgs(w, req)
 
@@ -284,7 +284,7 @@ func TestListUserOrgs_InvalidSort_BadRequest(t *testing.T) {
 	seedOrg(t, th, user.ID)
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs?orderBy=DROP+TABLE+organizations&orderDirection=bogus", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.ListUserOrgs(w, req)
 
@@ -311,7 +311,7 @@ func TestListUserOrgs_RoleParam(t *testing.T) {
 		{"member", 0},
 	} {
 		req := httptest.NewRequest(http.MethodGet, "/orgs?role="+tc.role, nil)
-		req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+		req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 		w := httptest.NewRecorder()
 		th.handler.ListUserOrgs(w, req)
 
@@ -357,7 +357,7 @@ func TestOrgListings_InvalidRoleIsBadRequest(t *testing.T) {
 			if tc.orgID != "" {
 				req.SetPathValue("orgID", tc.orgID)
 			}
-			req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+			req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 			tc.handler(w, req)
 
@@ -376,7 +376,7 @@ func TestOrgListings_EmptyRoleIsNoFilter(t *testing.T) {
 	seedOrg(t, th, user.ID)
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs?role=", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.ListUserOrgs(w, req)
 
@@ -401,7 +401,7 @@ func TestListUserOrgs_SearchParam(t *testing.T) {
 	seedOrg(t, th, user.ID) // name "TestOrg", slug "test-org"
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs?search=nomatch", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.ListUserOrgs(w, req)
 
@@ -440,7 +440,7 @@ func TestListUserOrgs_ExplicitZeroLimit(t *testing.T) {
 
 	// No limit param — must default to 20.
 	req := httptest.NewRequest(http.MethodGet, "/orgs", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.ListUserOrgs(w, req)
 
@@ -459,7 +459,7 @@ func TestListUserOrgs_ExplicitZeroLimit(t *testing.T) {
 
 	// ?limit=0 — must return everything.
 	req = httptest.NewRequest(http.MethodGet, "/orgs?limit=0", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w = httptest.NewRecorder()
 	th.handler.ListUserOrgs(w, req)
 
@@ -496,7 +496,7 @@ func TestListOrgMembers_HappyPath(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/members", nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.ListOrgMembers(w, req)
 
@@ -523,7 +523,7 @@ func TestListOrgMembers_InvalidSort_BadRequest(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/members?orderBy=DROP+TABLE+users&orderDirection=bogus", nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.ListOrgMembers(w, req)
 
@@ -546,7 +546,7 @@ func TestListOrgMembers_RoleFilterParam(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/members?role=owner", nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.ListOrgMembers(w, req)
 
@@ -581,7 +581,7 @@ func TestListOrgMembers_ExplicitZeroLimit(t *testing.T) {
 	// No limit param — must default to 20.
 	req := httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/members", nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.ListOrgMembers(w, req)
 
@@ -601,7 +601,7 @@ func TestListOrgMembers_ExplicitZeroLimit(t *testing.T) {
 	// ?limit=0 — must return everything.
 	req = httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/members?limit=0", nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w = httptest.NewRecorder()
 	th.handler.ListOrgMembers(w, req)
 
@@ -628,7 +628,7 @@ func TestListOrgMembers_NotFound(t *testing.T) {
 	// matching GetOrg's not-found behavior for the same nonexistent org.
 	req := httptest.NewRequest(http.MethodGet, "/orgs/bad-id/members", nil)
 	req.SetPathValue("orgID", "bad-id")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.ListOrgMembers(w, req)
 
@@ -653,7 +653,7 @@ func TestRemoveMember_HappyPath(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/orgs/"+org.ID+"/members/"+member.ID, nil)
 	req.SetPathValue("orgID", org.ID)
 	req.SetPathValue("userID", member.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.RemoveMember(w, req)
 
@@ -676,7 +676,7 @@ func TestRemoveMember_NotFound(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/orgs/"+org.ID+"/members/nobody", nil)
 	req.SetPathValue("orgID", org.ID)
 	req.SetPathValue("userID", "nobody")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.RemoveMember(w, req)
 
@@ -703,7 +703,7 @@ func TestUpdateMemberRole_HappyPath(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", org.ID)
 	req.SetPathValue("userID", member.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.UpdateMemberRole(w, req)
 
@@ -745,7 +745,7 @@ func TestLeaveOrg_HappyPath(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/orgs/"+org.ID+"/leave", nil)
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), member))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), member))
 	w := httptest.NewRecorder()
 	th.handler.LeaveOrg(w, req)
 
@@ -788,8 +788,8 @@ func TestSetActiveOrg_HappyPath(t *testing.T) {
 	body := `{"orgId":"` + org.ID + `"}`
 	req := httptest.NewRequest(http.MethodPut, "/auth/active-org", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
-	req = req.WithContext(middleware.ContextWithSession(req.Context(), session))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithSession(req.Context(), session))
 	w := httptest.NewRecorder()
 	th.handler.SetActiveOrg(w, req)
 
@@ -815,7 +815,7 @@ func TestClearActiveOrg_HappyPath(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodDelete, "/auth/active-org", nil)
-	req = req.WithContext(middleware.ContextWithSession(req.Context(), session))
+	req = req.WithContext(httpmw.ContextWithSession(req.Context(), session))
 	w := httptest.NewRecorder()
 	th.handler.ClearActiveOrg(w, req)
 
@@ -839,7 +839,7 @@ func TestCreateOrgInvite_HappyPath(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/orgs/"+org.ID+"/invites", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.CreateOrgInvite(w, req)
 
@@ -865,7 +865,7 @@ func TestCreateOrgInvite_InvalidRole(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/orgs/"+org.ID+"/invites", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.CreateOrgInvite(w, req)
 
@@ -895,7 +895,7 @@ func TestListOrgInvites_HappyPath(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/invites", nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.ListOrgInvites(w, req)
 
@@ -932,7 +932,7 @@ func TestListOrgInvites_InvalidSort_BadRequest(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/invites?orderBy=DROP+TABLE+organization_invites&orderDirection=bogus", nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.ListOrgInvites(w, req)
 
@@ -957,7 +957,7 @@ func TestListOrgInvites_ExplicitZeroLimit(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/invites?limit=0", nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.ListOrgInvites(w, req)
 
@@ -994,7 +994,7 @@ func TestDeleteOrgInvite_HappyPath(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/orgs/"+org.ID+"/invites/inv-1", nil)
 	req.SetPathValue("orgID", org.ID)
 	req.SetPathValue("inviteID", "inv-1")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), owner))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.DeleteOrgInvite(w, req)
 
@@ -1016,7 +1016,7 @@ func TestDeleteOrgInvite_NotFound(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/orgs/x/invites/nonexistent", nil)
 	req.SetPathValue("orgID", "x")
 	req.SetPathValue("inviteID", "nonexistent")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.DeleteOrgInvite(w, req)
 

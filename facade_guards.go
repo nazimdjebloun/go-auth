@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/permission"
 )
 
@@ -65,7 +65,7 @@ func AppPermission(key permission.AppPermission) Guard {
 			panicFeatureDisabled(fmt.Sprintf("AppPermission(%q)", key.Key), "app permissions", "WithAppPermissions")
 		}
 		a.requireDeclaredPermission(permission.ScopeApp, key.Key)
-		return middleware.RequireAppPermission(a.services.AppPermissions, key)
+		return httpmw.RequireAppPermission(a.services.AppPermissions, key)
 	}}
 }
 
@@ -78,7 +78,7 @@ func OrgRole(role domain.OrgRole) OrgGuard {
 		if a.services.Org == nil {
 			panicFeatureDisabled(fmt.Sprintf("OrgRole(%q)", role), "organizations", "WithOrganizations")
 		}
-		roleMW := middleware.RequireOrgRole(role)
+		roleMW := httpmw.RequireOrgRole(role)
 		return func(next http.Handler) http.Handler { return a.orgMemberMW(roleMW(next)) }
 	}}}
 }
@@ -91,7 +91,7 @@ func ActiveOrgRole(role domain.OrgRole) OrgGuard {
 		if a.services.Org == nil {
 			panicFeatureDisabled(fmt.Sprintf("ActiveOrgRole(%q)", role), "organizations", "WithOrganizations")
 		}
-		return middleware.RequireActiveOrg(role)
+		return httpmw.RequireActiveOrg(role)
 	}}}
 }
 
@@ -104,7 +104,7 @@ func OrgPermission(key permission.OrgPermission) OrgGuard {
 			panicFeatureDisabled(fmt.Sprintf("OrgPermission(%q)", key.Key), "org permissions", "WithOrgPermissions")
 		}
 		a.requireDeclaredPermission(permission.ScopeOrg, key.Key)
-		return middleware.RequireOrgPermission(a.services.OrgPermissions, key)
+		return httpmw.RequireOrgPermission(a.services.OrgPermissions, key)
 	}}}
 }
 
@@ -115,7 +115,7 @@ func ActiveOrgPermission(key permission.OrgPermission) OrgGuard {
 			panicFeatureDisabled(fmt.Sprintf("ActiveOrgPermission(%q)", key.Key), "org permissions", "WithOrgPermissions")
 		}
 		a.requireDeclaredPermission(permission.ScopeOrg, key.Key)
-		return middleware.RequireActiveOrgPermission(a.services.OrgPermissions, key)
+		return httpmw.RequireActiveOrgPermission(a.services.OrgPermissions, key)
 	}}}
 }
 

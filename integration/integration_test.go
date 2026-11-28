@@ -1243,7 +1243,7 @@ func TestAuditLogList_HandlesNullJSONColumns(t *testing.T) {
 	var err error
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		events, err = a.Trusted().AuditLog.List(ctx, port.AuditLogFilter{Limit: 50})
+		events, err = a.Trusted().AuditLog.List(ctx, api.ListAuditLogsInput{Limit: 50})
 		if err != nil {
 			t.Fatalf("audit log list must not fail on NULL json columns: %v", err)
 		}
@@ -1255,9 +1255,9 @@ func TestAuditLogList_HandlesNullJSONColumns(t *testing.T) {
 	if len(events) == 0 {
 		t.Fatal("expected audit events to be recorded")
 	}
-	// GetByID must also survive NULL columns.
+	// Get must also survive NULL columns.
 	for _, e := range events {
-		got, err := a.Trusted().AuditLog.GetByID(ctx, e.ID)
+		got, err := a.Trusted().AuditLog.Get(ctx, e.ID)
 		if err != nil {
 			t.Fatalf("audit log get by id %s failed: %v", e.ID, err)
 		}
@@ -1269,7 +1269,7 @@ func TestAuditLogList_HandlesNullJSONColumns(t *testing.T) {
 	// Regression: the search filter referenced the same placeholder twice but
 	// bound a single argument, which failed on ?-placeholder drivers.
 	search := "TestAgent"
-	searched, err := a.Trusted().AuditLog.List(ctx, port.AuditLogFilter{Limit: 50, Search: &search})
+	searched, err := a.Trusted().AuditLog.List(ctx, api.ListAuditLogsInput{Limit: 50, Search: &search})
 	if err != nil {
 		t.Fatalf("search filter must not fail: %v", err)
 	}
@@ -1277,7 +1277,7 @@ func TestAuditLogList_HandlesNullJSONColumns(t *testing.T) {
 		deadline = time.Now().Add(5 * time.Second)
 		for len(searched) == 0 && !time.Now().After(deadline) {
 			time.Sleep(50 * time.Millisecond)
-			searched, err = a.Trusted().AuditLog.List(ctx, port.AuditLogFilter{Limit: 50, Search: &search})
+			searched, err = a.Trusted().AuditLog.List(ctx, api.ListAuditLogsInput{Limit: 50, Search: &search})
 			if err != nil {
 				t.Fatalf("search filter must not fail: %v", err)
 			}
@@ -1289,7 +1289,7 @@ func TestAuditLogList_HandlesNullJSONColumns(t *testing.T) {
 
 	// Regression: event-type filter must bind correctly.
 	loginType := "login.success"
-	typed, err := a.Trusted().AuditLog.List(ctx, port.AuditLogFilter{Limit: 50, Types: []string{loginType}})
+	typed, err := a.Trusted().AuditLog.List(ctx, api.ListAuditLogsInput{Limit: 50, EventTypes: []string{loginType}})
 	if err != nil {
 		t.Fatalf("event-type filter must not fail: %v", err)
 	}
@@ -1297,7 +1297,7 @@ func TestAuditLogList_HandlesNullJSONColumns(t *testing.T) {
 		deadline = time.Now().Add(5 * time.Second)
 		for len(typed) == 0 && !time.Now().After(deadline) {
 			time.Sleep(50 * time.Millisecond)
-			typed, err = a.Trusted().AuditLog.List(ctx, port.AuditLogFilter{Limit: 50, Types: []string{loginType}})
+			typed, err = a.Trusted().AuditLog.List(ctx, api.ListAuditLogsInput{Limit: 50, EventTypes: []string{loginType}})
 			if err != nil {
 				t.Fatalf("event-type filter must not fail: %v", err)
 			}
@@ -1320,6 +1320,26 @@ func TestAuditLogList_HandlesNullJSONColumns(t *testing.T) {
 			t.Fatalf("iterate stored audit events: %v", err)
 		}
 		t.Fatal("expected login.success audit events to be returned")
+	}
+
+	// Count and CountByDay apply the same filters, ignoring pagination.
+	count, err := a.Trusted().AuditLog.Count(ctx, api.ListAuditLogsInput{EventTypes: []string{loginType}, Limit: 1})
+	if err != nil || count < len(typed) {
+		t.Fatalf("Count = %d, %v; want at least the %d listed", count, err, len(typed))
+	}
+	days, err := a.Trusted().AuditLog.CountByDay(ctx, api.ListAuditLogsInput{EventTypes: []string{loginType}})
+	if err != nil {
+		t.Fatalf("CountByDay: %v", err)
+	}
+	perDay := 0
+	for _, day := range days {
+		perDay += day.Count
+	}
+	if perDay != count {
+		t.Fatalf("CountByDay total = %d, want Count %d", perDay, count)
+	}
+	if _, err := a.Trusted().AuditLog.Get(ctx, "00000000-0000-4000-8000-000000000000"); !errors.Is(err, domain.ErrAuditLogNotFound) {
+		t.Fatalf("Get of a missing entry: err = %v, want domain.ErrAuditLogNotFound", err)
 	}
 }
 

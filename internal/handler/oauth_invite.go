@@ -5,7 +5,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 func (h *OAuthHandlers) inviteBindingCookie(value string, maxAge int) *http.Cookie {
@@ -57,7 +57,7 @@ func (h *OAuthHandlers) VerifyInviteEmail(w http.ResponseWriter, r *http.Request
 	if cookie, err := r.Cookie(h.inviteBindingCookie("", 0).Name); err == nil {
 		binding = cookie.Value
 	}
-	result, err := h.oauth.VerifyInviteEmail(r.Context(), api.VerifyOAuthInviteEmailInput{ChallengeID: body.ChallengeID, Code: body.Code, BindingToken: binding, IP: middleware.ClientIP(r, h.clientIP), UserAgent: r.UserAgent()})
+	result, err := h.oauth.VerifyInviteEmail(r.Context(), api.VerifyOAuthInviteEmailInput{ChallengeID: body.ChallengeID, Code: body.Code, BindingToken: binding, IP: httpmw.ClientIP(r, h.clientIP), UserAgent: r.UserAgent()})
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -72,7 +72,7 @@ func (h *OAuthHandlers) VerifyInviteEmail(w http.ResponseWriter, r *http.Request
 		h.writeJSON(w, http.StatusOK, api.AuthenticationResponse{Step: api.StepTwoFactor, ChallengeID: result.TwoFactorChallenge, CodeSent: &result.CodeSent, ExpiresAt: &result.TwoFactorExpiresAt})
 		return
 	}
-	if err := middleware.SetAuthenticationCookies(w, r, h.cookies, h.csrfTokenCfg, result.SessionID, result.SessionToken, result.RefreshToken); err != nil {
+	if err := httpmw.SetAuthenticationCookies(w, r, h.cookies, h.csrfTokenCfg, result.SessionID, result.SessionToken, result.RefreshToken); err != nil {
 		h.writeError(w, err)
 		return
 	}

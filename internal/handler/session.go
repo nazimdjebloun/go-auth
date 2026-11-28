@@ -7,8 +7,8 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/service"
-	"github.com/nazimdjebloun/go-auth/middleware"
 )
 
 // RefreshToken rotates the current session tokens.
@@ -32,8 +32,8 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		session, user, err = h.services.Session.RotatedSession(r.Context(), cookie.Value)
 	} else if err == nil {
 		session = refreshResult.Session
-		middleware.SetSessionCookie(w, cookies, refreshResult.SessionToken)
-		middleware.SetRefreshCookieUntil(w, cookies, refreshResult.RefreshToken, session.RefreshExpiresAt)
+		httpmw.SetSessionCookie(w, cookies, refreshResult.SessionToken)
+		httpmw.SetRefreshCookieUntil(w, cookies, refreshResult.RefreshToken, session.RefreshExpiresAt)
 	}
 	if err != nil {
 		// Clear credentials only when the token itself was rejected. A backend
@@ -41,8 +41,8 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		// After a lost race the browser may already hold a sibling's new cookies.
 		var authErr *domain.AuthError
 		if !raced && errors.As(err, &authErr) && authErr.Code != domain.ErrInternal.Code {
-			middleware.ClearSessionCookie(w, cookies)
-			middleware.ClearRefreshCookie(w, cookies)
+			httpmw.ClearSessionCookie(w, cookies)
+			httpmw.ClearRefreshCookie(w, cookies)
 		}
 		h.writeError(w, err)
 		return
@@ -76,12 +76,12 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 
 // ListSessions returns a page of the authenticated user's sessions.
 func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	currentSession := middleware.Session(r.Context())
+	currentSession := httpmw.Session(r.Context())
 
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -112,12 +112,12 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 
 // GetAllSessions responds with all active sessions for the authenticated user.
 func (h *Handler) GetAllSessions(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	currentSession := middleware.Session(r.Context())
+	currentSession := httpmw.Session(r.Context())
 
 	sessions, err := h.services.Session.ListAll(r.Context(), user.ID)
 	if err != nil {
@@ -137,7 +137,7 @@ func (h *Handler) GetAllSessions(w http.ResponseWriter, r *http.Request) {
 
 // RevokeSession revokes one session for the authenticated user.
 func (h *Handler) RevokeSession(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -162,7 +162,7 @@ func (h *Handler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 
 // RevokeManySessions revokes multiple sessions for the authenticated user.
 func (h *Handler) RevokeManySessions(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -193,12 +193,12 @@ func (h *Handler) RevokeManySessions(w http.ResponseWriter, r *http.Request) {
 
 // RevokeAllSessions revokes all other sessions for the authenticated user.
 func (h *Handler) RevokeAllSessions(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	currentSession := middleware.Session(r.Context())
+	currentSession := httpmw.Session(r.Context())
 
 	if currentSession != nil {
 		if err := h.services.Session.RevokeAllExcept(r.Context(), api.RevokeAllSessionsExceptInput{

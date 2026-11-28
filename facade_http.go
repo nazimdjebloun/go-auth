@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/api"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // RequireAuth protects a consumer route with the same session validation
@@ -54,7 +54,7 @@ func (a *Auth) RateLimitWithPattern(pattern string) func(http.Handler) http.Hand
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTPMiddleware
 	}
-	return middleware.RateLimitWithPattern(a.cfg.rateLimit, pattern)
+	return httpmw.RateLimitWithPattern(a.cfg.rateLimit, pattern)
 }
 
 // CORS applies the configured CORS middleware to a consumer route. Routes
@@ -79,8 +79,8 @@ func (a *Auth) RequireCSRF(next http.Handler) http.Handler {
 	if a.cfg.rateLimit != nil {
 		trusted = a.cfg.rateLimit.TrustedIPs
 	}
-	origin := middleware.OriginCheck(a.cfg.browser.AllowedOrigins, false, trusted, a.cfg.logger)
-	return middleware.BrowserSession(a.cfg.logger, false)(origin(middleware.CSRFToken(a.cfg.csrf)(next)))
+	origin := httpmw.OriginCheck(a.cfg.browser.AllowedOrigins, false, trusted, a.cfg.logger)
+	return httpmw.BrowserSession(a.cfg.logger, false)(origin(httpmw.CSRFToken(a.cfg.csrf)(next)))
 }
 
 // SetSessionCookies issues session/refresh cookies and a session-bound CSRF
@@ -101,7 +101,7 @@ func (a *Auth) SetSessionCookies(w http.ResponseWriter, r *http.Request, session
 	if c.SessionID == "" || c.SessionToken == "" {
 		return ErrNoSessionIssued
 	}
-	return middleware.SetAuthenticationCookies(w, r, a.cookies, a.cfg.csrf, c.SessionID, c.SessionToken, c.RefreshToken)
+	return httpmw.SetAuthenticationCookies(w, r, a.cookies, a.cfg.csrf, c.SessionID, c.SessionToken, c.RefreshToken)
 }
 
 // ErrNoSessionIssued is returned by SetSessionCookies for a result that carries
@@ -114,7 +114,7 @@ func (a *Auth) ClearSessionCookies(w http.ResponseWriter, r *http.Request) error
 	if !a.cfg.browserEnabled() {
 		return ErrHTTPDisabled
 	}
-	return middleware.ClearAuthenticationCookies(w, r, a.cookies, a.cfg.csrf)
+	return httpmw.ClearAuthenticationCookies(w, r, a.cookies, a.cfg.csrf)
 }
 
 // RotateCSRFToken replaces CSRF protection in the current request context.
@@ -123,5 +123,5 @@ func (a *Auth) RotateCSRFToken(w http.ResponseWriter, r *http.Request) error {
 	if !a.cfg.browserEnabled() {
 		return ErrHTTPDisabled
 	}
-	return middleware.RotateCSRFToken(w, r, a.cfg.csrf)
+	return httpmw.RotateCSRFToken(w, r, a.cfg.csrf)
 }

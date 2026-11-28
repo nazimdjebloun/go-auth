@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/keyring"
-	"github.com/nazimdjebloun/go-auth/middleware"
 )
 
 // hashOTP mirrors the service's low-entropy code storage
@@ -177,7 +177,7 @@ func TestResendVerification_HappyPath(t *testing.T) {
 	body := `{}`
 	req := httptest.NewRequest(http.MethodPost, "/auth/verify-email/resend", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.ResendVerificationToAccount(w, req)
 

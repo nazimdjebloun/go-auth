@@ -46,7 +46,7 @@ type Result struct {
 // # Context
 //
 // ctx carries the deadline and cancellation of the request being limited —
-// middleware.RateLimit passes r.Context(). An implementation that performs
+// go-auth's rate-limit middleware passes r.Context(). An implementation that performs
 // I/O should honour it, with one caveat worth designing for up front: that
 // context is cancelled when the *client* disconnects, and the middleware
 // fails closed, so returning ctx.Err() unconditionally turns every abandoned
@@ -81,8 +81,7 @@ type Rate struct {
 // every WithRateLimit* option calls this function to lazily seed a config,
 // so an eager store meant each of those options orphaned a goroutine nothing
 // could ever close. The store is created once, later, by whoever ends up
-// using the config (goauth.New, or middleware.RateLimit for a
-// hand-built Config).
+// using the config: goauth.New.
 func DefaultRateLimitConfig() *Config {
 	return &Config{
 		Enabled:    true,

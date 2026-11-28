@@ -449,9 +449,7 @@ copied when the option is applied and when `New` clones the configuration.
 `NewConfig` rejects empty names, whitespace, comma-separated lists, non-ASCII
 names, control characters, and `*`. Methods `CONNECT`, `TRACE`, and `TRACK` are
 browser-forbidden and rejected in any case. `New` repeats validation for options
-applied after `NewConfig`. Low-level callers can pass optional configurations to
-`middleware.CORS(origins, middleware.CORSConfig{...})`; invalid low-level configs
-panic during setup.
+applied after `NewConfig`.
 
 The configured policy is shared by built-in routes, `Protect`, and `Auth.CORS`.
 `Mount` and `Auth.Handle` register the exact OPTIONS route for each path they

@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 func TestGetActorValidatesCurrentSessionAndAccount(t *testing.T) {
@@ -125,7 +125,7 @@ func TestActorScopeAcrossHTTPAndBackendServices(t *testing.T) {
 	var received OrgScope
 	handler := func(w http.ResponseWriter, r *http.Request, scope OrgScope) {
 		received = scope
-		actor, ok := middleware.Actor(r.Context())
+		actor, ok := httpmw.Actor(r.Context())
 		if !ok || actor != scope.Actor() {
 			t.Error("HTTP actor and org scope disagree")
 		}

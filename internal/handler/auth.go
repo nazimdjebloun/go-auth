@@ -7,7 +7,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // Register creates a user account.
@@ -136,7 +136,7 @@ func (h *Handler) AdminLogin(w http.ResponseWriter, r *http.Request) {
 
 // Logout ends the current session.
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	session := middleware.Session(r.Context())
+	session := httpmw.Session(r.Context())
 	if session == nil {
 		h.writeError(w, domain.ErrSessionExpired)
 		return
@@ -154,7 +154,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 
 // GetMe returns the authenticated user.
 func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -173,14 +173,14 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 		Step        api.AuthStep    `json:"step"`
 		HasPassword bool            `json:"hasPassword"`
 		Session     *domain.Session `json:"session,omitempty"`
-	}{user, api.StepAuthenticated, user.HasPassword(), middleware.Session(r.Context())}
+	}{user, api.StepAuthenticated, user.HasPassword(), httpmw.Session(r.Context())}
 	h.writeJSON(w, http.StatusOK, resp)
 }
 
 // GetCSRFToken returns the mandatory double-submit token. The cookie remains
 // HttpOnly; same-origin and allowed cross-origin clients use this JSON response.
 func (h *Handler) GetCSRFToken(w http.ResponseWriter, r *http.Request) {
-	token := middleware.CSRFTokenFromContext(r.Context())
+	token := httpmw.CSRFTokenFromContext(r.Context())
 	if token == "" {
 		h.writeError(w, domain.ErrInternal)
 		return
@@ -191,7 +191,7 @@ func (h *Handler) GetCSRFToken(w http.ResponseWriter, r *http.Request) {
 
 // ChangeName updates the authenticated user's name.
 func (h *Handler) ChangeName(w http.ResponseWriter, r *http.Request) {
-	user := middleware.User(r.Context())
+	user := httpmw.User(r.Context())
 	if user == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

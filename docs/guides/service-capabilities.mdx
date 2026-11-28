@@ -145,8 +145,8 @@ unrestricted session-ID/user-ID revocation/listing. Identity validation can be
 needed for verification-pending transports; it does not grant ordinary verified
 access. `Trusted().Verify.SendVerification` accepts a backend user object;
 ordinary resend uses the bound account or public generic queue request.
-`Trusted().AuditLog` is the raw repository; use `Services().Admin.ListAuditLogs`
-for authorized inspection. Metadata helpers, including 2FA cookie/binding
+`Trusted().AuditLog` reads the audit log without checking a caller; use
+`Services().Admin.ListAuditLogs` for authorized inspection. Metadata helpers, including 2FA cookie/binding
 settings, remain available to advanced custom transports through `Trusted()`.
 
 Ordinary service values wrap restricted interfaces, so a Go interface assertion

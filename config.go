@@ -6,7 +6,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/hasher"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
@@ -30,7 +30,7 @@ type Config struct {
 	security       SecurityConfig
 	twoFactor      TwoFactorConfig
 	browser        BrowserConfig
-	csrf           *middleware.CSRFTokenConfig
+	csrf           *httpmw.CSRFTokenConfig
 	registration   RegistrationConfig
 	authentication AuthenticationConfig
 	organizations  OrganizationConfig

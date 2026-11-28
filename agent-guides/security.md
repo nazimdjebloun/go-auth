@@ -20,7 +20,7 @@ rate limits, or account-enumeration behavior.
 
 ## Actors, capabilities and transports
 
-- Obtain `api.Actor` from `GetActor` or authenticated middleware context, never
+- Obtain `api.Actor` from `Auth.Authenticate` or `middleware.Actor`, never
   from client-supplied user/session IDs. An actor, `Actor.ForOrg`, access response
   or saved scope is not proof of continuing authority.
 - Keep self-service bound through `Account(actor)` and revalidate session

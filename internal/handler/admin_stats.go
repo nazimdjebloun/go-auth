@@ -5,14 +5,14 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // GetAdminStats returns platform-wide counts for an admin dashboard —
 // total/verified/banned/two-factor/never-logged-in users and active
 // sessions. No params.
 func (h *Handler) GetAdminStats(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -52,7 +52,7 @@ func (h *Handler) parseStatsRange(w http.ResponseWriter, r *http.Request) (from,
 // GetRegistrationTrend returns registrations per day over [from, to] (both
 // required, RFC3339) — the data behind a registrations-over-time chart.
 func (h *Handler) GetRegistrationTrend(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
@@ -75,7 +75,7 @@ func (h *Handler) GetRegistrationTrend(w http.ResponseWriter, r *http.Request) {
 // (both required, RFC3339) — the data behind a GitHub-commit-style login
 // heatmap. Global (every user) by default; pass userId for one user's.
 func (h *Handler) GetLoginActivity(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

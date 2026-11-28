@@ -6,7 +6,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/httperr"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // OrgScope is the authenticated and authorized tenant identity for an
@@ -52,11 +52,11 @@ func (a *Auth) orgScopeHandler(next OrgHandlerFunc) http.Handler {
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user := middleware.User(r.Context())
-		session := middleware.Session(r.Context())
-		actor, ok := middleware.Actor(r.Context())
-		orgID := middleware.OrgID(r.Context())
-		role := middleware.OrgRole(r.Context())
+		user := httpmw.User(r.Context())
+		session := httpmw.Session(r.Context())
+		actor, ok := httpmw.Actor(r.Context())
+		orgID := httpmw.OrgID(r.Context())
+		role := httpmw.OrgRole(r.Context())
 		if !ok || orgID == "" || !role.IsValid() {
 			if a.cfg.logger != nil {
 				a.cfg.logger.Error("goauth: incomplete organization scope after authorization",

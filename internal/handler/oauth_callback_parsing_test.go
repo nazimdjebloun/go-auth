@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 type callbackBodyReader struct {
@@ -63,7 +63,7 @@ func TestOAuthCallback_RejectsInvalidFormBeforeStateClaim(t *testing.T) {
 			req.SetPathValue("provider", "test")
 			req.AddCookie(th.oauthHandlers.oauthStateCookie(th.stateToken, 600))
 			w := httptest.NewRecorder()
-			middleware.BrowserSession(nil, false)(http.HandlerFunc(th.oauthHandlers.Callback)).ServeHTTP(w, req)
+			httpmw.BrowserSession(nil, false)(http.HandlerFunc(th.oauthHandlers.Callback)).ServeHTTP(w, req)
 			if w.Code != http.StatusFound || !strings.Contains(w.Header().Get("Location"), "error=invalid_request") {
 				t.Fatalf("status=%d location=%q", w.Code, w.Header().Get("Location"))
 			}
@@ -98,7 +98,7 @@ func TestOAuthCallback_ExplicitParsingAcceptsSupportedInputs(t *testing.T) {
 			req.SetPathValue("provider", "test")
 			req.AddCookie(th.oauthHandlers.oauthStateCookie(th.stateToken, 600))
 			w := httptest.NewRecorder()
-			middleware.BrowserSession(nil, false)(http.HandlerFunc(th.oauthHandlers.Callback)).ServeHTTP(w, req)
+			httpmw.BrowserSession(nil, false)(http.HandlerFunc(th.oauthHandlers.Callback)).ServeHTTP(w, req)
 			if w.Code != http.StatusOK {
 				t.Fatalf("status=%d location=%q", w.Code, w.Header().Get("Location"))
 			}

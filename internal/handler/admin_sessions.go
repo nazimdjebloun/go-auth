@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // AdminListSessions returns sessions visible to administrators.
@@ -15,7 +15,7 @@ import (
 // incident-response view. Supports the same offset/limit as ListUsers plus
 // userId/ip/search/date-range filters and an orderBy/orderDirection sort.
 func (h *Handler) AdminListSessions(w http.ResponseWriter, r *http.Request) {
-	actor := middleware.User(r.Context())
+	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return

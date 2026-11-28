@@ -6,11 +6,11 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/internal/crypto"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/keyring"
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
-	"github.com/nazimdjebloun/go-auth/middleware"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 	"github.com/nazimdjebloun/go-auth/token"
@@ -24,7 +24,7 @@ type serviceWiring struct {
 	tokenRepo           *sqlstore.TokenRepository
 	userRepo            *sqlstore.UserRepository
 	orgRepo             port.OrgRepository
-	cookies             middleware.CookieSettings
+	cookies             httpmw.CookieSettings
 	auditService        *audit.Service
 	twoFactorStore      ratelimit.Store
 	twoFactorStoreOwned bool

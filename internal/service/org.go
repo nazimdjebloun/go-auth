@@ -72,7 +72,7 @@ func (s *OrgService) guardAndIncrementOwnerCount(ctx context.Context, userID str
 }
 
 // requireRole verifies actorID is a member of orgID with at least min role.
-// It mirrors middleware.RequireOrgMember + middleware.RequireOrgRole so the
+// It mirrors httpmw.RequireOrgMember + httpmw.RequireOrgRole so the
 // same authorization is enforced whether a call arrives over HTTP (already
 // pre-checked by that middleware) or directly through this service — this is
 // the actual authority, the HTTP middleware is only a fast-fail pre-check.

@@ -13,7 +13,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // seedAdminActor seeds and returns an admin user — every admin handler now
@@ -43,7 +43,7 @@ func TestAdminCreateUser(t *testing.T) {
 	body := `{"email":"admin-created@example.com","password":"Passw0rd!","name":"Admin Created","role":"admin"}`
 	req := httptest.NewRequest(http.MethodPost, "/admin/users", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminCreateUser(w, req)
 
@@ -80,7 +80,7 @@ func TestAdminCreateUser_DuplicateEmail(t *testing.T) {
 	body1 := `{"email":"dup@example.com","password":"Passw0rd!","name":"First"}`
 	req1 := httptest.NewRequest(http.MethodPost, "/admin/users", strings.NewReader(body1))
 	req1.Header.Set("Content-Type", "application/json")
-	req1 = req1.WithContext(middleware.ContextWithUser(req1.Context(), actor))
+	req1 = req1.WithContext(httpmw.ContextWithUser(req1.Context(), actor))
 	w1 := httptest.NewRecorder()
 	th.handler.AdminCreateUser(w1, req1)
 	if w1.Result().StatusCode != http.StatusCreated {
@@ -90,7 +90,7 @@ func TestAdminCreateUser_DuplicateEmail(t *testing.T) {
 	body2 := `{"email":"dup@example.com","password":"Passw0rd!","name":"Second"}`
 	req2 := httptest.NewRequest(http.MethodPost, "/admin/users", strings.NewReader(body2))
 	req2.Header.Set("Content-Type", "application/json")
-	req2 = req2.WithContext(middleware.ContextWithUser(req2.Context(), actor))
+	req2 = req2.WithContext(httpmw.ContextWithUser(req2.Context(), actor))
 	w2 := httptest.NewRecorder()
 	th.handler.AdminCreateUser(w2, req2)
 
@@ -119,7 +119,7 @@ func TestAdminCreateUser_InvalidInput(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/admin/users", strings.NewReader(tc.body))
 			req.Header.Set("Content-Type", "application/json")
-			req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+			req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 			w := httptest.NewRecorder()
 			th.handler.AdminCreateUser(w, req)
 
@@ -138,7 +138,7 @@ func TestAdminListUserSessions(t *testing.T) {
 	body := `{"email":"sessions-test@example.com","password":"Passw0rd!","name":"Sessions Test"}`
 	req := httptest.NewRequest(http.MethodPost, "/admin/users", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminCreateUser(w, req)
 
@@ -186,7 +186,7 @@ func TestAdminListUserSessions(t *testing.T) {
 
 	req2 := httptest.NewRequest(http.MethodGet, "/admin/users/"+user.ID+"/sessions", nil)
 	req2.SetPathValue("userID", user.ID)
-	req2 = req2.WithContext(middleware.ContextWithUser(req2.Context(), actor))
+	req2 = req2.WithContext(httpmw.ContextWithUser(req2.Context(), actor))
 	w2 := httptest.NewRecorder()
 	th.handler.AdminListUserSessions(w2, req2)
 
@@ -212,7 +212,7 @@ func TestAdminListUserSessions_NoUser(t *testing.T) {
 	actor := seedAdminActor(t, th)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/users/nonexistent/sessions", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListUserSessions(w, req)
 
@@ -229,7 +229,7 @@ func TestAdminRevokeUserSession(t *testing.T) {
 	body := `{"email":"revoke-test@example.com","password":"Passw0rd!","name":"Revoke Test"}`
 	req := httptest.NewRequest(http.MethodPost, "/admin/users", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminCreateUser(w, req)
 
@@ -262,7 +262,7 @@ func TestAdminRevokeUserSession(t *testing.T) {
 	req2 := httptest.NewRequest(http.MethodDelete, "/admin/users/"+user.ID+"/sessions/revoke-sess-1", nil)
 	req2.SetPathValue("userID", user.ID)
 	req2.SetPathValue("sessionID", "revoke-sess-1")
-	req2 = req2.WithContext(middleware.ContextWithUser(req2.Context(), actor))
+	req2 = req2.WithContext(httpmw.ContextWithUser(req2.Context(), actor))
 	w2 := httptest.NewRecorder()
 	th.handler.AdminRevokeUserSession(w2, req2)
 
@@ -284,7 +284,7 @@ func TestAdminRevokeUserSession_NotFound(t *testing.T) {
 	body := `{"email":"revoke-notfound@example.com","password":"Passw0rd!","name":"Revoke NotFound"}`
 	req := httptest.NewRequest(http.MethodPost, "/admin/users", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminCreateUser(w, req)
 
@@ -304,7 +304,7 @@ func TestAdminRevokeUserSession_NotFound(t *testing.T) {
 	req2 := httptest.NewRequest(http.MethodDelete, "/admin/users/"+user.ID+"/sessions/no-such-session", nil)
 	req2.SetPathValue("userID", user.ID)
 	req2.SetPathValue("sessionID", "no-such-session")
-	req2 = req2.WithContext(middleware.ContextWithUser(req2.Context(), actor))
+	req2 = req2.WithContext(httpmw.ContextWithUser(req2.Context(), actor))
 	w2 := httptest.NewRecorder()
 	th.handler.AdminRevokeUserSession(w2, req2)
 
@@ -321,7 +321,7 @@ func TestAdminBanUser(t *testing.T) {
 	body := `{"email":"ban-me@example.com","password":"Passw0rd!","name":"Ban Me"}`
 	req := httptest.NewRequest(http.MethodPost, "/admin/users", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminCreateUser(w, req)
 
@@ -341,7 +341,7 @@ func TestAdminBanUser(t *testing.T) {
 
 	req2 := httptest.NewRequest(http.MethodPatch, "/admin/users/"+user.ID+"/ban", nil)
 	req2.SetPathValue("userID", user.ID)
-	req2 = req2.WithContext(middleware.ContextWithUser(req2.Context(), actor))
+	req2 = req2.WithContext(httpmw.ContextWithUser(req2.Context(), actor))
 	w2 := httptest.NewRecorder()
 	th.handler.BanUser(w2, req2)
 
@@ -363,7 +363,7 @@ func TestAdminUnbanUser(t *testing.T) {
 	body := `{"email":"unban-me@example.com","password":"Passw0rd!","name":"Unban Me"}`
 	req := httptest.NewRequest(http.MethodPost, "/admin/users", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminCreateUser(w, req)
 
@@ -380,12 +380,12 @@ func TestAdminUnbanUser(t *testing.T) {
 
 	banReq := httptest.NewRequest(http.MethodPatch, "/admin/users/"+user.ID+"/ban", nil)
 	banReq.SetPathValue("userID", user.ID)
-	banReq = banReq.WithContext(middleware.ContextWithUser(banReq.Context(), actor))
+	banReq = banReq.WithContext(httpmw.ContextWithUser(banReq.Context(), actor))
 	th.handler.BanUser(httptest.NewRecorder(), banReq)
 
 	req3 := httptest.NewRequest(http.MethodPatch, "/admin/users/"+user.ID+"/unban", nil)
 	req3.SetPathValue("userID", user.ID)
-	req3 = req3.WithContext(middleware.ContextWithUser(req3.Context(), actor))
+	req3 = req3.WithContext(httpmw.ContextWithUser(req3.Context(), actor))
 	w3 := httptest.NewRecorder()
 	th.handler.UnbanUser(w3, req3)
 
@@ -427,7 +427,7 @@ func TestGetAdminStats_HappyPath(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/stats", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.GetAdminStats(w, req)
 
@@ -463,7 +463,7 @@ func TestGetRegistrationTrend_MissingParams(t *testing.T) {
 	actor := seedAdminActor(t, th)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/stats/registrations", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.GetRegistrationTrend(w, req)
 
@@ -485,7 +485,7 @@ func TestGetRegistrationTrend_HappyPath(t *testing.T) {
 	from := today.Add(-24 * time.Hour).Format(time.RFC3339)
 	to := today.Add(24 * time.Hour).Format(time.RFC3339)
 	req := httptest.NewRequest(http.MethodGet, "/admin/stats/registrations?from="+from+"&to="+to, nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.GetRegistrationTrend(w, req)
 
@@ -516,7 +516,7 @@ func TestGetLoginActivity_MissingParams(t *testing.T) {
 	actor := seedAdminActor(t, th)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/stats/logins", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.GetLoginActivity(w, req)
 
@@ -538,7 +538,7 @@ func TestGetLoginActivity_Global(t *testing.T) {
 	from := now.Add(-24 * time.Hour).Format(time.RFC3339)
 	to := now.Add(24 * time.Hour).Format(time.RFC3339)
 	req := httptest.NewRequest(http.MethodGet, "/admin/stats/logins?from="+from+"&to="+to, nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.GetLoginActivity(w, req)
 
@@ -574,7 +574,7 @@ func TestGetLoginActivity_PerUser(t *testing.T) {
 	from := now.Add(-24 * time.Hour).Format(time.RFC3339)
 	to := now.Add(24 * time.Hour).Format(time.RFC3339)
 	req := httptest.NewRequest(http.MethodGet, "/admin/stats/logins?from="+from+"&to="+to+"&userId="+alice, nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.GetLoginActivity(w, req)
 
@@ -615,7 +615,7 @@ func TestAdminListSessions(t *testing.T) {
 	}))
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/sessions", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListSessions(w, req)
 
@@ -650,7 +650,7 @@ func TestAdminListSessions_FilterByUserID(t *testing.T) {
 	}))
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/sessions?userId=user-1", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListSessions(w, req)
 
@@ -693,7 +693,7 @@ func TestBulkBanUsers(t *testing.T) {
 	body := `{"userIds":["user-1","user-2","nonexistent"]}`
 	req := httptest.NewRequest(http.MethodPost, "/admin/users/bulk/ban", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.BulkBanUsers(w, req)
 
@@ -736,7 +736,7 @@ func TestBulkUnbanUsers(t *testing.T) {
 	body := `{"userIds":["user-1"]}`
 	req := httptest.NewRequest(http.MethodPost, "/admin/users/bulk/unban", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.BulkUnbanUsers(w, req)
 
@@ -761,7 +761,7 @@ func TestBulkDeleteUsers(t *testing.T) {
 	body := `{"userIds":["user-1"]}`
 	req := httptest.NewRequest(http.MethodPost, "/admin/users/bulk/delete", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.BulkDeleteUsers(w, req)
 
@@ -790,7 +790,7 @@ func TestBulkRevokeUserSessions(t *testing.T) {
 	body := `{"userIds":["user-1"]}`
 	req := httptest.NewRequest(http.MethodPost, "/admin/users/bulk/revoke-sessions", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.BulkRevokeUserSessions(w, req)
 
@@ -819,7 +819,7 @@ func TestAdminListAuditLogs_MultiEventType(t *testing.T) {
 	th.auditLogs.AddEntry(api.AuditLogEntry{ID: "e3", Type: "logout", CreatedAt: now})
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/audit-logs?event_type=login.success,logout", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListAuditLogs(w, req)
 
@@ -845,7 +845,7 @@ func TestAdminListAuditLogs_ActorEmail(t *testing.T) {
 	th.auditLogs.AddEntry(api.AuditLogEntry{ID: "e1", Type: "login.success", ActorID: &alice, CreatedAt: now})
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/audit-logs?actorEmail=alice@example.com", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListAuditLogs(w, req)
 
@@ -867,7 +867,7 @@ func TestAdminListAuditLogs_ActorEmail_NotFound(t *testing.T) {
 	actor := seedAdminActor(t, th)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/audit-logs?actorEmail=nobody@example.com", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListAuditLogs(w, req)
 
@@ -887,7 +887,7 @@ func TestAdminListUserAuditLogs_ScopesToPathUser(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/users/target-id/audit-logs", nil)
 	req.SetPathValue("userID", "target-id")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListUserAuditLogs(w, req)
 
@@ -913,7 +913,7 @@ func TestAdminListAuditLogs_ResolvesEmails(t *testing.T) {
 	th.auditLogs.AddEntry(api.AuditLogEntry{ID: "e1", Type: "login.success", ActorID: &alice, CreatedAt: now})
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/audit-logs", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListAuditLogs(w, req)
 
@@ -967,7 +967,7 @@ func TestAdminListOrgs_HappyPath(t *testing.T) {
 	seedOrg(t, th, owner.ID)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/orgs", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListOrgs(w, req)
 
@@ -989,7 +989,7 @@ func TestAdminListOrgs_ActorNotAdmin_Forbidden(t *testing.T) {
 	actor := seedNonAdminActor(t, th)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/orgs", nil)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListOrgs(w, req)
 
@@ -1018,7 +1018,7 @@ func TestAdminGetOrg_HappyPath(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/orgs/"+org.ID, nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminGetOrg(w, req)
 
@@ -1041,7 +1041,7 @@ func TestAdminGetOrg_NotFound(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/orgs/bad-id", nil)
 	req.SetPathValue("orgID", "bad-id")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminGetOrg(w, req)
 
@@ -1058,7 +1058,7 @@ func TestAdminGetOrg_ActorNotAdmin_Forbidden(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/orgs/"+org.ID, nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminGetOrg(w, req)
 
@@ -1075,7 +1075,7 @@ func TestAdminListOrgMembers_HappyPath(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/orgs/"+org.ID+"/members", nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListOrgMembers(w, req)
 
@@ -1100,7 +1100,7 @@ func TestAdminListOrgMembers_ActorNotAdmin_Forbidden(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/orgs/"+org.ID+"/members", nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListOrgMembers(w, req)
 
@@ -1120,7 +1120,7 @@ func TestAdminAddOrgMember_HappyPath(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/admin/orgs/"+org.ID+"/members", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminAddOrgMember(w, req)
 
@@ -1145,7 +1145,7 @@ func TestAdminAddOrgMember_ActorNotAdmin_Forbidden(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/admin/orgs/"+org.ID+"/members", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminAddOrgMember(w, req)
 
@@ -1162,7 +1162,7 @@ func TestAdminDeleteOrg_HappyPath(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodDelete, "/admin/orgs/"+org.ID, nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminDeleteOrg(w, req)
 
@@ -1185,7 +1185,7 @@ func TestAdminDeleteOrg_NotFound(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodDelete, "/admin/orgs/bad-id", nil)
 	req.SetPathValue("orgID", "bad-id")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminDeleteOrg(w, req)
 
@@ -1202,7 +1202,7 @@ func TestAdminDeleteOrg_ActorNotAdmin_Forbidden(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodDelete, "/admin/orgs/"+org.ID, nil)
 	req.SetPathValue("orgID", org.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminDeleteOrg(w, req)
 
@@ -1231,7 +1231,7 @@ func TestAdminRemoveOrgMember_HappyPath(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/admin/orgs/"+org.ID+"/members/"+member.ID, nil)
 	req.SetPathValue("orgID", org.ID)
 	req.SetPathValue("userID", member.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminRemoveOrgMember(w, req)
 
@@ -1257,7 +1257,7 @@ func TestAdminRemoveOrgMember_NotFound(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/admin/orgs/"+org.ID+"/members/nobody", nil)
 	req.SetPathValue("orgID", org.ID)
 	req.SetPathValue("userID", "nobody")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminRemoveOrgMember(w, req)
 
@@ -1281,7 +1281,7 @@ func TestAdminRemoveOrgMember_ActorNotAdmin_Forbidden(t *testing.T) {
 	req := httptest.NewRequest(http.MethodDelete, "/admin/orgs/"+org.ID+"/members/"+member.ID, nil)
 	req.SetPathValue("orgID", org.ID)
 	req.SetPathValue("userID", member.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminRemoveOrgMember(w, req)
 
@@ -1307,7 +1307,7 @@ func TestAdminUpdateOrgMemberRole_HappyPath(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", org.ID)
 	req.SetPathValue("userID", member.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminUpdateOrgMemberRole(w, req)
 
@@ -1332,7 +1332,7 @@ func TestAdminUpdateOrgMemberRole_NotFound(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", org.ID)
 	req.SetPathValue("userID", "nobody")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminUpdateOrgMemberRole(w, req)
 
@@ -1358,7 +1358,7 @@ func TestAdminUpdateOrgMemberRole_ActorNotAdmin_Forbidden(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("orgID", org.ID)
 	req.SetPathValue("userID", member.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminUpdateOrgMemberRole(w, req)
 
@@ -1374,7 +1374,7 @@ func adminUserOrgsRequest(t *testing.T, th *testHarness, actor *domain.User, use
 	req := httptest.NewRequest(http.MethodGet, "/admin/users/"+userID+"/orgs"+query, nil)
 	req.SetPathValue("userID", userID)
 	if actor != nil {
-		req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+		req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	}
 	w := httptest.NewRecorder()
 	th.handler.AdminListUserOrgs(w, req)
@@ -1475,7 +1475,7 @@ func TestAdminListUserOrgs_UnknownUser_NotFound(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/users/user-does-not-exist/orgs/count", nil)
 	req.SetPathValue("userID", "user-does-not-exist")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListUserOrgs(w, req)
 	if code := w.Result().StatusCode; code != http.StatusNotFound {
@@ -1493,7 +1493,7 @@ func TestAdminCountUserOrgs_CountPath(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/users/"+owner.ID+"/orgs/count", nil)
 	req.SetPathValue("userID", owner.ID)
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), actor))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListUserOrgs(w, req)
 

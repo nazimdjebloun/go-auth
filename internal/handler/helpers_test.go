@@ -14,7 +14,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -1753,7 +1753,7 @@ func newTestHarness() *testHarness {
 		TwoFactor: twoFactorSvc,
 		AuditLog:  auditLogs,
 	})
-	h.csrfTokenCfg = &middleware.CSRFTokenConfig{Secret: []byte("handler-test-csrf-key-000000000000000")}
+	h.csrfTokenCfg = &httpmw.CSRFTokenConfig{Secret: []byte("handler-test-csrf-key-000000000000000")}
 	return &testHarness{handler: h, users: users, sessions: sessions, tokens: tokens, mailer: mailer, orgs: orgs, orgInvites: orgInvites, providers: providers, auditLogs: auditLogs, twoFactor: twoFactorSvc}
 }
 

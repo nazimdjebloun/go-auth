@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
 
@@ -25,7 +25,7 @@ func TestProtectMutationSecurityAndParameters(t *testing.T) {
 	called := 0
 	h := f.a.Protect("POST /widgets/{id}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called++
-		if middleware.User(r.Context()) == nil {
+		if httpmw.User(r.Context()) == nil {
 			t.Error("missing authenticated user")
 		}
 		if r.PathValue("id") == "" || r.Pattern != "POST /widgets/{id}" {
@@ -269,7 +269,7 @@ func TestProtectRejectsMismatchedRoute(t *testing.T) {
 func TestHandleRegistersPatternOnce(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false)
 	f.a.Handle(f.mux, "GET /items/{id}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if middleware.User(r.Context()) == nil || r.PathValue("id") != "7" || r.Pattern != "GET /items/{id}" {
+		if httpmw.User(r.Context()) == nil || r.PathValue("id") != "7" || r.Pattern != "GET /items/{id}" {
 			t.Error("Handle lost authentication or routing context")
 		}
 		w.WriteHeader(http.StatusNoContent)

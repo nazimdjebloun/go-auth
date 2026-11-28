@@ -14,7 +14,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 func createAdminUser(t *testing.T, th *testHarness, email, password string) {
@@ -157,7 +157,7 @@ func TestLogoutInvalidatesToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req2 = req2.WithContext(middleware.ContextWithSession(req2.Context(), session))
+	req2 = req2.WithContext(httpmw.ContextWithSession(req2.Context(), session))
 	w2 := httptest.NewRecorder()
 	th.handler.Logout(w2, req2)
 
@@ -197,7 +197,7 @@ func TestLogoutRevocationFailureKeepsCookiesAndReturnsError(t *testing.T) {
 	th.sessions.deleteByIDErr = errors.New("database unavailable")
 
 	req := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
-	req = req.WithContext(middleware.ContextWithSession(req.Context(), created.Session))
+	req = req.WithContext(httpmw.ContextWithSession(req.Context(), created.Session))
 	w := httptest.NewRecorder()
 	th.handler.Logout(w, req)
 
@@ -601,8 +601,8 @@ func TestGetMe_IncludesSession(t *testing.T) {
 		ActiveOrgID:      &orgID, ActiveOrgRole: &orgRole,
 	}
 
-	ctx := middleware.ContextWithUser(context.Background(), user)
-	ctx = middleware.ContextWithSession(ctx, session)
+	ctx := httpmw.ContextWithUser(context.Background(), user)
+	ctx = httpmw.ContextWithSession(ctx, session)
 
 	req := httptest.NewRequest(http.MethodGet, "/auth/me", nil).WithContext(ctx)
 	w := httptest.NewRecorder()
@@ -651,7 +651,7 @@ func TestGetMe_OmitsSessionWhenAbsent(t *testing.T) {
 
 	user := &domain.User{ID: "u-1", Email: "a@b.c", Role: domain.RoleUser}
 	req := httptest.NewRequest(http.MethodGet, "/auth/me", nil).
-		WithContext(middleware.ContextWithUser(context.Background(), user))
+		WithContext(httpmw.ContextWithUser(context.Background(), user))
 	w := httptest.NewRecorder()
 	th.handler.GetMe(w, req)
 
@@ -665,7 +665,7 @@ func TestGetMe_OmitsSessionWhenAbsent(t *testing.T) {
 
 func TestGetCSRFToken_JSONAndNoStore(t *testing.T) {
 	th := newTestHarness()
-	req := httptest.NewRequest("GET", "/auth/csrf-token", nil).WithContext(middleware.ContextWithCSRFToken(context.Background(), "tok.sig"))
+	req := httptest.NewRequest("GET", "/auth/csrf-token", nil).WithContext(httpmw.ContextWithCSRFToken(context.Background(), "tok.sig"))
 	w := httptest.NewRecorder()
 	th.handler.GetCSRFToken(w, req)
 	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {

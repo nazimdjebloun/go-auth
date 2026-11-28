@@ -11,7 +11,6 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func TestSession_RefreshReuseDetection_PublishesAuditEvent(t *testing.T) {
@@ -44,7 +43,7 @@ func TestSession_RefreshReuseDetection_PublishesAuditEvent(t *testing.T) {
 	waitAuditCount(t, db, "SELECT COUNT(*) FROM audit_log WHERE event_type = 'session.refresh_reuse_detected'", 1)
 
 	reuseType := string(audit.EventSessionRefreshReuseDetected)
-	events, err := a.Trusted().AuditLog.List(ctx, port.AuditLogFilter{Types: []string{reuseType}, Limit: 10})
+	events, err := a.Trusted().AuditLog.List(ctx, api.ListAuditLogsInput{EventTypes: []string{reuseType}, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

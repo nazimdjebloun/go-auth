@@ -13,7 +13,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // seedTwoFactorUser creates a verified user with a known password hash
@@ -269,7 +269,7 @@ func TestEnable2FA_HappyPath_PersistsFlag(t *testing.T) {
 	body := `{"password":"Passw0rd!"}`
 	req := httptest.NewRequest(http.MethodPost, "/auth/2fa/enable", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.Enable2FA(w, req)
 
@@ -298,7 +298,7 @@ func TestDisable2FA_HappyPath_PersistsFlag(t *testing.T) {
 	body := `{"password":"Passw0rd!"}`
 	req := httptest.NewRequest(http.MethodPost, "/auth/2fa/disable", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.Disable2FA(w, req)
 
@@ -327,7 +327,7 @@ func TestDisable2FA_WrongPassword_Rejected(t *testing.T) {
 	body := `{"password":"WrongPassword!"}`
 	req := httptest.NewRequest(http.MethodPost, "/auth/2fa/disable", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req = req.WithContext(middleware.ContextWithUser(req.Context(), user))
+	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w := httptest.NewRecorder()
 	th.handler.Disable2FA(w, req)
 

@@ -86,6 +86,7 @@ var (
 	ErrPasswordRequired             = NewError("password_required", "Password is required to delete account")
 	ErrPasswordUpdateConflict       = NewError("password_update_conflict", "Password changed concurrently; retry the operation")
 	ErrOrgNotFound                  = NewError("org_not_found", "Organization not found")
+	ErrAuditLogNotFound             = NewError("audit_log_not_found", "Audit log entry not found")
 	ErrOrgSlugExists                = NewError("org_slug_exists", "Organization slug already in use")
 	ErrOrgSlugReserved              = NewError("org_slug_reserved", "Organization slug is reserved")
 	ErrOrgMemberNotFound            = NewError("org_member_not_found", "User is not a member of this organization")

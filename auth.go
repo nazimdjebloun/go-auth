@@ -13,11 +13,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nazimdjebloun/go-auth/audit"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/httproutes"
 	"github.com/nazimdjebloun/go-auth/internal/permissioncatalog"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
-	"github.com/nazimdjebloun/go-auth/middleware"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
@@ -37,7 +37,7 @@ type Auth struct {
 	// cookies is the resolved session/refresh cookie scope, built once in
 	// New() via cookiesFromSession. Facade helpers and all wiring read it —
 	// nothing pulls cookie names off the session service at request time.
-	cookies middleware.CookieSettings
+	cookies httpmw.CookieSettings
 
 	authMW      func(http.Handler) http.Handler
 	adminMW     func(http.Handler) http.Handler
@@ -149,7 +149,7 @@ func (a *Auth) Trusted() TrustedServices {
 		Auth: a.services.Auth, Password: a.services.Password,
 		Session: trustedSessionOperations{a.services.Session, a.services.Auth}, Verify: a.services.Verify,
 		Invite: a.services.Invite, Admin: a.services.Admin,
-		TwoFactor: a.services.TwoFactor, AuditLog: a.services.AuditLog,
+		TwoFactor: a.services.TwoFactor, AuditLog: trustedAuditLog{a.services.AuditLog},
 		Email: disabledEmailOperations{}, OAuth: disabledTrustedOAuthOperations{},
 		Org: disabledTrustedOrgOperations{}, OrgInvite: disabledTrustedOrgInviteOperations{},
 		AppPermissions: disabledAppPermissionsOperations{}, OrgPermissions: disabledOrgPermissionsOperations{},

@@ -5,12 +5,12 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/middleware"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 func orgRequestActor(r *http.Request) api.OrgPermissionActor {
 	actor := api.OrgPermissionActor{OrgID: r.PathValue("orgID"), SessionID: actorSessionID(r)}
-	if u := middleware.User(r.Context()); u != nil {
+	if u := httpmw.User(r.Context()); u != nil {
 		actor.UserID = u.ID
 	}
 	return actor

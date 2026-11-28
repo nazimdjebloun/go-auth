@@ -17,8 +17,8 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/service"
-	"github.com/nazimdjebloun/go-auth/middleware"
 	"github.com/nazimdjebloun/go-auth/port"
 )
 
@@ -235,7 +235,7 @@ func newOAuthTestHarness(t testing.TB) *oauthTestHarness {
 		oauthCfg,
 	)
 
-	oauthHandlers := NewOAuthHandlers(oauthSvc, "http://localhost:3000", &middleware.CSRFTokenConfig{Secret: []byte("oauth-handler-test-csrf-000000000000")}, middleware.ClientIPConfig{}, middleware.DefaultCookieSettings(), nil)
+	oauthHandlers := NewOAuthHandlers(oauthSvc, "http://localhost:3000", &httpmw.CSRFTokenConfig{Secret: []byte("oauth-handler-test-csrf-000000000000")}, httpmw.ClientIPConfig{}, httpmw.DefaultCookieSettings(), nil)
 
 	stateRaw := "test-state-token-value"
 	stateHash := sha256.Sum256([]byte(stateRaw))
@@ -591,7 +591,7 @@ func TestOAuthCallback_InvalidProvider(t *testing.T) {
 }
 
 func TestOAuthCallback_Disabled(t *testing.T) {
-	h := NewOAuthHandlers(nil, "http://localhost:3000", &middleware.CSRFTokenConfig{Secret: []byte("oauth-handler-test-csrf-000000000000")}, middleware.ClientIPConfig{}, middleware.DefaultCookieSettings(), nil)
+	h := NewOAuthHandlers(nil, "http://localhost:3000", &httpmw.CSRFTokenConfig{Secret: []byte("oauth-handler-test-csrf-000000000000")}, httpmw.ClientIPConfig{}, httpmw.DefaultCookieSettings(), nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/auth/oauth/test/callback?code=abc&state=xyz", nil)
 	req.SetPathValue("provider", "test")
@@ -850,7 +850,7 @@ func TestOAuthUnlink_RotatesCSRFWithoutReplacingSession(t *testing.T) {
 	checkTestErrors(t).noError(th.providerRepo.Create(context.Background(), &domain.ProviderAccount{ID: "unlink-provider", UserID: user.ID, Provider: "test", ProviderUserID: "remote-user"}))
 	request := httptest.NewRequest("POST", "/auth/oauth/test/unlink", nil)
 	request.SetPathValue("provider", "test")
-	request = request.WithContext(middleware.ContextWithUser(request.Context(), user))
+	request = request.WithContext(httpmw.ContextWithUser(request.Context(), user))
 	response := httptest.NewRecorder()
 	th.oauthHandlers.Unlink(response, request)
 	if response.Code != 200 || response.Header().Get("X-CSRF-Token") == "" {
