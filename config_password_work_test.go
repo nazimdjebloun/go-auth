@@ -94,7 +94,7 @@ func TestPasswordWorkConfiguration(t *testing.T) {
 	}
 	WithPasswordHashing(PasswordHashingConfig{Concurrency: -1})(cfg)
 	if a, err := New(t.Context(), cfg); err == nil {
-		a.Close()
+		closeAuth(t, a)
 		t.Fatal("New accepted password concurrency mutated after validation")
 	}
 }

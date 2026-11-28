@@ -3,12 +3,13 @@ package release
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
 func TestVersionMatchesReleaseMetadata(t *testing.T) {
 	for _, dialect := range []string{"postgres", "mysql", "sqlite"} {
-		data, err := os.ReadFile("../migrations/" + dialect + "/catalog.json")
+		data, err := os.ReadFile(filepath.Clean(filepath.Join("..", "migrations", dialect, "catalog.json")))
 		if err != nil {
 			t.Fatal(err)
 		}

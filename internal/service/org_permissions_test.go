@@ -100,7 +100,7 @@ func (f orgPermissionFixture) member(t *testing.T, base domain.OrgRole) api.OrgP
 	}
 	return actor
 }
-func (f orgPermissionFixture) install(t *testing.T, keys ...string) {
+func (f orgPermissionFixture) install(t *testing.T, _ ...string) {
 	t.Helper()
 	if err := NewPermissionSyncService(f.s.users, sqlstore.NewPermissionCatalogRepository(f.db), f.s.config.Catalog).SyncPermissions(t.Context()); err != nil {
 		t.Fatal(err)
@@ -108,7 +108,7 @@ func (f orgPermissionFixture) install(t *testing.T, keys ...string) {
 }
 func (f orgPermissionFixture) permission(t *testing.T, key string) *domain.OrgPermission {
 	t.Helper()
-	p, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{Actor: f.owner, Key: key, Name: key})
+	p, err := testDeclareOrgPermission(t.Context(), t, f, testOrgDefinitionInput{Actor: f.owner, Key: key, Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,12 +169,12 @@ func TestOrgPermissionsRolesAndLiveRevocation(t *testing.T) {
 		t.Fatalf("ungranted service call: %v", err)
 	}
 	disabled := false
-	if _, err := testSetOrgPermission(t, f, t.Context(), testOrgPermissionChange{Actor: f.owner, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &disabled}); err != nil {
+	if _, err := testSetOrgPermission(t.Context(), t, f, testOrgPermissionChange{Actor: f.owner, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	f.allowed(t, member, "org.projects.create", false)
 	f.allowed(t, f.owner, "org.projects.create", false)
-	if _, err := testRevokeOrgGrants(t, f, t.Context(), []string{"goauth.org.organization.update"}); err != nil {
+	if _, err := testRevokeOrgGrants(t.Context(), t, f, []string{"goauth.org.organization.update"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.org.UpdateOrg(t.Context(), api.UpdateOrgInput{OrgID: f.owner.OrgID, ActorID: member.UserID, Name: &name}); !errors.Is(err, domain.ErrOrgForbidden) {
@@ -251,7 +251,7 @@ func TestOrgPermissionsScopeAndDatabaseConstraints(t *testing.T) {
 	if _, err = f.db.ExecContext(t.Context(), `INSERT INTO org_member_roles(org_id,user_id,role_id,revision) VALUES ($1,$2,$3,1)`, second.ID, member.UserID, role.ID); err == nil {
 		t.Fatal("SQL accepted cross-org membership role")
 	}
-	p, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{Actor: other, Key: "org.projects.read", Name: "Same key, different org"})
+	p, err := testDeclareOrgPermission(t.Context(), t, f, testOrgDefinitionInput{Actor: other, Key: "org.projects.read", Name: "Same key, different org"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +431,7 @@ func TestOrgPermissionsResendReleasesAuthorizationLocks(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("resend never reached delivery")
 	}
-	_, err = testDeclareOrgPermission(t, f, ctx, testOrgDefinitionInput{Actor: f.owner, Key: "org.during.delivery", Name: "During delivery"})
+	_, err = testDeclareOrgPermission(ctx, t, f, testOrgDefinitionInput{Actor: f.owner, Key: "org.during.delivery", Name: "During delivery"})
 	close(mailer.release)
 	if err != nil {
 		t.Fatalf("email delivery retained authorization locks: %v", err)

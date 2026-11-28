@@ -21,6 +21,7 @@ var keyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
 // permission.AppDefaultRole and permission.OrgDefaultRole values convert to it.
 type Role string
 
+// The built-in roles a definition can name as defaults.
 const (
 	RoleAppUser   = Role(permission.AppUser)
 	RoleOrgAdmin  = Role(permission.OrgAdmin)
@@ -35,13 +36,19 @@ type Definition struct {
 	DefaultRoles           []Role
 }
 
+// DefaultFor returns a copy of p that grants itself to roles when they are
+// created.
 func (p Definition) DefaultFor(roles ...Role) Definition {
 	p.DefaultRoles = append([]Role(nil), roles...)
 	return p
 }
+
+// FromApp converts a public app permission declaration to a catalog definition.
 func FromApp(p permission.AppPermission) Definition {
 	return Definition{Scope: permission.ScopeApp, Key: p.Key, Name: p.Name, Description: p.Description, DefaultRoles: roles(p.DefaultRoles)}
 }
+
+// FromOrg converts a public org permission declaration to a catalog definition.
 func FromOrg(p permission.OrgPermission) Definition {
 	return Definition{Scope: permission.ScopeOrg, Key: p.Key, Name: p.Name, Description: p.Description, DefaultRoles: roles(p.DefaultRoles)}
 }

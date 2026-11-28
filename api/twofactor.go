@@ -69,6 +69,7 @@ type VerifyTwoFactorResult struct {
 // TwoFactorAction is the two-factor settings change a challenge confirms.
 type TwoFactorAction string
 
+// The two-factor settings changes a challenge can confirm.
 const (
 	TwoFactorEnable  TwoFactorAction = "enable"
 	TwoFactorDisable TwoFactorAction = "disable"

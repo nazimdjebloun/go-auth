@@ -300,7 +300,7 @@ func TestProtectOrganizationScopes(t *testing.T) {
 	f := newOrgPermissionsRegressionFixture(t)
 	const key = "org.tasks.write"
 	svc := f.a.Trusted().OrgPermissions
-	permission, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{Actor: f.actor, Key: key, Name: "Write tasks"})
+	permission, err := testDeclareOrgPermission(t.Context(), t, f, testOrgDefinitionInput{Actor: f.actor, Key: key, Name: "Write tasks"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +352,7 @@ func TestProtectOrganizationScopes(t *testing.T) {
 		t.Fatalf("missing CSRF status=%d", w.Code)
 	}
 	disabled := false
-	if _, err := testSetOrgPermission(t, f, t.Context(), testOrgPermissionChange{Actor: f.actor, PermissionID: permission.ID, ExpectedRevision: 1, IsEnabled: &disabled}); err != nil {
+	if _, err := testSetOrgPermission(t.Context(), t, f, testOrgPermissionChange{Actor: f.actor, PermissionID: permission.ID, ExpectedRevision: 1, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	f.request(t, "POST", path, "", f.memberToken, 403)

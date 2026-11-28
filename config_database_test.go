@@ -144,7 +144,7 @@ func TestNewRevalidatesDatabaseOptions(t *testing.T) {
 			})(cfg)
 			auth, err := New(t.Context(), cfg)
 			if auth != nil {
-				auth.Close()
+				closeAuth(t, auth)
 				t.Fatal("New accepted invalid database options applied after NewConfig")
 			}
 			var issue *ConfigIssue

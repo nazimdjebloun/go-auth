@@ -53,7 +53,7 @@ func TestRedisStartupUsesSharedConstructionDeadline(t *testing.T) {
 	}
 	if a, err := New(t.Context(), cfg); !errors.Is(err, context.DeadlineExceeded) {
 		if a != nil {
-			a.Close()
+			closeAuth(t, a)
 		}
 		t.Fatalf("startup error = %v", err)
 	}
@@ -152,7 +152,7 @@ func TestRedisAuthIntegration(t *testing.T) {
 	if _, _, e = a.services.Session.ValidateWithUser(t.Context(), result.SessionToken); e == nil {
 		t.Fatal("cached session survived revocation")
 	}
-	a.Close()
+	closeAuth(t, a)
 	if e = c.Ping(t.Context()).Err(); e != nil {
 		t.Fatal("Auth.Close closed caller Redis", e)
 	}

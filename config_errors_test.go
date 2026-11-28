@@ -222,7 +222,7 @@ func TestConfigErrorSurvivesStartupAndDescriptionWrapping(t *testing.T) {
 	_, describeErr := cfg.Describe()
 	a, startupErr := New(t.Context(), cfg)
 	if a != nil {
-		a.Close()
+		closeAuth(t, a)
 		t.Fatal("invalid config constructed an Auth")
 	}
 	var want []ConfigIssue
@@ -344,7 +344,7 @@ func TestConfigErrorsDoNotClassifyConnectivityOrSchemaFailures(t *testing.T) {
 		}
 		a, err := New(t.Context(), cfg)
 		if a != nil {
-			a.Close()
+			closeAuth(t, a)
 			t.Fatal("construction accepted an unavailable/unmigrated database")
 		}
 		var failure *ConfigError
@@ -386,8 +386,8 @@ func TestNewConfigWithoutOptionsExplainsFirstRunFields(t *testing.T) {
 		"App.Database":           `goauth.DatabaseConfig{Driver: goauth.DriverSQLite`,
 		"App.Database.Driver":    "DriverPostgres, DriverSQLite or DriverMySQL",
 		"Browser.AllowedOrigins": `goauth.BrowserConfig{AllowedOrigins:`,
-		"Secret":                 `goauth.WithSecret(os.Getenv("GOAUTH_SECRET"))`,
 	}
+	want["Secret"] = `goauth.WithSecret(os.Getenv("GOAUTH_SECRET"))`
 	for _, issue := range failure.Issues {
 		requireGoNamedIssueMessage(t, issue)
 		if issue.Field == "Browser.APIURL" {

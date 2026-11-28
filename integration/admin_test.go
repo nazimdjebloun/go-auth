@@ -70,7 +70,7 @@ func TestAdmin_ListUsers_DormancyFilters(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, err := a.Register(ctx, api.RegisterInput{Email: "admin@example.com", Password: "Passw0rd!", Name: "Admin"})
@@ -133,7 +133,7 @@ func TestAdmin_GetRegistrationTrend(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, err := a.Register(ctx, api.RegisterInput{Email: "admin2@example.com", Password: "Passw0rd!", Name: "Admin"})
@@ -182,7 +182,7 @@ func TestAdmin_GetLoginActivity(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, err := a.Register(ctx, api.RegisterInput{Email: "admin3@example.com", Password: "Passw0rd!", Name: "Admin"})
@@ -245,7 +245,7 @@ func TestAdmin_ListSessions_FilterByIP(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, err := a.Register(ctx, api.RegisterInput{Email: "admin4@example.com", Password: "Passw0rd!", Name: "Admin"})
@@ -298,7 +298,7 @@ func TestAdmin_BulkBanUsers(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, err := a.Register(ctx, api.RegisterInput{Email: "admin5@example.com", Password: "Passw0rd!", Name: "Admin"})
@@ -344,7 +344,7 @@ func TestAdmin_ListAuditLogs_DeviceTypeAndMultiEventType(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, err := a.Register(ctx, api.RegisterInput{Email: "admin6@example.com", Password: "Passw0rd!", Name: "Admin"})
@@ -401,7 +401,7 @@ func TestAdmin_ListAuditLogs_ResolvesActorAndTargetEmails(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, err := a.Register(ctx, api.RegisterInput{Email: "admin7@example.com", Password: "Passw0rd!", Name: "Admin"})
@@ -440,7 +440,7 @@ func TestAdmin_DeleteOrg_ByNonMemberAdmin_PublishesAdminEvent(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAdminAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, err := a.Register(ctx, api.RegisterInput{Email: "orgadmin@example.com", Password: "Passw0rd!", Name: "Admin"})
@@ -496,7 +496,7 @@ func TestAdmin_AddMember_RecoversOrgWithNoRemainingOwner(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAdminAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, err := a.Register(ctx, api.RegisterInput{Email: "recoveryadmin@example.com", Password: "Passw0rd!", Name: "Admin"})

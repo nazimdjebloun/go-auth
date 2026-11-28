@@ -79,7 +79,7 @@ func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
 	}, ActiveOrgPermission(perm.Org("org.projects.read", "", "")))
 	f.request(t, "GET", "/active-projects", "", reg.SessionToken, 204)
 	disabled := false
-	if _, err = testSetOrgPermission(t, f, t.Context(), testOrgPermissionChange{Actor: actor, PermissionID: permission.ID, ExpectedRevision: 1, IsEnabled: &disabled}); err != nil {
+	if _, err = testSetOrgPermission(t.Context(), t, f, testOrgPermissionChange{Actor: actor, PermissionID: permission.ID, ExpectedRevision: 1, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	f.request(t, "GET", "/projects/"+org.ID, "", reg.SessionToken, 403)
@@ -119,7 +119,7 @@ func TestOrgPermissionsWithoutAppPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer closeAuth(t, a)
 	if !isDisabledCapability(a.Trusted().AppPermissions) || isDisabledCapability(a.Trusted().OrgPermissions) {
 		t.Fatal("org capability depends on app permissions")
 	}
@@ -160,7 +160,7 @@ func TestOrgPermissionsDisabledAfterUseStillAllowsOrganizationDeletion(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer closeAuth(t, a)
 	if err = a.Services().Org.DeleteOrg(t.Context(), api.DeleteOrgInput{OrgID: org.ID, ActorID: f.admin.UserID, ActorSessionID: f.admin.SessionID}); err != nil {
 		t.Fatal("persisted granular links blocked legacy deletion:", err)
 	}

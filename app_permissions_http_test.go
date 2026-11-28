@@ -273,7 +273,7 @@ func TestAppPermissionsHTTPDelegationAndRevocation(t *testing.T) {
 	if _, err := f.a.Services().Admin.ListUsers(t.Context(), api.AdminListUsersInput{ActorID: result.User.ID, ActorSessionID: result.Session.ID}); err != nil {
 		t.Fatal("direct call denied", err)
 	}
-	if _, err := testRevokeAppGrants(t, f, t.Context(), []string{"goauth.app.users.read"}); err != nil {
+	if _, err := testRevokeAppGrants(t.Context(), t, f, []string{"goauth.app.users.read"}); err != nil {
 		t.Fatal(err)
 	}
 	f.request(t, "PATCH", "/admin/authorization/library-permissions", `{"delete":["goauth.app.users.read"]}`, f.token, 405)
@@ -410,7 +410,7 @@ func TestAppPermissionsStatsAuthorization(t *testing.T) {
 	if result, err := stats(api.AppPermissionActor{UserID: operator.UserID, SessionID: f.admin.SessionID}); !errors.Is(err, domain.ErrForbidden) || result != nil {
 		t.Fatalf("foreign session accepted: %+v, %v", result, err)
 	}
-	if _, err := testRevokeAppGrants(t, f, ctx, []string{"goauth.app.stats.read"}); err != nil {
+	if _, err := testRevokeAppGrants(ctx, t, f, []string{"goauth.app.stats.read"}); err != nil {
 		t.Fatal(err)
 	}
 	if result, err := stats(operator); !errors.Is(err, domain.ErrForbidden) || result != nil {
@@ -606,7 +606,7 @@ func TestAppPermissionsHTTPBusinessGuardAndProtectedRolePayloads(t *testing.T) {
 		t.Fatal(err)
 	}
 	permissions := f.a.Trusted().AppPermissions
-	p, err := testDeclareAppPermission(t, f, ctx, testAppDefinitionInput{Actor: f.admin, Key: "app.posts.delete", Name: "Delete posts"})
+	p, err := testDeclareAppPermission(ctx, t, f, testAppDefinitionInput{Actor: f.admin, Key: "app.posts.delete", Name: "Delete posts"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -626,7 +626,7 @@ func TestAppPermissionsHTTPBusinessGuardAndProtectedRolePayloads(t *testing.T) {
 	f.requestRevision(t, "PUT", "/admin/authorization/roles/"+r.ID+"/permissions", `{}`, f.token, 400, 1)
 	f.requestRevision(t, "PATCH", "/admin/authorization/roles/not-a-uuid", `{"name":"x"}`, f.token, 400, 1)
 	disabled := false
-	if _, err := testSetAppPermission(t, f, ctx, testAppPermissionChange{Actor: f.admin, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &disabled}); err != nil {
+	if _, err := testSetAppPermission(ctx, t, f, testAppPermissionChange{Actor: f.admin, PermissionID: p.ID, ExpectedRevision: p.Revision, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	f.request(t, "DELETE", "/posts/one", "", account.SessionToken, 403)

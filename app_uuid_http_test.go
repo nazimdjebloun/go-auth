@@ -13,7 +13,7 @@ import (
 func TestAppPermissionsUUIDInputsHTTP(t *testing.T) {
 	f := newAppHTTPFixture(t, true, false)
 	permissions := f.a.Trusted().AppPermissions
-	_, err := testDeclareAppPermission(t, f, t.Context(), testAppDefinitionInput{
+	_, err := testDeclareAppPermission(t.Context(), t, f, testAppDefinitionInput{
 		Actor: f.admin, Key: "app.uuid.read", Name: "UUID test",
 	})
 	if err != nil {

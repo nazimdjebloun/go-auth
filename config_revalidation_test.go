@@ -25,7 +25,7 @@ func TestNewRejectsSecurityOptionsAppliedAfterValidation(t *testing.T) {
 			tc.option(cfg)
 			auth, err := New(t.Context(), cfg)
 			if auth != nil {
-				auth.Close()
+				closeAuth(t, auth)
 				t.Fatal("New accepted invalid options applied after validation")
 			}
 			if err == nil || !strings.Contains(err.Error(), tc.want) {

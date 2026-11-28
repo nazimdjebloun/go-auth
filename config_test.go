@@ -892,7 +892,7 @@ func TestNew_RejectsPasswordPepperMutatedAfterValidation(t *testing.T) {
 	WithPasswordHashing(PasswordHashingConfig{Pepper: PasswordPepperConfig{CurrentVersion: 1, Keys: map[uint32]string{1: ""}}})(cfg)
 	auth, err := New(t.Context(), cfg)
 	if auth != nil {
-		auth.Close()
+		closeAuth(t, auth)
 		t.Fatal("New returned an Auth for an empty configured password pepper")
 	}
 	if err == nil || !strings.Contains(err.Error(), "PasswordHashing.Pepper.Keys[1]: key version 1 must be at least 32 bytes") {

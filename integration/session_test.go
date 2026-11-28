@@ -17,7 +17,7 @@ func TestSession_RefreshReuseDetection_PublishesAuditEvent(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	loginResult, err := a.Register(ctx, api.RegisterInput{Email: "reuse@example.com", Password: "Passw0rd!", Name: "Reuse"})
@@ -59,7 +59,7 @@ func TestSession_RefreshCannotReviveIdleSession(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 	registered, err := a.Register(ctx, api.RegisterInput{Email: "idle-refresh@example.com", Password: "Passw0rd!", Name: "Idle"})
 	if err != nil {
@@ -96,7 +96,7 @@ func TestSession_RefreshAuditFailureKeepsOldToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 	registered, err := a.Register(ctx, api.RegisterInput{Email: "audit-refresh@example.com", Password: "Passw0rd!", Name: "Audit"})
 	if err != nil {
@@ -116,7 +116,7 @@ func TestSession_RefreshReuseDetection_RevocationFailurePropagates(t *testing.T)
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	registered, err := a.Register(ctx, api.RegisterInput{

@@ -72,7 +72,7 @@ func TestPostgres_RegisterAndValidateSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -140,7 +140,7 @@ func TestPostgres_PasswordReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 

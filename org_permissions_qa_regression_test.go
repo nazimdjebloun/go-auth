@@ -16,7 +16,7 @@ func TestOrgPermissionsHTTPInspectDisabledEffectiveAccess(t *testing.T) {
 	f := newOrgPermissionsRegressionFixture(t)
 	svc := f.a.Trusted().OrgPermissions
 	const key = "org.tasks.read"
-	if _, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{
+	if _, err := testDeclareOrgPermission(t.Context(), t, f, testOrgDefinitionInput{
 		Actor: f.actor, Key: key, Name: "Read tasks",
 	}); err != nil {
 		t.Fatal(err)

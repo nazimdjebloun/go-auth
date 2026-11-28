@@ -61,7 +61,7 @@ func checkPermissionConflicts(ctx context.Context, q queryer, step Step, dialect
 func permissionKeyLiteral(dialect, key string) string {
 	safe := true
 	for _, r := range key {
-		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' || r == '.') {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' && r != '.' {
 			safe = false
 			break
 		}

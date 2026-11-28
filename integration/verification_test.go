@@ -18,7 +18,7 @@ func TestVerification_UserUpdateFailureRollsBackTokenClaim(t *testing.T) {
 	a := openAuth2FA(t, db, mailer, goauth.TwoFactorConfig{}, goauth.RegistrationConfig{
 		RequireEmailVerification: true,
 	})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	registered, err := a.Register(ctx, api.RegisterInput{

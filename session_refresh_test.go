@@ -147,7 +147,7 @@ func (b *refreshBrowser) expireSession() {
 }
 
 func (b *refreshBrowser) dropCookie(name string) {
-	b.jar.SetCookies(b.base, []*http.Cookie{{Name: name, Value: "", Path: "/", MaxAge: -1}})
+	b.jar.SetCookies(b.base, []*http.Cookie{{Name: name, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}})
 	if b.cookie(name) != nil {
 		b.t.Fatalf("jar kept %s", name)
 	}

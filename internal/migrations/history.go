@@ -43,6 +43,8 @@ func (e *ReservedObjectError) Error() string {
 	return fmt.Sprintf("%v: reserved object %q already exists", ErrUntracked, e.Name)
 }
 
+// Is reports a reserved object as untracked schema state, so
+// errors.Is(err, ErrUntracked) matches it.
 func (e *ReservedObjectError) Is(target error) bool { return target == ErrUntracked }
 
 // Error identifies the failed phase without including a DSN or SQL statement.

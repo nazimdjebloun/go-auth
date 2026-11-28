@@ -73,26 +73,26 @@ func TestResultTypesKeepCredentialsOutOfJSON(t *testing.T) {
 }
 
 func TestResultJSONOmitsCredentialsAndZeroTimes(t *testing.T) {
-	const secret = "raw-credential-value"
+	const sentinel = "raw-credential-value"
 	// Session is left nil: domain.Session's own zero times are not these
 	// result types' fields.
 	var session *domain.Session
 	for name, value := range map[string]any{
-		"LoginResult":                      LoginResult{Session: session, SessionToken: secret, RefreshToken: secret},
-		"RegisterResult":                   RegisterResult{Session: session, SessionToken: secret, RefreshToken: secret},
-		"CompleteInviteRegistrationResult": CompleteInviteRegistrationResult{Session: session, SessionToken: secret, RefreshToken: secret},
-		"OAuthCallbackResult":              OAuthCallbackResult{SessionID: "session", SessionToken: secret, RefreshToken: secret},
-		"SessionResult":                    SessionResult{Session: session, SessionToken: secret, RefreshToken: secret},
-		"VerifyTwoFactorResult":            VerifyTwoFactorResult{Session: session, SessionToken: secret, RefreshToken: secret},
-		"ChallengeResult":                  ChallengeResult{ID: "challenge", ExpiresAt: time.Now(), BindingToken: secret},
-		"OAuthInitiation":                  OAuthInitiation{URL: "https://provider.example/authorize", State: secret},
+		"LoginResult":                      LoginResult{Session: session, SessionToken: sentinel, RefreshToken: sentinel},
+		"RegisterResult":                   RegisterResult{Session: session, SessionToken: sentinel, RefreshToken: sentinel},
+		"CompleteInviteRegistrationResult": CompleteInviteRegistrationResult{Session: session, SessionToken: sentinel, RefreshToken: sentinel},
+		"OAuthCallbackResult":              OAuthCallbackResult{SessionID: "session", SessionToken: sentinel, RefreshToken: sentinel},
+		"SessionResult":                    SessionResult{Session: session, SessionToken: sentinel, RefreshToken: sentinel},
+		"VerifyTwoFactorResult":            VerifyTwoFactorResult{Session: session, SessionToken: sentinel, RefreshToken: sentinel},
+		"ChallengeResult":                  ChallengeResult{ID: "challenge", ExpiresAt: time.Now(), BindingToken: sentinel},
+		"OAuthInitiation":                  OAuthInitiation{URL: "https://provider.example/authorize", State: sentinel},
 	} {
 		t.Run(name, func(t *testing.T) {
 			data, err := json.Marshal(value)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Contains(string(data), secret) {
+			if strings.Contains(string(data), sentinel) {
 				t.Fatalf("JSON exposes a credential: %s", data)
 			}
 			if strings.Contains(string(data), "0001-01-01") {

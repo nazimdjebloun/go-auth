@@ -23,7 +23,7 @@ import (
 
 func TestHandlerRegistryRespectsFeatureGates(t *testing.T) {
 	a := buildAuth(t, minimalOpts()...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	if len(a.routes) != 52 {
 		t.Fatalf("default route count = %d, want 52", len(a.routes))
@@ -42,7 +42,7 @@ func TestHandlerRegistryRespectsFeatureGates(t *testing.T) {
 
 func TestServicesPreservesDisabledCapabilities(t *testing.T) {
 	a := buildAuth(t, minimalOpts()...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	services := a.Services()
 	if !isDisabledCapability(services.OAuth) || !isDisabledCapability(services.Org) || !isDisabledCapability(services.OrgInvite) {
@@ -94,7 +94,7 @@ func TestClose_DoesNotCloseConsumerSuppliedPool(t *testing.T) {
 	// Exercise Close independently: New now requires a reachable, migrated DB.
 	a := &Auth{cfg: Config{app: AppConfig{Database: DatabaseConfig{opened: true}}},
 		db: sqlstore.NewDB(stdlib.OpenDBFromPool(pool), string(DriverPostgres))}
-	a.Close()
+	closeAuth(t, a)
 
 	// Acquire from a closed pgxpool.Pool fails immediately with "closed
 	// pool" — no dial attempt. Acquire from an open-but-unreachable pool
@@ -113,7 +113,7 @@ func TestClose_DoesNotCloseConsumerSuppliedPool(t *testing.T) {
 // omitted rather than written as an empty cookie.
 func TestSetSessionCookies(t *testing.T) {
 	a := buildAuth(t, minimalOpts()...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	w := httptest.NewRecorder()
 	if err := a.SetSessionCookies(w, httptest.NewRequest("POST", "/", nil), api.SessionCredentials{SessionID: "session-id", SessionToken: "session-token-value", RefreshToken: "refresh-token-value"}); err != nil {
@@ -161,7 +161,7 @@ func TestSetSessionCookies(t *testing.T) {
 // path's propagation of client metadata into the issued session.
 func TestRegister_PersistsIPAndUserAgent(t *testing.T) {
 	a := buildAuth(t, minimalOpts()...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	res, aerr := a.Register(context.Background(), api.RegisterInput{
 		Email:     "ada@example.com",
@@ -189,7 +189,7 @@ func TestRegister_PersistsIPAndUserAgent(t *testing.T) {
 // behavior that already worked rather than guarding a regression.
 func TestLogin_PersistsIPAndUserAgent(t *testing.T) {
 	a := buildAuth(t, minimalOpts()...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	if _, aerr := a.Register(context.Background(), api.RegisterInput{
 		Email:    "bob@example.com",
@@ -236,7 +236,7 @@ func (denyRateLimitStore) Allow(_ context.Context, _ string, _ ratelimit.Rate) (
 
 func TestPasswordConfirmationRoutesAreRateLimited(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithRateLimitStore(denyRateLimitStore{}))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	tests := []struct {
 		name   string
@@ -317,7 +317,7 @@ func TestClose_DoesNotCloseConsumerSuppliedRateLimitStore(t *testing.T) {
 	store := closeTrackingStore{closed: &closed}
 
 	a := buildAuth(t, minimalOpts(WithRateLimitStore(store))...)
-	a.Close()
+	closeAuth(t, a)
 
 	if closed {
 		t.Error("Close() closed a consumer-supplied rate-limit Store — WithRateLimitStore's contract is that the consumer owns it")
@@ -332,7 +332,7 @@ func TestClose_ClosesDefaultRateLimitStore(t *testing.T) {
 	a := buildAuth(t, minimalOpts()...) // no WithRateLimitStore/WithRateLimit — default path
 
 	before := runtime.NumGoroutine()
-	a.Close()
+	closeAuth(t, a)
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {

@@ -40,7 +40,7 @@ func ExampleTransport_services() {
 	if err != nil {
 		panic(err)
 	}
-	defer auth.Close()
+	defer func() { _ = auth.Close() }()
 	registered, err := auth.Register(ctx, api.RegisterInput{
 		Email: "ada@example.com", Password: "Example-Password-123", Name: "Ada",
 	})

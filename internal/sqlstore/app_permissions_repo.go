@@ -151,6 +151,8 @@ func (r *AppPermissionsRepository) BumpAppState(ctx context.Context) error {
 	return err
 }
 
+// ApplyPermissionDefaults grants roleID each of keys that exists in the stored
+// catalog; see PermissionCatalogRepository.ApplyPermissionDefaults.
 func (r *AppPermissionsRepository) ApplyPermissionDefaults(ctx context.Context, scope permission.Scope, orgID, roleID string, keys []string) error {
 	return NewPermissionCatalogRepository(r.db).ApplyPermissionDefaults(ctx, scope, orgID, roleID, keys)
 }

@@ -28,7 +28,7 @@ func TestPasswordPolicyExplicitFalseRulesReachRegistration(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}), WithSecurity(SecurityConfig{
 		PasswordPolicy: domain.PasswordPolicy{MinLength: 8},
 	}))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 	for _, tc := range []struct{ name, password string }{
 		{"no-digit", "abcdefgh"}, {"no-letter", "12345678"}, {"unicode", strings.Repeat("é", 8)},
 	} {
@@ -55,7 +55,7 @@ func TestPasswordPolicyHasherSpecificInputBounds(t *testing.T) {
 			}
 			opts := minimalOpts(WithPasswordHashing(hashing))
 			a := buildAuth(t, opts...)
-			defer a.Close()
+			defer closeAuth(t, a)
 			result, err := a.Register(t.Context(), api.RegisterInput{Email: "bounds@example.test", Name: "Bounds", Password: password})
 			if name == "bcrypt" {
 				if result != nil || !errors.Is(err, domain.ErrWeakPassword) {
@@ -77,7 +77,7 @@ func TestPasswordPolicyHasherSpecificInputBounds(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				defer b.Close()
+				defer closeAuth(t, b)
 				if _, err := b.Login(t.Context(), api.LoginInput{Email: "bounds@example.test", Password: password}); err != nil {
 					t.Fatalf("current bcrypt write bound blocked a legacy Argon2id login: %v", err)
 				}

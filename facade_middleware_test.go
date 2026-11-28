@@ -54,7 +54,7 @@ func addSessionCookies(t *testing.T, a *Auth, req *http.Request, result *api.Reg
 
 func TestProtectOrg_BindsAuthorizedTenantToHandler(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithOrganizations(OrganizationConfig{Enable: true}))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	account := registerForScopedRoute(t, a, "scope-owner@example.com")
 	orgA, err := a.Trusted().Org.CreateOrg(context.Background(), api.CreateOrgInput{
@@ -126,7 +126,7 @@ func TestProtectOrg_BindsAuthorizedTenantToHandler(t *testing.T) {
 
 func TestProtectOrg_RejectsBeforeCallingHandler(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithOrganizations(OrganizationConfig{Enable: true}))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	owner := registerForScopedRoute(t, a, "scope-owner-2@example.com")
 	org, err := a.Trusted().Org.CreateOrg(context.Background(), api.CreateOrgInput{
@@ -173,7 +173,7 @@ func TestProtectOrg_RejectsBeforeCallingHandler(t *testing.T) {
 
 func TestProtectOrg_ActiveOrgRoleUsesSessionTenant(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithOrganizations(OrganizationConfig{Enable: true}))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	account := registerForScopedRoute(t, a, "active-scope-owner@example.com")
 	org, err := a.Trusted().Org.CreateOrg(context.Background(), api.CreateOrgInput{

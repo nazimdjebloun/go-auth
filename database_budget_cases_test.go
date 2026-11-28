@@ -81,7 +81,7 @@ func TestDatabaseBudget_BorrowedSQLUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Close()
+	closeAuth(t, a)
 	if db.Stats().MaxOpenConnections != 7 {
 		t.Fatal("borrowed limit changed")
 	}

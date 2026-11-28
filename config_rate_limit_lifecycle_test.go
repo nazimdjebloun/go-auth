@@ -65,7 +65,7 @@ func TestNewReusedConfigHasIndependentRateLimitStores(t *testing.T) {
 			t.Fatalf("instance %d did not enforce its own counter: %+v, %v", i, result, err)
 		}
 	}
-	a.Close()
+	closeAuth(t, a)
 	if result, err := b.cfg.rateLimit.Store.Allow(t.Context(), "new client", rate); err != nil || !result.Allowed {
 		t.Fatalf("closing the first instance affected the second: %+v, %v", result, err)
 	}

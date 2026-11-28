@@ -74,7 +74,11 @@ func permissionGrantSnapshot(t *testing.T, db *sql.DB) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	out := map[string]string{}
 	for rows.Next() {
 		var org, role, key string

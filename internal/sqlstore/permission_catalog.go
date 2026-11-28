@@ -18,6 +18,7 @@ import (
 // PermissionCatalogRepository owns shared catalog persistence across SQL dialects.
 type PermissionCatalogRepository struct{ db *DB }
 
+// NewPermissionCatalogRepository returns the catalog repository for db.
 func NewPermissionCatalogRepository(db *DB) *PermissionCatalogRepository {
 	return &PermissionCatalogRepository{db: db}
 }
@@ -25,6 +26,8 @@ func NewPermissionCatalogRepository(db *DB) *PermissionCatalogRepository {
 var _ storage.PermissionCatalogStore = (*PermissionCatalogRepository)(nil)
 var _ storage.PermissionDefaults = (*PermissionCatalogRepository)(nil)
 
+// LockPermissionCatalog takes the catalog row lock for the rest of the
+// caller's transaction, which it requires.
 func (r *PermissionCatalogRepository) LockPermissionCatalog(ctx context.Context) error {
 	if _, ok := txFromContext(ctx); !ok {
 		return errors.New("permission catalog lock requires transaction")
@@ -47,6 +50,10 @@ func permissionTable(scope permission.Scope) (string, error) {
 	return "", errors.New("invalid permission scope")
 }
 
+// UpsertPermission inserts p, or updates the name and description of the
+// existing row with its key, bumping its revision only when they changed. It
+// returns the row's ID and whether this call inserted it. Enabled state is
+// never changed. It requires a transaction.
 func (r *PermissionCatalogRepository) UpsertPermission(ctx context.Context, p permissioncatalog.Definition) (string, bool, error) {
 	if _, ok := txFromContext(ctx); !ok {
 		return "", false, errors.New("permission upsert requires transaction")
@@ -70,6 +77,9 @@ func (r *PermissionCatalogRepository) UpsertPermission(ctx context.Context, p pe
 	return retained, retained == id, err
 }
 
+// InsertPermissionDefaults records p's default roles for the newly inserted
+// permission id and grants it to every existing built-in role with those
+// system keys.
 func (r *PermissionCatalogRepository) InsertPermissionDefaults(ctx context.Context, p permissioncatalog.Definition, id string) error {
 	scope, err := permissionTable(p.Scope)
 	if err != nil {
@@ -125,11 +135,15 @@ func (r *PermissionCatalogRepository) ApplyPermissionDefaults(ctx context.Contex
 	return nil
 }
 
+// CatalogFingerprint returns the fingerprint of the last synchronized catalog.
 func (r *PermissionCatalogRepository) CatalogFingerprint(ctx context.Context) (string, error) {
 	var fingerprint string
 	err := r.db.QueryRowContext(ctx, `SELECT fingerprint FROM permission_catalog_lock WHERE id=1`).Scan(&fingerprint)
 	return fingerprint, err
 }
+
+// SetCatalogFingerprint records the synchronized catalog's fingerprint. It
+// requires a transaction.
 func (r *PermissionCatalogRepository) SetCatalogFingerprint(ctx context.Context, fingerprint string) error {
 	if _, ok := txFromContext(ctx); !ok {
 		return errors.New("catalog fingerprint requires transaction")
@@ -137,6 +151,9 @@ func (r *PermissionCatalogRepository) SetCatalogFingerprint(ctx context.Context,
 	_, err := r.db.ExecContext(ctx, `UPDATE permission_catalog_lock SET fingerprint=$1 WHERE id=1`, fingerprint)
 	return err
 }
+
+// PermissionCatalogStatus lists every stored app and org permission with its
+// enabled state and the default roles recorded when it was first inserted.
 func (r *PermissionCatalogRepository) PermissionCatalogStatus(ctx context.Context) ([]storage.PermissionCatalogStatus, error) {
 	out := []storage.PermissionCatalogStatus{}
 	for _, scope := range []permission.Scope{permission.ScopeApp, permission.ScopeOrg} {

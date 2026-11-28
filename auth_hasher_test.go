@@ -79,7 +79,7 @@ func TestPasswordHashingHasher_VerifiesAndRehashesLegacyBcryptOnce(t *testing.T)
 	db := newHasherTestDB(t)
 
 	legacy := newAuthWithHasherTestDB(t, db)
-	defer legacy.Close()
+	defer closeAuth(t, legacy)
 	if _, err := legacy.Register(context.Background(), api.RegisterInput{
 		Email: email, Password: password, Name: "Legacy User",
 	}); err != nil {
@@ -98,7 +98,7 @@ func TestPasswordHashingHasher_VerifiesAndRehashesLegacyBcryptOnce(t *testing.T)
 	}
 	current := &prefixedTestHasher{}
 	a := newAuthWithHasherTestDB(t, db, WithPasswordHashing(PasswordHashingConfig{Hasher: current}))
-	defer a.Close()
+	defer closeAuth(t, a)
 	probeHashCalls := current.hashCalls
 
 	if _, err := a.Login(context.Background(), api.LoginInput{Email: email, Password: password}); err != nil {
@@ -133,7 +133,7 @@ func TestPasswordHashingHasher_RealArgon2idRehashesBcryptOnLogin(t *testing.T) {
 	db := newHasherTestDB(t)
 
 	legacy := newAuthWithHasherTestDB(t, db, WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}))
-	defer legacy.Close()
+	defer closeAuth(t, legacy)
 	if _, err := legacy.Register(context.Background(), api.RegisterInput{
 		Email: email, Password: password, Name: "Argon Migration",
 	}); err != nil {
@@ -148,7 +148,7 @@ func TestPasswordHashingHasher_RealArgon2idRehashesBcryptOnLogin(t *testing.T) {
 		KeyLength:   32,
 	})
 	a := newAuthWithHasherTestDB(t, db, WithPasswordHashing(PasswordHashingConfig{Hasher: argon}))
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	if _, err := a.Login(context.Background(), api.LoginInput{Email: email, Password: password}); err != nil {
 		t.Fatalf("login with bcrypt row under argon2id current: %v", err)
@@ -177,7 +177,7 @@ func TestPasswordHashingHasher_RealArgon2idRehashesBcryptOnLogin(t *testing.T) {
 
 func TestPasswordHashingBcryptCost_UsesConfiguredCost(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	result, err := a.Register(context.Background(), api.RegisterInput{
 		Email: "cost@example.com", Password: "Passw0rd!", Name: "Cost",
@@ -197,7 +197,7 @@ func TestPasswordHashingBcryptCost_UsesConfiguredCost(t *testing.T) {
 func TestDefaultPasswordHasher_NewSignupIsNotPeppered(t *testing.T) {
 	const password = "Passw0rd!"
 	a := buildAuth(t, minimalOpts(WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	result, err := a.Register(context.Background(), api.RegisterInput{
 		Email: "unpeppered@example.com", Password: password, Name: "Unpeppered",
@@ -230,7 +230,7 @@ func TestPasswordHashingHasher_Argon2idSignupIsNotPepperedByDefault(t *testing.T
 		KeyLength:   32,
 	})
 	a := buildAuth(t, minimalOpts(WithPasswordHashing(PasswordHashingConfig{Hasher: argon}))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	result, err := a.Register(context.Background(), api.RegisterInput{
 		Email: "unpeppered-argon@example.com", Password: password, Name: "Unpeppered Argon",
@@ -258,7 +258,7 @@ func TestPasswordHashingPepper_NewSignupAndLegacyMigration(t *testing.T) {
 	db := newHasherTestDB(t)
 
 	legacy := newAuthWithHasherTestDB(t, db, WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}))
-	defer legacy.Close()
+	defer closeAuth(t, legacy)
 	if _, err := legacy.Register(context.Background(), api.RegisterInput{
 		Email: "legacy-pepper@example.com", Password: password, Name: "Legacy",
 	}); err != nil {
@@ -268,7 +268,7 @@ func TestPasswordHashingPepper_NewSignupAndLegacyMigration(t *testing.T) {
 	pepperedAuth := newAuthWithHasherTestDB(t, db,
 		WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4, Pepper: PasswordPepperConfig{CurrentVersion: 1, Keys: map[uint32]string{1: pepperSecret}}}),
 	)
-	defer pepperedAuth.Close()
+	defer closeAuth(t, pepperedAuth)
 	newUser, err := pepperedAuth.Register(context.Background(), api.RegisterInput{
 		Email: "new-pepper@example.com", Password: password, Name: "Peppered",
 	})
@@ -347,7 +347,7 @@ func TestPasswordHashingPepper_RotationAndRollingDeployDoNotDowngrade(t *testing
 		t.Fatalf("register under v1: %v", err)
 	}
 	userID := registered.User.ID
-	v1.Close()
+	closeAuth(t, v1)
 
 	v2 := newAuthWithHasherTestDB(t, db,
 		WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4, Pepper: PasswordPepperConfig{
@@ -358,7 +358,7 @@ func TestPasswordHashingPepper_RotationAndRollingDeployDoNotDowngrade(t *testing
 	if _, err := v2.Login(context.Background(), api.LoginInput{Email: "rotate@example.com", Password: password}); err != nil {
 		t.Fatalf("login and rotate v1 to v2: %v", err)
 	}
-	v2.Close()
+	closeAuth(t, v2)
 
 	var hashAtV2 string
 	var version uint32
@@ -379,7 +379,7 @@ func TestPasswordHashingPepper_RotationAndRollingDeployDoNotDowngrade(t *testing
 			Keys:           map[uint32]string{1: key1, 2: key2},
 		}}),
 	)
-	defer oldNode.Close()
+	defer closeAuth(t, oldNode)
 	if _, err := oldNode.Login(context.Background(), api.LoginInput{Email: "rotate@example.com", Password: password}); err != nil {
 		t.Fatalf("old node failed to verify preloaded v2: %v", err)
 	}
@@ -422,7 +422,7 @@ func TestPasswordHashingPepper_StartupRejectsMissingDatabaseVersion(t *testing.T
 	}); err != nil {
 		t.Fatal(err)
 	}
-	v1.Close()
+	closeAuth(t, v1)
 
 	cfg, err := NewConfig(minimalOpts(
 		WithApp(AppConfig{Name: "app", BaseURL: "https://example.com", Database: DatabaseConfig{Driver: DriverSQLite, DB: db}}),
@@ -436,7 +436,7 @@ func TestPasswordHashingPepper_StartupRejectsMissingDatabaseVersion(t *testing.T
 	}
 	a, err := New(t.Context(), cfg)
 	if a != nil {
-		a.Close()
+		closeAuth(t, a)
 		t.Fatal("New succeeded without the key for a stored pepper version")
 	}
 	if err == nil || !strings.Contains(err.Error(), "[1]") {
@@ -446,7 +446,7 @@ func TestPasswordHashingPepper_StartupRejectsMissingDatabaseVersion(t *testing.T
 
 func TestDefaultPasswordHasher_RemainsBcryptCost12(t *testing.T) {
 	a := buildAuth(t, minimalOpts()...)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	result, err := a.Register(context.Background(), api.RegisterInput{
 		Email: "default@example.com", Password: "Passw0rd!", Name: "Default",

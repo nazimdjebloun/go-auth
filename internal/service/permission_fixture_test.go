@@ -62,7 +62,7 @@ func extendTestCatalog[P interface {
 	}
 	return out
 }
-func testDeclareAppPermission(t *testing.T, f appFixture, ctx context.Context, in testAppDefinitionInput) (*domain.AppPermission, error) {
+func testDeclareAppPermission(ctx context.Context, t *testing.T, f appFixture, in testAppDefinitionInput) (*domain.AppPermission, error) {
 	t.Helper()
 	f.s.config.Catalog = extendTestCatalog(t, f.s.config.Catalog, permission.App(in.Key, in.Name, in.Description))
 	if err := NewPermissionSyncService(f.s.users, sqlstore.NewPermissionCatalogRepository(f.db), f.s.config.Catalog).SyncPermissions(ctx); err != nil {
@@ -70,7 +70,7 @@ func testDeclareAppPermission(t *testing.T, f appFixture, ctx context.Context, i
 	}
 	return f.repo.PermissionByKey(ctx, in.Key)
 }
-func testDeclareOrgPermission(t *testing.T, f orgPermissionFixture, ctx context.Context, in testOrgDefinitionInput) (*domain.OrgPermission, error) {
+func testDeclareOrgPermission(ctx context.Context, t *testing.T, f orgPermissionFixture, in testOrgDefinitionInput) (*domain.OrgPermission, error) {
 	t.Helper()
 	f.s.config.Catalog = extendTestCatalog(t, f.s.config.Catalog, permission.Org(in.Key, in.Name, in.Description))
 	if err := NewPermissionSyncService(f.s.users, sqlstore.NewPermissionCatalogRepository(f.db), f.s.config.Catalog).SyncPermissions(ctx); err != nil {
@@ -78,14 +78,14 @@ func testDeclareOrgPermission(t *testing.T, f orgPermissionFixture, ctx context.
 	}
 	return f.repo.PermissionByKey(ctx, in.Actor.OrgID, in.Key)
 }
-func testSetAppPermission(t *testing.T, f appFixture, ctx context.Context, in testAppPermissionChange) (*domain.AppPermission, error) {
+func testSetAppPermission(ctx context.Context, t *testing.T, f appFixture, in testAppPermissionChange) (*domain.AppPermission, error) {
 	t.Helper()
 	if _, err := f.db.ExecContext(ctx, `UPDATE app_permissions SET is_enabled=$1 WHERE id=$2`, *in.IsEnabled, in.PermissionID); err != nil {
 		return nil, err
 	}
 	return f.repo.PermissionByID(ctx, in.PermissionID)
 }
-func testSetOrgPermission(t *testing.T, f orgPermissionFixture, ctx context.Context, in testOrgPermissionChange) (*domain.OrgPermission, error) {
+func testSetOrgPermission(ctx context.Context, t *testing.T, f orgPermissionFixture, in testOrgPermissionChange) (*domain.OrgPermission, error) {
 	t.Helper()
 	if _, err := f.db.ExecContext(ctx, `UPDATE org_permissions SET is_enabled=$1 WHERE id=$2`, *in.IsEnabled, in.PermissionID); err != nil {
 		return nil, err
@@ -93,7 +93,7 @@ func testSetOrgPermission(t *testing.T, f orgPermissionFixture, ctx context.Cont
 	return f.repo.PermissionByID(ctx, in.Actor.OrgID, in.PermissionID)
 }
 
-func testRevokeOrgGrants(t *testing.T, f orgPermissionFixture, ctx context.Context, keys []string) (struct{}, error) {
+func testRevokeOrgGrants(ctx context.Context, t *testing.T, f orgPermissionFixture, keys []string) (struct{}, error) {
 	t.Helper()
 	for _, key := range keys {
 		if _, err := f.db.ExecContext(ctx, `DELETE FROM org_role_permissions WHERE org_id=$1 AND permission_id IN (SELECT id FROM org_permissions WHERE permission_key=$2)`, f.owner.OrgID, key); err != nil {

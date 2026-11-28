@@ -38,19 +38,19 @@ func scanOrgPermission(s scanner) (*domain.OrgPermission, error) {
 }
 
 // PermissionByKey returns nil for an uninstalled definition.
-func (r *OrgPermissionsRepository) PermissionByKey(ctx context.Context, orgID, key string) (*domain.OrgPermission, error) {
+func (r *OrgPermissionsRepository) PermissionByKey(ctx context.Context, _, key string) (*domain.OrgPermission, error) {
 	return scanOrgPermission(r.db.QueryRowContext(ctx, r.currentQuery(ctx, "SELECT "+orgPermissionColumns+" FROM org_permissions WHERE permission_key=$1"), key))
 }
 
 // PermissionByID resolves an installed definition for guarded CRUD.
-func (r *OrgPermissionsRepository) PermissionByID(ctx context.Context, orgID, id string) (*domain.OrgPermission, error) {
+func (r *OrgPermissionsRepository) PermissionByID(ctx context.Context, _, id string) (*domain.OrgPermission, error) {
 	return scanOrgPermission(r.db.QueryRowContext(ctx, r.currentQuery(ctx, "SELECT "+orgPermissionColumns+" FROM org_permissions WHERE id=$1"), id))
 }
 
 // ListOrgPermissions lists installed records, never uninstalled catalog entries.
 func (r *OrgPermissionsRepository) ListOrgPermissions(
 	ctx context.Context,
-	orgID string, limit, offset int,
+	_ string, limit, offset int,
 ) (result []domain.OrgPermission, err error) {
 	rows, err := r.db.QueryContext(ctx, "SELECT "+orgPermissionColumns+" FROM org_permissions ORDER BY permission_key LIMIT $1 OFFSET $2", limit, offset)
 	if err != nil {
@@ -103,7 +103,7 @@ func (r *OrgPermissionsRepository) RoleGrantKeys(ctx context.Context, orgID, id 
 }
 
 // EnabledPermissionKeys supplies enabled shared definitions for full owner access.
-func (r *OrgPermissionsRepository) EnabledPermissionKeys(ctx context.Context, orgID string) ([]string, error) {
+func (r *OrgPermissionsRepository) EnabledPermissionKeys(ctx context.Context, _ string) ([]string, error) {
 	return r.strings(ctx, `SELECT permission_key FROM org_permissions WHERE is_enabled=true ORDER BY permission_key`)
 }
 
@@ -151,6 +151,8 @@ func (r *OrgPermissionsRepository) BumpOrgState(ctx context.Context, orgID strin
 	return err
 }
 
+// ApplyPermissionDefaults grants roleID each of keys that exists in the stored
+// catalog; see PermissionCatalogRepository.ApplyPermissionDefaults.
 func (r *OrgPermissionsRepository) ApplyPermissionDefaults(ctx context.Context, scope permission.Scope, orgID, roleID string, keys []string) error {
 	return NewPermissionCatalogRepository(r.db).ApplyPermissionDefaults(ctx, scope, orgID, roleID, keys)
 }

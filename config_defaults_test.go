@@ -48,7 +48,7 @@ func minimalOpts(extra ...Option) []Option {
 // in-memory SQLite database, and closes the Auth when the test ends.
 func buildAuth(t *testing.T, opts ...Option) *Auth {
 	t.Helper()
-	a, err := openTestAuth(t, t.Context(), opts...)
+	a, err := openTestAuth(t.Context(), t, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func buildAuth(t *testing.T, opts ...Option) *Auth {
 
 // openTestAuth is buildAuth with the caller's startup context, returning New's
 // error and leaving the Auth open.
-func openTestAuth(t *testing.T, ctx context.Context, opts ...Option) (*Auth, error) {
+func openTestAuth(ctx context.Context, t *testing.T, opts ...Option) (*Auth, error) {
 	t.Helper()
 	// Most HTTP fixtures exercise an explicitly public password application.
 	opts = append([]Option{WithRegistration(RegistrationConfig{AllowPublic: true, EmailPassword: true})}, opts...)
@@ -529,7 +529,7 @@ func TestWithAudit_DoesNotDuplicateSinksOnRepeat(t *testing.T) {
 func TestCSRFToken_AlwaysEnabled(t *testing.T) {
 	// Every constructed instance has signed double-submit protection.
 	a := buildAuth(t, minimalOpts()...)
-	defer a.Close()
+	defer closeAuth(t, a)
 	if a.cfg.csrf == nil {
 		t.Fatal("double-submit token layer must always be present")
 	}
@@ -540,7 +540,7 @@ func TestCSRFToken_AlwaysEnabled(t *testing.T) {
 
 func TestCSRFToken_Mandatory(t *testing.T) {
 	a := buildAuth(t, minimalOpts()...)
-	defer a.Close()
+	defer closeAuth(t, a)
 	req := httptest.NewRequest("POST", "https://example.com/auth/login", nil)
 	req.Header.Set("Origin", "https://example.com")
 	w := httptest.NewRecorder()
@@ -553,7 +553,7 @@ func TestCSRFToken_Mandatory(t *testing.T) {
 
 func TestRequireCSRF_EnforcesOriginAndBoundToken(t *testing.T) {
 	a := buildAuth(t, minimalOpts(WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://client.example"}}))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 	bootstrap, ok := a.Handler("GET /auth/csrf-token")
 	if !ok {
 		t.Fatal("bootstrap handler is missing")

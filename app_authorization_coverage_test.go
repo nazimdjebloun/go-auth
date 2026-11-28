@@ -369,7 +369,7 @@ func TestAppAuthorizationHTTPPolicyMatrix(t *testing.T) {
 			setGrants(keys[(index+1)%len(keys)])
 			t.Run("wrong_grant", func(t *testing.T) { check(t, account.SessionToken, 403, policy) })
 			setGrants(key)
-			if _, err := testRevokeAppGrants(t, f, ctx, []string{key}); err != nil {
+			if _, err := testRevokeAppGrants(ctx, t, f, []string{key}); err != nil {
 				t.Fatal(err)
 			}
 			t.Run("removed_definition", func(t *testing.T) { check(t, account.SessionToken, 403, policy) })
@@ -382,7 +382,7 @@ func TestAppAuthorizationHTTPPolicyMatrix(t *testing.T) {
 	verify(f.admin.SessionID, false)
 	t.Run("protected_admin_missing_assurance", func(t *testing.T) { check(t, f.token, 403, "", "two_factor_required") })
 	verify(f.admin.SessionID, true)
-	if _, err := testRevokeAppGrants(t, f, ctx, keys); err != nil {
+	if _, err := testRevokeAppGrants(ctx, t, f, keys); err != nil {
 		t.Fatal(err)
 	}
 	t.Run("protected_admin_without_installed_definitions", func(t *testing.T) { check(t, f.token, 204, "") })

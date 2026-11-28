@@ -144,6 +144,15 @@ func newTestAuthWithOptions(db *sql.DB, mailer port.Mailer, options ...goauth.Op
 	return goauth.New(context.Background(), cfg)
 }
 
+// closeAuth closes a test's Auth and fails the test if shutdown reports an
+// error, so every test also checks that background work stops cleanly.
+func closeAuth(tb testing.TB, a *goauth.Auth) {
+	tb.Helper()
+	if err := a.Close(); err != nil {
+		tb.Errorf("Auth.Close: %v", err)
+	}
+}
+
 func openAuth(t *testing.T, db *sql.DB, mailer port.Mailer, options ...goauth.Option) *goauth.Auth {
 	t.Helper()
 	migrateDB(t, db, testdb.Driver(db))
@@ -296,7 +305,7 @@ func TestRegister_CreatesUserAndSession(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -344,7 +353,7 @@ func TestSession_ValidateAfterRegister(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -373,7 +382,7 @@ func TestSession_RevokeInvalidates(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -400,7 +409,7 @@ func TestSession_RevokeByIDForUser_OwnershipAndMalformedID(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	alice, aerr := a.Register(ctx, api.RegisterInput{
@@ -468,7 +477,7 @@ func TestSession_RevokeManyForUser_ScopingAndMalformedIDs(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	alice, aerr := a.Register(ctx, api.RegisterInput{
@@ -525,7 +534,7 @@ func TestPassword_ForgotAndReset(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -614,7 +623,7 @@ func TestInvite_CreateAndCompleteRegistration(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -713,7 +722,7 @@ func TestCheckSession_ValidToken(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -734,7 +743,7 @@ func TestCheckSession_InvalidToken(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	if validSession(a.Authenticate(context.Background(), "this-token-does-not-exist")) {
 		t.Error("CheckSession returned true for an invalid token")
@@ -745,7 +754,7 @@ func TestCheckSession_EmptyToken(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	if validSession(a.Authenticate(context.Background(), "")) {
 		t.Error("CheckSession returned true for an empty token")
@@ -788,7 +797,7 @@ func TestCheckSession_ExpiredSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -814,7 +823,7 @@ func TestCheckSession_BannedUser(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -852,7 +861,7 @@ func TestCheckSession_AfterLogout(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -878,7 +887,7 @@ func TestGetSession_ValidToken(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -918,7 +927,7 @@ func TestGetSession_InvalidToken(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	user, session, err := sessionOf(a.Authenticate(context.Background(), "invalid-token"))
 	if err == nil {
@@ -968,7 +977,7 @@ func TestGetSession_ExpiredToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -1000,7 +1009,7 @@ func TestGetSession_BannedUser(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -1046,7 +1055,7 @@ func TestGetSession_ReturnsFullUserWithRole(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -1083,7 +1092,7 @@ func TestGetSession_AfterLogoutReturnsError(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -1117,7 +1126,7 @@ func TestRefreshToken_E2E(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -1214,7 +1223,7 @@ func TestAuditLogList_HandlesNullJSONColumns(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -1347,7 +1356,7 @@ func TestPublicServicesAndHandlerLookup(t *testing.T) {
 	db, cleanup := newTestDB(t)
 	defer cleanup()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	services := a.Services()
 	if services.Auth == nil {
@@ -1441,7 +1450,7 @@ func TestTwoFactor_VerifyThenEnable_LaterLoginRequiresTwoFactor(t *testing.T) {
 	a := openAuth2FA(t, db, mailer, goauth.TwoFactorConfig{}, goauth.RegistrationConfig{
 		RequireEmailVerification: true,
 	})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Services().Auth.Register(ctx, api.RegisterInput{
@@ -1515,7 +1524,7 @@ func TestTwoFactor_RegisterWithRequireEmail2FA_ChallengeThenVerify(t *testing.T)
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth2FA(t, db, mailer, goauth.TwoFactorConfig{RequireEmail2FA: true}, goauth.RegistrationConfig{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Services().Auth.Register(ctx, api.RegisterInput{
@@ -1560,7 +1569,7 @@ func TestTwoFactor_EnableDisable_PersistsToDB(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Register(ctx, api.RegisterInput{
@@ -1604,7 +1613,7 @@ func TestTwoFactor_AttemptCap_ResendFails_FreshLoginIssuesNewCode(t *testing.T) 
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Register(ctx, api.RegisterInput{
@@ -1704,7 +1713,7 @@ func TestTwoFactor_NoAccountLevelRefusal_AcrossManyLineages(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Register(ctx, api.RegisterInput{
@@ -1760,7 +1769,7 @@ func TestTwoFactor_ResendCeiling(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Register(ctx, api.RegisterInput{
@@ -1805,7 +1814,7 @@ func TestTwoFactor_ConcurrentGuesses_NeverExceedCap(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Register(ctx, api.RegisterInput{
@@ -1883,7 +1892,7 @@ func TestRegister_ConcurrentSameEmail_OneWinsOneGetsEmailAlreadyExists(t *testin
 	a := openAuth(t, db, mailer, goauth.WithPasswordHashing(goauth.PasswordHashingConfig{
 		BcryptCost: 4, Concurrency: n,
 	}))
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	var wg sync.WaitGroup
@@ -1926,7 +1935,7 @@ func TestTwoFactor_ChallengeBinding_RequiredByDefault(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	regA, aerr := a.Register(ctx, api.RegisterInput{Email: "kate@example.com", Password: validTestPassword(), Name: "Kate"})
@@ -2006,7 +2015,7 @@ func TestTwoFactor_ChallengeBinding_CannotBeDisabled(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth2FA(t, db, mailer, goauth.TwoFactorConfig{}, goauth.RegistrationConfig{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Services().Auth.Register(ctx, api.RegisterInput{Email: "mona@example.com", Password: validTestPassword(), Name: "Mona"})
@@ -2045,7 +2054,7 @@ func TestTwoFactor_DefaultTwoFactorEnabled_GatedUntilDisabled(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth2FA(t, db, mailer, goauth.TwoFactorConfig{DefaultEnabled: true}, goauth.RegistrationConfig{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Services().Auth.Register(ctx, api.RegisterInput{Email: "nina@example.com", Password: validTestPassword(), Name: "Nina"})
@@ -2108,7 +2117,7 @@ func TestTwoFactor_RequireEmail2FA_GatesAdminLoginAndInvite(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth2FA(t, db, mailer, goauth.TwoFactorConfig{RequireEmail2FA: true}, goauth.RegistrationConfig{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	// Register (also gated under RequireEmail2FA), verify, then promote to
@@ -2200,7 +2209,7 @@ func TestTwoFactor_Enable_RevokesOtherSessionsByDefault(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Register(ctx, api.RegisterInput{Email: "quinn@example.com", Password: validTestPassword(), Name: "Quinn"})
@@ -2246,7 +2255,7 @@ func TestTwoFactor_Enable_KeepOtherSessionsLeavesBoth(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Register(ctx, api.RegisterInput{Email: "ray@example.com", Password: validTestPassword(), Name: "Ray"})
@@ -2290,7 +2299,7 @@ func TestCSRFTopology_JSONBootstrap(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer a.Close()
+			defer closeAuth(t, a)
 			h, _ := a.Handler("GET /auth/csrf-token")
 			req := httptest.NewRequest("GET", "https://api.example.com/auth/csrf-token", nil)
 			req.Header.Set("Origin", "https://panel.example.com")

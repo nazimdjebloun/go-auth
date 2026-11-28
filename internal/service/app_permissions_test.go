@@ -288,7 +288,7 @@ func (f appFixture) account(t *testing.T) api.AppPermissionActor {
 	return api.AppPermissionActor{UserID: id}
 }
 
-func (f appFixture) install(t *testing.T, keys ...string) {
+func (f appFixture) install(t *testing.T, _ ...string) {
 	t.Helper()
 	if err := NewPermissionSyncService(f.s.users, sqlstore.NewPermissionCatalogRepository(f.db), f.s.config.Catalog).SyncPermissions(t.Context()); err != nil {
 		t.Fatal(err)

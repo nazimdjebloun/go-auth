@@ -55,7 +55,7 @@ func TestAuthenticationRegistrationDefaultsAndValidation(t *testing.T) {
 func TestAuthenticationMethodsAndClosedSignupForExistingAccounts(t *testing.T) {
 	ctx := context.Background()
 	a := buildAuth(t, minimalOpts(WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 	registered, err := a.Register(ctx, api.RegisterInput{Email: "policy@example.com", Password: "Passw0rd!", Name: "Policy"})
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func TestAuthenticationMethodsAndClosedSignupForExistingAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer b.Close()
+	defer closeAuth(t, b)
 	if _, err = b.Login(ctx, api.LoginInput{Email: registered.User.Email, Password: "Passw0rd!"}); err != nil {
 		t.Fatalf("closed signup blocked existing login: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestAuthenticationMethodsAndClosedSignupForExistingAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer closeAuth(t, c)
 	if _, err = c.Login(ctx, api.LoginInput{Email: registered.User.Email, Password: "Passw0rd!"}); !errors.Is(err, domain.ErrMethodDisabled) {
 		t.Fatalf("existing password login ignored policy: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestVerificationPolicyRestrictsExistingSessionsAndRefresh(t *testing.T) {
 	ctx := context.Background()
 	mailer := &testutil.MockMailer{}
 	a := buildAuth(t, minimalOpts(WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}), WithMailer(mailer))...)
-	defer a.Close()
+	defer closeAuth(t, a)
 	reg, err := a.Register(ctx, api.RegisterInput{Email: "verify-policy@example.com", Password: "Passw0rd!", Name: "Verify"})
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestVerificationPolicyRestrictsExistingSessionsAndRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer b.Close()
+	defer closeAuth(t, b)
 	request := func(auth *Auth, path, raw string) *httptest.ResponseRecorder {
 		mux := http.NewServeMux()
 		if err := auth.Mount(mux); err != nil {

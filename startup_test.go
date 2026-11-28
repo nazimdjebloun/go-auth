@@ -26,7 +26,7 @@ func TestNewRejectsUnreachableBorrowedPool(t *testing.T) {
 	auth, err := New(t.Context(), cfg)
 	if auth != nil || err == nil || !strings.Contains(err.Error(), "startup database connection") {
 		if auth != nil {
-			auth.Close()
+			closeAuth(t, auth)
 		}
 		t.Fatalf("unreachable borrowed pool accepted: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestNewRejectsInvalidRecordedHistoryByDefault(t *testing.T) {
 			auth, err := New(t.Context(), cfg)
 			if auth != nil || !errors.Is(err, tc.want) || !strings.Contains(err.Error(), tc.guidance) {
 				if auth != nil {
-					auth.Close()
+					closeAuth(t, auth)
 				}
 				t.Fatalf("invalid schema history accepted: %v", err)
 			}

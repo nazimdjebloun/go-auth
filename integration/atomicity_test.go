@@ -77,7 +77,7 @@ func testSetPasswordOneWinner(t *testing.T, afterCommit bool) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	reg, aerr := a.Register(ctx, api.RegisterInput{
@@ -187,7 +187,7 @@ func TestInvite_ConcurrentComplete_OneWins(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, aerr := a.Register(ctx, api.RegisterInput{
@@ -265,7 +265,7 @@ func TestInvite_DuplicateEmail_RollsBackClaim(t *testing.T) {
 	defer closeDB()
 	mailer := &testMailer{}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	admin, aerr := a.Register(ctx, api.RegisterInput{
@@ -339,7 +339,7 @@ func TestOrg_ConcurrentRemoveMember_CountsConsistent(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	owner, aerr := a.Register(ctx, api.RegisterInput{
@@ -417,7 +417,7 @@ func TestOrg_ConcurrentDemoteSameMemberTwice(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	owner1, aerr := a.Register(ctx, api.RegisterInput{
@@ -489,7 +489,7 @@ func TestOrg_ConcurrentRemoveVsDemote(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	owner1, aerr := a.Register(ctx, api.RegisterInput{
@@ -593,7 +593,7 @@ func TestOrg_ConcurrentDeleteOrg_CountsConsistent(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	owner, aerr := a.Register(ctx, api.RegisterInput{
@@ -656,7 +656,7 @@ func TestOrg_ConcurrentAddMember_CountsConsistent(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	owner, aerr := a.Register(ctx, api.RegisterInput{
@@ -729,7 +729,7 @@ func TestOrgInvite_RotatedCodeRejected(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	owner, aerr := a.Register(ctx, api.RegisterInput{
@@ -949,7 +949,7 @@ func TestUnlink_ConcurrentLastProvider(t *testing.T) {
 		&stubOAuthProvider{name: "stubA", providerUserID: "user-a", email: "oauth@test.com"},
 		&stubOAuthProvider{name: "stubB", providerUserID: "user-b", email: "oauth@test.com"},
 	)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	userID := oauthRegister(ctx, t, a, "stubA")
@@ -1024,7 +1024,7 @@ func TestOAuth_ConcurrentSameEmail_OneWins(t *testing.T) {
 		&stubOAuthProvider{name: "stubA", providerUserID: "user-a", email: "race@test.com"},
 		&stubOAuthProvider{name: "stubB", providerUserID: "user-b", email: "race@test.com"},
 	)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 
 	states := map[string]string{}

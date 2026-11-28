@@ -209,7 +209,7 @@ func TestCORSVaryOriginOnceAcrossLayersAndOrigins(t *testing.T) {
 	}
 
 	// An existing Vary listing Origin, in any case or position, is kept as is.
-	h := CORS([]string{"https://app.example"})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	h := CORS([]string{"https://app.example"})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	rec := httptest.NewRecorder()
 	rec.Header().Set("Vary", "Accept-Encoding, origin")
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))

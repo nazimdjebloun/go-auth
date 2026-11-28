@@ -70,7 +70,7 @@ func TestOrg_CreateOrgAndGetByID(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -126,7 +126,7 @@ func TestOrg_CreateOrgDuplicateSlug(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -157,7 +157,7 @@ func TestOrg_CreateOrgReservedSlug(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -182,7 +182,7 @@ func TestOrg_GetBySlug(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -217,7 +217,7 @@ func TestOrg_UpdateOrg(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -256,7 +256,7 @@ func TestOrg_DeleteOrg(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 	res, aerr := a.Register(ctx, api.RegisterInput{
@@ -286,7 +286,7 @@ func TestOrg_AddAndRemoveMember(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -348,7 +348,7 @@ func TestOrg_AddDuplicateMember(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -381,7 +381,7 @@ func TestOrg_UpdateMemberRole(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -435,7 +435,7 @@ func TestOrg_CannotRemoveLastOwner(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -462,7 +462,7 @@ func TestOrg_ListMembers(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -528,7 +528,7 @@ func TestOrg_ListMembers_LimitSemantics(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -593,7 +593,7 @@ func TestOrg_ListMembers_Search(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -649,7 +649,7 @@ func TestOrg_ListUserOrgs(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -699,7 +699,7 @@ func TestOrg_ListUserOrgs_Search(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -736,7 +736,7 @@ func TestOrg_CreateOrgInviteAndDelete(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -806,7 +806,7 @@ func TestOrg_MaxOrgLimit(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -839,7 +839,7 @@ func TestOrg_AcceptInvite_AndBecomesMember(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -911,7 +911,7 @@ func TestOrg_AcceptInvite_WrongEmail(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 
@@ -964,7 +964,7 @@ func TestActiveOrg_RoundTripThroughHTTP(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()
 	a := openOrgAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 
 	ctx := context.Background()
 

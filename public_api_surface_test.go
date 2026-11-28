@@ -26,7 +26,7 @@ const publicAPIGolden = "testdata/public_api.golden"
 func TestPublicAPISurface(t *testing.T) {
 	got := publicAPISurface(t)
 	if *updatePublicAPI {
-		if err := os.WriteFile(publicAPIGolden, []byte(got), 0o644); err != nil {
+		if err := os.WriteFile(publicAPIGolden, []byte(got), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return

@@ -15,7 +15,7 @@ func TestHTTPBackendSecurityContract(t *testing.T) {
 	db, cleanup := newTestDB(t)
 	defer cleanup()
 	a := openAuth(t, db, &testMailer{})
-	defer a.Close()
+	defer closeAuth(t, a)
 	if _, err := a.Register(t.Context(), api.RegisterInput{Email: "http@example.com", Name: "HTTP", Password: validTestPassword()}); err != nil {
 		t.Fatal(err)
 	}

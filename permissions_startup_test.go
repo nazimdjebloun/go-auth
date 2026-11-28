@@ -24,7 +24,7 @@ func TestPermissionValidationBeforeDatabase(t *testing.T) {
 	a, err := New(t.Context(), cfg)
 	if err == nil || a != nil {
 		if a != nil {
-			a.Close()
+			closeAuth(t, a)
 		}
 		t.Fatal("late invalid declarations accepted")
 	}
@@ -70,7 +70,7 @@ func TestPermissionSyncBeforeConstruction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Close()
+	closeAuth(t, a)
 	if err := raw.PingContext(t.Context()); err != nil {
 		t.Fatalf("borrowed DB was closed: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestPermissionDefaultUserRevocationSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer restarted.Close()
+	defer closeAuth(t, restarted)
 	decision, err = restarted.Services().AppPermissions.CheckPermission(ctx, input)
 	if err != nil || decision.Allowed {
 		t.Fatalf("restart restored revoked default: %+v %v", decision, err)
@@ -165,7 +165,7 @@ func TestPermissionStartupTimeoutConfiguration(t *testing.T) {
 	}
 	a, err := New(t.Context(), cfg)
 	if a != nil {
-		a.Close()
+		closeAuth(t, a)
 		t.Fatal("expired startup succeeded")
 	}
 	if err == nil || !strings.Contains(err.Error(), "goauth.SyncPermissions(ctx, cfg)") {

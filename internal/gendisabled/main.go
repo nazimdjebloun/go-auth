@@ -58,7 +58,7 @@ func main() {
 		}
 		return
 	}
-	if err := os.WriteFile(output, src, 0o644); err != nil {
+	if err := os.WriteFile(output, src, 0o600); err != nil {
 		fmt.Fprintln(os.Stderr, "gendisabled:", err)
 		os.Exit(1)
 	}

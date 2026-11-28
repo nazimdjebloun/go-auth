@@ -81,7 +81,7 @@ func TestAppPermissionsTargetAccessHTTP(t *testing.T) {
 		t.Fatalf("direct invalid target accepted: %+v, %v", result, err)
 	}
 
-	business, err := testDeclareAppPermission(t, f, ctx, testAppDefinitionInput{Actor: f.admin, Key: "app.posts.read", Name: "Read posts"})
+	business, err := testDeclareAppPermission(ctx, t, f, testAppDefinitionInput{Actor: f.admin, Key: "app.posts.read", Name: "Read posts"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestAppPermissionsTargetAccessHTTP(t *testing.T) {
 	}
 
 	disabled := false
-	if _, err := testSetAppPermission(t, f, ctx, testAppPermissionChange{Actor: f.admin, PermissionID: business.ID, ExpectedRevision: business.Revision, IsEnabled: &disabled}); err != nil {
+	if _, err := testSetAppPermission(ctx, t, f, testAppPermissionChange{Actor: f.admin, PermissionID: business.ID, ExpectedRevision: business.Revision, IsEnabled: &disabled}); err != nil {
 		t.Fatal(err)
 	}
 	after := decode(f.request(t, "GET", path, "", viewer.SessionToken, 200))
@@ -151,7 +151,7 @@ func TestAppPermissionsTargetAccessHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.request(t, "GET", path, "", viewer.SessionToken, 403)
-	if _, err := testRevokeAppGrants(t, f, ctx, []string{"goauth.app.roles.read"}); err != nil {
+	if _, err := testRevokeAppGrants(ctx, t, f, []string{"goauth.app.roles.read"}); err != nil {
 		t.Fatal(err)
 	}
 	adminPath := "/admin/authorization/users/" + f.admin.UserID + "/access"

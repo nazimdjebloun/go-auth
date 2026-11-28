@@ -63,13 +63,13 @@ func registerLifecycleUser(t *testing.T, a *Auth) string {
 func TestNewStopsWithTheCallersContext(t *testing.T) {
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := openTestAuth(t, canceled, minimalOpts(WithMailer(noopMailer{}))...); !errors.Is(err, context.Canceled) {
+	if _, err := openTestAuth(canceled, t, minimalOpts(WithMailer(noopMailer{}))...); !errors.Is(err, context.Canceled) {
 		t.Fatalf("New with a canceled context: err = %v, want context.Canceled", err)
 	}
 
 	expired, cancelExpired := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer cancelExpired()
-	_, err := openTestAuth(t, expired, minimalOpts(WithMailer(noopMailer{}))...)
+	_, err := openTestAuth(expired, t, minimalOpts(WithMailer(noopMailer{}))...)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("New with an expired context: err = %v, want context.DeadlineExceeded", err)
 	}
@@ -84,7 +84,7 @@ func TestNewStopsWithTheCallersContext(t *testing.T) {
 func TestBackgroundWorkersOutliveTheStartupContext(t *testing.T) {
 	mailer := newGateMailer()
 	ctx, cancel := context.WithCancel(context.Background())
-	a, err := openTestAuth(t, ctx, minimalOpts(WithMailer(mailer))...)
+	a, err := openTestAuth(ctx, t, minimalOpts(WithMailer(mailer))...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestBackgroundWorkersOutliveTheStartupContext(t *testing.T) {
 }
 
 func TestShutdownIsIdempotentAndCloseSharesItsResult(t *testing.T) {
-	a, err := openTestAuth(t, t.Context(), minimalOpts(WithMailer(noopMailer{}))...)
+	a, err := openTestAuth(t.Context(), t, minimalOpts(WithMailer(noopMailer{}))...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestShutdownIsIdempotentAndCloseSharesItsResult(t *testing.T) {
 // the caller's deadline, and the returned error names it.
 func TestShutdownReturnsAtTheDeadlineAndNamesTheStuckWorker(t *testing.T) {
 	mailer := newGateMailer()
-	a, err := openTestAuth(t, t.Context(), minimalOpts(WithMailer(mailer))...)
+	a, err := openTestAuth(t.Context(), t, minimalOpts(WithMailer(mailer))...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -42,13 +42,13 @@ type testAppPermissionChange struct {
 	IsEnabled         *bool
 }
 
-func testDeclareAppPermission(t *testing.T, fixture any, ctx context.Context, in testAppDefinitionInput) (*domain.AppPermission, error) {
+func testDeclareAppPermission(ctx context.Context, t *testing.T, fixture any, in testAppDefinitionInput) (*domain.AppPermission, error) {
 	t.Helper()
 	f := testHTTPFixture(fixture)
 	return sqlstore.NewAppPermissionsRepository(f.db).PermissionByKey(ctx, in.Key)
 }
 
-func testSetAppPermission(t *testing.T, fixture any, ctx context.Context, in testAppPermissionChange) (*domain.AppPermission, error) {
+func testSetAppPermission(ctx context.Context, t *testing.T, fixture any, in testAppPermissionChange) (*domain.AppPermission, error) {
 	t.Helper()
 	f := testHTTPFixture(fixture)
 	if in.IsEnabled != nil {
@@ -72,13 +72,13 @@ type testOrgPermissionChange struct {
 	IsEnabled         *bool
 }
 
-func testDeclareOrgPermission(t *testing.T, fixture any, ctx context.Context, in testOrgDefinitionInput) (*domain.OrgPermission, error) {
+func testDeclareOrgPermission(ctx context.Context, t *testing.T, fixture any, in testOrgDefinitionInput) (*domain.OrgPermission, error) {
 	t.Helper()
 	f := testHTTPFixture(fixture)
 	return sqlstore.NewOrgPermissionsRepository(f.db).PermissionByKey(ctx, in.Actor.OrgID, in.Key)
 }
 
-func testSetOrgPermission(t *testing.T, fixture any, ctx context.Context, in testOrgPermissionChange) (*domain.OrgPermission, error) {
+func testSetOrgPermission(ctx context.Context, t *testing.T, fixture any, in testOrgPermissionChange) (*domain.OrgPermission, error) {
 	t.Helper()
 	f := testHTTPFixture(fixture)
 	if in.IsEnabled != nil {
@@ -99,7 +99,7 @@ func testHTTPFixture(f any) appHTTPFixture {
 	panic("unsupported permission fixture")
 }
 
-func testRevokeAppGrants(t *testing.T, fixture any, ctx context.Context, keys []string) (struct{}, error) {
+func testRevokeAppGrants(ctx context.Context, t *testing.T, fixture any, keys []string) (struct{}, error) {
 	t.Helper()
 	f := testHTTPFixture(fixture)
 	for _, key := range keys {

@@ -16,6 +16,8 @@ var appLibraryCatalog = func() []domain.AppLibraryPermissionDefinition {
 	return out
 }()
 
+// AppLibraryPermissionCatalog returns a copy of the library's built-in app
+// permission definitions.
 func AppLibraryPermissionCatalog() []domain.AppLibraryPermissionDefinition {
 	return append([]domain.AppLibraryPermissionDefinition(nil), appLibraryCatalog...)
 }

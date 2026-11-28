@@ -195,7 +195,7 @@ func TestOrgPermissionsDisabledFixedRoleWritesPreserveOwnership(t *testing.T) {
 
 func TestOrgPermissionsPersistedAuditAttribution(t *testing.T) {
 	f := newOrgPermissionsRegressionFixture(t)
-	if _, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{
+	if _, err := testDeclareOrgPermission(t.Context(), t, f, testOrgDefinitionInput{
 		Actor: f.actor, Key: "org.audit.read", Name: "Read",
 	}); err != nil {
 		t.Fatal(err)

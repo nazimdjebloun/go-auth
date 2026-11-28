@@ -19,6 +19,8 @@ type PermissionSyncService struct {
 	logger  *slog.Logger
 }
 
+// NewPermissionSyncService builds the service that synchronizes catalog
+// definitions into SQL. logger is optional; slog.Default is used otherwise.
 func NewPermissionSyncService(users storage.AdminGuardStore, store storage.PermissionCatalogStore, catalog *permissioncatalog.Catalog, logger ...*slog.Logger) *PermissionSyncService {
 	log := slog.Default()
 	if len(logger) > 0 && logger[0] != nil {

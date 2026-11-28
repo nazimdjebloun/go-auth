@@ -25,10 +25,10 @@ const jsonContractGolden = "testdata/json_fields.golden"
 func TestJSONContract(t *testing.T) {
 	got := jsonContract(t)
 	if *updateJSONContract {
-		if err := os.MkdirAll(filepath.Dir(jsonContractGolden), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(jsonContractGolden), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(jsonContractGolden, []byte(got), 0o644); err != nil {
+		if err := os.WriteFile(jsonContractGolden, []byte(got), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return

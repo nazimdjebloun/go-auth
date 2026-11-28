@@ -102,7 +102,7 @@ func TestActorScopeAcrossHTTPAndBackendServices(t *testing.T) {
 			t.Fatal(err)
 		}
 		owner := f.admin.ForOrg(org.ID)
-		if _, err := testDeclareOrgPermission(t, f, t.Context(), testOrgDefinitionInput{Actor: owner, Key: "org.records.read", Name: "Read records"}); err != nil {
+		if _, err := testDeclareOrgPermission(t.Context(), t, f, testOrgDefinitionInput{Actor: owner, Key: "org.records.read", Name: "Read records"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.a.Services().Org.AddMember(t.Context(), api.AddMemberInput{OrgID: org.ID, UserID: member.User.ID, Role: domain.OrgRoleMember, ActorID: owner.UserID, ActorSessionID: owner.SessionID}); err != nil {

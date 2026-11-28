@@ -26,7 +26,7 @@ func TestNewSchemaCheckRejectsUntrackedAndDirtyBorrowedDatabase(t *testing.T) {
 	}
 	if auth, err := New(t.Context(), cfg); !errors.Is(err, ErrUntrackedSchema) || auth != nil {
 		if auth != nil {
-			auth.Close()
+			closeAuth(t, auth)
 		}
 		t.Fatalf("untracked startup was accepted: %v", err)
 	}
@@ -41,13 +41,13 @@ func TestNewSchemaCheckRejectsUntrackedAndDirtyBorrowedDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth.Close()
+	closeAuth(t, auth)
 	if _, err := db.Exec("UPDATE goauth_migrations SET state='started', completed_at=NULL WHERE migration_id=(SELECT MAX(migration_id) FROM goauth_migrations)"); err != nil {
 		t.Fatal("Auth.Close closed the borrowed database", err)
 	}
 	if auth, err := New(t.Context(), cfg); !errors.Is(err, ErrDirtyMigration) || auth != nil {
 		if auth != nil {
-			auth.Close()
+			closeAuth(t, auth)
 		}
 		t.Fatalf("dirty startup was accepted: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestStartupSchemaErrorsNameTheResolvingCommand(t *testing.T) {
 		t.Helper()
 		auth, err := New(t.Context(), cfg)
 		if auth != nil {
-			auth.Close()
+			closeAuth(t, auth)
 			t.Fatal("startup accepted a database without a compatible schema")
 		}
 		syncErr := SyncPermissions(t.Context(), cfg)

@@ -244,7 +244,7 @@ func TestPermissionSyncConcurrentInstances(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if applied.Load() != 1 || upserts.Load() != int32(len(c.Entries())) {
+	if applied.Load() != 1 || int(upserts.Load()) != len(c.Entries()) {
 		t.Fatalf("changed catalog applied %d times with %d upserts", applied.Load(), upserts.Load())
 	}
 	var count int
@@ -467,7 +467,7 @@ func TestPermissionSyncConcurrentEmptyInstallation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if applied.Load() != 1 || upserts.Load() != int32(len(c.Entries())) {
+	if applied.Load() != 1 || int(upserts.Load()) != len(c.Entries()) {
 		t.Fatalf("empty installation applied %d catalogs with %d upserts", applied.Load(), upserts.Load())
 	}
 	var users int

@@ -172,7 +172,7 @@ func TestBrowserCORSValidation(t *testing.T) {
 			WithBrowser(browser)(valid)
 			auth, err := New(t.Context(), valid)
 			if auth != nil {
-				auth.Close()
+				closeAuth(t, auth)
 				t.Fatal("New accepted invalid late CORS options")
 			}
 			var configErr *ConfigError

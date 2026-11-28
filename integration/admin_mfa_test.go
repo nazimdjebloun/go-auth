@@ -25,7 +25,7 @@ func TestAdminAccessRequiresVerifiedSessionAcrossLoginAndRefresh(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer a.Close()
+			defer closeAuth(t, a)
 			ctx := context.Background()
 			registered, err := a.Register(ctx, api.RegisterInput{Email: "admin-mfa@test.com", Name: "Admin MFA", Password: validTestPassword()})
 			if err != nil {

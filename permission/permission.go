@@ -4,6 +4,7 @@ package permission
 // Scope separates global application access from organization membership access.
 type Scope string
 
+// The two permission scopes.
 const (
 	ScopeApp Scope = "app"
 	ScopeOrg Scope = "org"
@@ -21,6 +22,7 @@ const AppUser AppDefaultRole = "app:user"
 // already has full access, so only admin and member take defaults.
 type OrgDefaultRole string
 
+// The built-in organization roles that take defaults.
 const (
 	OrgAdmin  OrgDefaultRole = "org:admin"
 	OrgMember OrgDefaultRole = "org:member"

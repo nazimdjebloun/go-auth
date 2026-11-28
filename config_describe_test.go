@@ -286,7 +286,7 @@ func TestDescribeURLLimitsMatchOpenedDatabase(t *testing.T) {
 	if beforeClose.Database.URLLimits.MaxOpenConns != 3 {
 		t.Fatal("description retained a mutable limits pointer")
 	}
-	a.Close()
+	closeAuth(t, a)
 	if !reflect.DeepEqual(a.Describe(), beforeClose) {
 		t.Fatal("startup policy changed after Close")
 	}

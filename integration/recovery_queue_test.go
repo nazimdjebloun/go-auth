@@ -32,7 +32,7 @@ func TestPublicRecoveryHTTPReturnsWhileSMTPIsBlocked(t *testing.T) {
 	defer cleanup()
 	mailer := &blockedRecoveryDelivery{entered: make(chan struct{})}
 	a := openAuth(t, db, mailer)
-	defer a.Close()
+	defer closeAuth(t, a)
 	ctx := context.Background()
 	if _, err := a.Register(ctx, api.RegisterInput{Email: "recovery@test.com", Name: "Recovery", Password: validTestPassword()}); err != nil {
 		t.Fatal(err)
