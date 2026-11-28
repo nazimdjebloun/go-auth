@@ -3,6 +3,7 @@ package goauth
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -240,6 +241,9 @@ func (c *Config) validateBrowser() []error {
 			"must be http.SameSiteLaxMode, http.SameSiteStrictMode or http.SameSiteNoneMode",
 		))
 	}
+	if u != nil && (b.SameSite == http.SameSiteLaxMode || b.SameSite == http.SameSiteStrictMode) {
+		errs = append(errs, c.crossSiteOriginIssues(u.Hostname())...)
+	}
 	if b.SameSite == http.SameSiteNoneMode && !c.resolved.cookieSecure {
 		fix := "serve the API from an https:// Browser.APIURL"
 		if b.Insecure {
@@ -257,6 +261,49 @@ func (c *Config) validateBrowser() []error {
 		))
 	}
 	return errs
+}
+
+// crossSiteOriginIssues reports frontend origins on a different site from the
+// API. Browsers neither store nor send SameSite=Lax or Strict cookies on such
+// a frontend's requests, so its sign-ins would fail at the first CSRF check.
+func (c *Config) crossSiteOriginIssues(apiHost string) []error {
+	mode := "Lax"
+	if c.browser.Cookies.SameSite == http.SameSiteStrictMode {
+		mode = "Strict"
+	}
+	api := site(apiHost)
+	var errs []error
+	for _, origin := range c.resolved.origins {
+		u, err := url.Parse(origin)
+		if err != nil || site(u.Hostname()) == api {
+			continue
+		}
+		field := "App.BaseURL"
+		if index := slices.Index(c.browser.AllowedOrigins, origin); index >= 0 {
+			field = fmt.Sprintf("Browser.AllowedOrigins[%d]", index)
+		}
+		errs = append(errs, configIssue(field, ConfigConflict,
+			"is on a different site from Browser.APIURL, so browsers will not store or send SameSite=%s cookies on its requests; "+
+				"use Browser.Cookies.SameSite: http.SameSiteNoneMode, serve the frontend and API from the same site, "+
+				"or, behind a same-origin proxy, set Browser.APIURL to the frontend origin", mode))
+	}
+	return errs
+}
+
+// site approximates a host's registrable domain by its last two labels. It can
+// treat two sites under one public suffix (a.co.uk, b.co.uk) as one, so it
+// misses some cross-site pairs, but hosts it calls different are always on
+// different sites. IP addresses and single-label hosts are their own site.
+func site(host string) string {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	if net.ParseIP(host) != nil {
+		return host
+	}
+	labels := strings.Split(host, ".")
+	if len(labels) <= 2 {
+		return host
+	}
+	return strings.Join(labels[len(labels)-2:], ".")
 }
 
 func (c *Config) validateCORS() []error {

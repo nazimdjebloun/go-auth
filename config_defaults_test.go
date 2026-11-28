@@ -549,7 +549,7 @@ func TestCSRFToken_Mandatory(t *testing.T) {
 }
 
 func TestRequireCSRF_EnforcesOriginAndBoundToken(t *testing.T) {
-	a := buildAuth(t, minimalOpts(WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://client.example"}}))...)
+	a := buildAuth(t, minimalOpts(WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://client.example.com"}}))...)
 	defer closeAuth(t, a)
 	bootstrap, ok := a.Handler("GET /auth/csrf-token")
 	if !ok {
@@ -565,12 +565,12 @@ func TestRequireCSRF_EnforcesOriginAndBoundToken(t *testing.T) {
 		name, origin, referer, token string
 		status                       int
 	}{
-		{"allowed", "https://client.example", "", token, 200},
-		{"referer fallback", "", "https://client.example/page", token, 200},
+		{"allowed", "https://client.example.com", "", token, 200},
+		{"referer fallback", "", "https://client.example.com/page", token, 200},
 		{"foreign origin", "https://attacker.example", "", token, 403},
-		{"origin takes precedence", "https://attacker.example", "https://client.example/page", token, 403},
+		{"origin takes precedence", "https://attacker.example", "https://client.example.com/page", token, 403},
 		{"missing headers", "", "", token, 403},
-		{"missing token", "https://client.example", "", "", 403},
+		{"missing token", "https://client.example.com", "", "", 403},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ran := false

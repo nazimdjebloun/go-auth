@@ -20,7 +20,7 @@ func TestNewSchemaCheckRejectsUntrackedAndDirtyBorrowedDatabase(t *testing.T) {
 	cfg, err := NewConfig(minimalOpts(WithApp(AppConfig{
 		Name: "schema-check", BaseURL: "http://localhost:3000", Environment: EnvironmentDev,
 		Database: DatabaseConfig{DB: db, Driver: DriverSQLite},
-	}))...)
+	}), WithBrowser(BrowserConfig{}))...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestStartupSchemaErrorsNameTheResolvingCommand(t *testing.T) {
 		cfg, err := NewConfig(minimalOpts(WithApp(AppConfig{
 			Name: "schema-guidance", BaseURL: "http://localhost:3000", Environment: EnvironmentDev,
 			Database: DatabaseConfig{DB: db, Driver: DriverSQLite},
-		}))...)
+		}), WithBrowser(BrowserConfig{}))...)
 		if err != nil {
 			t.Fatal(err)
 		}
