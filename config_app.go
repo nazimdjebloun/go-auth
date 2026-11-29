@@ -40,16 +40,16 @@ type AppConfig struct {
 
 // WithApp configures app-level identity settings.
 func WithApp(cfg AppConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.app = cfg
-	}
+	}}
 }
 
 // WithLogger sets the structured logger.
 func WithLogger(logger *slog.Logger) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.logger = logger
-	}
+	}}
 }
 func (c *Config) validateApp() []error {
 	var errs []error

@@ -17,7 +17,7 @@ func TestAppPermissionConfiguration(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var cfg Config
-			WithAppPermissions(tc.input)(&cfg)
+			WithAppPermissions(tc.input).apply(&cfg)
 			cfg.applyAppPermissionDefaults()
 			if got := len(cfg.validateAppPermissions()) > 0; got != tc.invalid {
 				t.Fatalf("invalid=%v, want %v", got, tc.invalid)

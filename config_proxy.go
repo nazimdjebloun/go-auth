@@ -24,12 +24,12 @@ type ProxyConfig struct {
 // WithProxy configures the reverse proxies in front of the API. Each call
 // replaces the previous one, and the slice is copied.
 func WithProxy(cfg ProxyConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.proxy = ProxyConfig{
 			TrustedIPs:      append([]string(nil), cfg.TrustedIPs...),
 			IPAddressHeader: cfg.IPAddressHeader,
 		}
-	}
+	}}
 }
 
 // validateProxy checks the proxy settings whenever HTTP is served, whether

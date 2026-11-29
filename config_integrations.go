@@ -55,62 +55,57 @@ func (c *Config) applyMailerDefaults() {
 	// In dev, an unconfigured mailer defaults to the log driver instead of
 	// silently no-oping every send — but only when neither WithMailer nor
 	// WithEmail was called; an explicit choice is never overridden.
-	dev := c.app.Environment.normalize() == EnvironmentDev
-	// A log mailer an earlier pass chose gives way once SMTP is configured
-	// or the environment leaves dev, so it never shadows WithEmail.
-	if c.resolved.logMailer && (c.email != nil || !dev) {
-		c.mailer, c.resolved.logMailer = nil, false
-	}
-	if c.mailer == nil && c.email == nil && dev {
-		c.mailer, c.resolved.logMailer = mailer.NewLog(c.logger), true
+	if c.mailer == nil && c.email == nil && c.app.Environment.normalize() == EnvironmentDev {
+		c.mailer = mailer.NewLog(c.logger)
 	}
 }
 
 // WithEmail configures SMTP email delivery (transport only).
 func WithEmail(cfg EmailConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.email = &cfg
-	}
+	}}
 }
 
 // WithMailer provides a custom mailer implementation. It sends every email,
 // so it cannot be combined with WithEmail.
 func WithMailer(m port.Mailer) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.mailer = m
-		c.resolved.logMailer = false
-	}
+	}}
 }
 
 // WithTemplates provides a custom email template provider.
 // When set, the provider's Render method is called for every email instead of
 // the built-in default templates.
 func WithTemplates(p port.TemplateProvider) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.templates = p
-	}
+	}}
 }
 
 // WithProvider registers an OAuth provider.
 // The provider's Name() must be non-empty and unique across all registered providers.
 // Nil providers are rejected.
 func WithProvider(p port.OAuthProvider) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.providers = append(c.providers, p)
-	}
+	}}
 }
 
 // WithAudit configures audit logging. Each call replaces the previous one, so
 // repeating it never registers a sink twice. Sinks require Enabled.
 func WithAudit(cfg AuditConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.audit = cfg
-	}
+	}}
 }
 
 func (c *Config) validateMailer() []error {
 	var errs []error
-	if c.mailer != nil && !c.resolved.logMailer && c.email != nil {
+	// The dev log mailer is installed only without WithEmail, so this fires
+	// only for a mailer the consumer chose.
+	if c.mailer != nil && c.email != nil {
 		errs = append(errs, configIssue("Email", ConfigConflict,
 			"conflicts with WithMailer, which sends every email, so these SMTP settings would be ignored; "+
 				"remove WithEmail, or remove WithMailer to send through SMTP"))

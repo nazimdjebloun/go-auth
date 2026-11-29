@@ -100,7 +100,7 @@ func TestPermissionScopedConfigCloneAndDescribe(t *testing.T) {
 		t.Fatal("describe omitted effective policy")
 	}
 	// Existing whole-section replacement semantics apply to declarations too.
-	WithAppPermissions(AppPermissionsConfig{Enabled: true})(cfg)
+	changeAfterValidation(cfg, WithAppPermissions(AppPermissionsConfig{Enabled: true}))
 	if len(cfg.appPermissions.Permissions) != 0 || len(cfg.orgPermissions.Permissions) != 1 {
 		t.Fatal("scope config replacement crossed boundaries or retained old declarations")
 	}

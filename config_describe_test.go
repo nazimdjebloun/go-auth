@@ -22,24 +22,26 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-func TestConfigDescribeResolvesLateOptionsWithoutMutationOrWorkers(t *testing.T) {
-	cfg, err := NewConfig(minimalOpts()...)
+func TestConfigDescribeResolvesWithoutMutationOrWorkers(t *testing.T) {
+	// Whole-section replacement clears earlier fields; later sections build on it.
+	cfg, err := NewConfig(minimalOpts(
+		WithBrowser(BrowserConfig{
+			APIURL: "https://discarded.example.com", AllowedOrigins: []string{"https://discarded.example.com"},
+		}),
+		WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://frontend.example.com"}}),
+		WithSession(SessionConfig{TTL: 10 * time.Hour}),
+		WithSession(SessionConfig{GraceWindow: Duration(0), TouchDebounce: Duration(0)}),
+		WithRateLimit(RateLimitConfig{Store: fakeRateLimitStore{}}),
+		WithProxy(ProxyConfig{TrustedIPs: []string{"192.0.2.1"}}),
+		WithRateLimit(RateLimitConfig{ // replaces the supplied store
+			DisabledRoutes: []string{"GET /reports"},
+			Routes:         map[string]ratelimit.Rate{"GET /reports": {Requests: 7, Window: time.Minute}},
+		}),
+	)...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Whole-section replacement clears earlier fields; amendments then build on it.
-	WithBrowser(BrowserConfig{
-		APIURL: "https://discarded.example.com", AllowedOrigins: []string{"https://discarded.example.com"},
-	})(cfg)
-	WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://frontend.example.com"}})(cfg)
-	WithSession(SessionConfig{TTL: 10 * time.Hour})(cfg)
-	WithSession(SessionConfig{GraceWindow: Duration(0), TouchDebounce: Duration(0)})(cfg)
-	WithRateLimit(RateLimitConfig{Store: fakeRateLimitStore{}})(cfg)
-	WithProxy(ProxyConfig{TrustedIPs: []string{"192.0.2.1"}})(cfg)
-	WithRateLimit(RateLimitConfig{ // replaces the supplied store
-		DisabledRoutes: []string{"GET /reports"},
-		Routes:         map[string]ratelimit.Rate{"GET /reports": {Requests: 7, Window: time.Minute}},
-	})(cfg)
+	ttl := cfg.session.TTL
 	before := memoryStoreWorkers(t)
 	for range 3 {
 		d, err := cfg.Describe()
@@ -67,7 +69,7 @@ func TestConfigDescribeResolvesLateOptionsWithoutMutationOrWorkers(t *testing.T)
 		d.Proxy.TrustedIPs[0] = "203.0.113.1"
 		d.RateLimit.DisabledRoutes[0] = "GET /forged"
 	}
-	if cfg.session.TTL != 0 || cfg.browser.APIURL != "" || cfg.rateLimitConfig.Store != nil ||
+	if cfg.session.TTL != ttl || cfg.browser.APIURL != "" || cfg.rateLimitConfig.Store != nil ||
 		cfg.browser.AllowedOrigins[0] != "https://frontend.example.com" ||
 		cfg.proxy.TrustedIPs[0] != "192.0.2.1" || cfg.rateLimitConfig.DisabledRoutes[0] != "GET /reports" {
 		t.Fatal("description defaulting or mutation changed consumer configuration")
@@ -77,7 +79,7 @@ func TestConfigDescribeResolvesLateOptionsWithoutMutationOrWorkers(t *testing.T)
 	}
 }
 
-func TestConfigDescribeRejectsUnvalidatedAndInvalidLateOptions(t *testing.T) {
+func TestConfigDescribeRejectsUnvalidatedAndChangedConfigs(t *testing.T) {
 	for _, cfg := range []*Config{nil, {}} {
 		if d, err := cfg.Describe(); err == nil || !reflect.DeepEqual(d, ConfigDescription{}) {
 			t.Fatalf("unvalidated configuration returned a description: %+v, %v", d, err)
@@ -87,12 +89,11 @@ func TestConfigDescribeRejectsUnvalidatedAndInvalidLateOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	WithSecret(Secret{Current: "short"})(cfg)
-	WithSession(SessionConfig{TTL: -time.Second})(cfg)
+	changeAfterValidation(cfg, WithSecret(Secret{Current: "short"}), WithSession(SessionConfig{TTL: -time.Second}))
 	d, err := cfg.Describe()
 	if err == nil || !strings.Contains(err.Error(), "Secret:") || !strings.Contains(err.Error(), "Session.TTL:") ||
 		!reflect.DeepEqual(d, ConfigDescription{}) {
-		t.Fatalf("late invalid options were described as valid: %+v, %v", d, err)
+		t.Fatalf("a config changed after validation was described as valid: %+v, %v", d, err)
 	}
 }
 
@@ -238,11 +239,11 @@ func TestDescribeMatchesConstructedCapabilitiesAndReusableConfig(t *testing.T) {
 				if !reflect.DeepEqual(a.Describe(), before) {
 					t.Fatal("returned description changed constructed configuration")
 				}
-				WithSession(SessionConfig{TTL: time.Hour, IdleTTL: time.Hour})(cfg)
+				changeAfterValidation(cfg, WithSession(SessionConfig{TTL: time.Hour, IdleTTL: time.Hour}))
 				if !reflect.DeepEqual(a.Describe(), before) {
-					t.Fatal("later options changed a constructed instance")
+					t.Fatal("changing the config changed a constructed instance")
 				}
-				WithSession(SessionConfig{})(cfg) // restore defaults for the second construction
+				changeAfterValidation(cfg, WithSession(SessionConfig{})) // restore defaults for the second construction
 			}
 		})
 	}

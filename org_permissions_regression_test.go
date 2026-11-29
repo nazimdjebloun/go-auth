@@ -150,7 +150,7 @@ func TestOrgPermissionsHTTPInviteRoleIDValidation(t *testing.T) {
 func TestOrgPermissionsDisabledFixedRoleWritesPreserveOwnership(t *testing.T) {
 	f := newOrgPermissionsRegressionFixture(t)
 	cfg := f.a.cfg
-	WithOrgPermissions(OrgPermissionsConfig{})(&cfg)
+	WithOrgPermissions(OrgPermissionsConfig{}).apply(&cfg)
 	legacy, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +179,7 @@ func TestOrgPermissionsDisabledFixedRoleWritesPreserveOwnership(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	WithOrgPermissions(OrgPermissionsConfig{Enabled: true})(&cfg)
+	WithOrgPermissions(OrgPermissionsConfig{Enabled: true}).apply(&cfg)
 	restored, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)

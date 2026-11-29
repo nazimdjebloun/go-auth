@@ -542,7 +542,7 @@ func TestNewConfig_RateLimitGranularOptions(t *testing.T) {
 
 func validConfigOpts() []Option {
 	return []Option{
-		func(c *Config) {
+		Option{func(c *Config) {
 			c.app.Name = "Test"
 			c.app.BaseURL = "http://localhost"
 			c.app.Database.Driver = DriverSQLite
@@ -559,7 +559,7 @@ func validConfigOpts() []Option {
 			// test doesn't provide its own WithMailer/WithEmail — the mailer
 			// requirement is unconditional now (AdminLogin always needs it).
 			c.app.Environment = EnvironmentDev
-		},
+		}},
 	}
 }
 
@@ -640,7 +640,7 @@ func TestNew_RejectsDefaultConfigWithoutNewConfig(t *testing.T) {
 }
 
 func TestNewConfig_Invalid(t *testing.T) {
-	_, err := NewConfig(func(c *Config) { c.app.Name = "" })
+	_, err := NewConfig(Option{func(c *Config) { c.app.Name = "" }})
 	if err == nil {
 		t.Fatal("expected error for invalid config")
 	}
@@ -648,7 +648,7 @@ func TestNewConfig_Invalid(t *testing.T) {
 
 func TestNewConfig_OverridesDefault(t *testing.T) {
 	cfg, err := NewConfig(
-		func(c *Config) {
+		Option{func(c *Config) {
 			c.app.Name = "Custom"
 			c.app.BaseURL = "http://localhost"
 			c.app.Environment = EnvironmentDev
@@ -662,7 +662,7 @@ func TestNewConfig_OverridesDefault(t *testing.T) {
 			c.browser.AllowedOrigins = []string{"http://localhost"}
 			c.registration.InviteSignup = false
 			c.secret = Secret{Current: "0123456789abcdef0123456789abcdef"}
-		},
+		}},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -751,7 +751,7 @@ func TestValidate_Secret32BytesOK(t *testing.T) {
 
 func TestWithSecret_SetsSecret(t *testing.T) {
 	var cfg Config
-	WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"})(&cfg)
+	WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}).apply(&cfg)
 	if cfg.secret.Current != "0123456789abcdef0123456789abcdef" {
 		t.Fatal("expected secret to be set")
 	}
@@ -818,30 +818,10 @@ func TestPasswordHashingPepper_RejectsMissingOrShortSecret(t *testing.T) {
 	}
 }
 
-func TestNew_RejectsPasswordPepperMutatedAfterValidation(t *testing.T) {
-	cfg, err := NewConfig(validConfigOpts()...)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Option is callable because it is an exported function type. Simulate a
-	// missing environment value being applied after NewConfig validated cfg;
-	// New must still fail closed at the final construction boundary.
-	WithPasswordHashing(PasswordHashingConfig{Pepper: PasswordPepperConfig{CurrentVersion: 1, Keys: map[uint32]string{1: ""}}})(cfg)
-	auth, err := New(t.Context(), cfg)
-	if auth != nil {
-		closeAuth(t, auth)
-		t.Fatal("New returned an Auth for an empty configured password pepper")
-	}
-	if err == nil || !strings.Contains(err.Error(), "PasswordHashing.Pepper.Keys[1]: key version 1 must be at least 32 bytes") {
-		t.Fatalf("New error = %v, want password pepper length error", err)
-	}
-}
-
 func TestSecretRotatedAt_SetsTimestamp(t *testing.T) {
 	var cfg Config
 	rotatedAt := time.Date(2026, 9, 11, 18, 0, 0, 0, time.UTC)
-	WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef", RotatedAt: rotatedAt})(&cfg)
+	WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef", RotatedAt: rotatedAt}).apply(&cfg)
 	if !cfg.secret.RotatedAt.Equal(rotatedAt) {
 		t.Fatalf("expected RotatedAt %v, got %v", rotatedAt, cfg.secret.RotatedAt)
 	}
@@ -862,7 +842,7 @@ func TestSecretRotation_SurvivesClone(t *testing.T) {
 	// from one Config — clone() must not drop it.
 	cfg := validTestConfig()
 	rotatedAt := time.Date(2026, 9, 11, 18, 0, 0, 0, time.UTC)
-	WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef", Previous: "fedcba9876543210fedcba9876543210", RotatedAt: rotatedAt})(&cfg)
+	WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef", Previous: "fedcba9876543210fedcba9876543210", RotatedAt: rotatedAt}).apply(&cfg)
 	cloned := cfg.clone()
 	if !cloned.secret.RotatedAt.Equal(rotatedAt) || cloned.secret.Previous != "fedcba9876543210fedcba9876543210" {
 		t.Fatalf("clone lost rotation settings: %+v", cloned.secret)

@@ -22,7 +22,7 @@ func (m *mockProvider) Exchange(_ context.Context, _ string, _ string) (*port.OA
 
 func TestWithProvider_Nil(t *testing.T) {
 	var cfg Config
-	WithProvider(nil)(&cfg)
+	WithProvider(nil).apply(&cfg)
 	if len(cfg.providers) != 1 {
 		t.Fatal("expected 1 provider (nil) in slice")
 	}
@@ -33,7 +33,7 @@ func TestWithProvider_Nil(t *testing.T) {
 
 func TestWithProvider_EmptyName(t *testing.T) {
 	var cfg Config
-	WithProvider(&mockProvider{name: ""})(&cfg)
+	WithProvider(&mockProvider{name: ""}).apply(&cfg)
 	if len(cfg.providers) != 1 {
 		t.Fatal("expected 1 provider in slice")
 	}
@@ -41,7 +41,7 @@ func TestWithProvider_EmptyName(t *testing.T) {
 
 func TestWithProvider_Valid(t *testing.T) {
 	var cfg Config
-	WithProvider(&mockProvider{name: "test"})(&cfg)
+	WithProvider(&mockProvider{name: "test"}).apply(&cfg)
 	if len(cfg.providers) != 1 {
 		t.Fatal("expected 1 provider")
 	}
@@ -52,9 +52,9 @@ func TestWithProvider_Valid(t *testing.T) {
 
 func TestWithProvider_Multiple(t *testing.T) {
 	var cfg Config
-	WithProvider(&mockProvider{name: "a"})(&cfg)
-	WithProvider(&mockProvider{name: "b"})(&cfg)
-	WithProvider(&mockProvider{name: "c"})(&cfg)
+	WithProvider(&mockProvider{name: "a"}).apply(&cfg)
+	WithProvider(&mockProvider{name: "b"}).apply(&cfg)
+	WithProvider(&mockProvider{name: "c"}).apply(&cfg)
 	if len(cfg.providers) != 3 {
 		t.Fatalf("expected 3 providers, got %d", len(cfg.providers))
 	}

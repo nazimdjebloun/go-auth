@@ -9,10 +9,10 @@ import (
 )
 
 func TestNewConfig_LogMailerRejectedOutsideDev(t *testing.T) {
-	opts := append(validConfigOpts(), func(c *Config) {
+	opts := append(validConfigOpts(), Option{func(c *Config) {
 		c.mailer = mailer.NewLog(nil)
 		c.app.Environment = EnvironmentStaging
-	})
+	}})
 	_, err := NewConfig(opts...)
 	if err == nil {
 		t.Fatal("expected error when mailer.Log is used outside EnvironmentDev")
@@ -23,10 +23,10 @@ func TestNewConfig_LogMailerRejectedOutsideDev(t *testing.T) {
 }
 
 func TestNewConfig_LogMailerRejectedInProd(t *testing.T) {
-	opts := append(validConfigOpts(), func(c *Config) {
+	opts := append(validConfigOpts(), Option{func(c *Config) {
 		c.mailer = mailer.NewLog(nil)
 		c.app.Environment = EnvironmentProd
-	})
+	}})
 	_, err := NewConfig(opts...)
 	if err == nil {
 		t.Fatal("expected error when mailer.Log is used in EnvironmentProd")
@@ -34,10 +34,10 @@ func TestNewConfig_LogMailerRejectedInProd(t *testing.T) {
 }
 
 func TestNewConfig_LogMailerAllowedInDev(t *testing.T) {
-	opts := append(validConfigOpts(), func(c *Config) {
+	opts := append(validConfigOpts(), Option{func(c *Config) {
 		c.mailer = mailer.NewLog(nil)
 		c.app.Environment = EnvironmentDev
-	})
+	}})
 	_, err := NewConfig(opts...)
 	if err != nil {
 		t.Fatalf("unexpected error when mailer.Log is used in EnvironmentDev: %v", err)
@@ -47,9 +47,9 @@ func TestNewConfig_LogMailerAllowedInDev(t *testing.T) {
 func TestNewConfig_TLSNoneRejectedOutsideDev(t *testing.T) {
 	for _, env := range []Environment{EnvironmentStaging, EnvironmentProd} {
 		t.Run(string(env), func(t *testing.T) {
-			opts := append(validConfigOpts(), func(c *Config) {
+			opts := append(validConfigOpts(), Option{func(c *Config) {
 				c.app.Environment = env
-			})
+			}})
 			opts = append(opts, WithEmail(EmailConfig{
 				Host: "smtp.example.com",
 				Port: 25,
@@ -68,9 +68,9 @@ func TestNewConfig_TLSNoneRejectedOutsideDev(t *testing.T) {
 }
 
 func TestNewConfig_DevDefaultsToLogMailerWhenUnconfigured(t *testing.T) {
-	opts := append(validConfigOpts(), func(c *Config) {
+	opts := append(validConfigOpts(), Option{func(c *Config) {
 		c.app.Environment = EnvironmentDev
-	})
+	}})
 	cfg, err := NewConfig(opts...)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -82,10 +82,10 @@ func TestNewConfig_DevDefaultsToLogMailerWhenUnconfigured(t *testing.T) {
 
 func TestNewConfig_DevDefaultDoesNotOverrideExplicitMailer(t *testing.T) {
 	custom := &mockMailer{}
-	opts := append(validConfigOpts(), func(c *Config) {
+	opts := append(validConfigOpts(), Option{func(c *Config) {
 		c.app.Environment = EnvironmentDev
 		c.mailer = custom
-	})
+	}})
 	cfg, err := NewConfig(opts...)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -96,10 +96,10 @@ func TestNewConfig_DevDefaultDoesNotOverrideExplicitMailer(t *testing.T) {
 }
 
 func TestNewConfig_DevDefaultDoesNotOverrideExplicitEmail(t *testing.T) {
-	opts := append(validConfigOpts(), func(c *Config) {
+	opts := append(validConfigOpts(), Option{func(c *Config) {
 		c.app.Environment = EnvironmentDev
 		c.email = &EmailConfig{Host: "smtp.example.com", From: "auth@example.com", Port: 587}
-	})
+	}})
 	cfg, err := NewConfig(opts...)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -112,9 +112,9 @@ func TestNewConfig_DevDefaultDoesNotOverrideExplicitEmail(t *testing.T) {
 func TestNewConfig_ProdOrStagingWithNoMailer_Rejected(t *testing.T) {
 	for _, env := range []Environment{EnvironmentProd, EnvironmentStaging} {
 		t.Run(string(env), func(t *testing.T) {
-			opts := append(validConfigOpts(), func(c *Config) {
+			opts := append(validConfigOpts(), Option{func(c *Config) {
 				c.app.Environment = env
-			})
+			}})
 			_, err := NewConfig(opts...)
 			if err == nil {
 				t.Fatalf("expected error for %s config with no mailer configured", env)

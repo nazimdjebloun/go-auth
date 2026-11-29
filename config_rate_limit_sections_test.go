@@ -196,30 +196,6 @@ func TestMailerAndEmailCannotBeCombined(t *testing.T) {
 	}
 }
 
-// In dev an unconfigured mailer defaults to the log mailer. SMTP configured
-// after NewConfig used to stay shadowed by it; now it replaces it, and it is
-// no conflict, since nobody chose the log mailer.
-func TestEmailAfterNewConfigReplacesTheDevLogMailer(t *testing.T) {
-	cfg, err := NewConfig(
-		WithApp(AppConfig{Name: "app", BaseURL: "http://localhost:3000", Environment: EnvironmentDev, Database: DatabaseConfig{Driver: DriverSQLite, DB: &sql.DB{}}}),
-		WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !cfg.resolved.logMailer {
-		t.Fatalf("dev without a mailer resolved %T, want the log mailer", cfg.mailer)
-	}
-	WithEmail(EmailConfig{Host: "smtp.example.com", Port: 587, From: "auth@example.com"})(cfg)
-	resolved, err := resolveConfig(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resolved.mailer != nil || resolved.email == nil {
-		t.Fatalf("after WithEmail: mailer %T, email %v; want SMTP only", resolved.mailer, resolved.email)
-	}
-}
-
 func TestDescribeReportsTheProxySection(t *testing.T) {
 	cfg, err := NewConfig(minimalOpts(
 		WithRateLimit(RateLimitConfig{Disabled: true}),

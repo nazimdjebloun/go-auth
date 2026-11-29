@@ -20,7 +20,7 @@ type AppPermissionsConfig struct {
 
 // WithAppPermissions enables application authorization independently of organizations.
 func WithAppPermissions(cfg AppPermissionsConfig) Option {
-	return func(c *Config) { c.appPermissions = cloneAppPermissions(cfg) }
+	return Option{func(c *Config) { c.appPermissions = cloneAppPermissions(cfg) }}
 }
 
 func (c *Config) applyAppPermissionDefaults() {

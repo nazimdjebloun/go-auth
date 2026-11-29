@@ -88,15 +88,6 @@ func TestPasswordWorkConfiguration(t *testing.T) {
 			t.Fatal("invalid password-work configuration accepted")
 		}
 	}
-	cfg, err := NewConfig(validConfigOpts()...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	WithPasswordHashing(PasswordHashingConfig{Concurrency: -1})(cfg)
-	if a, err := New(t.Context(), cfg); err == nil {
-		closeAuth(t, a)
-		t.Fatal("New accepted password concurrency mutated after validation")
-	}
 }
 
 func TestPasswordWorkOverloadHTTPAndDirectCalls(t *testing.T) {

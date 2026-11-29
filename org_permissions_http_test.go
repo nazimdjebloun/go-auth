@@ -114,7 +114,7 @@ func TestOrgPermissionsOptionalManagementAndDisabledMiddleware(t *testing.T) {
 func TestOrgPermissionsWithoutAppPermissions(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true}))
 	cfg := f.a.cfg
-	WithAppPermissions(AppPermissionsConfig{})(&cfg)
+	WithAppPermissions(AppPermissionsConfig{}).apply(&cfg)
 	a, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func TestOrgPermissionsDisabledAfterUseStillAllowsOrganizationDeletion(t *testin
 		t.Fatal(err)
 	}
 	cfg := f.a.cfg
-	WithOrgPermissions(OrgPermissionsConfig{})(&cfg)
+	WithOrgPermissions(OrgPermissionsConfig{}).apply(&cfg)
 	a, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)

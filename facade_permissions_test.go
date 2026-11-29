@@ -223,12 +223,14 @@ func TestPermissionGuardSetupKeepsInstanceCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { closeAuth(t, first) })
-	WithAppPermissions(AppPermissionsConfig{Enabled: true, Permissions: []permission.AppPermission{
-		permission.App(newKey, "Replacement", ""),
-	}})(&cfg)
-	WithOrgPermissions(OrgPermissionsConfig{Enabled: true, Permissions: []permission.OrgPermission{
-		permission.Org(newKey, "Replacement", ""),
-	}})(&cfg)
+	changeAfterValidation(&cfg,
+		WithAppPermissions(AppPermissionsConfig{Enabled: true, Permissions: []permission.AppPermission{
+			permission.App(newKey, "Replacement", ""),
+		}}),
+		WithOrgPermissions(OrgPermissionsConfig{Enabled: true, Permissions: []permission.OrgPermission{
+			permission.Org(newKey, "Replacement", ""),
+		}}),
+	)
 	second, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)

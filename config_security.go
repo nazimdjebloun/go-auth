@@ -82,18 +82,18 @@ type TwoFactorConfig struct {
 // PasswordPolicy keeps its default — see applyDefaults. Two-factor options are
 // separate: see WithTwoFactor. Each call replaces the whole security group.
 func WithSecurity(cfg SecurityConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.security = cfg
 
-	}
+	}}
 }
 
 // WithTwoFactor groups the email two-factor settings. A zero CodeTTL keeps its
 // default. Browser cookie settings, including challenge names, use WithBrowser.
 func WithTwoFactor(cfg TwoFactorConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.twoFactor = cfg
-	}
+	}}
 }
 
 // Secret is the application secret go-auth derives its signing and encryption
@@ -128,9 +128,9 @@ type Secret struct {
 // one, waits out the longest code lifetime, then removes Previous. After a
 // leak, deploy only Current = the new secret and RotatedAt = now.
 func WithSecret(secret Secret) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.secret = secret
-	}
+	}}
 }
 
 func (c *Config) validateSecurity() []error {

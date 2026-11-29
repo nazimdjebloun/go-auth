@@ -42,7 +42,7 @@ type RateLimitConfig struct {
 // one; Routes is merged over the built-in table, never in place of it.
 // Proxy settings that decide the client IP are separate: see WithProxy.
 func WithRateLimit(cfg RateLimitConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		clone := cfg
 		if cfg.Routes != nil {
 			clone.Routes = make(map[string]ratelimit.Rate, len(cfg.Routes))
@@ -55,7 +55,7 @@ func WithRateLimit(cfg RateLimitConfig) Option {
 		// Only a Store the caller supplied is theirs; one New builds is ours
 		// to close.
 		c.set.rateLimitStore = cfg.Store != nil
-	}
+	}}
 }
 
 func (c *Config) validateRateLimit() []error {

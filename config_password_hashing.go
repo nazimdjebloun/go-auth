@@ -40,7 +40,7 @@ type PasswordHashingConfig struct {
 // their defaults. The pepper key map is copied whenever the option is applied;
 // the live Hasher and WorkLimiter are shared with the caller.
 func WithPasswordHashing(cfg PasswordHashingConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.passwordHasher = cfg.Hasher
 		c.bcryptCost = cfg.BcryptCost
 		c.passwordPepper = cfg.Pepper
@@ -52,5 +52,5 @@ func WithPasswordHashing(cfg PasswordHashingConfig) Option {
 		}
 		c.passwordConcurrency = cfg.Concurrency
 		c.passwordWorkLimiter = cfg.WorkLimiter
-	}
+	}}
 }

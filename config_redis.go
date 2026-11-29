@@ -50,7 +50,7 @@ func cloneRedis(in *RedisConfig) *RedisConfig {
 
 // WithRedis configures all Redis capabilities by default. SQL remains the
 // authority for credentials and transactions, including when Redis is down.
-func WithRedis(cfg RedisConfig) Option { return func(c *Config) { c.redis = cloneRedis(&cfg) } }
+func WithRedis(cfg RedisConfig) Option { return Option{func(c *Config) { c.redis = cloneRedis(&cfg) }} }
 
 func (c *Config) applyRedisDefaults() {
 	r := c.redis

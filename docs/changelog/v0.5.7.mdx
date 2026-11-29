@@ -196,6 +196,18 @@ as each change lands.
   | `WithAudit(goauth.AuditConfig{Enabled: true})`, `WithAuditSink(s)` | `WithAudit(goauth.AuditConfig{Enabled: true, Sinks: []audit.EventSink{s}})` |
 - `WithMailer` and `WithEmail` together fail `NewConfig` with a
   `ConfigConflict` on `Email`. Before, the mailer won and the SMTP settings
-  were silently ignored. The `EnvironmentDev` log mailer is a default, not a
-  choice, so `WithEmail` still replaces it, now also when applied after
-  `NewConfig`, where the log mailer used to stay in place.
+  were silently ignored. The `EnvironmentDev` log mailer is used only when
+  neither option is set, so it never triggers the conflict.
+- `goauth.Option` is opaque, so options apply only inside `NewConfig`. Before,
+  it was a plain `func(*Config)`, and calling one on a `*Config` that
+  `NewConfig` had already validated compiled: the config changed after its
+  check, and an error surfaced only at `New`. Doing that while another
+  goroutine called `New` or `Describe` was a data race. Building
+  `[]goauth.Option` and passing it to `NewConfig` works as before, and the zero
+  `Option{}` configures nothing. `New` still validates its own copy and never
+  changes the caller's config.
+
+  | Before | After |
+  |---|---|
+  | `cfg, _ := goauth.NewConfig(opts...)`, then `goauth.WithRedis(r)(cfg)` | `opts = append(opts, goauth.WithRedis(r))`, then `goauth.NewConfig(opts...)` |
+  | a hand-written `func(c *goauth.Config) { goauth.WithApp(a)(c) }` passed as an option | `goauth.WithApp(a)`, or a `[]goauth.Option` for a reusable bundle |

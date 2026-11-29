@@ -33,11 +33,11 @@ func TestConfigIssuePublicPathsAndCodes(t *testing.T) {
 			"App.Database", ConfigRequired,
 		},
 		{
-			"unsupported driver", []Option{func(c *Config) { c.app.Database.Driver = "other" }},
+			"unsupported driver", []Option{Option{func(c *Config) { c.app.Database.Driver = "other" }}},
 			"App.Database.Driver", ConfigUnsupported,
 		},
 		{
-			"conflicting database sources", []Option{func(c *Config) { c.app.Database.URL = "unused" }},
+			"conflicting database sources", []Option{Option{func(c *Config) { c.app.Database.URL = "unused" }}},
 			"App.Database", ConfigConflict,
 		},
 		{
@@ -183,11 +183,11 @@ func TestConfigErrorAggregatesAllSectionsAndNestedGroups(t *testing.T) {
 		WithPasswordHashing(PasswordHashingConfig{Pepper: PasswordPepperConfig{
 			CurrentVersion: 3, Keys: map[uint32]string{0: "short", 1: "short", 2: "short"},
 		}}),
-		func(c *Config) {
+		Option{func(c *Config) {
 			c.app.Database.MaxOpenConns = -1
 			c.app.Database.ConnMaxLifetime = -time.Second
 			c.app.Database.ConnMaxIdleTime = -time.Second
-		},
+		}},
 	)...)
 	var failure *ConfigError
 	if !errors.As(err, &failure) {
@@ -218,7 +218,7 @@ func TestConfigErrorSurvivesStartupAndDescriptionWrapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	WithSecret(Secret{Current: "short"})(cfg)
+	changeAfterValidation(cfg, WithSecret(Secret{Current: "short"}))
 	_, describeErr := cfg.Describe()
 	a, startupErr := New(t.Context(), cfg)
 	if a != nil {

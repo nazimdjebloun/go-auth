@@ -79,9 +79,25 @@ checks migration compatibility but never applies migrations. See
 - Option order does not matter between groups. `WithRateLimit` replaces its
   group like the others, but its `Routes` are merged over the built-in table,
   so naming one route never drops the limits on the rest.
+- `NewConfig` is the only place options apply. An `Option` cannot be called on
+  a `*Config`, so a config that passed validation stays the config you start.
+  To include a section only sometimes, build the list before calling
+  `NewConfig`:
+
+  ```go
+  opts := []goauth.Option{
+      goauth.WithApp(app),
+      goauth.WithSecret(secret),
+  }
+  if redisClient != nil {
+      opts = append(opts, goauth.WithRedis(goauth.RedisConfig{Client: redisClient}))
+  }
+  cfg, err := goauth.NewConfig(opts...)
+  ```
+
 - `New` clones the configuration, reapplies defaults and validates the complete
-  result before deriving keys or initializing services. Options applied after
-  `NewConfig` are checked again; startup does not modify the caller's config.
+  result before deriving keys or initializing services. Startup does not modify
+  the caller's config, so one config can start any number of instances.
 
 ## Transport selection
 
@@ -195,7 +211,7 @@ these later startup checks will succeed.
 
 Use `Config.Describe()` to inspect selected effective settings before opening
 connections. It resolves defaults and validates a private copy with the same
-rules as `New`, including options applied after `NewConfig`. On error it returns
+rules as `New`. On error it returns
 a zero description. It does not check connectivity, schema compatibility or
 custom integration behavior during startup, and starts no workers. Validation
 can consult custom provider/hasher metadata, as it does in `NewConfig`.
@@ -337,7 +353,7 @@ paired with any driver other than `DriverPostgres`, and budget fields set with a
 borrowed `DB` or `Pool`. Use the Go driver constants;
 CLI aliases such as `sqlite` and `pg` are not accepted as Go `Driver` values.
 These checks do not open or ping connections. `New` repeats configuration
-validation, including options applied after `NewConfig`.
+validation on its own copy.
 
 **Migration:** Configurations that previously supplied multiple sources must
 remove the unused sources. Previously `Pool` took precedence over `DB`, which
@@ -456,8 +472,7 @@ copied when the option is applied and when `New` clones the configuration.
 
 `NewConfig` rejects empty names, whitespace, comma-separated lists, non-ASCII
 names, control characters, and `*`. Methods `CONNECT`, `TRACE`, and `TRACK` are
-browser-forbidden and rejected in any case. `New` repeats validation for options
-applied after `NewConfig`.
+browser-forbidden and rejected in any case.
 
 The configured policy is shared by built-in routes, `Protect`, and `Auth.CORS`.
 `Mount` and `Auth.Handle` register the exact OPTIONS route for each path they
@@ -547,7 +562,7 @@ Public password-reset and verification-resend requests are delivered by the dura
 **Expected errors**
 
 - `Email: requires WithMailer or WithEmail; these enabled features send email: <reasons>`: reachable in any environment except `EnvironmentDev`, where the log-mailer default fills this in automatically. Empty only when no configured feature actually sends email, in which case there is no error at all.
-- `Email: conflicts with WithMailer, which sends every email, so these SMTP settings would be ignored; remove WithEmail, or remove WithMailer to send through SMTP`. The `EnvironmentDev` log mailer is a default, not a choice, so `WithEmail` replaces it without this error, even when applied after `NewConfig`.
+- `Email: conflicts with WithMailer, which sends every email, so these SMTP settings would be ignored; remove WithEmail, or remove WithMailer to send through SMTP`. The `EnvironmentDev` log mailer is used only when neither option is set, so it never triggers this error.
 - `Email.Host: required; the SMTP server host`
 - `Email.Port: must be between 1 and 65535, got N`
 - `Email.From: required, e.g. "Acme <no-reply@example.com>"`

@@ -15,19 +15,19 @@ import (
 )
 
 func TestPermissionValidationBeforeDatabase(t *testing.T) {
-	// An unreachable DB must never hide declaration errors, including options
-	// applied after NewConfig. New revalidates its independently owned copy.
+	// An unreachable DB must never hide declaration errors: New and
+	// SyncPermissions validate the config they are given before any query.
 	cfg, err := NewConfig(minimalOpts()...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	WithAppPermissions(AppPermissionsConfig{Permissions: []permission.AppPermission{permission.App("goauth.app.invalid.action", "Reserved", "")}})(cfg)
+	changeAfterValidation(cfg, WithAppPermissions(AppPermissionsConfig{Permissions: []permission.AppPermission{permission.App("goauth.app.invalid.action", "Reserved", "")}}))
 	a, err := New(t.Context(), cfg)
 	if err == nil || a != nil {
 		if a != nil {
 			closeAuth(t, a)
 		}
-		t.Fatal("late invalid declarations accepted")
+		t.Fatal("invalid declarations accepted")
 	}
 	if err := SyncPermissions(t.Context(), cfg); err == nil {
 		t.Fatal("standalone sync accepted invalid declarations")

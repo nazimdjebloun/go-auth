@@ -72,7 +72,7 @@ func TestPasswordPolicyHasherSpecificInputBounds(t *testing.T) {
 			if name == "argon2id" {
 				// A stricter current write algorithm must not reject old credentials.
 				cfg := a.cfg.clone()
-				WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4})(&cfg)
+				WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}).apply(&cfg)
 				b, err := New(t.Context(), &cfg)
 				if err != nil {
 					t.Fatal(err)

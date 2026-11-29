@@ -75,8 +75,8 @@ func TestAuthenticationMethodsAndClosedSignupForExistingAccounts(t *testing.T) {
 		t.Fatalf("closed signup: %v", err)
 	}
 	disabled := closed.clone()
-	WithAuthentication(AuthenticationConfig{OAuth: true})(&disabled)
-	WithProvider(google.New(google.Config{ClientID: "test", ClientSecret: "test", RedirectURL: "https://example.com/auth/oauth/google/callback"}))(&disabled)
+	WithAuthentication(AuthenticationConfig{OAuth: true}).apply(&disabled)
+	WithProvider(google.New(google.Config{ClientID: "test", ClientSecret: "test", RedirectURL: "https://example.com/auth/oauth/google/callback"})).apply(&disabled)
 	c, err := New(t.Context(), &disabled)
 	if err != nil {
 		t.Fatal(err)

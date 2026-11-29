@@ -23,7 +23,7 @@ func isDisabledCapability(v any) bool {
 func TestDisabledCapabilitiesAnswerWithFeatureError(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false)
 	cfg := f.a.cfg.clone()
-	WithAppPermissions(AppPermissionsConfig{})(&cfg)
+	WithAppPermissions(AppPermissionsConfig{}).apply(&cfg)
 	a, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)

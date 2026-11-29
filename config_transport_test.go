@@ -51,7 +51,7 @@ func newServiceOnlyAuth(t *testing.T, options ...Option) (*Auth, *sql.DB) {
 func TestServiceOnlyConstructionWithoutBrowserOrURLs(t *testing.T) {
 	a, _ := newServiceOnlyAuth(t,
 		WithMailer(nil), WithTwoFactor(TwoFactorConfig{DisableAdminTwoFactor: true}),
-		func(c *Config) { c.app.BaseURL = "" },
+		Option{func(c *Config) { c.app.BaseURL = "" }},
 	)
 	if len(a.routes) != 0 || a.authMW != nil || a.adminMW != nil || a.rateLimitMW != nil ||
 		a.corsMW != nil || a.orgMemberMW != nil || a.cfg.csrf != nil || a.cfg.rateLimit.Store != nil {
@@ -318,32 +318,32 @@ func TestServiceOnlyDoesNotBuildRedisHTTPRateCounters(t *testing.T) {
 	}
 }
 
-func TestServiceOnlyTransportResolutionAndRevalidation(t *testing.T) {
-	cfg, err := NewConfig(minimalOpts(WithTransport(TransportServices))...)
+func TestServiceOnlyTransportResolutionAndValidation(t *testing.T) {
+	// These HTTP-only values are inactive in services mode. The browser
+	// transport must validate them rather than inherit that decision.
+	httpOnly := []Option{
+		WithBrowser(BrowserConfig{AllowedOrigins: []string{"*"}}),
+		WithRateLimit(RateLimitConfig{
+			Default: ratelimit.Rate{Requests: -1, Window: time.Minute},
+			Routes:  map[string]ratelimit.Rate{"GET /DO-NOT-REPORT/{": {Requests: -1}},
+		}),
+	}
+	cfg, err := NewConfig(minimalOpts(append(httpOnly, WithTransport(TransportServices))...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// These HTTP-only values are inactive. Selecting browser mode later must
-	// validate them rather than inherit a service-only validation decision.
-	WithBrowser(BrowserConfig{AllowedOrigins: []string{"*"}})(cfg)
-	WithRateLimit(RateLimitConfig{
-		Default: ratelimit.Rate{Requests: -1, Window: time.Minute},
-		Routes:  map[string]ratelimit.Rate{"GET /DO-NOT-REPORT/{": {Requests: -1}},
-	})(cfg)
 	if d, err := cfg.Describe(); err != nil || d.Transport != TransportServices || d.Browser != nil {
 		t.Fatalf("inactive transport configuration: %+v %v", d, err)
 	} else if len(d.RateLimit.Routes) != 0 || d.RateLimit.Default.Requests != 0 {
 		t.Fatal("service-only report copied inactive HTTP policy")
 	}
-	WithTransport(TransportBrowser)(cfg)
-	_, err = cfg.Describe()
+	_, err = NewConfig(minimalOpts(append(httpOnly, WithTransport(TransportBrowser))...)...)
 	var failure *ConfigError
 	if !errors.As(err, &failure) || !strings.Contains(err.Error(), "Browser.AllowedOrigins[0]") ||
 		!strings.Contains(err.Error(), "RateLimit.Default.Requests") {
-		t.Fatalf("browser selection skipped validation: %v", err)
+		t.Fatalf("browser transport skipped validation: %v", err)
 	}
-	WithTransport(Transport("invalid"))(cfg)
-	_, err = cfg.Describe()
+	_, err = NewConfig(minimalOpts(append(httpOnly, WithTransport(Transport("invalid")))...)...)
 	if !errors.As(err, &failure) || failure.Issues[len(failure.Issues)-1].Field != "Transport" {
 		t.Fatalf("invalid transport was accepted: %v", err)
 	}
@@ -372,7 +372,7 @@ func TestTransportConfigReuseKeepsExistingBrowserProtected(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false)
 	before := f.a.Describe()
 	cfg := f.a.cfg.clone()
-	WithTransport(TransportServices)(&cfg)
+	WithTransport(TransportServices).apply(&cfg)
 	service, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)

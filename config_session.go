@@ -26,9 +26,9 @@ type SessionConfig struct {
 
 // WithSession groups session lifetime settings.
 func WithSession(cfg SessionConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.session = cfg
-	}
+	}}
 }
 func (c *Config) validateSession() []error {
 	var errs []error

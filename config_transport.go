@@ -14,7 +14,7 @@ const (
 // the default. This option changes no credential, account, MFA or permission
 // policy. Repeated calls replace the selection; WithBrowser does not change it.
 func WithTransport(transport Transport) Option {
-	return func(c *Config) { c.transport = transport }
+	return Option{func(c *Config) { c.transport = transport }}
 }
 
 func (c *Config) browserEnabled() bool {

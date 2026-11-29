@@ -79,7 +79,7 @@ func TestBrowserDevelopmentAndAPIURLResolution(t *testing.T) {
 	if cfg.browser.Cookies.AdminName != "goauth_admin_session" || cfg.browser.Cookies.AdminRefreshName != "goauth_admin_refresh" || cfg.browser.Cookies.AdminChallengeName != "_goauth_admin_2fa_challenge" {
 		t.Fatal("unexpected admin cookie defaults")
 	}
-	WithApp(AppConfig{Name: "changed", BaseURL: "https://changed.example.com", Database: cfg.app.Database})(cfg)
+	changeAfterValidation(cfg, WithApp(AppConfig{Name: "changed", BaseURL: "https://changed.example.com", Database: cfg.app.Database}))
 	prepared, _, err := prepareConfig(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +169,7 @@ func TestBrowserCORSValidation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			WithBrowser(browser)(valid)
+			WithBrowser(browser).apply(valid)
 			auth, err := New(t.Context(), valid)
 			if auth != nil {
 				closeAuth(t, auth)

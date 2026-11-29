@@ -99,7 +99,7 @@ func (c MaintenanceConfig) withDefaults() MaintenanceConfig {
 // tokens. Cleanup is on by default; MaintenanceConfig.Disabled turns the
 // background janitor off while keeping Auth.RunMaintenance available.
 func WithMaintenance(cfg MaintenanceConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.maintenance = cfg
-	}
+	}}
 }

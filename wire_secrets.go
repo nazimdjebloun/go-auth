@@ -50,8 +50,9 @@ func resolveConfig(in *Config) (Config, error) {
 				"so required fields and security settings are validated",
 		))
 	}
-	// Exported options remain callable after NewConfig. Resolve intent fields
-	// again and validate the final clone before deriving keys or opening stores.
+	// Resolve the clone's defaults again (clone drops resolved state such as
+	// the rate-limit policy) and validate it before deriving keys or opening
+	// stores, so startup never trusts a config it did not check itself.
 	cfg.applyDefaults()
 	if err := cfg.validate(); err != nil {
 		return Config{}, fmt.Errorf("goauth: invalid configuration: %w", err)

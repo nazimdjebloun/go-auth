@@ -179,13 +179,13 @@ func TestNewRevalidatesDatabaseOptions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			WithApp(AppConfig{
+			changeAfterValidation(cfg, WithApp(AppConfig{
 				Name: "app", BaseURL: "https://example.com", Database: tc.database,
-			})(cfg)
+			}))
 			auth, err := New(t.Context(), cfg)
 			if auth != nil {
 				closeAuth(t, auth)
-				t.Fatal("New accepted invalid database options applied after NewConfig")
+				t.Fatal("New accepted invalid database options in a config changed after validation")
 			}
 			var issue *ConfigIssue
 			if !errors.As(err, &issue) || issue.Field != tc.field || issue.Code != tc.code ||

@@ -81,10 +81,6 @@ type resolved struct {
 	// validated is set only by NewConfig() after validate() succeeds. New()
 	// checks it, which is what stops a hand-built &Config{} — the fields are
 	// unexported, so such a value can never be populated, only passed.
-	// logMailer is set while mailer is the log mailer EnvironmentDev chose
-	// because none was configured, so a later pass can replace it.
-	logMailer bool
-
 	validated bool
 }
 
@@ -97,25 +93,31 @@ type sectionsSet struct {
 	rateLimitStore bool // true once WithRateLimit set a Store — that Store is the consumer's, Close() must not touch it
 }
 
-// Option configures a config. It is an alias rather than a defined type so
-// that the With* functions keep returning the same underlying signature, and
-// consumers can name it — `[]goauth.Option{...}` — to build option sets
-// conditionally. Naming the option type does not weaken the guarantee above:
-// Config's fields stay unexported, so NewConfig remains the only way to
-// produce a value New() accepts.
-type Option = func(*Config)
+// Option configures one section of a Config. The With* functions return one,
+// and NewConfig is the only thing that can apply it, so a Config that passed
+// validation cannot be changed afterwards. To configure a section
+// conditionally, build the list first:
+//
+//	opts := []goauth.Option{goauth.WithApp(app), goauth.WithSecret(secret)}
+//	if redisClient != nil {
+//		opts = append(opts, goauth.WithRedis(goauth.RedisConfig{Client: redisClient}))
+//	}
+//	cfg, err := goauth.NewConfig(opts...)
+//
+// The zero Option configures nothing.
+type Option struct{ apply func(*Config) }
 
-// NewConfig applies the given option functions to a default config and
-// validates the result. If validation fails, the returned error includes
-// all invalid fields. This is the only way to produce a config that New()
-// will accept — see the config type's doc comment.
-// New reapplies defaults and validation to its own copy, so options applied
-// after NewConfig cannot bypass startup security checks.
+// NewConfig applies the given options to a default config and validates the
+// result. If validation fails, the returned error includes all invalid
+// fields. This is the only way to produce a config that New() will accept —
+// see the config type's doc comment.
 // NewConfig does not start background work or allocate a default rate-limit store.
 func NewConfig(opts ...Option) (*Config, error) {
 	var cfg Config
 	for _, opt := range opts {
-		opt(&cfg)
+		if opt.apply != nil {
+			opt.apply(&cfg)
+		}
 	}
 	cfg.applyDefaults()
 	if err := (&cfg).validate(); err != nil {

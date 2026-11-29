@@ -65,7 +65,7 @@ func newAppHTTPFixture(t *testing.T, management, requireMFA bool, options ...Opt
 	}
 	// Fixtures augment the chosen scope configs with their shared test catalog.
 	allOptions := append(baseOptions, options...)
-	allOptions = append(allOptions, func(c *Config) {
+	allOptions = append(allOptions, Option{func(c *Config) {
 		for _, p := range testAppPermissionDeclarations() {
 			found := false
 			for _, existing := range c.appPermissions.Permissions {
@@ -84,7 +84,7 @@ func newAppHTTPFixture(t *testing.T, management, requireMFA bool, options ...Opt
 				c.orgPermissions.Permissions = append(c.orgPermissions.Permissions, p)
 			}
 		}
-	})
+	}})
 	cfg, err := NewConfig(allOptions...)
 	if err != nil {
 		t.Fatal(err)

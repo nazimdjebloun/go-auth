@@ -17,7 +17,7 @@ type OrgPermissionsConfig struct {
 
 // WithOrgPermissions is independent of app permissions and requires organizations.
 func WithOrgPermissions(cfg OrgPermissionsConfig) Option {
-	return func(c *Config) { c.orgPermissions = cloneOrgPermissions(cfg) }
+	return Option{func(c *Config) { c.orgPermissions = cloneOrgPermissions(cfg) }}
 }
 func (c *Config) validateOrgPermissions() []error {
 	var errs []error

@@ -182,7 +182,8 @@ const defaultStartupTimeout = 10 * time.Second
 // New builds the Auth instance from a config produced by NewConfig(opts...)
 // — the only supported way to configure go-auth. New clones the configuration,
 // resolves defaults, and validates all settings again before deriving keys or
-// initializing services, including options applied after NewConfig.
+// initializing services. One Config can start any number of instances; New
+// never changes it.
 //
 // ctx bounds startup: connecting to and checking the database, Redis, and the
 // permission sync. Startup ends at ctx's deadline or cancellation; a context

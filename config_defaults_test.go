@@ -455,8 +455,8 @@ func TestWithAudit_DoesNotDuplicateSinksOnRepeat(t *testing.T) {
 	var cfg Config
 	sink := recordingSink{}
 	opt := WithAudit(AuditConfig{Enabled: true, Sinks: []audit.EventSink{sink}})
-	opt(&cfg)
-	opt(&cfg)
+	opt.apply(&cfg)
+	opt.apply(&cfg)
 	if len(cfg.audit.Sinks) != 1 {
 		t.Errorf("audit.Sinks = %d, want 1 after a repeated option", len(cfg.audit.Sinks))
 	}

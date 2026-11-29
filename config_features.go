@@ -14,10 +14,10 @@ type AuthenticationConfig struct {
 
 // WithAuthentication selects sign-in and credential-management methods.
 func WithAuthentication(cfg AuthenticationConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.authentication = cfg
 		c.set.authentication = true
-	}
+	}}
 }
 
 func (c *Config) applyAuthenticationDefaults() {
@@ -91,17 +91,17 @@ func (c *Config) applyOrganizationDefaults() {
 // omitted flag is indistinguishable from a deliberate false. Enable every
 // method you want; only the TTLs fall back to defaults when left at zero.
 func WithRegistration(cfg RegistrationConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.registration = cfg
 		c.set.registration = true
-	}
+	}}
 }
 
 // WithOrganizations configures the organizations feature.
 func WithOrganizations(cfg OrganizationConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.organizations = cfg
-	}
+	}}
 }
 
 func (c *Config) validateRegistration() []error {

@@ -15,7 +15,7 @@ import (
 func TestNewConfigDoesNotAllocateOwnedRateLimitResources(t *testing.T) {
 	for _, valid := range []bool{true, false} {
 		var captured *Config
-		opts := minimalOpts(func(c *Config) { captured = c })
+		opts := minimalOpts(Option{func(c *Config) { captured = c }})
 		if !valid {
 			opts = append(opts, WithSecret(Secret{Current: "short"}))
 		}

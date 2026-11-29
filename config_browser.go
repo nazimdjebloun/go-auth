@@ -58,13 +58,13 @@ type CookieConfig struct {
 // Stored settings are resolved and revalidated by NewConfig, New or Describe
 // when TransportBrowser is selected.
 func WithBrowser(cfg BrowserConfig) Option {
-	return func(c *Config) {
+	return Option{func(c *Config) {
 		c.browser = cfg
 		c.browser.AllowedOrigins = append([]string(nil), cfg.AllowedOrigins...)
 		c.browser.CORS.AllowedHeaders = append([]string(nil), cfg.CORS.AllowedHeaders...)
 		c.browser.CORS.ExposedHeaders = append([]string(nil), cfg.CORS.ExposedHeaders...)
 		c.browser.CORS.AllowedMethods = append([]string(nil), cfg.CORS.AllowedMethods...)
-	}
+	}}
 }
 
 // allowedOrigins is the effective browser origin list: App.BaseURL's origin
