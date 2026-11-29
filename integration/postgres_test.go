@@ -36,9 +36,7 @@ func newPostgresTestAuth(db *sql.DB, mailer port.Mailer) (*goauth.Auth, error) {
 			TokenTTL: 1 * time.Hour,
 		}),
 
-		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}), goauth.WithSecurity(goauth.SecurityConfig{
-			AllowHTTPURLs: goauth.AllowPlaintextEmailLinks(),
-		}),
+		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}),
 
 		goauth.WithMailer(mailer),
 		goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}),

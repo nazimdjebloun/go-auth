@@ -121,9 +121,7 @@ func newTestAuthWithOptions(db *sql.DB, mailer port.Mailer, options ...goauth.Op
 			GraceWindow: goauth.Duration(0),
 		}),
 
-		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}), goauth.WithSecurity(goauth.SecurityConfig{
-			AllowHTTPURLs: goauth.AllowPlaintextEmailLinks(),
-		}),
+		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}),
 		goauth.WithRegistration(goauth.RegistrationConfig{
 			EmailPassword:       true,
 			OAuth:               false,
@@ -170,9 +168,6 @@ func openAuth(t *testing.T, db *sql.DB, mailer port.Mailer, options ...goauth.Op
 // newTestAuth's one fixed config doesn't cover.
 func newTestAuth2FA(db *sql.DB, mailer port.Mailer, twoFactor goauth.TwoFactorConfig, reg goauth.RegistrationConfig) (*goauth.Auth, error) {
 	sec := goauth.SecurityConfig{}
-	if sec.AllowHTTPURLs == nil {
-		sec.AllowHTTPURLs = goauth.AllowPlaintextEmailLinks()
-	}
 
 	reg.EmailPassword = true
 	reg.OAuth = false
@@ -783,9 +778,7 @@ func TestCheckSession_ExpiredSession(t *testing.T) {
 			TokenTTL:        1 * time.Hour,
 		}),
 
-		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}), goauth.WithSecurity(goauth.SecurityConfig{
-			AllowHTTPURLs: goauth.AllowPlaintextEmailLinks(),
-		}),
+		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}),
 
 		goauth.WithMailer(&testMailer{}),
 		goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}),
@@ -963,9 +956,7 @@ func TestGetSession_ExpiredToken(t *testing.T) {
 			TokenTTL:        1 * time.Hour,
 		}),
 
-		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}), goauth.WithSecurity(goauth.SecurityConfig{
-			AllowHTTPURLs: goauth.AllowPlaintextEmailLinks(),
-		}),
+		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}),
 
 		goauth.WithMailer(&testMailer{}),
 		goauth.WithSecret(goauth.Secret{Current: "0123456789abcdef0123456789abcdef"}),

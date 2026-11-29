@@ -307,7 +307,7 @@ goauth.WithApp(goauth.AppConfig{
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
 | `Name` | `string` | Required | none | Shown in email templates. |
-| `BaseURL` | `string` | Conditional | none | Required for browser mode or a configured mailer/SMTP/provider. May be omitted in services mode without those integrations. When supplied, must be a valid `http://` or `https://` URL. Base for application links in emails. |
+| `BaseURL` | `string` | Conditional | none | Required for browser mode or a configured mailer/SMTP/provider. May be omitted in services mode without those integrations. When supplied, must be a valid `http://` or `https://` URL. Base for application links in emails. Outside `EnvironmentDev`, an `http://` `BaseURL` is rejected when email is configured, unless `Security.InsecureEmailLinks` is set. |
 | `Database` | `DatabaseConfig` | Required | none | See table below. |
 | `Environment` | `Environment` | Optional | `EnvironmentProd` | One of `dev`, `staging`, `prod` (`development`/`production` are accepted as aliases). Drives the cookie `Secure` default and the email-link `http://` default. Leaving it unset applies production rules; issues caused by those rules (HTTPS origins, a required mailer, `TLSNone`, `mailer.Log`, insecure cookies) then end with `App.Environment is unset and defaults to EnvironmentProd, ...`. Set `EnvironmentDev` explicitly for local development. |
 
@@ -441,7 +441,7 @@ Import `net/http` when setting `SameSite`. All cookie fields can be omitted.
 | `Cookies.AdminCSRFName` | `_goauth_admin_csrf` | Independent admin CSRF cookie name. |
 | `Cookies.Domain` | Empty (host-only) | Session/refresh scope only. The browser must accept it for the API host; keep empty unless sharing those credentials deliberately. |
 | `Cookies.SameSite` | Lax | Applies to session, refresh, challenge, CSRF, and anonymous browser binding cookies. With Lax or Strict, every frontend origin must be on the same site as `APIURL`: browsers drop those cookies on cross-site requests, so `NewConfig` rejects a frontend on another site. Sites compare the registrable domain, so `app.example.com` and `api.example.com` match and `localhost` and `127.0.0.1` do not. |
-| `Cookies.Insecure` | `false` | `false`: cookies are Secure, except for an `http://` `APIURL` in `EnvironmentDev`. `true` drops Secure from every cookie and is allowed only in `EnvironmentDev`. |
+| `Cookies.Insecure` | `false` | `false`: cookies are Secure, except for an `http://` `APIURL` in `EnvironmentDev`. `true` drops Secure from every cookie and is allowed only in `EnvironmentDev`, unlike `Security.InsecureEmailLinks`. |
 
 All these cookies are HttpOnly and use Path `/`, which covers the built-in `/auth` and `/admin` routes. Both contexts inherit the same Domain, SameSite, Secure, and session lifetime policy. CSRF cookies, anonymous browser binding cookies, and challenge binding cookies are always host-only; they do not inherit `Cookies.Domain`. All eight configurable names must be valid and distinct and must not collide with the reserved browser binding names (`_goauth_browser`, `__Host-goauth_browser`, `_goauth_admin_browser`, `__Host-goauth_admin_browser`). Cookie prefix requirements are validated: a `__Host-` name needs Secure cookies and, for a session or refresh cookie, an empty `Domain`; a `__Secure-` name needs Secure cookies.
 
@@ -786,8 +786,8 @@ goauth.WithSecurity(goauth.SecurityConfig{
         RequireDigit:     true,  // optional; default true for an all-zero policy
         RequireSpecial:   false, // optional; default false for an all-zero policy
     },
-    AllowEmailChange: false, // optional, default false; enabling requires a mailer
-    AllowHTTPURLs: goauth.RequireHTTPSEmailLinks(), // optional, default nil: derive from environment
+    AllowEmailChange:   false, // optional, default false; enabling requires a mailer
+    InsecureEmailLinks: false, // optional, default false; accept an http:// App.BaseURL outside EnvironmentDev
 })
 ```
 
@@ -795,7 +795,13 @@ An entirely zero password policy selects 8..128 Unicode code points with a lette
 
 The selected hasher may impose an additional byte bound. Unpeppered bcrypt accepts at most 72 input bytes and reports excess as `weak_password`; Argon2id has no bcrypt-derived bound. With password peppering, that algorithm bound applies to the derived 44-byte representation, not the raw password. A minimum that cannot fit a known unpeppered hasher limit fails startup. Custom hashers can declare their bound with `port.PasswordInputLimiter`; the construction probe stays within that bound. Typed-nil hashers and negative bounds are rejected. These checks govern new password writes, not verification of existing credentials.
 
-`AllowHTTPURLs` defaults to true in development and false elsewhere and governs rendered email links only. Each `WithSecurity` call replaces this whole group.
+Every link in go-auth's emails is `App.BaseURL` plus a path, such as `/reset-password?token=…` or `/invite?token=…`, so `BaseURL`'s scheme decides whether those tokens travel in plain text. `EnvironmentDev` accepts an `http://` `BaseURL`. Outside it, `NewConfig` rejects an `http://` `BaseURL` whenever email is configured (`WithMailer` or `WithEmail`), whichever `TemplateProvider` renders the email:
+
+```text
+App.BaseURL: is http://, so password-reset and invite emails would carry their tokens in plain text outside EnvironmentDev; use an https:// BaseURL, or set goauth.SecurityConfig{InsecureEmailLinks: true} to accept that
+```
+
+`InsecureEmailLinks: true` accepts it, for example on an internal network without TLS, and `New` then logs a warning on every start. It changes nothing in `EnvironmentDev` or with an `https://` `BaseURL`. Unlike `Browser.Cookies.Insecure`, which is rejected outside `EnvironmentDev`, it is allowed in staging and production: a leaked link exposes one single-use token, a leaked cookie every request. A configuration without email builds no email links, so an `http://` `BaseURL` used only for the OAuth callback redirect is not checked. Each `WithSecurity` call replaces this whole group.
 
 #### Email changes
 
@@ -1291,7 +1297,7 @@ func (myTemplates) Render(data port.TemplateData) (port.TemplateResult, error) {
 goauth.WithTemplates(myTemplates{})
 ```
 
-Four of the eight types (`PasswordResetData`, `InviteData`, `OrgInviteData`, `TwoFactorSuspiciousData`) carry a URL and additionally implement `ValidateURLs(*port.URLValidator) error`. The built-in template provider calls this before rendering to enforce `https://`-only links (subject to `SecurityConfig.AllowHTTPURLs`). **A custom `TemplateProvider` bypasses that validation entirely**: it is only wired up for the built-in provider. If you supply your own, you are responsible for whatever URL safety you want inside `Render` itself.
+Four of the eight types (`PasswordResetData`, `InviteData`, `OrgInviteData`, `TwoFactorSuspiciousData`) carry a URL and additionally implement `ValidateURLs(*port.URLValidator) error`. The built-in template provider calls this before rendering to enforce `https://`-only links (`http://` is accepted in `EnvironmentDev` or with `SecurityConfig.InsecureEmailLinks`). **A custom `TemplateProvider` bypasses that validation entirely**: it is only wired up for the built-in provider. If you supply your own, you are responsible for whatever URL safety you want inside `Render` itself.
 
 #### Overriding a single template
 
@@ -1322,7 +1328,7 @@ func (t *myTemplates) Render(data port.TemplateData) (port.TemplateResult, error
 }
 ```
 
-`emailtemplate.New` takes the same `*port.URLValidator` you would otherwise build yourself: construct one with `&port.URLValidator{AllowHTTP: ...}` matching your `SecurityConfig.AllowHTTPURLs` policy, since the fallback provider still enforces `ValidateURLs` even though your own override does not.
+`emailtemplate.New` takes the same `*port.URLValidator` you would otherwise build yourself: construct one with `&port.URLValidator{AllowHTTP: ...}`, true in `EnvironmentDev` or with `SecurityConfig.InsecureEmailLinks`, since the fallback provider still enforces `ValidateURLs` even though your own override does not.
 
 ## Next
 

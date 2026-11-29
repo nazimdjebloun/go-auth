@@ -2,6 +2,7 @@ package goauth
 
 import (
 	"fmt"
+	"net/url"
 	"sort"
 	"time"
 
@@ -21,14 +22,18 @@ type SecurityConfig struct {
 	// from both mailboxes. Disabled by default; a configured mailer is required.
 	AllowEmailChange bool
 
-	// AllowHTTPURLs permits http:// links in rendered emails. It governs
-	// template rendering, not transport, so it applies to every mailer.
+	// InsecureEmailLinks accepts an http:// App.BaseURL outside
+	// EnvironmentDev. Every link in go-auth's emails is BaseURL plus a path,
+	// so password-reset and invite tokens then travel in plain text; New logs
+	// a warning on every start while it is in effect. Left false, NewConfig
+	// rejects an http:// BaseURL outside EnvironmentDev when email is
+	// configured. EnvironmentDev always accepts http:// links, so the field
+	// changes nothing there, nor with an https:// BaseURL.
 	//
-	// Tri-state: nil (the default) derives it — allowed in EnvironmentDev,
-	// refused everywhere else. Set it explicitly with AllowPlaintextEmailLinks
-	// to allow plaintext links outside a dev environment, or
-	// RequireHTTPSEmailLinks to enforce https:// even in development.
-	AllowHTTPURLs *bool
+	// Unlike Browser.Cookies.Insecure, which is refused outside
+	// EnvironmentDev, this is allowed in staging and production: a leaked
+	// email link exposes one single-use token, a leaked cookie every request.
+	InsecureEmailLinks bool
 }
 
 // PasswordPepperConfig configures optional, versioned password peppering.
@@ -129,7 +134,7 @@ func WithSecret(secret Secret) Option {
 }
 
 func (c *Config) validateSecurity() []error {
-	var errs []error
+	errs := c.emailLinkIssues()
 	if err := c.security.PasswordPolicy.ValidateConfig(); err != nil {
 		errs = append(errs, configIssue("Security.PasswordPolicy", ConfigInvalid, "%v", err))
 	}
@@ -250,20 +255,6 @@ func (c *Config) validatePasswordPepper() error {
 	return joinConfigIssues(errs...)
 }
 
-// boolPtr returns a pointer to v — the shared implementation behind the
-// readable spellings below, for the tri-state SecurityConfig.AllowHTTPURLs,
-// where nil means "derive from the environment".
-func boolPtr(v bool) *bool { return &v }
-
-// AllowPlaintextEmailLinks and RequireHTTPSEmailLinks are readable spellings
-// for SecurityConfig.AllowHTTPURLs. AllowPlaintextEmailLinks permits http://
-// links in emails outside a dev environment; RequireHTTPSEmailLinks enforces
-// https:// even inside one.
-func AllowPlaintextEmailLinks() *bool { return boolPtr(true) }
-
-// RequireHTTPSEmailLinks requires HTTPS URLs in emails.
-func RequireHTTPSEmailLinks() *bool { return boolPtr(false) }
-
 func (c *Config) applyTwoFactorDefaults() {
 	if c.twoFactor.CodeTTL == 0 {
 		c.twoFactor.CodeTTL = 5 * time.Minute
@@ -274,16 +265,36 @@ func (c *Config) applySecurityDefaults() {
 	c.security.PasswordPolicy = c.security.PasswordPolicy.WithDefaults()
 }
 
+// applyEmailURLDefaults sets the send-time link check to match the startup
+// one, so an email that NewConfig accepted is never dropped for its scheme.
 func (c *Config) applyEmailURLDefaults() {
-	c.resolved.allowHTTPURLs = c.resolveAllowHTTPURLs()
+	c.resolved.allowHTTPURLs = c.app.Environment.normalize() == EnvironmentDev || c.security.InsecureEmailLinks
 }
 
-// resolveAllowHTTPURLs honours an explicit SecurityConfig.AllowHTTPURLs and
-// otherwise derives it: http:// links are acceptable in a dev environment and
-// refused everywhere else.
-func (c *Config) resolveAllowHTTPURLs() bool {
-	if c.security.AllowHTTPURLs != nil {
-		return *c.security.AllowHTTPURLs
+// sendsEmail reports whether go-auth can send email: a mailer was given, SMTP
+// was configured, or EnvironmentDev defaulted to the log mailer.
+func (c *Config) sendsEmail() bool { return c.mailer != nil || c.email != nil }
+
+// plaintextEmailLinks reports whether emails will carry http:// links outside
+// EnvironmentDev: the case NewConfig rejects unless InsecureEmailLinks is set,
+// and New warns about when it is.
+func (c *Config) plaintextEmailLinks() bool {
+	if c.app.Environment.normalize() == EnvironmentDev || !c.sendsEmail() {
+		return false
 	}
-	return c.app.Environment.normalize() == EnvironmentDev
+	u, err := url.Parse(c.app.BaseURL)
+	return err == nil && u.Scheme == "http"
+}
+
+// emailLinkIssues rejects an http:// App.BaseURL outside EnvironmentDev, where
+// every password-reset and invite link would carry its token in plain text.
+// The check runs whatever TemplateProvider renders the email: the link is
+// BaseURL plus a path either way.
+func (c *Config) emailLinkIssues() []error {
+	if !c.plaintextEmailLinks() || c.security.InsecureEmailLinks {
+		return nil
+	}
+	return []error{configIssue("App.BaseURL", ConfigInsecure,
+		"is http://, so password-reset and invite emails would carry their tokens in plain text outside EnvironmentDev; "+
+			"use an https:// BaseURL, or set goauth.SecurityConfig{InsecureEmailLinks: true} to accept that%s", c.environmentHint())}
 }

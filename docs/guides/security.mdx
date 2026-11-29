@@ -21,7 +21,7 @@ The curl mutation examples use `jq` to read the mandatory CSRF bootstrap JSON. K
 
 Browser origins and cookies live in [WithBrowser](../configuration.mdx#withbrowser-required-allowedorigins). CSRF double-submit, strict origin checking, and 2FA challenge binding are mandatory. Bootstrap with `GET /auth/csrf-token`, read the JSON token, and echo it in `X-CSRF-Token` with credentials. All cookies are HttpOnly; sibling subdomains do not need a shared cookie domain. See [Deployment](./deployment.mdx).
 
-`WithSecurity` retains password, optional email-change, and email-link policy:
+`WithSecurity` retains password, optional email-change, and email-link policy. Email links are `App.BaseURL` plus a path, so outside `EnvironmentDev` an `http://` `BaseURL` is rejected when email is configured; `InsecureEmailLinks: true` accepts it with a startup warning. See [WithSecurity](../configuration.mdx#withsecurity-optional).
 
 ```go
 goauth.WithSecurity(goauth.SecurityConfig{
@@ -30,7 +30,6 @@ goauth.WithSecurity(goauth.SecurityConfig{
         RequireUppercase: true,
         RequireDigit: true,
     },
-    AllowHTTPURLs: goauth.RequireHTTPSEmailLinks(),
 })
 ```
 

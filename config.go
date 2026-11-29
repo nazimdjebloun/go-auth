@@ -73,7 +73,7 @@ type resolved struct {
 	origins       []string      // App.BaseURL's origin plus Browser.AllowedOrigins; see allowedOrigins
 	graceWindow   time.Duration // from session.GraceWindow (nil = 5s)
 	touchDebounce time.Duration // from session.TouchDebounce (nil = 5m)
-	allowHTTPURLs bool          // from security.AllowHTTPURLs (nil = dev only)
+	allowHTTPURLs bool          // EnvironmentDev or security.InsecureEmailLinks
 	cookieSecure  bool          // false for browser.Cookies.Insecure or an http:// APIURL in EnvironmentDev
 
 	// validated is set only by NewConfig() after validate() succeeds. New()
@@ -139,10 +139,6 @@ func (c *Config) clone() Config {
 	if c.csrf != nil {
 		tok := *c.csrf
 		cfg.csrf = &tok
-	}
-	if c.security.AllowHTTPURLs != nil {
-		v := *c.security.AllowHTTPURLs
-		cfg.security.AllowHTTPURLs = &v
 	}
 	if c.session.GraceWindow != nil {
 		v := *c.session.GraceWindow

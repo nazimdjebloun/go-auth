@@ -38,9 +38,7 @@ func openOrgAuth(t *testing.T, db *sql.DB, mailer port.Mailer) *goauth.Auth {
 			TokenTTL:        1 * time.Hour,
 		}),
 
-		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}), goauth.WithSecurity(goauth.SecurityConfig{
-			AllowHTTPURLs: goauth.AllowPlaintextEmailLinks(),
-		}),
+		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}),
 		goauth.WithRegistration(goauth.RegistrationConfig{
 			EmailPassword:       true,
 			OAuth:               false,

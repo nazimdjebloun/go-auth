@@ -104,7 +104,7 @@ func TestBaseURLOriginFollowsTheOriginRules(t *testing.T) {
 
 	// Outside development an http:// BaseURL is not allowed implicitly, so an
 	// origin must still be listed, and the issue says why.
-	_, err := NewConfig(append(base, app("http://app.example.com", EnvironmentProd), WithSecurity(SecurityConfig{AllowHTTPURLs: AllowPlaintextEmailLinks()}))...)
+	_, err := NewConfig(append(base, app("http://app.example.com", EnvironmentProd), WithSecurity(SecurityConfig{InsecureEmailLinks: true}))...)
 	var failure *ConfigError
 	if !errors.As(err, &failure) {
 		t.Fatalf("http BaseURL in production: err = %v, want ConfigError", err)

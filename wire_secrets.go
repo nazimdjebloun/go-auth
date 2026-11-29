@@ -20,6 +20,10 @@ func prepareConfig(in *Config) (Config, keyring.Keys, error) {
 	if cfg.app.Environment.normalize() == EnvironmentDev && cfg.logger != nil {
 		cfg.logger.Warn("goauth: running in dev environment", "cookie_secure", cfg.resolved.cookieSecure)
 	}
+	if cfg.plaintextEmailLinks() && cfg.logger != nil {
+		cfg.logger.Warn("goauth: email links use http:// outside dev — password-reset and invite tokens travel in plain text",
+			"base_url", cfg.app.BaseURL, "fix", "serve the app from an https:// App.BaseURL and remove Security.InsecureEmailLinks")
+	}
 	keys := keyring.Derive([]byte(cfg.secret.Current))
 	if cfg.secret.Previous != "" {
 		previous := keyring.Derive([]byte(cfg.secret.Previous))

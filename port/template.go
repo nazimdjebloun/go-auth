@@ -210,7 +210,7 @@ func validateURL(raw, fieldName string, allowHTTP bool) error {
 		}
 		return &URLError{
 			Field:  fieldName,
-			Detail: "http:// URLs are not allowed in production — use https:// (set AllowHTTPURLs for local development)",
+			Detail: "http:// URLs are allowed only in EnvironmentDev or with SecurityConfig.InsecureEmailLinks — use https://",
 		}
 	default:
 		return &URLError{Field: fieldName, Detail: "unsupported scheme " + scheme}

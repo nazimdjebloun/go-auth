@@ -59,7 +59,7 @@ func newAppHTTPFixture(t *testing.T, management, requireMFA bool, options ...Opt
 		WithSecret(Secret{Current: "0123456789abcdef0123456789abcdef"}),
 		WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}),
 		WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))),
-		WithRegistration(RegistrationConfig{EmailPassword: true, AllowPublic: true, InviteSignup: true}), WithBrowser(BrowserConfig{AllowedOrigins: []string{"http://localhost"}}), WithSecurity(SecurityConfig{AllowHTTPURLs: AllowPlaintextEmailLinks()}),
+		WithRegistration(RegistrationConfig{EmailPassword: true, AllowPublic: true, InviteSignup: true}), WithBrowser(BrowserConfig{AllowedOrigins: []string{"http://localhost"}}),
 		WithTwoFactor(TwoFactorConfig{DisableAdminTwoFactor: !requireMFA}),
 		WithAppPermissions(AppPermissionsConfig{Enabled: true, EnabledManagementHTTP: management}),
 	}

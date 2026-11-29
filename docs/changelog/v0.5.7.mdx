@@ -140,3 +140,24 @@ as each change lands.
   | `AppPermissionsConfig{Enable: true, EnableManagementHTTP: true}` | `AppPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}` |
   | `OrgPermissionsConfig{Enable: true, EnableManagementHTTP: true}` | `OrgPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}` |
   | `MaintenanceConfig{Disable: true}` | `MaintenanceConfig{Disabled: true}` |
+- `NewConfig` rejects an `http://` `App.BaseURL` outside `EnvironmentDev`
+  when email is configured. Every link in go-auth's emails is `BaseURL` plus
+  a path, so before, such a deployment started cleanly and then dropped
+  every password-reset and invite email at send time while `ForgotPassword`
+  still returned success; only a per-email render error in the logs showed
+  it. The check applies to a custom
+  `TemplateProvider` too, since the link it is handed carries the same
+  token. `SecurityConfig.AllowHTTPURLs *bool`,
+  `goauth.AllowPlaintextEmailLinks()` and `goauth.RequireHTTPSEmailLinks()`
+  are replaced by `SecurityConfig.InsecureEmailLinks bool`, which accepts an
+  `http://` `BaseURL` in staging or production; `New` then logs a warning on
+  every start. `EnvironmentDev` accepts `http://` links without it, as `nil`
+  derived before. `RequireHTTPSEmailLinks()` is gone because an `https://`
+  `BaseURL` already makes every link `https://`.
+
+  | Before | After |
+  |---|---|
+  | `SecurityConfig{AllowHTTPURLs: goauth.AllowPlaintextEmailLinks()}` in `EnvironmentDev` | `SecurityConfig{}` |
+  | `BaseURL: "http://shop.example.com"` in `EnvironmentProd`: starts, every reset and invite email silently dropped | rejected at startup; use an `https://` `BaseURL` |
+  | `SecurityConfig{AllowHTTPURLs: goauth.AllowPlaintextEmailLinks()}` outside `EnvironmentDev` | `SecurityConfig{InsecureEmailLinks: true}`, with a warning at every start |
+  | `SecurityConfig{AllowHTTPURLs: goauth.RequireHTTPSEmailLinks()}` | `SecurityConfig{}` with an `https://` `BaseURL` |

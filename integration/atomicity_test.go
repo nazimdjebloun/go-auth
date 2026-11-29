@@ -844,9 +844,7 @@ func openOAuthAuth(t *testing.T, db *sql.DB, mailer port.Mailer, providers ...po
 			GraceWindow:     goauth.Duration(0),
 		}),
 
-		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}), goauth.WithSecurity(goauth.SecurityConfig{
-			AllowHTTPURLs: goauth.AllowPlaintextEmailLinks(),
-		}),
+		goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"http://localhost:8080"}, Cookies: goauth.CookieConfig{Name: "goauth_session"}}),
 		goauth.WithRegistration(goauth.RegistrationConfig{
 			EmailPassword:       true,
 			OAuth:               len(providers) > 0,

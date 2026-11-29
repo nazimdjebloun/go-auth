@@ -637,7 +637,6 @@ goauth: AdminOrgOperations.AdminRemoveMember
 goauth: AdminOrgOperations.AdminUpdateMemberRole
 goauth: AdminOrgOperations.CountOrgs
 goauth: AdoptSchema
-goauth: AllowPlaintextEmailLinks
 goauth: AppConfig
 goauth: AppPermission
 goauth: AppPermissionsConfig
@@ -845,7 +844,6 @@ goauth: RedisDescription
 goauth: RedisStats
 goauth: RegistrationConfig
 goauth: RepairMigration
-goauth: RequireHTTPSEmailLinks
 goauth: RetryMigration
 goauth: Secret
 goauth: SecurityConfig

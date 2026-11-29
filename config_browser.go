@@ -47,7 +47,8 @@ type CookieConfig struct {
 	// Insecure drops the Secure attribute from every cookie. It is allowed
 	// only in EnvironmentDev, where an http:// APIURL already implies it.
 	// Left false, cookies are Secure unless the API is http:// in
-	// EnvironmentDev.
+	// EnvironmentDev. Unlike SecurityConfig.InsecureEmailLinks, it is
+	// refused in staging and production.
 	Insecure bool
 }
 

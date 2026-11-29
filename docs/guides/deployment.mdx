@@ -85,7 +85,7 @@ goauth.WithBrowser(goauth.BrowserConfig{
 
 These are options inside `NewConfig`, alongside your secret and other required settings. Cookies are sent without `Secure` because the API is `http://` in `EnvironmentDev`; nothing needs to be set. Point both frontends at `http://localhost:8080`; use `VITE_API_URL=http://localhost:8080` for the panel. Bare `localhost` on different ports works because the two contexts use different cookie names, even though ports do not isolate cookies. Use one hostname: `localhost` and `127.0.0.1` are different sites, and `SameSite=None` needs HTTPS, so `NewConfig` rejects an HTTP development configuration that lists both. Genuine cross-site development needs HTTPS and secure `SameSite=None` cookies. Insecure `SameSite=None` is rejected even in development because browsers reject that combination. `Cookies.Insecure: true` drops `Secure` even from an `https://` API, and is rejected outside `EnvironmentDev`.
 
-Outside `EnvironmentDev`, API and frontend origins must use HTTPS and cookies must be secure. `SecurityConfig.AllowHTTPURLs` controls email links separately and does not enable HTTP cookies.
+Outside `EnvironmentDev`, API and frontend origins must use HTTPS and cookies must be secure. An `http://` `App.BaseURL` is rejected there too when email is configured, because every reset and invite link would carry its token in plain text. `SecurityConfig.InsecureEmailLinks` accepts it with a warning at every start; it does not enable HTTP cookies.
 
 ## Bootstrap and troubleshoot
 
