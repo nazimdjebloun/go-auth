@@ -12,10 +12,10 @@ import (
 // are synchronized from code; role grants remain operational SQL state.
 type AppPermissionsConfig struct {
 	// Permissions are developer declarations; library operations are always merged internally.
-	Permissions          []permission.AppPermission
-	Enable               bool
-	EnableManagementHTTP bool
-	DefaultRoleSlug      string
+	Permissions           []permission.AppPermission
+	Enabled               bool
+	EnabledManagementHTTP bool
+	DefaultRoleSlug       string
 }
 
 // WithAppPermissions enables application authorization independently of organizations.
@@ -36,10 +36,10 @@ func (c *Config) validateAppPermissions() []error {
 	if _, err := permissioncatalog.NewApp(c.appPermissions.Permissions); err != nil {
 		errs = append(errs, configIssue("AppPermissions.Permissions", ConfigInvalid, "%s", strings.TrimPrefix(err.Error(), "permissions: ")))
 	}
-	if c.browserEnabled() && c.appPermissions.EnableManagementHTTP && !c.appPermissions.Enable {
+	if c.browserEnabled() && c.appPermissions.EnabledManagementHTTP && !c.appPermissions.Enabled {
 		errs = append(errs, configIssue(
-			"AppPermissions.EnableManagementHTTP", ConfigDependency,
-			"requires AppPermissions.Enable",
+			"AppPermissions.EnabledManagementHTTP", ConfigDependency,
+			"requires AppPermissions.Enabled",
 		))
 	}
 	if c.appPermissions.DefaultRoleSlug != "" && (!appRoleSlugPattern.MatchString(c.appPermissions.DefaultRoleSlug) || c.appPermissions.DefaultRoleSlug == "admin") {

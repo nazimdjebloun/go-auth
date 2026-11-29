@@ -117,9 +117,9 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 	orgOwnerMW := httpmw.RequireOrgRole(domain.OrgRoleOwner)
 	routes := httproutes.Build(httproutes.Features{
 		EmailChange:    cfg.security.AllowEmailChange,
-		AppPermissions: cfg.appPermissions.Enable,
-		OrgPermissions: cfg.orgPermissions.Enable, OrgPermissionManagement: cfg.orgPermissions.EnableManagementHTTP,
-		AppPermissionManagement: cfg.appPermissions.EnableManagementHTTP,
+		AppPermissions: cfg.appPermissions.Enabled,
+		OrgPermissions: cfg.orgPermissions.Enabled, OrgPermissionManagement: cfg.orgPermissions.EnabledManagementHTTP,
+		AppPermissionManagement: cfg.appPermissions.EnabledManagementHTTP,
 		EmailRegistration:       cfg.registration.EmailPassword,
 		Invite:                  cfg.registration.InviteSignup,
 		OAuth:                   cfg.authentication.OAuth && oauthSvc != nil,

@@ -174,9 +174,9 @@ func TestDescribeMatchesConstructedCapabilitiesAndReusableConfig(t *testing.T) {
 		{
 			name: "optional capabilities and delivery",
 			options: []Option{
-				WithOrganizations(OrganizationConfig{Enable: true}),
-				WithAppPermissions(AppPermissionsConfig{Enable: true, EnableManagementHTTP: true}),
-				WithOrgPermissions(OrgPermissionsConfig{Enable: true, EnableManagementHTTP: true}),
+				WithOrganizations(OrganizationConfig{Enabled: true}),
+				WithAppPermissions(AppPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}),
+				WithOrgPermissions(OrgPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}),
 				WithProvider(&mockProvider{name: "mock"}), WithSecurity(SecurityConfig{AllowEmailChange: true}),
 				WithAudit(AuditConfig{Enabled: true, RetentionDays: 31, Sinks: []audit.EventSink{startupBoundedSink{}}}),
 			},
@@ -184,7 +184,7 @@ func TestDescribeMatchesConstructedCapabilitiesAndReusableConfig(t *testing.T) {
 		{
 			name: "disabled optional work",
 			options: []Option{
-				WithRateLimitEnabled(false), WithMaintenance(MaintenanceConfig{Disable: true}),
+				WithRateLimitEnabled(false), WithMaintenance(MaintenanceConfig{Disabled: true}),
 				WithMailer(nil), WithTwoFactor(TwoFactorConfig{DisableAdminTwoFactor: true}),
 			},
 		},

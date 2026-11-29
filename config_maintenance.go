@@ -25,13 +25,13 @@ const (
 // at least Grace. No live credential is ever removed, so the default is safe
 // to leave alone.
 type MaintenanceConfig struct {
-	// Disable turns off the background janitor. The manual entry point,
+	// Disabled turns off the background janitor. The manual entry point,
 	// Auth.RunMaintenance, keeps working either way, so an operator can run
 	// cleanup from their own scheduler instead.
 	//
-	// Spelled as "Disable" so the zero value keeps cleanup running; set it
+	// Spelled as "Disabled" so the zero value keeps cleanup running; set it
 	// when another process owns database maintenance.
-	Disable bool
+	Disabled bool
 
 	// Interval is how often a pass runs. 0 means DefaultMaintenanceInterval.
 	Interval time.Duration
@@ -96,7 +96,7 @@ func (c MaintenanceConfig) withDefaults() MaintenanceConfig {
 }
 
 // WithMaintenance tunes the background cleanup of expired sessions and
-// tokens. Cleanup is on by default; MaintenanceConfig.Disable turns the
+// tokens. Cleanup is on by default; MaintenanceConfig.Disabled turns the
 // background janitor off while keeping Auth.RunMaintenance available.
 func WithMaintenance(cfg MaintenanceConfig) Option {
 	return func(c *Config) {

@@ -10,9 +10,9 @@ import (
 // OrgPermissionsConfig enables organization roles and the shared org permission catalog.
 type OrgPermissionsConfig struct {
 	// Permissions are developer declarations; library operations are always merged internally.
-	Permissions          []permission.OrgPermission
-	Enable               bool
-	EnableManagementHTTP bool
+	Permissions           []permission.OrgPermission
+	Enabled               bool
+	EnabledManagementHTTP bool
 }
 
 // WithOrgPermissions is independent of app permissions and requires organizations.
@@ -24,13 +24,13 @@ func (c *Config) validateOrgPermissions() []error {
 	if _, err := permissioncatalog.NewOrg(c.orgPermissions.Permissions); err != nil {
 		errs = append(errs, configIssue("OrgPermissions.Permissions", ConfigInvalid, "%s", strings.TrimPrefix(err.Error(), "permissions: ")))
 	}
-	if c.orgPermissions.Enable && !c.organizations.Enable {
-		errs = append(errs, configIssue("OrgPermissions.Enable", ConfigDependency, "requires Organizations.Enable"))
+	if c.orgPermissions.Enabled && !c.organizations.Enabled {
+		errs = append(errs, configIssue("OrgPermissions.Enabled", ConfigDependency, "requires Organizations.Enabled"))
 	}
-	if c.browserEnabled() && c.orgPermissions.EnableManagementHTTP && !c.orgPermissions.Enable {
+	if c.browserEnabled() && c.orgPermissions.EnabledManagementHTTP && !c.orgPermissions.Enabled {
 		errs = append(errs, configIssue(
-			"OrgPermissions.EnableManagementHTTP", ConfigDependency,
-			"requires OrgPermissions.Enable",
+			"OrgPermissions.EnabledManagementHTTP", ConfigDependency,
+			"requires OrgPermissions.Enabled",
 		))
 	}
 	return errs

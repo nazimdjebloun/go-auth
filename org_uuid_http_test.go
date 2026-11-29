@@ -12,7 +12,7 @@ import (
 )
 
 func TestOrgPermissionsUUIDInputsHTTP(t *testing.T) {
-	f := newAppHTTPFixture(t, true, false, WithOrganizations(OrganizationConfig{Enable: true}), WithOrgPermissions(OrgPermissionsConfig{Enable: true, EnableManagementHTTP: true}))
+	f := newAppHTTPFixture(t, true, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}))
 	org, err := f.a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: f.admin.UserID, Name: "Example", Slug: uuid.NewString()})
 	if err != nil {
 		t.Fatal(err)

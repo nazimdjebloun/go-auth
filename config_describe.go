@@ -224,8 +224,8 @@ func describeConfig(c *Config) ConfigDescription {
 		orgDeclarations = append(orgDeclarations, PermissionDescription{Key: p.Key, Name: p.Name, Description: p.Description, DefaultFor: roleNames(p.DefaultRoles)})
 	}
 	return ConfigDescription{
-		AppPermissions: AppPermissionsDescription{Enabled: c.appPermissions.Enable, ManagementHTTP: c.browserEnabled() && c.appPermissions.EnableManagementHTTP, DefaultRoleSlug: c.appPermissions.DefaultRoleSlug, Permissions: appDeclarations},
-		OrgPermissions: OrgPermissionsDescription{Enabled: c.orgPermissions.Enable, ManagementHTTP: c.browserEnabled() && c.orgPermissions.EnableManagementHTTP, Permissions: orgDeclarations},
+		AppPermissions: AppPermissionsDescription{Enabled: c.appPermissions.Enabled, ManagementHTTP: c.browserEnabled() && c.appPermissions.EnabledManagementHTTP, DefaultRoleSlug: c.appPermissions.DefaultRoleSlug, Permissions: appDeclarations},
+		OrgPermissions: OrgPermissionsDescription{Enabled: c.orgPermissions.Enabled, ManagementHTTP: c.browserEnabled() && c.orgPermissions.EnabledManagementHTTP, Permissions: orgDeclarations},
 		Environment:    c.app.Environment.normalize(), Transport: c.transport, Browser: browser,
 		Session: SessionDescription{
 			TTL: c.session.TTL.String(), IdleTTL: c.session.IdleTTL.String(),
@@ -243,14 +243,14 @@ func describeConfig(c *Config) ConfigDescription {
 		},
 		Capabilities: CapabilityDescription{
 			EmailChange: c.security.AllowEmailChange, OAuth: len(c.providers) > 0,
-			Organizations: c.organizations.Enable, AppPermissions: c.appPermissions.Enable,
-			OrgPermissions: c.orgPermissions.Enable, Audit: c.audit.Enabled,
-			AppPermissionManagementHTTP: c.browserEnabled() && c.appPermissions.EnableManagementHTTP,
-			OrgPermissionManagementHTTP: c.browserEnabled() && c.orgPermissions.EnableManagementHTTP,
+			Organizations: c.organizations.Enabled, AppPermissions: c.appPermissions.Enabled,
+			OrgPermissions: c.orgPermissions.Enabled, Audit: c.audit.Enabled,
+			AppPermissionManagementHTTP: c.browserEnabled() && c.appPermissions.EnabledManagementHTTP,
+			OrgPermissionManagementHTTP: c.browserEnabled() && c.orgPermissions.EnabledManagementHTTP,
 		},
 		Database: describeDatabase(c.app.Database), RateLimit: rate, Redis: redis,
 		Background: BackgroundDescription{
-			Maintenance: !c.maintenance.Disable, MaintenanceInterval: c.maintenance.withDefaults().Interval.String(),
+			Maintenance: !c.maintenance.Disabled, MaintenanceInterval: c.maintenance.withDefaults().Interval.String(),
 			RecoveryEmail:    c.mailer != nil || c.email != nil,
 			AuditDelivery:    c.audit.Enabled && len(c.audit.Sinks)+len(c.auditSinks) > 0,
 			AuditRetention:   c.audit.Enabled && c.audit.RetentionDays > 0,

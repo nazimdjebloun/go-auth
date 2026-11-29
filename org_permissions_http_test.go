@@ -18,7 +18,7 @@ import (
 )
 
 func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
-	f := newAppHTTPFixture(t, true, false, WithOrganizations(OrganizationConfig{Enable: true}), WithOrgPermissions(OrgPermissionsConfig{Enable: true, EnableManagementHTTP: true}))
+	f := newAppHTTPFixture(t, true, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}))
 	org, err := f.a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: f.admin.UserID, Name: "Example", Slug: uuid.NewString()})
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
 }
 
 func TestOrgPermissionsOptionalManagementAndDisabledMiddleware(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}), WithOrgPermissions(OrgPermissionsConfig{Enable: true}))
+	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true}))
 	org, err := f.a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: f.admin.UserID, Name: "Org", Slug: uuid.NewString()})
 	if err != nil {
 		t.Fatal(err)
@@ -106,13 +106,13 @@ func TestOrgPermissionsOptionalManagementAndDisabledMiddleware(t *testing.T) {
 	if !isDisabledCapability(disabled.Trusted().OrgPermissions) {
 		t.Fatal("disabled capability is live")
 	}
-	if _, err = NewConfig(minimalOpts(WithOrgPermissions(OrgPermissionsConfig{Enable: true}))...); err == nil {
+	if _, err = NewConfig(minimalOpts(WithOrgPermissions(OrgPermissionsConfig{Enabled: true}))...); err == nil {
 		t.Fatal("org permissions accepted without organizations")
 	}
 }
 
 func TestOrgPermissionsWithoutAppPermissions(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}), WithOrgPermissions(OrgPermissionsConfig{Enable: true}))
+	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true}))
 	cfg := f.a.cfg
 	WithAppPermissions(AppPermissionsConfig{})(&cfg)
 	a, err := New(t.Context(), &cfg)
@@ -134,7 +134,7 @@ func TestOrgPermissionsWithoutAppPermissions(t *testing.T) {
 }
 
 func TestOrgPermissionsDisabledAfterUseStillAllowsOrganizationDeletion(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}), WithOrgPermissions(OrgPermissionsConfig{Enable: true}))
+	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true}))
 	org, err := f.a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: f.admin.UserID, Name: "Disable later", Slug: uuid.NewString()})
 	if err != nil {
 		t.Fatal(err)

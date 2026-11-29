@@ -42,7 +42,7 @@ type RegistrationConfig struct {
 
 // OrganizationConfig controls the organizations feature.
 type OrganizationConfig struct {
-	Enable         bool          // enable orgs feature (default false)
+	Enabled        bool          // enable orgs feature (default false)
 	MaxOrgsPerUser int           // max orgs a user can own (0=default 100, >100 rejected)
 	InviteTTL      time.Duration // how long org invites last (default 7d)
 }
@@ -120,7 +120,7 @@ func (c *Config) validateRegistration() []error {
 
 func (c *Config) validateOrganizations() []error {
 	var errs []error
-	if !c.organizations.Enable {
+	if !c.organizations.Enabled {
 		return nil
 	}
 	if c.organizations.MaxOrgsPerUser < 0 || c.organizations.MaxOrgsPerUser > 100 {

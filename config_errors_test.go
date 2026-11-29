@@ -95,16 +95,16 @@ func TestConfigIssuePublicPathsAndCodes(t *testing.T) {
 			"TwoFactor.CodeTTL", ConfigRange,
 		},
 		{
-			"organization limit", []Option{WithOrganizations(OrganizationConfig{Enable: true, MaxOrgsPerUser: 101})},
+			"organization limit", []Option{WithOrganizations(OrganizationConfig{Enabled: true, MaxOrgsPerUser: 101})},
 			"Organizations.MaxOrgsPerUser", ConfigRange,
 		},
 		{
-			"app management dependency", []Option{WithAppPermissions(AppPermissionsConfig{EnableManagementHTTP: true})},
-			"AppPermissions.EnableManagementHTTP", ConfigDependency,
+			"app management dependency", []Option{WithAppPermissions(AppPermissionsConfig{EnabledManagementHTTP: true})},
+			"AppPermissions.EnabledManagementHTTP", ConfigDependency,
 		},
 		{
-			"org permission dependency", []Option{WithOrgPermissions(OrgPermissionsConfig{Enable: true})},
-			"OrgPermissions.Enable", ConfigDependency,
+			"org permission dependency", []Option{WithOrgPermissions(OrgPermissionsConfig{Enabled: true})},
+			"OrgPermissions.Enabled", ConfigDependency,
 		},
 		{
 			"maintenance interval", []Option{WithMaintenance(MaintenanceConfig{Interval: -time.Second})},

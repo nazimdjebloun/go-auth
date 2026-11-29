@@ -5,8 +5,8 @@ description: "Optional app role, business permission, assignment and library cat
 
 # App authorization
 
-`WithAppPermissions(AppPermissionsConfig{Enable:true})` exposes self access.
-`EnableManagementHTTP:true` additionally exposes the management routes below.
+`WithAppPermissions(AppPermissionsConfig{Enabled:true})` exposes self access.
+`EnabledManagementHTTP:true` additionally exposes the management routes below.
 All require a valid session. Management writes also use the configured CSRF
 token and origin checks. Every route is wrapped with rate limiting.
 
@@ -69,7 +69,7 @@ server-side `RequirePermission` or the `goauth.AppPermission` route guard for en
 
 `GET /auth/access` is the canonical self-service route, alongside `/auth/me`
 and `/auth/sessions`. The target-access route belongs to authorization management
-and is exposed only with `EnableManagementHTTP:true`. It requires the current
+and is exposed only with `EnabledManagementHTTP:true`. It requires the current
 `goauth.app.roles.read` grant or protected-admin access, plus required MFA, even
 when `{userID}` is the caller's own ID. The caller's session supplies actor identity;
 `{userID}` selects only the account being inspected. It does not impersonate that

@@ -65,8 +65,8 @@ func permissionGuardBuilders() []permissionGuardBuilder {
 
 func TestPermissionGuardSetupRejectsUndeclaredKeys(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false,
-		WithOrganizations(OrganizationConfig{Enable: true}),
-		WithOrgPermissions(OrgPermissionsConfig{Enable: true}),
+		WithOrganizations(OrganizationConfig{Enabled: true}),
+		WithOrgPermissions(OrgPermissionsConfig{Enabled: true}),
 	)
 	for _, guard := range permissionGuardBuilders() {
 		t.Run(guard.name, func(t *testing.T) {
@@ -108,8 +108,8 @@ func TestPermissionGuardSetupRejectsUndeclaredKeys(t *testing.T) {
 
 func TestPermissionGuardFactoriesValidateBeforeWrapping(t *testing.T) {
 	f := newAppHTTPFixture(t, false, false,
-		WithOrganizations(OrganizationConfig{Enable: true}),
-		WithOrgPermissions(OrgPermissionsConfig{Enable: true}),
+		WithOrganizations(OrganizationConfig{Enabled: true}),
+		WithOrgPermissions(OrgPermissionsConfig{Enabled: true}),
 	)
 	for _, test := range []struct {
 		name    string
@@ -139,11 +139,11 @@ func TestPermissionGuardFactoriesValidateBeforeWrapping(t *testing.T) {
 func TestPermissionGuardSetupUsesScopedCatalogWithoutSQL(t *testing.T) {
 	const key = "exports.read"
 	f := newAppHTTPFixture(t, false, false,
-		WithAppPermissions(AppPermissionsConfig{Enable: true, Permissions: []permission.AppPermission{
+		WithAppPermissions(AppPermissionsConfig{Enabled: true, Permissions: []permission.AppPermission{
 			permission.App(key, "App exports", ""),
 		}}),
-		WithOrganizations(OrganizationConfig{Enable: true}),
-		WithOrgPermissions(OrgPermissionsConfig{Enable: true, Permissions: []permission.OrgPermission{
+		WithOrganizations(OrganizationConfig{Enabled: true}),
+		WithOrgPermissions(OrgPermissionsConfig{Enabled: true, Permissions: []permission.OrgPermission{
 			permission.Org(key, "Org exports", ""),
 		}}),
 	)
@@ -209,11 +209,11 @@ func TestPermissionGuardSetupPreservesHTTPDisabled(t *testing.T) {
 func TestPermissionGuardSetupKeepsInstanceCatalog(t *testing.T) {
 	const oldKey, newKey = "exports.original", "exports.replacement"
 	f := newAppHTTPFixture(t, false, false,
-		WithAppPermissions(AppPermissionsConfig{Enable: true, Permissions: []permission.AppPermission{
+		WithAppPermissions(AppPermissionsConfig{Enabled: true, Permissions: []permission.AppPermission{
 			permission.App(oldKey, "Original", ""),
 		}}),
-		WithOrganizations(OrganizationConfig{Enable: true}),
-		WithOrgPermissions(OrgPermissionsConfig{Enable: true, Permissions: []permission.OrgPermission{
+		WithOrganizations(OrganizationConfig{Enabled: true}),
+		WithOrgPermissions(OrgPermissionsConfig{Enabled: true, Permissions: []permission.OrgPermission{
 			permission.Org(oldKey, "Original", ""),
 		}}),
 	)
@@ -223,10 +223,10 @@ func TestPermissionGuardSetupKeepsInstanceCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { closeAuth(t, first) })
-	WithAppPermissions(AppPermissionsConfig{Enable: true, Permissions: []permission.AppPermission{
+	WithAppPermissions(AppPermissionsConfig{Enabled: true, Permissions: []permission.AppPermission{
 		permission.App(newKey, "Replacement", ""),
 	}})(&cfg)
-	WithOrgPermissions(OrgPermissionsConfig{Enable: true, Permissions: []permission.OrgPermission{
+	WithOrgPermissions(OrgPermissionsConfig{Enabled: true, Permissions: []permission.OrgPermission{
 		permission.Org(newKey, "Replacement", ""),
 	}})(&cfg)
 	second, err := New(t.Context(), &cfg)

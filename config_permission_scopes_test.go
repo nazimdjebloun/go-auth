@@ -66,9 +66,9 @@ func TestPermissionScopedConfigValidation(t *testing.T) {
 }
 
 func TestPermissionScopedConfigCloneAndDescribe(t *testing.T) {
-	app := AppPermissionsConfig{Enable: true, Permissions: []permission.AppPermission{permission.App("projects.read", "App", "App description").DefaultFor(permission.AppUser)}}
-	org := OrgPermissionsConfig{Enable: true, Permissions: []permission.OrgPermission{permission.Org("projects.read", "Org", "Org description").DefaultFor(permission.OrgAdmin, permission.OrgMember)}}
-	cfg, err := NewConfig(minimalOpts(WithAppPermissions(app), WithOrgPermissions(org), WithOrganizations(OrganizationConfig{Enable: true}))...)
+	app := AppPermissionsConfig{Enabled: true, Permissions: []permission.AppPermission{permission.App("projects.read", "App", "App description").DefaultFor(permission.AppUser)}}
+	org := OrgPermissionsConfig{Enabled: true, Permissions: []permission.OrgPermission{permission.Org("projects.read", "Org", "Org description").DefaultFor(permission.OrgAdmin, permission.OrgMember)}}
+	cfg, err := NewConfig(minimalOpts(WithAppPermissions(app), WithOrgPermissions(org), WithOrganizations(OrganizationConfig{Enabled: true}))...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestPermissionScopedConfigCloneAndDescribe(t *testing.T) {
 		t.Fatal("describe omitted effective policy")
 	}
 	// Existing whole-section replacement semantics apply to declarations too.
-	WithAppPermissions(AppPermissionsConfig{Enable: true})(cfg)
+	WithAppPermissions(AppPermissionsConfig{Enabled: true})(cfg)
 	if len(cfg.appPermissions.Permissions) != 0 || len(cfg.orgPermissions.Permissions) != 1 {
 		t.Fatal("scope config replacement crossed boundaries or retained old declarations")
 	}
@@ -116,9 +116,9 @@ func TestPermissionLargeFeatureCatalog(t *testing.T) {
 	all := append(projects, billing...)
 	all = append(all, permission.App("reports.export", "Export reports", ""))
 	cfg, err := NewConfig(minimalOpts(
-		WithAppPermissions(AppPermissionsConfig{Enable: true, DefaultRoleSlug: "user", Permissions: all}),
-		WithOrganizations(OrganizationConfig{Enable: true}),
-		WithOrgPermissions(OrgPermissionsConfig{Enable: true, Permissions: []permission.OrgPermission{
+		WithAppPermissions(AppPermissionsConfig{Enabled: true, DefaultRoleSlug: "user", Permissions: all}),
+		WithOrganizations(OrganizationConfig{Enabled: true}),
+		WithOrgPermissions(OrgPermissionsConfig{Enabled: true, Permissions: []permission.OrgPermission{
 			permission.Org("projects.read", "Read projects", "").DefaultFor(permission.OrgAdmin, permission.OrgMember),
 			permission.Org("projects.update", "Edit projects", "").DefaultFor(permission.OrgAdmin),
 			permission.Org("projects.export", "Export projects", ""),

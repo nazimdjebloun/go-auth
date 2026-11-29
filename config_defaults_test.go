@@ -248,7 +248,7 @@ func TestDefaults_VerificationResendInterval(t *testing.T) {
 }
 
 func TestDefaults_OrganizationsInviteTTL(t *testing.T) {
-	cfg, err := NewConfig(minimalOpts(WithOrganizations(OrganizationConfig{Enable: true}))...)
+	cfg, err := NewConfig(minimalOpts(WithOrganizations(OrganizationConfig{Enabled: true}))...)
 	if err != nil {
 		t.Fatal(err)
 	}

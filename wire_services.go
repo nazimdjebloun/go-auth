@@ -46,7 +46,7 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 	}
 
 	userRepo := sqlstore.NewUserRepository(sqlDB)
-	if cfg.appPermissions.Enable {
+	if cfg.appPermissions.Enabled {
 		userRepo.WithAppPermissions()
 		sessionRepo.WithAppPermissions()
 	}
@@ -152,7 +152,7 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 	// as login: the session mutation and its audit record share one tx.
 	sessSvc := service.NewSessionService(sqlDB, sessionRepo, genImpl, sessionCfg)
 	var appPermissionsSvc *service.AppPermissionsService
-	if cfg.appPermissions.Enable {
+	if cfg.appPermissions.Enabled {
 		appRepo := sqlstore.NewAppPermissionsRepository(sqlDB)
 		appPermissionsSvc = service.NewAppPermissionsService(sqlDB, userRepo, sessionRepo, sessSvc, appRepo, appRepo, appRepo, appRepo, service.AppPermissionsServiceConfig{Catalog: catalog, Logger: cfg.logger,
 			DefaultRoleSlug:       cfg.appPermissions.DefaultRoleSlug,
@@ -238,15 +238,15 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 	var orgSvc *service.OrgService
 	var orgInviteSvc *service.OrgInviteService
 	var orgRepo storage.OrgRepository
-	if cfg.organizations.Enable {
+	if cfg.organizations.Enabled {
 		// Role links remain persisted if granular authorization is later disabled.
 		// Org deletion must still remove their restrictive references.
 		orgStore := sqlstore.NewOrgRepository(sqlDB).WithOrgPermissions()
-		if cfg.appPermissions.Enable {
+		if cfg.appPermissions.Enabled {
 			orgStore.WithAppPermissions()
 		}
 		orgPermissionRepo := sqlstore.NewOrgPermissionsRepository(sqlDB)
-		if cfg.orgPermissions.Enable {
+		if cfg.orgPermissions.Enabled {
 			orgPermissionsSvc = service.NewOrgPermissionsService(userRepo, orgStore, sessionRepo, sessSvc, orgPermissionRepo, orgPermissionRepo, orgPermissionRepo, orgPermissionRepo, service.OrgPermissionsServiceConfig{Catalog: catalog, Logger: cfg.logger, RequireUserTwoFactor: cfg.twoFactor.RequireEmail2FA, Audit: auditPub})
 		}
 		orgRepo = orgStore

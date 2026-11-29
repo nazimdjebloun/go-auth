@@ -393,7 +393,7 @@ func TestAppAuthorizationHTTPPolicyMatrix(t *testing.T) {
 }
 
 func TestAppAuthorizationMountedRoutesDenyUnprivileged(t *testing.T) {
-	f := newAppHTTPFixture(t, true, true, WithOrganizations(OrganizationConfig{Enable: true}))
+	f := newAppHTTPFixture(t, true, true, WithOrganizations(OrganizationConfig{Enabled: true}))
 	account, err := f.a.Register(t.Context(), api.RegisterInput{Email: "mounted-coverage@example.com", Name: "Coverage", Password: "Passw0rd!"})
 	if err != nil {
 		t.Fatal(err)

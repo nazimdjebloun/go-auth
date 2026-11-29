@@ -8,8 +8,8 @@ description: "Shared permission catalog with organization-local roles, grants, i
 See the [org permissions client guide](../guides/client/org-permissions.mdx)
 for typed wrappers and React examples of these operations.
 
-`WithOrgPermissions(OrgPermissionsConfig{Enable:true})` exposes self access.
-`EnableManagementHTTP:true` additionally mounts initialization and management.
+`WithOrgPermissions(OrgPermissionsConfig{Enabled:true})` exposes self access.
+`EnabledManagementHTTP:true` additionally mounts initialization and management.
 Organizations must be enabled. All routes authenticate the current session and
 use rate limiting; writes also use the configured CSRF token and origin checks.
 Actors come from the session, never the JSON body.

@@ -217,12 +217,12 @@ var (
 
 // Add to your NewConfig options:
 goauth.WithAppPermissions(goauth.AppPermissionsConfig{
-	Enable:      true,
+	Enabled:     true,
 	Permissions: []permission.AppPermission{ReadReports},
 }),
-goauth.WithOrganizations(goauth.OrganizationConfig{Enable: true}),
+goauth.WithOrganizations(goauth.OrganizationConfig{Enabled: true}),
 goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
-	Enable:      true,
+	Enabled:     true,
 	Permissions: []permission.OrgPermission{ExportInvoices},
 }),
 

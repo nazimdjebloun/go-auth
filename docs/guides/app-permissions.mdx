@@ -14,7 +14,7 @@ var ReadProjects = permission.App("app.projects.read", "Read projects", "View pr
 
 // Include in your NewConfig options:
 goauth.WithAppPermissions(goauth.AppPermissionsConfig{
-    Enable: true, EnableManagementHTTP: true, DefaultRoleSlug: "user",
+    Enabled: true, EnabledManagementHTTP: true, DefaultRoleSlug: "user",
     Permissions: []permission.AppPermission{ReadProjects},
 }),
 ```
@@ -56,8 +56,8 @@ func appPermissions() []permission.AppPermission {
 // and application options. Do not call WithAppPermissions once per feature:
 // each call replaces the section rather than appending to it.
 goauth.WithAppPermissions(goauth.AppPermissionsConfig{
-    Enable: true,
-    EnableManagementHTTP: true,
+    Enabled: true,
+    EnabledManagementHTTP: true,
     DefaultRoleSlug: "user",
     Permissions: appPermissions(),
 }),
@@ -94,9 +94,9 @@ var (
 )
 
 // Include both options in NewConfig:
-goauth.WithOrganizations(goauth.OrganizationConfig{Enable: true}),
+goauth.WithOrganizations(goauth.OrganizationConfig{Enabled: true}),
 goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
-    Enable: true, EnableManagementHTTP: true,
+    Enabled: true, EnabledManagementHTTP: true,
     Permissions: []permission.OrgPermission{ViewOrgProjects, EditOrgProjects, ExportOrgData},
 }),
 ```

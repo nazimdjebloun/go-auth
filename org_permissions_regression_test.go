@@ -25,8 +25,8 @@ func newOrgPermissionsRegressionFixture(t *testing.T) orgPermissionsRegressionFi
 	f := newAppHTTPFixture(t, true, false,
 		WithMailer(noopMailer{}),
 		WithAudit(AuditConfig{Enabled: true}),
-		WithOrganizations(OrganizationConfig{Enable: true}),
-		WithOrgPermissions(OrgPermissionsConfig{Enable: true, EnableManagementHTTP: true}),
+		WithOrganizations(OrganizationConfig{Enabled: true}),
+		WithOrgPermissions(OrgPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}),
 	)
 	org, err := f.a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{
 		OwnerID: f.admin.UserID, Name: "Regression", Slug: uuid.NewString(),
@@ -179,7 +179,7 @@ func TestOrgPermissionsDisabledFixedRoleWritesPreserveOwnership(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	WithOrgPermissions(OrgPermissionsConfig{Enable: true})(&cfg)
+	WithOrgPermissions(OrgPermissionsConfig{Enabled: true})(&cfg)
 	restored, err := New(t.Context(), &cfg)
 	if err != nil {
 		t.Fatal(err)

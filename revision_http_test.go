@@ -12,7 +12,7 @@ import (
 func TestAuthorizationHTTPRevisionPreconditions(t *testing.T) {
 	for _, namespace := range []string{"app", "org"} {
 		t.Run(namespace, func(t *testing.T) {
-			f := newAppHTTPFixture(t, true, false, WithOrganizations(OrganizationConfig{Enable: true}), WithOrgPermissions(OrgPermissionsConfig{Enable: true, EnableManagementHTTP: true}))
+			f := newAppHTTPFixture(t, true, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}))
 			base := "/admin/authorization"
 			if namespace == "org" {
 				org, err := f.a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: f.admin.UserID, Name: "Revisions", Slug: uuid.NewString()})

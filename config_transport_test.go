@@ -152,7 +152,7 @@ func TestServiceOnlyHTTPEntryPointsFailClosed(t *testing.T) {
 
 func TestServiceOnlyCoreIdentityAndTenantAuthorization(t *testing.T) {
 	a, db := newServiceOnlyAuth(t,
-		WithOrganizations(OrganizationConfig{Enable: true}), WithOrgPermissions(OrgPermissionsConfig{Enable: true}),
+		WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true}),
 	)
 	owner := registerForScopedRoute(t, a, "service-owner@example.test")
 	outsider := registerForScopedRoute(t, a, "service-outsider@example.test")

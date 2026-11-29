@@ -17,7 +17,7 @@ import (
 )
 
 func TestServicesDoNotExposeOrWidenTrustedPrimitives(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}), WithProvider(&mockProvider{name: "mock"}), WithAuthentication(AuthenticationConfig{EmailPassword: true, OAuth: true}))
+	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithProvider(&mockProvider{name: "mock"}), WithAuthentication(AuthenticationConfig{EmailPassword: true, OAuth: true}))
 	services := f.a.Services()
 	for _, test := range []struct {
 		name      string
@@ -75,7 +75,7 @@ func TestServicesDoNotExposeOrWidenTrustedPrimitives(t *testing.T) {
 }
 
 func TestAccountEveryCapabilityRejectsRevokedActor(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}), WithProvider(&mockProvider{name: "mock"}), WithAuthentication(AuthenticationConfig{EmailPassword: true, OAuth: true}))
+	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithProvider(&mockProvider{name: "mock"}), WithAuthentication(AuthenticationConfig{EmailPassword: true, OAuth: true}))
 	account := f.a.Account(f.admin)
 	if err := f.a.Trusted().Session.RevokeByID(t.Context(), f.admin.SessionID); err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestAccountIdentityGuardRejectsStaleOrMismatchedIdentity(t *testing.T) {
 }
 
 func TestAccountSessionOperationsKeepOwnershipAndCurrentSession(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}))
+	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}))
 	alice := registerForScopedRoute(t, f.a, "own-alice@example.test")
 	bob := registerForScopedRoute(t, f.a, "own-bob@example.test")
 	actor, err := actorOf(f.a.Authenticate(t.Context(), alice.SessionToken))

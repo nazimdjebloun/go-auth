@@ -47,7 +47,7 @@ func TestPermissionSyncBeforeConstruction(t *testing.T) {
 	}
 	cfg, err := NewConfig(minimalOpts(
 		WithApp(AppConfig{Name: "Provisioner", BaseURL: "https://example.com", Database: DatabaseConfig{Driver: driver, DB: raw}}),
-		WithAppPermissions(AppPermissionsConfig{Enable: true, EnableManagementHTTP: true, Permissions: []permission.AppPermission{p}}),
+		WithAppPermissions(AppPermissionsConfig{Enabled: true, EnabledManagementHTTP: true, Permissions: []permission.AppPermission{p}}),
 	)...)
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func TestPermissionWriterRoutesRemoved(t *testing.T) {
 
 func TestPermissionDefaultUserRevocationSurvivesRestart(t *testing.T) {
 	p := permission.App("app.baseline.view", "View baseline", "").DefaultFor(permission.AppUser)
-	f := newAppHTTPFixture(t, true, false, WithAppPermissions(AppPermissionsConfig{Enable: true, EnableManagementHTTP: true, Permissions: []permission.AppPermission{p}}))
+	f := newAppHTTPFixture(t, true, false, WithAppPermissions(AppPermissionsConfig{Enabled: true, EnabledManagementHTTP: true, Permissions: []permission.AppPermission{p}}))
 	ctx := t.Context()
 	account, err := f.a.Register(ctx, api.RegisterInput{Email: "baseline@example.test", Name: "Baseline", Password: "Test-Password-123!"})
 	if err != nil {
@@ -190,9 +190,9 @@ func TestPermissionExplicitPublicSyncRepairsMissingDefinitions(t *testing.T) {
 	org := permission.Org("org.repair.view", "Repair org", "")
 	once := permission.App("app.repair.once", "Once-only default", "").DefaultFor(permission.AppUser)
 	f := newAppHTTPFixture(t, true, false,
-		WithAppPermissions(AppPermissionsConfig{Enable: true, EnableManagementHTTP: true, Permissions: []permission.AppPermission{app, once}}),
-		WithOrganizations(OrganizationConfig{Enable: true}),
-		WithOrgPermissions(OrgPermissionsConfig{Enable: true, Permissions: []permission.OrgPermission{org}}),
+		WithAppPermissions(AppPermissionsConfig{Enabled: true, EnabledManagementHTTP: true, Permissions: []permission.AppPermission{app, once}}),
+		WithOrganizations(OrganizationConfig{Enabled: true}),
+		WithOrgPermissions(OrgPermissionsConfig{Enabled: true, Permissions: []permission.OrgPermission{org}}),
 	)
 	ctx := t.Context()
 	repo := sqlstore.NewAppPermissionsRepository(f.db)

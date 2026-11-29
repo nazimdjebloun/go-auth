@@ -269,7 +269,7 @@ func New(ctx context.Context, in *Config) (_ *Auth, err error) {
 	}
 
 	maintenance := newMaintenanceRunner(cfg.maintenance, collectMaintenanceTargets(wired.sessionRepo, wired.tokenRepo))
-	if !cfg.maintenance.Disable {
+	if !cfg.maintenance.Disabled {
 		maintenance.start()
 	}
 

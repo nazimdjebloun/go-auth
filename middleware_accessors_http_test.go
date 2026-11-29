@@ -14,7 +14,7 @@ import (
 // An application route behind Protect and an org guard reads the caller,
 // its records and the resolved tenant through the middleware accessors.
 func TestMiddlewareAccessorsReadTheAuthenticatedRequest(t *testing.T) {
-	a := buildAuth(t, minimalOpts(WithOrganizations(OrganizationConfig{Enable: true}))...)
+	a := buildAuth(t, minimalOpts(WithOrganizations(OrganizationConfig{Enabled: true}))...)
 	account := registerForScopedRoute(t, a, "accessors@example.com")
 	org, err := a.Trusted().Org.CreateOrg(context.Background(), api.CreateOrgInput{Name: "Accessors", Slug: "accessors", OwnerID: account.User.ID})
 	if err != nil {

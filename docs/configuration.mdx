@@ -1062,7 +1062,7 @@ Multi-tenant organizations. Disabled by default. When disabled, no organization 
 
 ```go
 goauth.WithOrganizations(goauth.OrganizationConfig{
-    Enable:         true,               // optional, default false
+    Enabled:        true,               // optional, default false
     MaxOrgsPerUser: 10,                 // optional, default 0 (built-in cap of 100)
     InviteTTL:      7 * 24 * time.Hour, // optional, default 7d
 })
@@ -1070,11 +1070,11 @@ goauth.WithOrganizations(goauth.OrganizationConfig{
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `Enable` | `bool` | Optional | `false` | |
-| `MaxOrgsPerUser` | `int` | Optional | `0` (built-in cap of 100) | Only checked when `Enable` is true. |
-| `InviteTTL` | `time.Duration` | Optional | `7d` | Only checked when `Enable` is true. |
+| `Enabled` | `bool` | Optional | `false` | |
+| `MaxOrgsPerUser` | `int` | Optional | `0` (built-in cap of 100) | Only checked when `Enabled` is true. |
+| `InviteTTL` | `time.Duration` | Optional | `7d` | Only checked when `Enabled` is true. |
 
-**Expected errors** (only reachable when `Enable: true`)
+**Expected errors** (only reachable when `Enabled: true`)
 
 - `Organizations.MaxOrgsPerUser: must be between 0 and 100 (0 selects the default of 100)`.
 - `Organizations.InviteTTL: must be positive`: only reachable via an explicit negative value.
@@ -1083,9 +1083,9 @@ goauth.WithOrganizations(goauth.OrganizationConfig{
 
 ```go
 goauth.WithAppPermissions(goauth.AppPermissionsConfig{
-    Enable:               true,
-    EnableManagementHTTP: true,
-    DefaultRoleSlug:      "user",
+    Enabled:               true,
+    EnabledManagementHTTP: true,
+    DefaultRoleSlug:       "user",
     Permissions: []permission.AppPermission{
         permission.App("app.projects.read", "Read projects", "View projects").DefaultFor(permission.AppUser),
     },
@@ -1094,8 +1094,8 @@ goauth.WithAppPermissions(goauth.AppPermissionsConfig{
 
 | Field | Default | Meaning |
 |---|---|---|
-| `Enable` | `false` | Use one SQL app role per account and current permission checks for library administrative actions. |
-| `EnableManagementHTTP` | `false` | Mount role/permission-list/catalog-read and role-management endpoints; requires `Enable:true`. |
+| `Enabled` | `false` | Use one SQL app role per account and current permission checks for library administrative actions. |
+| `EnabledManagementHTTP` | `false` | Mount role/permission-list/catalog-read and role-management endpoints; requires `Enabled:true`. |
 | `DefaultRoleSlug` | `"user"` | Enabled non-admin role for new accounts; lowercase identifier of 1–80 characters. |
 | `Permissions` | empty | `[]permission.AppPermission` declarations. Validated in `AppPermissions.Permissions`; app built-ins are merged internally. |
 
@@ -1110,23 +1110,23 @@ startup administrator initialization. Permission definitions synchronize automat
 
 ```go
 goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
-    Enable:               true,
-    EnableManagementHTTP: true,
+    Enabled:               true,
+    EnabledManagementHTTP: true,
     Permissions: []permission.OrgPermission{
         permission.Org("org.projects.read", "Read projects", "View projects").DefaultFor(permission.OrgMember),
     },
 })
 ```
 
-Both flags default to false. `Enable` requires `OrganizationConfig.Enable`.
-`EnableManagementHTTP` mounts initialization, catalog-read, permission-list, role, grant and
-assignment endpoints and requires `Enable`. The Go capability and self-access
-route are available with `Enable` alone. App permissions are configured separately.
+Both flags default to false. `Enabled` requires `OrganizationConfig.Enabled`.
+`EnabledManagementHTTP` mounts initialization, catalog-read, permission-list, role, grant and
+assignment endpoints and requires `Enabled`. The Go capability and self-access
+route are available with `Enabled` alone. App permissions are configured separately.
 Disabling enforcement preserves assignments; subsequent fixed-role changes still
 reset affected assignments to their selected built-in roles before re-enabling.
 
-Validation errors are `OrgPermissions.Enable: requires Organizations.Enable` and
-`OrgPermissions.EnableManagementHTTP: requires OrgPermissions.Enable`. Apply migration revision 2
+Validation errors are `OrgPermissions.Enabled: requires Organizations.Enabled` and
+`OrgPermissions.EnabledManagementHTTP: requires OrgPermissions.Enabled`. Apply migration revision 2
 before enabling on historical releases; this redesign requires revision 6. Startup synchronizes definitions without initializing privileged identities. New organizations
 initialize protected roles in their creation transaction. Existing organizations
 require owner-authorized `InitializeOrgPermissions` before permission-protected
@@ -1210,7 +1210,7 @@ migrations or the separate audit and recovery queue cleanup.
 
 ```go
 goauth.WithMaintenance(goauth.MaintenanceConfig{
-    Disable:   false,
+    Disabled:  false,
     Interval:  time.Hour,
     BatchSize: 1000,
     Grace:     24 * time.Hour,
@@ -1221,7 +1221,7 @@ goauth.WithMaintenance(goauth.MaintenanceConfig{
 
 | Field | Default | Meaning |
 |---|---|---|
-| `Disable` | `false` | Stop background cleanup; `Auth.RunMaintenance(ctx)` remains available. |
+| `Disabled` | `false` | Stop background cleanup; `Auth.RunMaintenance(ctx)` remains available. |
 | `Interval` | `1h` | Time between passes. |
 | `BatchSize` | `1000` | Maximum rows deleted per table per pass. |
 | `Grace` | `24h` | Required time past expiry before deletion. |
@@ -1229,7 +1229,7 @@ goauth.WithMaintenance(goauth.MaintenanceConfig{
 | `Logger` | `slog.Default()` | Cleanup diagnostics. |
 
 Zero tuning values select these defaults; they do not disable a limit. Negative
-values are rejected even when `Disable` is true, with `Maintenance.Interval: must
+values are rejected even when `Disabled` is true, with `Maintenance.Interval: must
 not be negative` and the same message under `Maintenance.BatchSize`,
 `Maintenance.Grace` or `Maintenance.Timeout`.
 `Auth.Close` stops the worker.

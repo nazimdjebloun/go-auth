@@ -178,7 +178,7 @@ Password and OAuth login apply the same global and per-account email-2FA require
 
 ## Optional application authorization
 
-`WithAppPermissions(AppPermissionsConfig{Enable:true})` exposes
+`WithAppPermissions(AppPermissionsConfig{Enabled:true})` exposes
 `Services.AppPermissions`. When disabled, every call returns
 `app_permissions_disabled`. Enabled mode authorizes
 through the account's single `appRoleId`. Enabled-mode returned users have an

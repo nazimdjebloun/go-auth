@@ -128,3 +128,15 @@ as each change lands.
   |---|---|
   | `BaseURL: "https://myshop.vercel.app"`, `APIURL: "https://api.myshop.com"`, Lax: starts, every sign-in returns 403 | rejected at startup; set `SameSite: http.SameSiteNoneMode` |
   | `BaseURL: "http://localhost:3001"` and `AllowedOrigins: []string{"http://127.0.0.1:3001"}` behind a proxy | rejected; use one hostname, `BaseURL: "http://127.0.0.1:3001"` |
+- Feature switches are spelled `Enabled` and `Disabled`, never the verbs
+  `Enable` and `Disable`, matching `AuditConfig.Enabled` and
+  `TwoFactorConfig.DefaultEnabled`. Only the word changes; defaults and
+  behavior are the same. Configuration issues name the new fields, such as
+  `OrgPermissions.Enabled: requires Organizations.Enabled`.
+
+  | Before | After |
+  |---|---|
+  | `OrganizationConfig{Enable: true}` | `OrganizationConfig{Enabled: true}` |
+  | `AppPermissionsConfig{Enable: true, EnableManagementHTTP: true}` | `AppPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}` |
+  | `OrgPermissionsConfig{Enable: true, EnableManagementHTTP: true}` | `OrgPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}` |
+  | `MaintenanceConfig{Disable: true}` | `MaintenanceConfig{Disabled: true}` |

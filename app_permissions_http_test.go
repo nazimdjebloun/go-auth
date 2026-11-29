@@ -61,7 +61,7 @@ func newAppHTTPFixture(t *testing.T, management, requireMFA bool, options ...Opt
 		WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))),
 		WithRegistration(RegistrationConfig{EmailPassword: true, AllowPublic: true, InviteSignup: true}), WithBrowser(BrowserConfig{AllowedOrigins: []string{"http://localhost"}}), WithSecurity(SecurityConfig{AllowHTTPURLs: AllowPlaintextEmailLinks()}),
 		WithTwoFactor(TwoFactorConfig{DisableAdminTwoFactor: !requireMFA}),
-		WithAppPermissions(AppPermissionsConfig{Enable: true, EnableManagementHTTP: management}),
+		WithAppPermissions(AppPermissionsConfig{Enabled: true, EnabledManagementHTTP: management}),
 	}
 	// Fixtures augment the chosen scope configs with their shared test catalog.
 	allOptions := append(baseOptions, options...)
@@ -163,7 +163,7 @@ func (f appHTTPFixture) requestRevision(t *testing.T, method, path, body, token 
 }
 
 func TestAppPermissionsHTTPUserRoleJSON(t *testing.T) {
-	f := newAppHTTPFixture(t, true, false, WithOrganizations(OrganizationConfig{Enable: true}))
+	f := newAppHTTPFixture(t, true, false, WithOrganizations(OrganizationConfig{Enabled: true}))
 	decode := func(w *httptest.ResponseRecorder) map[string]json.RawMessage {
 		t.Helper()
 		var result map[string]json.RawMessage

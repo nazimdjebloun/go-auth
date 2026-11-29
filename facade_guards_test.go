@@ -19,7 +19,7 @@ import (
 // Guards always run after authentication, so a request without a session is
 // told to sign in instead of being told it lacks permission.
 func TestGuardsRunAfterAuthentication(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}))
+	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}))
 	now := time.Now().UTC()
 	user := &domain.User{ID: uuid.NewString(), Email: "plain@example.com", Role: domain.RoleUser, IsVerified: true, CreatedAt: now, UpdatedAt: now}
 	if err := f.users.Create(t.Context(), user); err != nil {
@@ -56,7 +56,7 @@ func TestGuardsRunAfterAuthentication(t *testing.T) {
 // HandleOrg registers the route's preflight like Handle, and the handler
 // receives the organization the guard authorized.
 func TestHandleOrgServesPreflightAndScope(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}))
+	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}))
 	org, err := f.a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: f.admin.UserID, Name: "Org", Slug: uuid.NewString()})
 	if err != nil {
 		t.Fatal(err)

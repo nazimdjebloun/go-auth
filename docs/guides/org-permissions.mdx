@@ -13,9 +13,9 @@ import "github.com/nazimdjebloun/go-auth/permission"
 var ReadProjects = permission.Org("org.projects.read", "Read projects", "View project records").DefaultFor(permission.OrgMember)
 
 // Include in your NewConfig options:
-goauth.WithOrganizations(goauth.OrganizationConfig{Enable: true}),
+goauth.WithOrganizations(goauth.OrganizationConfig{Enabled: true}),
 goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
-    Enable: true, EnableManagementHTTP: true,
+    Enabled: true, EnabledManagementHTTP: true,
     Permissions: []permission.OrgPermission{ReadProjects},
 }),
 ```

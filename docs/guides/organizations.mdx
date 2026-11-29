@@ -20,7 +20,7 @@ Membership JSON exposes `orgRoleId` and `orgRoleAssignmentRevision`; `role` rema
 the fixed classification. Invites accept `orgRoleId` plus `expectedRoleRevision`
 in place of `role`. Use permission middleware to enforce custom-role access.
 
-Multi-tenancy: users can belong to more than one organization, hold a different role in each, and scope a session to one of them at a time. Disabled by default — with `WithOrganizations` unset (or `Enable: false`), none of the routes on this page are mounted at all, and `auth.Services().Org` is `nil`.
+Multi-tenancy: users can belong to more than one organization, hold a different role in each, and scope a session to one of them at a time. Disabled by default — with `WithOrganizations` unset (or `Enabled: false`), none of the routes on this page are mounted at all, and `auth.Services().Org` is `nil`.
 
 For state-changing requests, every curl example below needs the same `-H "Origin: https://myapp.com"` treatment as [Authentication](./authentication.mdx#origin-checking) — omitted from most snippets below for brevity, but required in practice.
 
@@ -30,7 +30,7 @@ The curl mutation examples use `jq` to read the mandatory CSRF bootstrap JSON. K
 
 ```go
 goauth.WithOrganizations(goauth.OrganizationConfig{
-    Enable:         true,               // optional, default false
+    Enabled:        true,               // optional, default false
     MaxOrgsPerUser: 10,                 // optional, default 0 (built-in cap of 100)
     InviteTTL:      7 * 24 * time.Hour, // optional, default 7d
 })
@@ -38,7 +38,7 @@ goauth.WithOrganizations(goauth.OrganizationConfig{
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `Enable` | `bool` | Optional | `false` | Nothing on this page exists until this is `true`. |
+| `Enabled` | `bool` | Optional | `false` | Nothing on this page exists until this is `true`. |
 | `MaxOrgsPerUser` | `int` | Optional | `0` — built-in cap of 100 | Counts orgs a user **owns**, not every org they're a member of. Enforced on both org creation and being granted/invited as Owner. |
 | `InviteTTL` | `time.Duration` | Optional | `7d` | How long a code from [Creating an invite](#creating-an-invite--post-authorgsorgidinvites) stays valid. |
 

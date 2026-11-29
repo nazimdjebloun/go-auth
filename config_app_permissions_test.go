@@ -9,11 +9,11 @@ func TestAppPermissionConfiguration(t *testing.T) {
 		invalid bool
 	}{
 		{"disabled", AppPermissionsConfig{}, false},
-		{"enabled", AppPermissionsConfig{Enable: true, EnableManagementHTTP: true}, false},
-		{"management without feature", AppPermissionsConfig{EnableManagementHTTP: true}, true},
-		{"admin signup default", AppPermissionsConfig{Enable: true, DefaultRoleSlug: "admin"}, true},
-		{"noncanonical default", AppPermissionsConfig{Enable: true, DefaultRoleSlug: "Support"}, true},
-		{"custom signup default", AppPermissionsConfig{Enable: true, DefaultRoleSlug: "support"}, false},
+		{"enabled", AppPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}, false},
+		{"management without feature", AppPermissionsConfig{EnabledManagementHTTP: true}, true},
+		{"admin signup default", AppPermissionsConfig{Enabled: true, DefaultRoleSlug: "admin"}, true},
+		{"noncanonical default", AppPermissionsConfig{Enabled: true, DefaultRoleSlug: "Support"}, true},
+		{"custom signup default", AppPermissionsConfig{Enabled: true, DefaultRoleSlug: "support"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var cfg Config

@@ -92,7 +92,7 @@ func (s *actorRecordService) Read(ctx context.Context, actor api.OrgPermissionAc
 }
 
 func TestActorScopeAcrossHTTPAndBackendServices(t *testing.T) {
-	f := newAppHTTPFixture(t, true, false, WithOrganizations(OrganizationConfig{Enable: true}), WithOrgPermissions(OrgPermissionsConfig{Enable: true}))
+	f := newAppHTTPFixture(t, true, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true}))
 	member := registerForScopedRoute(t, f.a, "actor-member@example.test")
 	orgs := make([]*domain.Organization, 0, 2)
 	var roleA *domain.OrgPermissionRole
@@ -231,7 +231,7 @@ func TestAuthorizeOrgDisabledAndBackendFailureReturnNoScope(t *testing.T) {
 	if scope, err := (&Auth{}).AuthorizeOrg(t.Context(), api.CheckOrgPermissionInput{}); !errors.Is(err, domain.ErrOrgPermissionsDisabled) || scope != (OrgScope{}) {
 		t.Fatalf("disabled: %+v %v", scope, err)
 	}
-	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}), WithOrgPermissions(OrgPermissionsConfig{Enable: true}))
+	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true}))
 	org, err := f.a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: f.admin.UserID, Name: "Cancelled", Slug: uuid.NewString()})
 	if err != nil {
 		t.Fatal(err)
@@ -263,7 +263,7 @@ func TestOrgScopeIdentityCannotCrossJSONBoundary(t *testing.T) {
 }
 
 func TestAuthorizeOrgRechecksSessionAssurance(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enable: true}), WithOrgPermissions(OrgPermissionsConfig{Enable: true}))
+	f := newAppHTTPFixture(t, false, false, WithOrganizations(OrganizationConfig{Enabled: true}), WithOrgPermissions(OrgPermissionsConfig{Enabled: true}))
 	org, err := f.a.Trusted().Org.CreateOrg(t.Context(), api.CreateOrgInput{OwnerID: f.admin.UserID, Name: "Assurance", Slug: uuid.NewString()})
 	if err != nil {
 		t.Fatal(err)
