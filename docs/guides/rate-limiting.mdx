@@ -1,6 +1,6 @@
 ---
 title: "Rate Limiting"
-description: "WithRateLimit and its narrower variants, the built-in per-route limit table, the 429 response shape, and how to handle one client-side."
+description: "WithRateLimit, the built-in per-route limit table merged with your overrides, the 429 response shape, and how to handle one client-side."
 icon: "Gauge"
 ---
 
@@ -11,61 +11,50 @@ Rate limiting is **on by default** — an in-memory store plus a built-in table 
 ## Configuration
 
 ```go
-// Replace the whole table:
-goauth.WithRateLimit(ratelimit.Config{
-    Enabled: true,                                            // optional, default true
+goauth.WithRateLimit(goauth.RateLimitConfig{
     Default: ratelimit.Rate{Requests: 60, Window: time.Minute}, // optional, default 60/min
-    Routes: map[string]ratelimit.Rate{ // optional, default: the built-in table below
+    Routes: map[string]ratelimit.Rate{ // optional, merged over the built-in table below
         "POST /auth/login": {Requests: 10, Window: time.Minute},
     },
-    Store:           nil,                        // optional, default: a bounded in-memory store
-    DisabledRoutes:  nil,                        // optional, default none
-    TrustedIPs:      []string{"10.0.0.0/8"},     // optional, default none — required if IPAddressHeader is set
-    IPv6Subnet:      64,                         // optional, default 64
-    IPAddressHeader: "CF-Connecting-IP",         // optional, default "" (trusts RemoteAddr only)
 })
-
-// Or adjust one piece without replacing the rest:
-goauth.WithRateLimitRoute("POST /auth/login", ratelimit.Rate{Requests: 10, Window: time.Minute})
 ```
+
+Every zero field keeps its default, so set only what you change. `Routes` is merged over the built-in table: the example raises login to 10 a minute and leaves every other built-in limit in place. Each `WithRateLimit` call replaces the previous one.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `Enabled` | `bool` | `true` | Disabling it logs a warning at startup — it's flagged as insecure for production. |
-| `Default` | `ratelimit.Rate` | `60/min` | Applied to any route not listed in `Routes` (and not matched by a prefix pattern — see below). |
-| `Routes` | `map[string]ratelimit.Rate` | the built-in table | Keyed by Go ServeMux patterns, such as `"POST /widgets/{id}"` or `"GET /files/{rest...}"`. A `Rate{Requests: 0}` entry disables limiting for that specific route without touching `DisabledRoutes`. |
-| `Store` | `ratelimit.Store` | a bounded in-memory store | Leave it `nil` and one is created for you (and closed by `Auth.Close()`). See [A note on the default store](#a-note-on-the-default-store) below. |
+| `Disabled` | `bool` | `false` | Turns rate limiting off, for a deployment that limits at a trusted edge. `New` logs a warning on every start while it is set — it's flagged as insecure for production. |
+| `Default` | `ratelimit.Rate` | `60/min` | Applied to any route without an entry in the built-in table or `Routes`. An all-zero `Rate` keeps the default. |
+| `Routes` | `map[string]ratelimit.Rate` | none | Merged over the built-in table. Keyed by Go ServeMux patterns, such as `"POST /widgets/{id}"` or `"GET /files/{rest...}"`. A `Rate{Requests: 0}` entry disables limiting for that specific route without touching `DisabledRoutes`. |
 | `DisabledRoutes` | `[]string` | none | ServeMux patterns exempted entirely — no counting, no headers. Checked before `Routes`. |
-| `TrustedIPs` | `[]string` | none | CIDR ranges. Required for `IPAddressHeader` to have any effect — see below. |
-| `IPv6Subnet` | `int` | `64` | IPv6 addresses are masked to this prefix length before being used as a rate-limit key, so a client rotating addresses within their own `/64` still shares one bucket. |
-| `IPAddressHeader` | `string` | `""` | e.g. `"CF-Connecting-IP"`, `"X-Forwarded-For"` — only ever read when the immediate peer's address is in `TrustedIPs`; otherwise ignored, so an untrusted client can't spoof it to pick its own rate-limit key. |
+| `Store` | `ratelimit.Store` | a bounded in-memory store | Leave it `nil` and one is created for you (and closed by `Auth.Close()`). See [A note on the default store](#a-note-on-the-default-store) below. |
+| `IPv6Subnet` | `int` | `64` | IPv6 addresses are masked to this prefix length before being used as a rate-limit key, so a client rotating addresses within their own `/64` still shares one bucket. Zero keeps `64`. |
 
-**Narrower options** — each lazily starts from the same defaults if you haven't called `WithRateLimit` directly first:
+The client IP comes from `WithProxy`, a section of its own because sessions, audit events and the CSRF origin check read it too:
 
-| Option | Adjusts |
-|---|---|
-| `WithRateLimitEnabled(bool)` | Just `Enabled`. |
-| `WithRateLimitDefault(ratelimit.Rate)` | Just the fallback rate. |
-| `WithRateLimitRoute(pattern, ratelimit.Rate)` | Adds or overrides one route's rate without replacing the table. |
-| `WithRateLimitStore(ratelimit.Store)` | Swaps the backing store without touching rates. |
-| `WithTrustedIPs([]string)` | Just `TrustedIPs`. |
-| `WithIPv6Subnet(int)` | Just `IPv6Subnet`. |
-| `WithIPAddressHeader(string)` | Just `IPAddressHeader`. |
+```go
+goauth.WithProxy(goauth.ProxyConfig{
+    TrustedIPs:      []string{"10.0.0.0/8"}, // optional, default none — required if IPAddressHeader is set
+    IPAddressHeader: "CF-Connecting-IP",     // optional, default "" (the connection address only)
+})
+```
+
+See [What the client IP is](#what-the-client-ip-is) and [WithProxy](../configuration.mdx#withproxy-optional).
 
 ### A note on the default store
 
 `ratelimit.NewMemoryStore()` is a fixed-window counter in a sharded, process-local map. It needs no configuration for one instance. It is **per-instance**, so two application instances behind a load balancer enforce an effective limit of `N × instance count`.
 
-`NewConfig` leaves the default store unallocated and starts no cleanup goroutine. Each successful `goauth.New` creates its own store after startup checks, even when you reuse the same configuration. Disabled rate limiting allocates no default store. `Auth.Close` stops only that instance's owned store; a store explicitly supplied through `WithRateLimit` or `WithRateLimitStore` is shared as supplied and remains yours to close.
+`NewConfig` leaves the default store unallocated and starts no cleanup goroutine. Each successful `goauth.New` creates its own store after startup checks, even when you reuse the same configuration. Disabled rate limiting allocates no default store. `Auth.Close` stops only that instance's owned store; a store explicitly supplied as `RateLimitConfig.Store` is shared as supplied and remains yours to close.
 
-For multi-instance deployments, implement `ratelimit.Store` with `Allow(ctx, key, Rate) (Result, error)` against Redis or another shared backend and pass it to `WithRateLimitStore`. The store makes the allow/deny decision, allowing a distributed backend to increment and decide atomically. See [Architecture → Extension points](../architecture.mdx#extension-points).
+For multi-instance deployments, implement `ratelimit.Store` with `Allow(ctx, key, Rate) (Result, error)` against Redis or another shared backend and pass it as `RateLimitConfig.Store`. The store makes the allow/deny decision, allowing a distributed backend to increment and decide atomically. See [Architecture → Extension points](../architecture.mdx#extension-points).
 
-`New()` logs a one-time startup warning when rate limiting is enabled and still on this default store — it's a reminder, not a diagnosis (the library has no way to detect "multiple instances" directly), so it fires in single-instance deployments too. Pass any other `ratelimit.Store` implementation via `WithRateLimitStore` to silence it.
+`New()` logs a one-time startup warning when rate limiting is enabled and still on this default store — it's a reminder, not a diagnosis (the library has no way to detect "multiple instances" directly), so it fires in single-instance deployments too. Set `RateLimitConfig.Store` to any other `ratelimit.Store` implementation, or enable Redis `RateLimits`, to silence it.
 
 **It is bounded.** The store holds at most 100,000 counters. Once full, an insert drops one existing counter: an expired one if the bounded sample it looks at contains one, otherwise the sampled counter with the most of its budget left. That ranking is deliberate — a counter close to tripping is the expensive one to lose, and a flood of one-hit counters is made to evict itself rather than the login limit it would rather you forgot. Raise the ceiling if a single instance legitimately serves more distinct clients than that inside one window:
 
 ```go
-goauth.WithRateLimitStore(ratelimit.NewMemoryStore(ratelimit.WithMaxEntries(500_000)))
+goauth.WithRateLimit(goauth.RateLimitConfig{Store: ratelimit.NewMemoryStore(ratelimit.WithMaxEntries(500_000))})
 ```
 
 Treat that number as a ceiling, not an occupancy target. The cap is enforced per shard (32 of them, keys assigned by hash), so a value that isn't a multiple of 32 is rounded down, and in practice a hot shard starts evicting while others still have room — steady-state occupancy sits below the ceiling. It can never go above it, which is the direction that matters for a memory bound. `Stats().Capacity` reports what's actually enforced rather than what you asked for.
@@ -84,7 +73,7 @@ if s, ok := store.(interface{ Stats() ratelimit.Stats }); ok {
 
 `Routes`, `DisabledRoutes`, router registrations and `RateLimitWithPattern` use the same Go ServeMux pattern language. `{id}` matches one escaped path segment; `{rest...}` matches the remaining subtree; `/health/{$}` matches that trailing-slash path exactly. `GET` also matches `HEAD`, and methodless patterns match all methods. The most specific matching registration wins. Ambiguous or malformed patterns fail `NewConfig`; direct construction of middleware panics during setup, just as invalid ServeMux registration does.
 
-Wildcard names don't tell routes apart: `DELETE /admin/users/{id}` and `DELETE /admin/users/{userID}` are the same route. `WithRateLimitRoute` replaces the table's entry for that route whatever names either uses. A `Routes` map that holds both spellings fails `NewConfig` with `RateLimit.Routes["DELETE /admin/users/{userID}"]: names the same route as "DELETE /admin/users/{id}"; wildcard names do not tell routes apart, so keep one entry`.
+Wildcard names don't tell routes apart: `DELETE /admin/users/{id}` and `DELETE /admin/users/{userID}` are the same route. A `Routes` entry replaces the built-in entry for that route whatever names either uses. A `Routes` map that holds both spellings fails `NewConfig` with `RateLimit.Routes["DELETE /admin/users/{userID}"]: names the same route as "DELETE /admin/users/{id}"; wildcard names do not tell routes apart, so keep one entry`.
 
 `NewConfig` also catches a pattern that looks like a misspelled go-auth route. A pattern under `/auth/` or `/admin/` that matches no rate-limited go-auth route, but is a letter or two away from one, fails with the entry and the closest route: `POST /auth/logn` reports `RateLimit.Routes["POST /auth/logn"]: matches no rate-limited go-auth route (did you mean "POST /auth/login"?)` instead of leaving login on its default limit. The check counts go-auth routes whether or not your configuration enables them, and accepts broad patterns such as `POST /auth/` or `/admin/{rest...}`.
 
@@ -109,15 +98,15 @@ r.Post("/widgets/{id}/publish",
     auth.RateLimitWithPattern("POST /widgets/{id}/publish")(publishHandler).ServeHTTP)
 ```
 
-The declaration is validated and must match the actual request. A mismatch receives 404 before any counter is charged; an invalid declaration panics when the middleware is constructed. Use the same canonical pattern in `WithRateLimitRoute` to give it a custom rate. Third-party routers still need to populate path parameters for the application handler.
+The declaration is validated and must match the actual request. A mismatch receives 404 before any counter is charged; an invalid declaration panics when the middleware is constructed. Use the same canonical pattern as a `RateLimitConfig.Routes` key to give it a custom rate. Third-party routers still need to populate path parameters for the application handler.
 
 ### What the client IP is
 
-`RemoteAddr` by default. If `IPAddressHeader` is set **and** the immediate connection is from an address in `TrustedIPs` (e.g. your own reverse proxy or CDN), the header is used instead — otherwise it's ignored outright, specifically so a direct, untrusted client can't set `CF-Connecting-IP: 1.2.3.4` itself to dodge the limit.
+`RemoteAddr` by default. If `ProxyConfig.IPAddressHeader` is set **and** the immediate connection is from an address in `TrustedIPs` (e.g. your own reverse proxy or CDN), the header is used instead — otherwise it's ignored outright, specifically so a direct, untrusted client can't set `CF-Connecting-IP: 1.2.3.4` itself to dodge the limit.
 
 When the header carries a chain (`X-Forwarded-For: a, b, c`), the address used is the **rightmost entry that isn't itself in `TrustedIPs`**. Appending proxies add the address they saw to the end, so everything to the right of that entry was written by infrastructure you trust and everything to the left is whatever the client sent — a client opening with an `X-Forwarded-For` of its own prepends a hop you have no reason to believe. If the header can't be parsed as an IP at all, or every hop in it is one of your own proxies, the transport address is used; a header value is never used as a key as-is.
 
-IPv6 addresses are masked to `IPv6Subnet` bits (default 64) before being used, so a client rotating within its own `/64` still shares one counter. Note the ceiling on that: a routed `/48` is 65,536 distinct `/64`s from one host, and a `/32` is four billion. If you're being targeted rather than merely crawled, `WithIPv6Subnet(48)` — or lower — buys real headroom at the cost of bucketing unrelated customers of the same ISP allocation together.
+IPv6 addresses are masked to `IPv6Subnet` bits (default 64) before being used, so a client rotating within its own `/64` still shares one counter. Note the ceiling on that: a routed `/48` is 65,536 distinct `/64`s from one host, and a `/32` is four billion. If you're being targeted rather than merely crawled, `RateLimitConfig{IPv6Subnet: 48}` — or lower — buys real headroom at the cost of bucketing unrelated customers of the same ISP allocation together.
 
 ## The default rate table
 
@@ -245,4 +234,4 @@ try {
 
 ## Built-in Redis store
 
-Use `WithRedis` for shared counters together with session/token snapshots and 2FA notification counters, or use `redisstore.New` with the existing `WithRateLimitStore` for a standalone counter adapter. Both preserve fixed windows. See [Redis](./redis.mdx).
+Use `WithRedis` for shared counters together with session/token snapshots and 2FA notification counters, or pass `redisstore.New` as `RateLimitConfig.Store` for a standalone counter adapter. Both preserve fixed windows. See [Redis](./redis.mdx).

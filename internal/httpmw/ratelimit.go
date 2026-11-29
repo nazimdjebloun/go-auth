@@ -33,7 +33,7 @@ const unknownIP = "unknown"
 // extractIP resolves the client address a limit is charged to. The result is
 // always either a parsed, normalized IP or the unknownIP constant — never a
 // value copied out of a request header.
-func extractIP(r *http.Request, cfg *ratelimit.Config) string {
+func extractIP(r *http.Request, cfg *ratelimitpolicy.Config) string {
 	raw := ""
 	// Only honor the IPAddressHeader when the immediate peer is a trusted
 	// proxy (the same list the CSRF origin check uses). An untrusted client
@@ -167,7 +167,7 @@ func normalizeMethod(method string) string {
 }
 
 // RateLimit returns rate-limiting middleware for the given configuration.
-func RateLimit(cfg *ratelimit.Config) func(http.Handler) http.Handler {
+func RateLimit(cfg *ratelimitpolicy.Config) func(http.Handler) http.Handler {
 	return rateLimit(cfg, "")
 }
 
@@ -179,14 +179,14 @@ func RateLimit(cfg *ratelimit.Config) func(http.Handler) http.Handler {
 // It is validated during construction; malformed patterns panic like ServeMux
 // registration. Requests that do not match the declaration receive 404.
 // The rate table uses the same syntax and selects both rate and counter key.
-func RateLimitWithPattern(cfg *ratelimit.Config, pattern string) func(http.Handler) http.Handler {
+func RateLimitWithPattern(cfg *ratelimitpolicy.Config, pattern string) func(http.Handler) http.Handler {
 	if pattern == "" {
 		panic("rate limit: declared route pattern must not be empty")
 	}
 	return rateLimit(cfg, pattern)
 }
 
-func rateLimit(cfg *ratelimit.Config, declared string) func(http.Handler) http.Handler {
+func rateLimit(cfg *ratelimitpolicy.Config, declared string) func(http.Handler) http.Handler {
 	var declaration *routepattern.Matcher[bool]
 	if declared != "" {
 		var err error

@@ -96,6 +96,7 @@ func rotationAuth(t *testing.T, db *sql.DB, secret Secret, mailer *codeMailer, e
 type rotationBrowser struct {
 	cookies map[string]*http.Cookie
 	token   string
+	header  http.Header // sent on every request, such as a proxy's forwarding header
 }
 
 func (b *rotationBrowser) do(t *testing.T, a *Auth, method, path, body string) *httptest.ResponseRecorder {
@@ -107,6 +108,11 @@ func (b *rotationBrowser) do(t *testing.T, a *Auth, method, path, body string) *
 	r := httptest.NewRequest(method, "https://example.com"+path, strings.NewReader(body))
 	r.Header.Set("Origin", "https://example.com")
 	r.Header.Set("Content-Type", "application/json")
+	for name, values := range b.header {
+		for _, value := range values {
+			r.Header.Add(name, value)
+		}
+	}
 	if method != http.MethodGet {
 		r.Header.Set("X-CSRF-Token", b.token)
 	}

@@ -81,7 +81,7 @@ func TestRedisConfigClonesIntentAndRejectsConflict(t *testing.T) {
 	}
 	store := ratelimit.NewMemoryStore()
 	defer store.(ratelimit.StoreCloser).Close()
-	if _, e = NewConfig(minimalOpts(WithRedis(RedisConfig{Client: c}), WithRateLimitStore(store))...); e == nil {
+	if _, e = NewConfig(minimalOpts(WithRedis(RedisConfig{Client: c}), WithRateLimit(RateLimitConfig{Store: store}))...); e == nil {
 		t.Fatal("conflicting stores accepted")
 	}
 }

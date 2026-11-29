@@ -328,7 +328,7 @@ func startAuditService(cfg *Config, sqlDB *sqlstore.DB) (*audit.Service, service
 		OutboxMaxRows:      cfg.audit.OutboxMaxRows,
 	}
 
-	deliverySinks := append(append([]audit.EventSink(nil), cfg.audit.Sinks...), cfg.auditSinks...)
+	deliverySinks := append([]audit.EventSink(nil), cfg.audit.Sinks...)
 	hasDeliverySinks := len(deliverySinks) > 0
 	var outbox audit.OutboxStore
 	if hasDeliverySinks {

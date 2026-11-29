@@ -302,7 +302,7 @@ func validSession(_ Authentication, err error) bool { return err == nil }
 // Authenticate returns the actor, user and session together, and its error
 // says why a credential failed instead of a bare false.
 func TestAuthenticateReportsWhy(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithRateLimitEnabled(false))
+	f := newAppHTTPFixture(t, false, false, WithRateLimit(RateLimitConfig{Disabled: true}))
 	created, err := f.a.Register(t.Context(), api.RegisterInput{Email: "authenticate@example.com", Password: "Passw0rd!", Name: "Auth"})
 	if err != nil {
 		t.Fatal(err)

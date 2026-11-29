@@ -415,38 +415,36 @@ func TestDefaults_NoMailerFails_WhenInviteSignupOn(t *testing.T) {
 
 func TestWithRateLimit_DeepCopiesRoutes(t *testing.T) {
 	// A value parameter copies the map header, not the map: without an explicit
-	// clone, WithRateLimitRoute wrote through to the consumer's own map.
-	shared := *ratelimit.DefaultRateLimitConfig()
-	shared.TrustedIPs = []string{"10.0.0.1"}
-	before := shared.Routes["POST /auth/login"]
-
-	if _, err := NewConfig(minimalOpts(
-		WithRateLimit(shared),
-		WithRateLimitRoute("POST /auth/login", ratelimit.Rate{Requests: 999, Window: time.Minute}),
-		WithTrustedIPs([]string{"10.0.0.2"}),
-	)...); err != nil {
+	// clone, writes to the library's copy would reach the caller's map.
+	shared := RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /auth/login": {Requests: 9, Window: time.Minute}}}
+	trusted := []string{"10.0.0.1"}
+	cfg, err := NewConfig(minimalOpts(WithRateLimit(shared), WithProxy(ProxyConfig{TrustedIPs: trusted}))...)
+	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.rateLimitConfig.Routes["POST /auth/login"] = ratelimit.Rate{Requests: 999, Window: time.Minute}
+	cfg.rateLimit.Routes["POST /auth/login"] = ratelimit.Rate{Requests: 999, Window: time.Minute}
+	cfg.proxy.TrustedIPs[0] = "10.0.0.2"
+	cfg.rateLimit.TrustedIPs[0] = "10.0.0.2"
 
-	if got := shared.Routes["POST /auth/login"]; got != before {
-		t.Errorf("caller's Routes map was mutated: %+v (was %+v)", got, before)
+	if got := shared.Routes["POST /auth/login"]; got.Requests != 9 {
+		t.Errorf("caller's Routes map was mutated: %+v", got)
 	}
-	if shared.TrustedIPs[0] != "10.0.0.1" {
-		t.Errorf("caller's TrustedIPs slice was mutated: %v", shared.TrustedIPs)
+	if trusted[0] != "10.0.0.1" {
+		t.Errorf("caller's TrustedIPs slice was mutated: %v", trusted)
 	}
 }
 
 func TestWithRateLimit_DeepCopiesDisabledRoutes(t *testing.T) {
 	// The path values are arbitrary markers — nothing is routed here. The test
-	// writes through the library's copy and checks the caller's slice is
-	// unaffected, which it was not before DisabledRoutes was cloned.
-	shared := *ratelimit.DefaultRateLimitConfig()
-	shared.DisabledRoutes = []string{"/caller-owned"}
-
+	// writes through the library's copies and checks the caller's slice is
+	// unaffected.
+	shared := RateLimitConfig{DisabledRoutes: []string{"/caller-owned"}}
 	cfg, err := NewConfig(minimalOpts(WithRateLimit(shared))...)
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.rateLimitConfig.DisabledRoutes[0] = "/written-by-library"
 	cfg.rateLimit.DisabledRoutes[0] = "/written-by-library"
 	if shared.DisabledRoutes[0] != "/caller-owned" {
 		t.Errorf("caller's DisabledRoutes slice was aliased: %v", shared.DisabledRoutes)
@@ -459,9 +457,6 @@ func TestWithAudit_DoesNotDuplicateSinksOnRepeat(t *testing.T) {
 	opt := WithAudit(AuditConfig{Enabled: true, Sinks: []audit.EventSink{sink}})
 	opt(&cfg)
 	opt(&cfg)
-	if len(cfg.auditSinks) != 0 {
-		t.Errorf("WithAudit must not accumulate into auditSinks, got %d", len(cfg.auditSinks))
-	}
 	if len(cfg.audit.Sinks) != 1 {
 		t.Errorf("audit.Sinks = %d, want 1 after a repeated option", len(cfg.audit.Sinks))
 	}

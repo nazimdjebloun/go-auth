@@ -8,7 +8,7 @@ import (
 
 // ClientIPConfig says how far to trust a forwarding header when working out
 // where a request actually came from. Both fields mirror the rate limiter's
-// (ratelimit.Config.IPAddressHeader / TrustedIPs) so one deployment's proxy
+// (goauth.ProxyConfig.IPAddressHeader / TrustedIPs) so one deployment's proxy
 // setup is described once and every subsystem agrees about it.
 type ClientIPConfig struct {
 	// Header is the forwarding header to read, e.g. "X-Forwarded-For" or

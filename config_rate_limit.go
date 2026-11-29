@@ -1,127 +1,70 @@
 package goauth
 
 import (
-	"fmt"
-	"net"
-
 	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
 
-// WithRateLimit configures rate limiting. The Routes map and TrustedIPs slice
-// are deep-copied: a value parameter alone only copies the map header, so
-// later WithRateLimitRoute calls would otherwise write through to the
-// consumer's own map and leak across separate NewConfig calls.
-func WithRateLimit(cfg ratelimit.Config) Option {
+// RateLimitConfig tunes go-auth's per-IP rate limiting. Every zero value
+// keeps the built-in behavior, so a config that sets one field changes only
+// that field.
+type RateLimitConfig struct {
+	// Disabled turns rate limiting off, for deployments that limit at a
+	// trusted edge instead. The zero value keeps it on, and New logs a
+	// warning on every start while it is off.
+	Disabled bool
+
+	// Default is the rate for routes with no entry in the built-in table or
+	// Routes. Zero keeps 60 requests a minute.
+	Default ratelimit.Rate
+
+	// Routes sets rates by ServeMux pattern, such as "POST /auth/login". Each
+	// entry replaces the built-in rate for the same route, whatever its
+	// wildcard names; every other built-in rate stays. Requests: 0 removes
+	// the limit for that route.
+	Routes map[string]ratelimit.Rate
+
+	// DisabledRoutes lists ServeMux patterns exempt from counting and from
+	// rate-limit headers.
+	DisabledRoutes []string
+
+	// Store holds the counters. Nil uses an in-memory store per Auth, or
+	// Redis when WithRedis enables RateLimits. A Store set here belongs to
+	// the caller: Close leaves it open.
+	Store ratelimit.Store
+
+	// IPv6Subnet is the prefix length IPv6 clients are bucketed by, 1 to
+	// 128. Zero keeps 64, so one client cannot rotate through its /64.
+	IPv6Subnet int
+}
+
+// WithRateLimit configures rate limiting. Each call replaces the previous
+// one; Routes is merged over the built-in table, never in place of it.
+// Proxy settings that decide the client IP are separate: see WithProxy.
+func WithRateLimit(cfg RateLimitConfig) Option {
 	return func(c *Config) {
 		clone := cfg
 		if cfg.Routes != nil {
 			clone.Routes = make(map[string]ratelimit.Rate, len(cfg.Routes))
-			for k, v := range cfg.Routes {
-				clone.Routes[k] = v
+			for pattern, rate := range cfg.Routes {
+				clone.Routes[pattern] = rate
 			}
 		}
-		clone.TrustedIPs = append([]string(nil), cfg.TrustedIPs...)
 		clone.DisabledRoutes = append([]string(nil), cfg.DisabledRoutes...)
-		// Store and Logger are deliberately shared: they are live objects the
-		// consumer owns, not data to be snapshotted.
-		c.rateLimit = &clone
-		// Only a Store the consumer actually supplied is theirs to own. A
-		// zero Store here means New will build one, and that one
-		// is ours to close.
+		c.rateLimitConfig = clone
+		// Only a Store the caller supplied is theirs; one New builds is ours
+		// to close.
 		c.set.rateLimitStore = cfg.Store != nil
 	}
 }
 
-// WithRateLimitEnabled toggles rate limiting on/off without touching Routes, Default, or Store.
-func WithRateLimitEnabled(enabled bool) Option {
-	return func(c *Config) {
-		if c.rateLimit == nil {
-			c.rateLimit = ratelimit.DefaultRateLimitConfig()
-		}
-		c.rateLimit.Enabled = enabled
-	}
-}
-
-// WithRateLimitDefault overrides only the fallback rate applied to routes not present in Routes.
-func WithRateLimitDefault(r ratelimit.Rate) Option {
-	return func(c *Config) {
-		if c.rateLimit == nil {
-			c.rateLimit = ratelimit.DefaultRateLimitConfig()
-		}
-		c.rateLimit.Default = r
-	}
-}
-
-// WithRateLimitRoute overrides or adds a single route's rate without replacing the rest of the Routes table.
-// An existing entry for the same route is replaced even when its wildcard names
-// differ, so "DELETE /admin/users/{id}" overrides "DELETE /admin/users/{userID}".
-func WithRateLimitRoute(pattern string, r ratelimit.Rate) Option {
-	return func(c *Config) {
-		if c.rateLimit == nil {
-			c.rateLimit = ratelimit.DefaultRateLimitConfig()
-		}
-		if c.rateLimit.Routes == nil {
-			c.rateLimit.Routes = map[string]ratelimit.Rate{}
-		}
-		shape := routeShape(pattern)
-		for existing := range c.rateLimit.Routes {
-			if existing != pattern && routeShape(existing) == shape {
-				delete(c.rateLimit.Routes, existing)
-			}
-		}
-		c.rateLimit.Routes[pattern] = r
-	}
-}
-
-// WithRateLimitStore swaps the backing store (e.g. a Redis-backed Store) without touching Routes or Default.
-func WithRateLimitStore(s ratelimit.Store) Option {
-	return func(c *Config) {
-		if c.rateLimit == nil {
-			c.rateLimit = ratelimit.DefaultRateLimitConfig()
-		}
-		c.rateLimit.Store = s
-		c.set.rateLimitStore = s != nil
-	}
-}
-
-// WithTrustedIPs sets the list of IPs/CIDRs trusted to supply IPAddressHeader.
-func WithTrustedIPs(ips []string) Option {
-	return func(c *Config) {
-		if c.rateLimit == nil {
-			c.rateLimit = ratelimit.DefaultRateLimitConfig()
-		}
-		c.rateLimit.TrustedIPs = append([]string(nil), ips...)
-	}
-}
-
-// WithIPv6Subnet sets the subnet prefix length used to bucket IPv6 clients for rate limiting.
-func WithIPv6Subnet(prefixLen int) Option {
-	return func(c *Config) {
-		if c.rateLimit == nil {
-			c.rateLimit = ratelimit.DefaultRateLimitConfig()
-		}
-		c.rateLimit.IPv6Subnet = prefixLen
-	}
-}
-
-// WithIPAddressHeader sets which header to trust for client IP (e.g. "CF-Connecting-IP").
-// Requires TrustedIPs to be set - validated in config.validate().
-func WithIPAddressHeader(header string) Option {
-	return func(c *Config) {
-		if c.rateLimit == nil {
-			c.rateLimit = ratelimit.DefaultRateLimitConfig()
-		}
-		c.rateLimit.IPAddressHeader = header
-	}
-}
 func (c *Config) validateRateLimit() []error {
 	var errs []error
 	if !c.httpRateLimitEnabled() {
 		return nil
 	}
 	rl := c.rateLimit
-	if _, err := ratelimitpolicy.New(&ratelimit.Config{Routes: rl.Routes}); err != nil {
+	if _, err := ratelimitpolicy.New(&ratelimitpolicy.Config{Routes: rl.Routes}); err != nil {
 		if duplicates := duplicateRateRouteIssues(rl.Routes); len(duplicates) > 0 {
 			errs = append(errs, duplicates...)
 		} else {
@@ -129,7 +72,7 @@ func (c *Config) validateRateLimit() []error {
 				"contains an invalid or conflicting ServeMux pattern"))
 		}
 	}
-	if _, err := ratelimitpolicy.New(&ratelimit.Config{DisabledRoutes: rl.DisabledRoutes}); err != nil {
+	if _, err := ratelimitpolicy.New(&ratelimitpolicy.Config{DisabledRoutes: rl.DisabledRoutes}); err != nil {
 		errs = append(errs, configIssue("RateLimit.DisabledRoutes", ConfigInvalid,
 			"contains an invalid or conflicting ServeMux pattern"))
 	}
@@ -147,14 +90,6 @@ func (c *Config) validateRateLimit() []error {
 	if rl.IPv6Subnet < 1 || rl.IPv6Subnet > 128 {
 		errs = append(errs, configIssue("RateLimit.IPv6Subnet", ConfigRange,
 			"must be between 1 and 128, got %d", rl.IPv6Subnet))
-	}
-	for index, ip := range rl.TrustedIPs {
-		if net.ParseIP(ip) == nil {
-			if _, _, err := net.ParseCIDR(ip); err != nil {
-				errs = append(errs, configIssue(fmt.Sprintf("RateLimit.TrustedIPs[%d]", index), ConfigInvalid,
-					"is not a valid IP address or CIDR"))
-			}
-		}
 	}
 	return errs
 }
@@ -178,8 +113,38 @@ func validateRate(field string, r ratelimit.Rate, allowZero bool) error {
 	return joinConfigIssues(errs...)
 }
 
+// applyRateLimitDefaults resolves the policy the middleware runs on from
+// RateLimitConfig and ProxyConfig. It rebuilds from those inputs on every
+// pass, so revalidation after a later option sees the same result.
 func (c *Config) applyRateLimitDefaults() {
-	if c.rateLimit == nil {
-		c.rateLimit = ratelimit.DefaultRateLimitConfig()
+	in := c.rateLimitConfig
+	rl := ratelimitpolicy.Defaults()
+	rl.Enabled = !in.Disabled
+	if in.Default != (ratelimit.Rate{}) {
+		rl.Default = in.Default
 	}
+	if in.IPv6Subnet != 0 {
+		rl.IPv6Subnet = in.IPv6Subnet
+	}
+	// A caller's route replaces the built-in entry for the same route even
+	// when the wildcard names differ, so "DELETE /admin/users/{id}" replaces
+	// "DELETE /admin/users/{userID}". Two caller entries for one route both
+	// stay, and validation reports them as duplicates.
+	shapes := make(map[string]bool, len(in.Routes))
+	for pattern := range in.Routes {
+		shapes[routeShape(pattern)] = true
+	}
+	for pattern := range rl.Routes {
+		if shapes[routeShape(pattern)] {
+			delete(rl.Routes, pattern)
+		}
+	}
+	for pattern, rate := range in.Routes {
+		rl.Routes[pattern] = rate
+	}
+	rl.DisabledRoutes = append([]string(nil), in.DisabledRoutes...)
+	rl.Store = in.Store
+	rl.TrustedIPs = append([]string(nil), c.proxy.TrustedIPs...)
+	rl.IPAddressHeader = c.proxy.IPAddressHeader
+	c.rateLimit = rl
 }

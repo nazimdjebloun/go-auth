@@ -55,8 +55,14 @@ func (c *Config) applyMailerDefaults() {
 	// In dev, an unconfigured mailer defaults to the log driver instead of
 	// silently no-oping every send — but only when neither WithMailer nor
 	// WithEmail was called; an explicit choice is never overridden.
-	if c.mailer == nil && c.email == nil && c.app.Environment.normalize() == EnvironmentDev {
-		c.mailer = mailer.NewLog(c.logger)
+	dev := c.app.Environment.normalize() == EnvironmentDev
+	// A log mailer an earlier pass chose gives way once SMTP is configured
+	// or the environment leaves dev, so it never shadows WithEmail.
+	if c.resolved.logMailer && (c.email != nil || !dev) {
+		c.mailer, c.resolved.logMailer = nil, false
+	}
+	if c.mailer == nil && c.email == nil && dev {
+		c.mailer, c.resolved.logMailer = mailer.NewLog(c.logger), true
 	}
 }
 
@@ -67,10 +73,12 @@ func WithEmail(cfg EmailConfig) Option {
 	}
 }
 
-// WithMailer provides a custom mailer implementation.
+// WithMailer provides a custom mailer implementation. It sends every email,
+// so it cannot be combined with WithEmail.
 func WithMailer(m port.Mailer) Option {
 	return func(c *Config) {
 		c.mailer = m
+		c.resolved.logMailer = false
 	}
 }
 
@@ -92,26 +100,25 @@ func WithProvider(p port.OAuthProvider) Option {
 	}
 }
 
-// WithAudit configures audit logging. Sinks listed in cfg are registered once
-// regardless of how many times this option is applied; appending them here
-// instead would duplicate every sink — and so every audit event — on a repeat
-// call. New() reads cfg.Sinks and the WithAuditSink list together.
+// WithAudit configures audit logging. Each call replaces the previous one, so
+// repeating it never registers a sink twice. Sinks require Enabled.
 func WithAudit(cfg AuditConfig) Option {
 	return func(c *Config) {
 		c.audit = cfg
 	}
 }
 
-// WithAuditSink adds a custom audit event sink (e.g. Kafka, NATS, webhook).
-// Only takes effect when audit is enabled via WithAudit.
-func WithAuditSink(sink audit.EventSink) Option {
-	return func(c *Config) {
-		c.auditSinks = append(c.auditSinks, sink)
-	}
-}
-
 func (c *Config) validateMailer() []error {
 	var errs []error
+	if c.mailer != nil && !c.resolved.logMailer && c.email != nil {
+		errs = append(errs, configIssue("Email", ConfigConflict,
+			"conflicts with WithMailer, which sends every email, so these SMTP settings would be ignored; "+
+				"remove WithEmail, or remove WithMailer to send through SMTP"))
+	}
+	if len(c.audit.Sinks) > 0 && !c.audit.Enabled {
+		errs = append(errs, configIssue("Audit.Sinks", ConfigDependency,
+			"requires Audit.Enabled; with audit off no event reaches a sink"))
+	}
 	// SMTP fields only matter when go-auth builds the mailer itself; a custom
 	// Mailer owns its own transport config.
 	if c.email != nil && c.mailer == nil {

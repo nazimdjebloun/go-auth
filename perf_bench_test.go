@@ -11,6 +11,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/nazimdjebloun/go-auth/api"
+	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
 
@@ -152,7 +153,7 @@ func BenchmarkRefreshSession(b *testing.B) {
 // in front of every route.
 func BenchmarkRateLimitAllow(b *testing.B) {
 	store := ratelimit.NewMemoryStore()
-	rate := ratelimit.DefaultRateLimitConfig().Default
+	rate := ratelimitpolicy.Defaults().Default
 	ctx := context.Background()
 	b.ReportAllocs()
 	b.ResetTimer()

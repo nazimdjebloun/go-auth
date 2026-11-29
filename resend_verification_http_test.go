@@ -16,7 +16,7 @@ import (
 // email, and to the signed-in account otherwise.
 func TestResendVerificationServesBothCallers(t *testing.T) {
 	// The route allows 3 requests a minute; this test sends more.
-	f := newAppHTTPFixture(t, false, false, WithRateLimitEnabled(false))
+	f := newAppHTTPFixture(t, false, false, WithRateLimit(RateLimitConfig{Disabled: true}))
 	now := time.Now().UTC()
 	user := &domain.User{ID: uuid.NewString(), Email: "unverified@example.com", Role: domain.RoleUser, CreatedAt: now, UpdatedAt: now}
 	if err := f.users.Create(t.Context(), user); err != nil {

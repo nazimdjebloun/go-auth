@@ -127,16 +127,16 @@ func TestConfigIssuePublicPathsAndCodes(t *testing.T) {
 			"Providers[0]", ConfigRequired,
 		},
 		{
-			"default rate", []Option{WithRateLimitDefault(ratelimit.Rate{Requests: -1, Window: time.Minute})},
+			"default rate", []Option{WithRateLimit(RateLimitConfig{Default: ratelimit.Rate{Requests: -1, Window: time.Minute}})},
 			"RateLimit.Default.Requests", ConfigRange,
 		},
 		{
-			"route budget", []Option{WithRateLimitRoute("GET /reports", ratelimit.Rate{Requests: -1})},
+			"route budget", []Option{WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"GET /reports": ratelimit.Rate{Requests: -1}}})},
 			"RateLimit.Routes", ConfigRange,
 		},
 		{
-			"trusted IP index", []Option{WithTrustedIPs([]string{"invalid"})},
-			"RateLimit.TrustedIPs[0]", ConfigInvalid,
+			"trusted IP index", []Option{WithProxy(ProxyConfig{TrustedIPs: []string{"invalid"}})},
+			"Proxy.TrustedIPs[0]", ConfigInvalid,
 		},
 		{
 			"Redis adapter", []Option{WithRedis(RedisConfig{})}, "Redis", ConfigInvalid,
@@ -253,11 +253,10 @@ func TestConfigErrorSurvivesStartupAndDescriptionWrapping(t *testing.T) {
 func TestConfigErrorPresentationIsDeterministic(t *testing.T) {
 	var baseline string
 	for range 40 {
-		rl := *ratelimit.DefaultRateLimitConfig()
-		rl.Routes = map[string]ratelimit.Rate{
+		rl := RateLimitConfig{Routes: map[string]ratelimit.Rate{
 			"GET /a": {Requests: -1, Window: -time.Second},
 			"GET /b": {Requests: -2, Window: -time.Minute},
-		}
+		}}
 		_, err := NewConfig(minimalOpts(WithRateLimit(rl), WithSecret(Secret{Current: "short"}))...)
 		var failure *ConfigError
 		if !errors.As(err, &failure) {
@@ -294,8 +293,8 @@ func TestConfigErrorsOmitSubmittedStringsAndCredentials(t *testing.T) {
 		}),
 		WithEmail(EmailConfig{Host: marker, User: marker, Pass: marker, From: marker + " invalid"}),
 		WithProvider(&mockProvider{name: marker}), WithProvider(&mockProvider{name: marker}),
-		WithRateLimitRoute("GET /"+marker+"/{", ratelimit.Rate{Requests: -1}),
-		WithTrustedIPs([]string{marker}),
+		WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"GET /" + marker + "/{": ratelimit.Rate{Requests: -1}}}),
+		WithProxy(ProxyConfig{TrustedIPs: []string{marker}}),
 	)...)
 	var failure *ConfigError
 	if !errors.As(err, &failure) {

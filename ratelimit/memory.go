@@ -192,7 +192,7 @@ func (s *memoryStore) Close() {
 // IsDefaultStore reports whether s is a Store returned by NewMemoryStore —
 // used by Auth.New to warn that rate limiting doesn't share state across
 // instances. This matches by type, not by construction site: a store built
-// via an explicit WithRateLimitStore(ratelimit.NewMemoryStore()) matches
+// via an explicit RateLimitConfig{Store: ratelimit.NewMemoryStore()} matches
 // too, since the underlying multi-instance caveat is identical either way —
 // only a genuinely different Store implementation (e.g. Redis-backed)
 // avoids the warning.
@@ -319,7 +319,7 @@ func (s *memoryStore) warnAtCapacity() {
 	s.log.Warn("goauth: rate-limit store is at capacity and is evicting live counters",
 		"capacity", s.capacity,
 		"evictions", s.evictions.Load(),
-		"fix", "raise the cap with ratelimit.NewMemoryStore(ratelimit.WithMaxEntries(n)), or move to a shared store (e.g. Redis) via WithRateLimitStore")
+		"fix", "raise the cap with ratelimit.NewMemoryStore(ratelimit.WithMaxEntries(n)), or move to a shared store (e.g. Redis) via goauth.RateLimitConfig.Store")
 }
 
 func (s *memoryStore) cleanup(ctx context.Context) {

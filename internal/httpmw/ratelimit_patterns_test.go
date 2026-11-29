@@ -6,11 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
 
 func TestRateLimitCanonicalPatternsAndExemptions(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled: true, Default: ratelimit.Rate{Requests: 20, Window: time.Minute},
 		Routes: map[string]ratelimit.Rate{
 			"POST /widgets/{id}":   {Requests: 1, Window: time.Minute},
@@ -43,7 +44,7 @@ func TestRateLimitCanonicalPatternsAndExemptions(t *testing.T) {
 }
 
 func TestRateLimitDeclaredPatternRejectsMismatchBeforeCounting(t *testing.T) {
-	cfg := &ratelimit.Config{Enabled: true, Default: ratelimit.Rate{Requests: 1, Window: time.Minute}}
+	cfg := &ratelimitpolicy.Config{Enabled: true, Default: ratelimit.Rate{Requests: 1, Window: time.Minute}}
 	h := RateLimitWithPattern(cfg, "POST /widgets/{id}")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
 	t.Cleanup(func() {
 		if closer, ok := cfg.Store.(ratelimit.StoreCloser); ok {

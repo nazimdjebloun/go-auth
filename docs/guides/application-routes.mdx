@@ -51,7 +51,7 @@ wrapper logs an error with `pattern`, `router_pattern` (when the router sets
 `Request.Pattern`), `method` and `path`. A matching path with another method
 gets `405 Method Not Allowed`. `ProtectOrg` wraps `Protect` and behaves the
 same.
-The `WithRateLimitRoute` key uses the same pattern if a custom rate is needed.
+A `RateLimitConfig.Routes` key uses the same pattern if a custom rate is needed.
 Without an override, the configured fallback rate applies. Explicitly disabled
 rate limits and configured exemptions are respected.
 

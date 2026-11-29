@@ -161,3 +161,41 @@ as each change lands.
   | `BaseURL: "http://shop.example.com"` in `EnvironmentProd`: starts, every reset and invite email silently dropped | rejected at startup; use an `https://` `BaseURL` |
   | `SecurityConfig{AllowHTTPURLs: goauth.AllowPlaintextEmailLinks()}` outside `EnvironmentDev` | `SecurityConfig{InsecureEmailLinks: true}`, with a warning at every start |
   | `SecurityConfig{AllowHTTPURLs: goauth.RequireHTTPSEmailLinks()}` | `SecurityConfig{}` with an `https://` `BaseURL` |
+- Rate limiting is configured by one option, `WithRateLimit(goauth.RateLimitConfig{...})`,
+  and the proxy that decides the client IP by a new `WithProxy(goauth.ProxyConfig{...})`.
+  `WithRateLimitEnabled`, `WithRateLimitDefault`, `WithRateLimitRoute`,
+  `WithRateLimitStore`, `WithTrustedIPs`, `WithIPAddressHeader`,
+  `WithIPv6Subnet`, `ratelimit.Config` and `ratelimit.DefaultRateLimitConfig`
+  are removed. Every zero field of `RateLimitConfig` keeps its default, and
+  `Routes` is merged over the built-in table instead of replacing it. Before,
+  `WithRateLimit` dropped all 69 built-in limits (login fell from 5 a minute
+  to whatever `Default` was), turned rate limiting off unless `Enabled` was
+  set, and silently replaced proxy settings given earlier, so the result
+  depended on option order. Rate limiting is turned off with `Disabled: true`.
+  `TrustedIPs` and `IPAddressHeader` also decide the address on sessions and
+  audit events and feed the CSRF origin check, so they are now validated
+  whenever HTTP is served; before, they went unchecked while rate limiting
+  was off. Issues name `Proxy.TrustedIPs[N]` and `Proxy.IPAddressHeader`, and
+  `Describe()` reports them in a new `proxy` section instead of `rateLimit`.
+
+  | Before | After |
+  |---|---|
+  | `WithTrustedIPs(ips)`, `WithIPAddressHeader(h)` | `WithProxy(goauth.ProxyConfig{TrustedIPs: ips, IPAddressHeader: h})` |
+  | `WithRateLimitRoute("POST /auth/login", r)` | `WithRateLimit(goauth.RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /auth/login": r}})` |
+  | `WithRateLimitEnabled(false)` | `WithRateLimit(goauth.RateLimitConfig{Disabled: true})` |
+  | `WithRateLimitDefault(r)` | `WithRateLimit(goauth.RateLimitConfig{Default: r})` |
+  | `WithRateLimitStore(s)` | `WithRateLimit(goauth.RateLimitConfig{Store: s})` |
+  | `WithIPv6Subnet(48)` | `WithRateLimit(goauth.RateLimitConfig{IPv6Subnet: 48})` |
+  | `WithRateLimit(ratelimit.Config{Enabled: true, Default: r, IPv6Subnet: 64})`: drops every built-in route limit | `WithRateLimit(goauth.RateLimitConfig{Default: r})`: keeps them |
+- `WithAuditSink` is removed; list sinks in `AuditConfig.Sinks`. Sinks with
+  `Enabled: false` now fail `NewConfig` with `Audit.Sinks: requires
+  Audit.Enabled`; before, they were silently never called.
+
+  | Before | After |
+  |---|---|
+  | `WithAudit(goauth.AuditConfig{Enabled: true})`, `WithAuditSink(s)` | `WithAudit(goauth.AuditConfig{Enabled: true, Sinks: []audit.EventSink{s}})` |
+- `WithMailer` and `WithEmail` together fail `NewConfig` with a
+  `ConfigConflict` on `Email`. Before, the mailer won and the SMTP settings
+  were silently ignored. The `EnvironmentDev` log mailer is a default, not a
+  choice, so `WithEmail` still replaces it, now also when applied after
+  `NewConfig`, where the log mailer used to stay in place.

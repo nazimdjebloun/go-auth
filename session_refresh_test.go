@@ -32,7 +32,7 @@ type refreshBrowser struct {
 
 func newRefreshBrowser(t *testing.T, options ...Option) *refreshBrowser {
 	t.Helper()
-	f := newAppHTTPFixture(t, false, false, append([]Option{WithRateLimitEnabled(false)}, options...)...)
+	f := newAppHTTPFixture(t, false, false, append([]Option{WithRateLimit(RateLimitConfig{Disabled: true})}, options...)...)
 	server := httptest.NewServer(f.mux)
 	t.Cleanup(server.Close)
 	jar, err := cookiejar.New(nil)

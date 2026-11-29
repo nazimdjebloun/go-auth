@@ -104,7 +104,7 @@ func TestPasswordWorkOverloadHTTPAndDirectCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := newAppHTTPFixture(t, true, false, WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4, Concurrency: 9, WorkLimiter: l}), WithRateLimitEnabled(false))
+	f := newAppHTTPFixture(t, true, false, WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4, Concurrency: 9, WorkLimiter: l}), WithRateLimit(RateLimitConfig{Disabled: true}))
 	created, err := f.a.Register(t.Context(), api.RegisterInput{Email: "work@example.com", Password: "Passw0rd!", Name: "Work"})
 	if err != nil {
 		t.Fatal(err)

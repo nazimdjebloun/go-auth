@@ -235,7 +235,7 @@ func (denyRateLimitStore) Allow(_ context.Context, _ string, _ ratelimit.Rate) (
 }
 
 func TestPasswordConfirmationRoutesAreRateLimited(t *testing.T) {
-	a := buildAuth(t, minimalOpts(WithRateLimitStore(denyRateLimitStore{}))...)
+	a := buildAuth(t, minimalOpts(WithRateLimit(RateLimitConfig{Store: denyRateLimitStore{}}))...)
 	defer closeAuth(t, a)
 
 	tests := []struct {
@@ -268,7 +268,7 @@ func TestNew_WarnsWhenRateLimitUsesDefaultStore(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
 
 	// minimalOpts doesn't touch rate limiting, so New() falls back to
-	// ratelimit.DefaultRateLimitConfig() — Enabled: true, Store:
+	// ratelimitpolicy.Defaults() — Enabled: true, Store:
 	// NewMemoryStore() — which is exactly the case the warning targets.
 	buildAuth(t, minimalOpts(WithLogger(logger))...)
 
@@ -281,7 +281,7 @@ func TestNew_NoWarningWithCustomRateLimitStore(t *testing.T) {
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
 
-	buildAuth(t, minimalOpts(WithLogger(logger), WithRateLimitStore(fakeRateLimitStore{}))...)
+	buildAuth(t, minimalOpts(WithLogger(logger), WithRateLimit(RateLimitConfig{Store: fakeRateLimitStore{}}))...)
 
 	if strings.Contains(buf.String(), "does not share state across instances") {
 		t.Errorf("expected no default-store warning with a custom Store, got log:\n%s", buf.String())
@@ -292,7 +292,7 @@ func TestNew_NoWarningWhenRateLimitDisabled(t *testing.T) {
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
 
-	buildAuth(t, minimalOpts(WithLogger(logger), WithRateLimitEnabled(false))...)
+	buildAuth(t, minimalOpts(WithLogger(logger), WithRateLimit(RateLimitConfig{Disabled: true}))...)
 
 	if strings.Contains(buf.String(), "does not share state across instances") {
 		t.Errorf("expected no default-store warning when rate limiting is disabled, got log:\n%s", buf.String())
@@ -301,7 +301,7 @@ func TestNew_NoWarningWhenRateLimitDisabled(t *testing.T) {
 
 // closeTrackingStore is a Store + StoreCloser that records whether Close was
 // called, used to prove Auth.Close() never touches a consumer-supplied
-// Store — per WithRateLimitStore's contract, that Store is a live object
+// Store — per RateLimitConfig.Store's contract, that Store is a live object
 // the consumer owns.
 type closeTrackingStore struct {
 	closed *bool
@@ -316,11 +316,11 @@ func TestClose_DoesNotCloseConsumerSuppliedRateLimitStore(t *testing.T) {
 	closed := false
 	store := closeTrackingStore{closed: &closed}
 
-	a := buildAuth(t, minimalOpts(WithRateLimitStore(store))...)
+	a := buildAuth(t, minimalOpts(WithRateLimit(RateLimitConfig{Store: store}))...)
 	closeAuth(t, a)
 
 	if closed {
-		t.Error("Close() closed a consumer-supplied rate-limit Store — WithRateLimitStore's contract is that the consumer owns it")
+		t.Error("Close() closed a consumer-supplied rate-limit Store — RateLimitConfig.Store's contract is that the consumer owns it")
 	}
 }
 
@@ -329,7 +329,7 @@ func TestClose_DoesNotCloseConsumerSuppliedRateLimitStore(t *testing.T) {
 // counting is inherently a little noisy, so this polls for a shrink rather
 // than asserting an exact count immediately after Close.
 func TestClose_ClosesDefaultRateLimitStore(t *testing.T) {
-	a := buildAuth(t, minimalOpts()...) // no WithRateLimitStore/WithRateLimit — default path
+	a := buildAuth(t, minimalOpts()...) // no RateLimitConfig.Store — default path
 
 	before := runtime.NumGoroutine()
 	closeAuth(t, a)
@@ -350,7 +350,7 @@ func TestClose_ClosesDefaultRateLimitStore(t *testing.T) {
 // SetSessionCookies takes the result that issued the session, so the session
 // ID and the two tokens cannot be passed in the wrong order.
 func TestSetSessionCookiesFromResults(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithRateLimitEnabled(false))
+	f := newAppHTTPFixture(t, false, false, WithRateLimit(RateLimitConfig{Disabled: true}))
 	registered, err := f.a.Register(t.Context(), api.RegisterInput{Email: "cookie-results@example.com", Password: "Passw0rd!", Name: "Cookies"})
 	if err != nil {
 		t.Fatal(err)

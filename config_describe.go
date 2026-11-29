@@ -24,6 +24,7 @@ type ConfigDescription struct {
 	Capabilities   CapabilityDescription     `json:"capabilities"`
 	Database       DatabaseDescription       `json:"database"`
 	RateLimit      RateLimitDescription      `json:"rateLimit"`
+	Proxy          ProxyDescription          `json:"proxy"`
 	Redis          RedisDescription          `json:"redis"`
 	Background     BackgroundDescription     `json:"background"`
 }
@@ -154,9 +155,14 @@ type RateLimitDescription struct {
 	Default              RateDescription            `json:"default"`
 	Routes               map[string]RateDescription `json:"routes"`
 	DisabledRoutes       []string                   `json:"disabledRoutes"`
-	TrustedIPs           []string                   `json:"trustedIps"`
 	IPv6Subnet           int                        `json:"ipv6Subnet"`
-	IPAddressHeader      string                     `json:"ipAddressHeader"`
+}
+
+// ProxyDescription reports the trusted proxies that decide the client IP. It
+// is empty in TransportServices, where go-auth serves no HTTP.
+type ProxyDescription struct {
+	TrustedIPs      []string `json:"trustedIps"`
+	IPAddressHeader string   `json:"ipAddressHeader"`
 }
 
 // RedisDescription reports selected capabilities without client configuration,
@@ -248,11 +254,11 @@ func describeConfig(c *Config) ConfigDescription {
 			AppPermissionManagementHTTP: c.browserEnabled() && c.appPermissions.EnabledManagementHTTP,
 			OrgPermissionManagementHTTP: c.browserEnabled() && c.orgPermissions.EnabledManagementHTTP,
 		},
-		Database: describeDatabase(c.app.Database), RateLimit: rate, Redis: redis,
+		Database: describeDatabase(c.app.Database), RateLimit: rate, Proxy: describeProxy(c), Redis: redis,
 		Background: BackgroundDescription{
 			Maintenance: !c.maintenance.Disabled, MaintenanceInterval: c.maintenance.withDefaults().Interval.String(),
 			RecoveryEmail:    c.mailer != nil || c.email != nil,
-			AuditDelivery:    c.audit.Enabled && len(c.audit.Sinks)+len(c.auditSinks) > 0,
+			AuditDelivery:    c.audit.Enabled && len(c.audit.Sinks) > 0,
 			AuditRetention:   c.audit.Enabled && c.audit.RetentionDays > 0,
 			RateLimitCleanup: rate.CloseStoreOnShutdown, TwoFactorCleanup: !redis.TwoFactorNotifications,
 		},
@@ -298,6 +304,13 @@ func describeDatabase(c DatabaseConfig) DatabaseDescription {
 	return d
 }
 
+func describeProxy(c *Config) ProxyDescription {
+	if !c.browserEnabled() {
+		return ProxyDescription{TrustedIPs: []string{}}
+	}
+	return ProxyDescription{TrustedIPs: append([]string{}, c.proxy.TrustedIPs...), IPAddressHeader: c.proxy.IPAddressHeader}
+}
+
 func describeRateLimit(c *Config, redis RedisDescription) RateLimitDescription {
 	if !c.browserEnabled() {
 		// Inactive HTTP intent is neither effective policy nor diagnostic data.
@@ -308,8 +321,7 @@ func describeRateLimit(c *Config, redis RedisDescription) RateLimitDescription {
 		Enabled: c.httpRateLimitEnabled(), Store: "disabled",
 		Default:        RateDescription{Requests: r.Default.Requests, Window: r.Default.Window.String()},
 		Routes:         make(map[string]RateDescription, len(r.Routes)),
-		DisabledRoutes: append([]string(nil), r.DisabledRoutes...), TrustedIPs: append([]string(nil), r.TrustedIPs...),
-		IPv6Subnet: r.IPv6Subnet, IPAddressHeader: r.IPAddressHeader,
+		DisabledRoutes: append([]string(nil), r.DisabledRoutes...), IPv6Subnet: r.IPv6Subnet,
 	}
 	for pattern, rate := range r.Routes {
 		d.Routes[pattern] = RateDescription{Requests: rate.Requests, Window: rate.Window.String()}

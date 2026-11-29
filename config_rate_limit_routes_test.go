@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/internal/httproutes"
+	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
 	"github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
@@ -39,7 +40,7 @@ func TestRateLimitLibraryPatternsRejectNearMisses(t *testing.T) {
 		{"route without limiter, renamed wildcard", "DELETE /auth/sessions/{sessionID}", "names a go-auth route without a rate limiter"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			issues := rateRouteIssues(t, WithRateLimitRoute(tc.pattern, rate))
+			issues := rateRouteIssues(t, WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{tc.pattern: rate}}))
 			// The field names the entry, so a table of overrides shows which one is wrong.
 			field := "RateLimit.Routes[" + strconv.Quote(tc.pattern) + "]"
 			if len(issues) != 1 || issues[0].Field != field || issues[0].Code != ConfigInvalid || !strings.Contains(issues[0].Message, tc.want) {
@@ -48,16 +49,14 @@ func TestRateLimitLibraryPatternsRejectNearMisses(t *testing.T) {
 		})
 	}
 
-	rl := *ratelimit.DefaultRateLimitConfig()
-	rl.DisabledRoutes = []string{"POST /auth/login", "POST /auth/refesh"}
-	issues := rateRouteIssues(t, WithRateLimit(rl))
+	issues := rateRouteIssues(t, WithRateLimit(RateLimitConfig{DisabledRoutes: []string{"POST /auth/login", "POST /auth/refesh"}}))
 	if len(issues) != 1 || issues[0].Field != "RateLimit.DisabledRoutes[1]" ||
 		issues[0].Message != `"POST /auth/refesh" matches no rate-limited go-auth route (did you mean "POST /auth/refresh"?)` {
 		t.Fatalf("exemption issues=%+v", issues)
 	}
 
 	// A control character in the pattern is quoted, never written raw.
-	issues = rateRouteIssues(t, WithRateLimitRoute("POST /auth/log\nn", rate))
+	issues = rateRouteIssues(t, WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /auth/log\nn": rate}}))
 	if len(issues) != 1 || issues[0].Field != `RateLimit.Routes["POST /auth/log\nn"]` || strings.ContainsAny(issues[0].Field+issues[0].Message, "\r\n") {
 		t.Fatalf("control character issues=%+v", issues)
 	}
@@ -94,13 +93,11 @@ func TestRateLimitLibraryPatternsAcceptOverlapsAndApplicationRoutes(t *testing.T
 		"GET /auth/profile",             // not close to any go-auth route
 		"/auth/sessions/{id}/{rest...}", // overlaps no go-auth route exactly
 	} {
-		if issues := rateRouteIssues(t, WithRateLimitRoute(pattern, rate)); len(issues) != 0 {
+		if issues := rateRouteIssues(t, WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{pattern: rate}})); len(issues) != 0 {
 			t.Errorf("%s rejected: %+v", pattern, issues)
 		}
 	}
-	rl := *ratelimit.DefaultRateLimitConfig()
-	rl.DisabledRoutes = []string{"POST /auth/login", "/admin/{rest...}", "GET /admin/health"}
-	if issues := rateRouteIssues(t, WithRateLimit(rl)); len(issues) != 0 {
+	if issues := rateRouteIssues(t, WithRateLimit(RateLimitConfig{DisabledRoutes: []string{"POST /auth/login", "/admin/{rest...}", "GET /admin/health"}})); len(issues) != 0 {
 		t.Errorf("exemptions rejected: %+v", issues)
 	}
 }
@@ -109,7 +106,7 @@ func TestRateLimitLibraryPatternsAcceptOverlapsAndApplicationRoutes(t *testing.T
 // with other names replaces the default entry instead of conflicting with it.
 func TestRateLimitOverrideWithOtherWildcardNamesReplacesTheDefault(t *testing.T) {
 	rate := ratelimit.Rate{Requests: 1, Window: time.Minute}
-	cfg, err := NewConfig(append(validConfigOpts(), WithRateLimitRoute("DELETE /admin/users/{id}", rate))...)
+	cfg, err := NewConfig(append(validConfigOpts(), WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"DELETE /admin/users/{id}": rate}}))...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,10 +117,11 @@ func TestRateLimitOverrideWithOtherWildcardNamesReplacesTheDefault(t *testing.T)
 		t.Fatalf("default entry %s kept beside the override", routes.DeleteUser)
 	}
 
-	// A table edited by hand keeps both spellings; the issue names them.
-	rl := *ratelimit.DefaultRateLimitConfig()
-	rl.Routes["DELETE /admin/users/{id}"] = rate
-	issues := rateRouteIssues(t, WithRateLimit(rl))
+	// Two entries of the caller's own for one route both stay; the issue
+	// names them.
+	issues := rateRouteIssues(t, WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{
+		"DELETE /admin/users/{id}": rate, "DELETE /admin/users/{userID}": rate,
+	}}))
 	want := `names the same route as "DELETE /admin/users/{id}"; wildcard names do not tell routes apart, so keep one entry`
 	if len(issues) != 1 || issues[0].Field != `RateLimit.Routes["DELETE /admin/users/{userID}"]` || issues[0].Message != want {
 		t.Fatalf("issues=%+v", issues)
@@ -146,7 +144,7 @@ func TestAllRoutesReflectsRateLimitWrapping(t *testing.T) {
 			t.Errorf("%s: limited=%t present=%t, want limited=%t", pattern, got, ok, want)
 		}
 	}
-	for pattern := range ratelimit.DefaultRateLimitConfig().Routes {
+	for pattern := range ratelimitpolicy.Defaults().Routes {
 		if !limited[pattern] {
 			t.Errorf("default rate for %s never applies: the route has no rate limiter", pattern)
 		}

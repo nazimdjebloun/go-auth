@@ -42,7 +42,7 @@ func (m *emailHTTPMailer) code(email string) string {
 
 func TestEmailChangeHTTPContract(t *testing.T) {
 	mail := &emailHTTPMailer{}
-	f := newAppHTTPFixture(t, true, false, WithMailer(mail), WithSecurity(SecurityConfig{AllowEmailChange: true}), WithRateLimitEnabled(false))
+	f := newAppHTTPFixture(t, true, false, WithMailer(mail), WithSecurity(SecurityConfig{AllowEmailChange: true}), WithRateLimit(RateLimitConfig{Disabled: true}))
 	created, err := f.a.Register(t.Context(), api.RegisterInput{Email: "email-http@example.com", Password: "Passw0rd!", Name: "Email Test"})
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestEmailChangeSecurityConfig(t *testing.T) {
 // only the requesting session can confirm or cancel it.
 func TestAccountEmailChange(t *testing.T) {
 	mail := &emailHTTPMailer{}
-	f := newAppHTTPFixture(t, true, false, WithMailer(mail), WithSecurity(SecurityConfig{AllowEmailChange: true}), WithRateLimitEnabled(false))
+	f := newAppHTTPFixture(t, true, false, WithMailer(mail), WithSecurity(SecurityConfig{AllowEmailChange: true}), WithRateLimit(RateLimitConfig{Disabled: true}))
 	created, err := f.a.Register(t.Context(), api.RegisterInput{Email: "account-email@example.com", Password: "Passw0rd!", Name: "Account Email"})
 	if err != nil {
 		t.Fatal(err)

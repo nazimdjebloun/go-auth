@@ -308,7 +308,7 @@ func TestServiceOnlyDoesNotBuildRedisHTTPRateCounters(t *testing.T) {
 	hook := &redisStartupDeadlineHook{}
 	client.AddHook(hook)
 	a, _ := newServiceOnlyAuth(t,
-		WithRateLimitStore(fakeRateLimitStore{}),
+		WithRateLimit(RateLimitConfig{Store: fakeRateLimitStore{}}),
 		WithRedis(RedisConfig{
 			Client: client, Sessions: boolPtr(false), Tokens: boolPtr(false), TwoFactorNotifications: boolPtr(false),
 		}),
@@ -326,8 +326,10 @@ func TestServiceOnlyTransportResolutionAndRevalidation(t *testing.T) {
 	// These HTTP-only values are inactive. Selecting browser mode later must
 	// validate them rather than inherit a service-only validation decision.
 	WithBrowser(BrowserConfig{AllowedOrigins: []string{"*"}})(cfg)
-	WithRateLimitDefault(ratelimit.Rate{Requests: -1, Window: time.Minute})(cfg)
-	WithRateLimitRoute("GET /DO-NOT-REPORT/{", ratelimit.Rate{Requests: -1})(cfg)
+	WithRateLimit(RateLimitConfig{
+		Default: ratelimit.Rate{Requests: -1, Window: time.Minute},
+		Routes:  map[string]ratelimit.Rate{"GET /DO-NOT-REPORT/{": {Requests: -1}},
+	})(cfg)
 	if d, err := cfg.Describe(); err != nil || d.Transport != TransportServices || d.Browser != nil {
 		t.Fatalf("inactive transport configuration: %+v %v", d, err)
 	} else if len(d.RateLimit.Routes) != 0 || d.RateLimit.Default.Requests != 0 {

@@ -18,35 +18,6 @@ func newTestStore(t *testing.T, opts ...MemoryStoreOption) *memoryStore {
 
 func perMinute(n int) Rate { return Rate{Requests: n, Window: time.Minute} }
 
-func TestDefaultRateLimitConfig_NotEmpty(t *testing.T) {
-	cfg := DefaultRateLimitConfig()
-	if cfg == nil {
-		t.Fatal("expected non-nil config")
-	}
-	if cfg.Default.Requests <= 0 {
-		t.Error("expected default requests > 0")
-	}
-	if len(cfg.Routes) == 0 {
-		t.Error("expected non-empty routes map")
-	}
-	if _, ok := cfg.Routes["POST /auth/login"]; !ok {
-		t.Error("expected POST /auth/login in routes")
-	}
-	if _, ok := cfg.Routes["POST /auth/refresh"]; !ok {
-		t.Error("expected POST /auth/refresh in routes")
-	}
-}
-
-// TestDefaultRateLimitConfig_LeavesStoreNil pins the fix for a goroutine
-// leak: every WithRateLimit* option calls this function to lazily seed a
-// config, so a Store constructed here started a cleanup goroutine per option
-// call that nothing owned and Close could never reach.
-func TestDefaultRateLimitConfig_LeavesStoreNil(t *testing.T) {
-	if got := DefaultRateLimitConfig().Store; got != nil {
-		t.Errorf("expected Store to be filled in lazily by the consumer, got %T", got)
-	}
-}
-
 func TestMemoryStore_Allow_NewKey(t *testing.T) {
 	s := newTestStore(t)
 	res, err := s.Allow(context.Background(), "test-key", perMinute(5))

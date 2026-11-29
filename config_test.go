@@ -326,139 +326,89 @@ func TestNewConfig_WithEmailZeroValueIsValidated(t *testing.T) {
 }
 
 func TestNewConfig_RateLimitValidation(t *testing.T) {
-	validEnabledRateLimit := func() ratelimit.Config {
-		cfg := *ratelimit.DefaultRateLimitConfig()
-		cfg.Enabled = true
-		return cfg
-	}
-
+	limit := func(cfg RateLimitConfig) []Option { return []Option{WithRateLimit(cfg)} }
+	proxy := func(cfg ProxyConfig) []Option { return []Option{WithProxy(cfg)} }
 	tests := []struct {
 		name      string
-		rateLimit ratelimit.Config
+		opts      []Option
 		wantErr   string
 		rejectErr string
 	}{
 		{
-			name: "enabled with invalid default requests",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.Default.Requests = 0
-				return cfg
-			}(),
+			name:    "negative default requests",
+			opts:    limit(RateLimitConfig{Default: ratelimit.Rate{Requests: -1, Window: time.Minute}}),
 			wantErr: "Requests: must be positive",
 		},
 		{
-			name: "enabled with invalid default window",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.Default.Window = 0
-				return cfg
-			}(),
+			name:    "default requests without a window",
+			opts:    limit(RateLimitConfig{Default: ratelimit.Rate{Requests: 10}}),
 			wantErr: "Window: must be positive",
 		},
 		{
-			name: "enabled with invalid route requests",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.Routes = map[string]ratelimit.Rate{
-					"POST /custom": {Requests: -1, Window: time.Minute},
-				}
-				return cfg
-			}(),
+			name:    "invalid route requests",
+			opts:    limit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /custom": {Requests: -1, Window: time.Minute}}}),
 			wantErr: "RateLimit.Routes",
 		},
 		{
-			name: "enabled with ipv6 subnet too low",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.IPv6Subnet = 0
-				return cfg
-			}(),
+			name:    "ipv6 subnet too low",
+			opts:    limit(RateLimitConfig{IPv6Subnet: -1}),
 			wantErr: "RateLimit.IPv6Subnet",
 		},
 		{
-			name: "enabled with ipv6 subnet too high",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.IPv6Subnet = 129
-				return cfg
-			}(),
+			name:    "ipv6 subnet too high",
+			opts:    limit(RateLimitConfig{IPv6Subnet: 129}),
 			wantErr: "RateLimit.IPv6Subnet",
 		},
 		{
-			name: "enabled with valid ipv6 subnet",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.IPv6Subnet = 64
-				return cfg
-			}(),
+			name:      "valid ipv6 subnet",
+			opts:      limit(RateLimitConfig{IPv6Subnet: 48}),
 			rejectErr: "RateLimit.IPv6Subnet",
 		},
 		{
-			name: "enabled with invalid trusted ip",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.TrustedIPs = []string{"not-an-ip"}
-				return cfg
-			}(),
-			wantErr: "RateLimit.TrustedIPs",
+			name:    "invalid trusted ip",
+			opts:    proxy(ProxyConfig{TrustedIPs: []string{"not-an-ip"}}),
+			wantErr: "Proxy.TrustedIPs[0]",
 		},
 		{
-			name: "enabled with valid trusted cidr",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.TrustedIPs = []string{"10.0.0.0/8"}
-				return cfg
-			}(),
-			rejectErr: "RateLimit.TrustedIPs",
+			name:      "valid trusted cidr",
+			opts:      proxy(ProxyConfig{TrustedIPs: []string{"10.0.0.0/8"}}),
+			rejectErr: "Proxy.TrustedIPs",
 		},
 		{
-			name: "enabled with valid trusted single ip",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.TrustedIPs = []string{"192.168.1.1"}
-				return cfg
-			}(),
-			rejectErr: "RateLimit.TrustedIPs",
+			name:      "valid trusted single ip",
+			opts:      proxy(ProxyConfig{TrustedIPs: []string{"192.168.1.1"}}),
+			rejectErr: "Proxy.TrustedIPs",
 		},
 		{
-			name: "enabled with header and no trusted ips",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.IPAddressHeader = "X-Forwarded-For"
-				return cfg
-			}(),
-			wantErr: "RateLimit.IPAddressHeader",
+			name:    "header and no trusted ips",
+			opts:    proxy(ProxyConfig{IPAddressHeader: "X-Forwarded-For"}),
+			wantErr: "Proxy.IPAddressHeader",
 		},
 		{
-			name: "enabled with header and trusted cidr",
-			rateLimit: func() ratelimit.Config {
-				cfg := validEnabledRateLimit()
-				cfg.IPAddressHeader = "X-Forwarded-For"
-				cfg.TrustedIPs = []string{"10.0.0.0/8"}
-				return cfg
-			}(),
-			rejectErr: "RateLimit.IPAddressHeader",
+			name:      "header and trusted cidr",
+			opts:      proxy(ProxyConfig{IPAddressHeader: "X-Forwarded-For", TrustedIPs: []string{"10.0.0.0/8"}}),
+			rejectErr: "Proxy.IPAddressHeader",
 		},
 		{
-			name: "disabled with otherwise invalid config",
-			rateLimit: ratelimit.Config{
-				Enabled:    false,
-				Default:    ratelimit.Rate{Requests: -1},
-				IPv6Subnet: 129,
-				TrustedIPs: []string{"not-an-ip"},
-			},
+			name: "disabled rate limiting skips its own fields",
+			opts: limit(RateLimitConfig{Disabled: true, Default: ratelimit.Rate{Requests: -1}, IPv6Subnet: 129}),
 		},
 		{
-			name:      "enabled default config is valid",
-			rateLimit: validEnabledRateLimit(),
+			// Sessions, audit events and the CSRF check still use the proxy.
+			name: "disabled rate limiting still checks the proxy",
+			opts: append(limit(RateLimitConfig{Disabled: true}),
+				WithProxy(ProxyConfig{TrustedIPs: []string{"10.0.0.300"}, IPAddressHeader: "X-Real-IP"})),
+			wantErr: "Proxy.TrustedIPs[0]",
+		},
+		{
+			name: "default config is valid",
+			opts: limit(RateLimitConfig{}),
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			opts := append(validConfigOpts(), WithRateLimit(tt.rateLimit))
-			_, err := NewConfig(opts...)
+			_, err := NewConfig(append(validConfigOpts(), tt.opts...)...)
 			if tt.wantErr != "" {
 				if err == nil {
 					t.Fatal("expected error")
@@ -480,11 +430,7 @@ func TestNewConfig_RateLimitValidation(t *testing.T) {
 
 // A nil Store is valid configuration; allocation belongs to Auth startup.
 func TestNewConfig_RateLimitStoreIsOptional(t *testing.T) {
-	cfg, err := NewConfig(append(validConfigOpts(), WithRateLimit(ratelimit.Config{
-		Enabled:    true,
-		Default:    ratelimit.Rate{Requests: 60, Window: time.Minute},
-		IPv6Subnet: 64,
-	}))...)
+	cfg, err := NewConfig(append(validConfigOpts(), WithRateLimit(RateLimitConfig{}))...)
 	if err != nil {
 		t.Fatalf("expected a nil Store to be accepted, got %v", err)
 	}
@@ -501,22 +447,23 @@ func TestNewConfig_RateLimitRouteCanBeDisabledWithZeroRequests(t *testing.T) {
 	// middleware and in the docs, but validate rejected it outright, so the
 	// documented per-route opt-out was unreachable.
 	if _, err := NewConfig(append(validConfigOpts(),
-		WithRateLimitRoute("POST /auth/login", ratelimit.Rate{Requests: 0}),
+		WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /auth/login": ratelimit.Rate{Requests: 0}}}),
 	)...); err != nil {
 		t.Fatalf("expected Rate{Requests: 0} to disable a route, got %v", err)
 	}
-	// The Default has no such reading — a zero there would silently disable
-	// limiting on every unlisted route.
+	// The Default has no such reading: an all-zero Default keeps 60 a
+	// minute, and zero Requests with a Window would disable limiting on
+	// every unlisted route, so it is rejected.
 	if _, err := NewConfig(append(validConfigOpts(),
-		WithRateLimitDefault(ratelimit.Rate{Requests: 0}),
+		WithRateLimit(RateLimitConfig{Default: ratelimit.Rate{Requests: 0, Window: time.Minute}}),
 	)...); err == nil {
-		t.Error("expected a zero Default to be rejected")
+		t.Error("expected a zero-request Default to be rejected")
 	}
 }
 
 func TestNewConfig_RateLimitGranularOptions(t *testing.T) {
-	t.Run("enabled preserves default routes", func(t *testing.T) {
-		cfg, err := NewConfig(append(validConfigOpts(), WithRateLimitEnabled(true))...)
+	t.Run("empty config preserves default routes", func(t *testing.T) {
+		cfg, err := NewConfig(append(validConfigOpts(), WithRateLimit(RateLimitConfig{}))...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -527,8 +474,7 @@ func TestNewConfig_RateLimitGranularOptions(t *testing.T) {
 
 	t.Run("default override preserves routes", func(t *testing.T) {
 		opts := append(validConfigOpts(),
-			WithRateLimitEnabled(true),
-			WithRateLimitDefault(ratelimit.Rate{Requests: 100, Window: time.Minute}),
+			WithRateLimit(RateLimitConfig{Default: ratelimit.Rate{Requests: 100, Window: time.Minute}}),
 		)
 		cfg, err := NewConfig(opts...)
 		if err != nil {
@@ -545,8 +491,7 @@ func TestNewConfig_RateLimitGranularOptions(t *testing.T) {
 	t.Run("route override preserves default routes", func(t *testing.T) {
 		customRate := ratelimit.Rate{Requests: 5, Window: time.Minute}
 		opts := append(validConfigOpts(),
-			WithRateLimitEnabled(true),
-			WithRateLimitRoute("POST /custom/endpoint", customRate),
+			WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /custom/endpoint": customRate}}),
 		)
 		cfg, err := NewConfig(opts...)
 		if err != nil {
@@ -562,7 +507,7 @@ func TestNewConfig_RateLimitGranularOptions(t *testing.T) {
 
 	t.Run("store override preserves default and routes", func(t *testing.T) {
 		customStore := ratelimit.NewMemoryStore()
-		cfg, err := NewConfig(append(validConfigOpts(), WithRateLimitStore(customStore))...)
+		cfg, err := NewConfig(append(validConfigOpts(), WithRateLimit(RateLimitConfig{Store: customStore}))...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -577,9 +522,9 @@ func TestNewConfig_RateLimitGranularOptions(t *testing.T) {
 		}
 	})
 
-	t.Run("route initializes enabled config by default", func(t *testing.T) {
+	t.Run("routes keep rate limiting on", func(t *testing.T) {
 		customRate := ratelimit.Rate{Requests: 5, Window: time.Minute}
-		cfg, err := NewConfig(append(validConfigOpts(), WithRateLimitRoute("POST /custom/endpoint", customRate))...)
+		cfg, err := NewConfig(append(validConfigOpts(), WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /custom/endpoint": customRate}}))...)
 		if err != nil {
 			t.Fatal(err)
 		}

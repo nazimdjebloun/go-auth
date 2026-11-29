@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
 
@@ -22,7 +23,7 @@ import (
 // coming — an unauthenticated memory-exhaustion primitive, since rate
 // limiting sits outside the auth middleware by design.
 func TestRateLimit_PathParamCannotMintFreshCounters(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 1000, Window: time.Minute},
@@ -64,7 +65,7 @@ func TestRateLimit_PathParamCannotMintFreshCounters(t *testing.T) {
 // validating it, the *IP* half of the key became attacker-controlled — the
 // route-pattern fix alone doesn't close this.
 func TestRateLimit_JunkForwardedHeaderCannotMintFreshCounters(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:         true,
 		IPv6Subnet:      64,
 		IPAddressHeader: "X-Forwarded-For",
@@ -101,7 +102,7 @@ func TestRateLimit_JunkForwardedHeaderCannotMintFreshCounters(t *testing.T) {
 // byte-budget of 100 GB: the count is bounded, the size of each entry isn't.
 // Folding the method to a fixed set bounds both.
 func TestRateLimit_OversizedMethodCannotMintFreshCounters(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 3, Window: time.Minute},
@@ -131,7 +132,7 @@ func TestRateLimit_OversizedMethodCannotMintFreshCounters(t *testing.T) {
 // fold has to respect: GET /x and DELETE /x are different routes with
 // different limits in the built-in table, so they must not share a counter.
 func TestRateLimit_StandardMethodsKeepSeparateCounters(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 1, Window: time.Minute},
@@ -160,7 +161,7 @@ func TestRateLimit_StandardMethodsKeepSeparateCounters(t *testing.T) {
 // change: collapsing paths onto their pattern must not collapse *clients*
 // onto each other. Each IP keeps its own budget.
 func TestRateLimit_DistinctClientsStayDistinct(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 2, Window: time.Minute},
@@ -191,7 +192,7 @@ func TestRateLimit_DistinctClientsStayDistinct(t *testing.T) {
 // r.Pattern (Go 1.23+), so they still get one counter per route rather than
 // sharing the single fallback counter.
 func TestRateLimit_ServeMuxPatternKeepsRoutesSeparate(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 2, Window: time.Minute},
@@ -228,7 +229,7 @@ func TestRateLimit_ServeMuxPatternKeepsRoutesSeparate(t *testing.T) {
 // echo) leaves every unlisted route sharing one fallback counter, and
 // declaring the pattern is how a consumer gets per-route granularity back.
 func TestRateLimitWithPattern_SeparatesRoutesOnPatternlessRouters(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 2, Window: time.Minute},
@@ -260,7 +261,7 @@ func TestRateLimitWithPattern_SeparatesRoutesOnPatternlessRouters(t *testing.T) 
 // window with under a second left emitted "Retry-After: 0", an instruction
 // to retry immediately, straight back into the limit.
 func TestRateLimit_RetryAfterIsAtLeastOne(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 1, Window: 50 * time.Millisecond},
@@ -286,7 +287,7 @@ func TestRateLimit_RetryAfterIsAtLeastOne(t *testing.T) {
 
 // A named parameter in the middle of a route must select that route's rate.
 func TestRateLimit_ParameterMatch_MidPathSegment(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 100, Window: time.Minute},
@@ -321,7 +322,7 @@ func TestRateLimit_ParameterMatch_MidPathSegment(t *testing.T) {
 
 // A trailing named parameter matches exactly one segment.
 func TestRateLimit_ParameterMatch_TrailingSegment(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 100, Window: time.Minute},
@@ -345,7 +346,7 @@ func TestRateLimit_ParameterMatch_TrailingSegment(t *testing.T) {
 
 // A single-segment parameter must not inherit a deeper path's policy.
 func TestRateLimit_ParameterMatch_DoesNotMatchDeeperPath(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 5, Window: time.Minute},
@@ -378,7 +379,7 @@ func TestRateLimit_ParameterMatch_DoesNotMatchDeeperPath(t *testing.T) {
 }
 
 func TestRateLimit_NoMatch_FallsBackToDefault(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Default:    ratelimit.Rate{Requests: 1, Window: time.Minute},

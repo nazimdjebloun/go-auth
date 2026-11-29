@@ -50,7 +50,7 @@ type WebhookConfig struct {
 
 // WebhookSink delivers audit events to an HTTP endpoint — one POST per
 // event, JSON body, optionally HMAC-signed. It plugs into the existing
-// EventSink seam via WithAudit/WithAuditSink. External delivery is backed by
+// EventSink seam via AuditConfig.Sinks. External delivery is backed by
 // the durable audit outbox and is at-least-once: a receiver must deduplicate
 // by event ID. Transport errors and 5xx responses are retried up to Retries
 // times within one dispatcher attempt; 4xx responses are permanent for that

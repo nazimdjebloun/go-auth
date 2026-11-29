@@ -129,10 +129,11 @@ Pass option functions to `NewConfig(opts ...Option)`. The table maps each option
 | `WithEmail` | The built-in SMTP mailer |
 | `WithTemplates` | Custom email templates |
 | `WithPasswordHashing` | Password algorithm (including Argon2id), bcrypt cost, optional versioned pepper keys, concurrency and shared work limiter |
-| `WithRateLimit` and its narrower variants | Per-route rate limiting |
+| `WithRateLimit` | Per-route rate limiting |
+| `WithProxy` | Trusted proxies that supply the client IP |
 | `WithProvider` | Register an OAuth provider |
 | `WithLogger` | Structured logging |
-| `WithAudit` / `WithAuditSink` | Audit logging |
+| `WithAudit` | Audit logging |
 
 ## Database setup
 

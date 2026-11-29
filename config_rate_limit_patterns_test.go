@@ -13,8 +13,7 @@ func TestRateLimitPatternsFailConfiguration(t *testing.T) {
 		{"POST /widgets/{id}", "POST /widgets/{other}"},
 	} {
 		for _, exemption := range []bool{false, true} {
-			rl := *ratelimit.DefaultRateLimitConfig()
-			rl.Routes = map[string]ratelimit.Rate{}
+			rl := RateLimitConfig{Routes: map[string]ratelimit.Rate{}}
 			for _, pattern := range patterns {
 				if exemption {
 					rl.DisabledRoutes = append(rl.DisabledRoutes, pattern)

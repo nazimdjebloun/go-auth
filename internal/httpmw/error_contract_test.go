@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
 
@@ -32,7 +33,7 @@ func TestMiddlewareErrorEnvelope(t *testing.T) {
 	}
 	originMiddleware := OriginCheck([]string{"https://app.example.com"}, false, nil, nil)
 	rateMiddleware := func(err error) func(http.Handler) http.Handler {
-		return RateLimit(&ratelimit.Config{
+		return RateLimit(&ratelimitpolicy.Config{
 			Enabled: true, Default: ratelimit.Rate{Requests: 1, Window: time.Minute},
 			Store: contractRateStore{err: err},
 		})

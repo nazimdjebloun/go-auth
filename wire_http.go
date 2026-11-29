@@ -38,14 +38,11 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 	// One description of the deployment's proxy setup, shared by everything
 	// that has to reason about it: the rate limiter keys limits on it, the
 	// CSRF origin check recovers the original scheme/host with it, and the
-	// handlers below record it on sessions and audit events. Nil rateLimit
-	// leaves it zero, which trusts no forwarding header at all.
-	var clientIPCfg httpmw.ClientIPConfig
-	if cfg.rateLimit != nil {
-		clientIPCfg = httpmw.ClientIPConfig{
-			Header:     cfg.rateLimit.IPAddressHeader,
-			TrustedIPs: cfg.rateLimit.TrustedIPs,
-		}
+	// handlers below record it on sessions and audit events. An empty
+	// ProxyConfig trusts no forwarding header at all.
+	clientIPCfg := httpmw.ClientIPConfig{
+		Header:     cfg.proxy.IPAddressHeader,
+		TrustedIPs: cfg.proxy.TrustedIPs,
 	}
 
 	h := handler.NewWithLogger(handler.Deps{
@@ -78,20 +75,19 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 	if svc.AppPermissions != nil {
 		adminMW = httpmw.RequireProtectedAppAdmin(svc.AppPermissions)
 	}
-	var trustedIPs []string
+	trustedIPs := cfg.proxy.TrustedIPs
 	if cfg.rateLimit != nil {
 		cfg.rateLimit.Logger = cfg.logger
-		trustedIPs = cfg.rateLimit.TrustedIPs
 		if !cfg.rateLimit.Enabled && cfg.logger != nil {
 			cfg.logger.Warn("goauth: rate limiting is disabled — this is insecure for production",
-				"fix", "re-enable with WithRateLimitEnabled(true) or use a trusted edge rate limiter")
+				"fix", "remove RateLimit.Disabled, or keep it only behind a trusted edge rate limiter")
 		}
 		if cfg.rateLimit.Enabled && cfg.logger != nil && ratelimit.IsDefaultStore(cfg.rateLimit.Store) {
 			// Heuristic reminder, not a diagnosis — the library has no way to
 			// detect "multiple instances" directly, so this fires on every
 			// process using the default store, dev included.
 			cfg.logger.Warn("goauth: rate limiting is using the default in-memory store, which does not share state across instances",
-				"fix", "if you run more than one instance behind a load balancer, use WithRateLimitStore with a shared store (e.g. Redis) or limits apply per-instance rather than globally")
+				"fix", "if you run more than one instance behind a load balancer, set RateLimit.Store to a shared store or enable Redis.RateLimits or limits apply per-instance rather than globally")
 		}
 	}
 	rateLimitMW := httpmw.RateLimit(cfg.rateLimit)

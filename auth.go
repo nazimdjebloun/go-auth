@@ -393,7 +393,7 @@ wait:
 		errs = append(errs, fmt.Errorf("goauth: shutdown ended before %s stopped: %w", strings.Join(names, ", "), ctx.Err()))
 	}
 	// Only close a rate-limit Store this library constructed itself (the
-	// default path, never touched by WithRateLimitStore/WithRateLimit) — a
+	// default path, no RateLimitConfig.Store) — a
 	// consumer-supplied Store is a live object the consumer owns.
 	if !a.cfg.set.rateLimitStore && a.cfg.rateLimit != nil {
 		if closer, ok := a.cfg.rateLimit.Store.(ratelimit.StoreCloser); ok {

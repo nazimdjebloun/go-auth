@@ -34,11 +34,12 @@ func TestConfigDescribeResolvesLateOptionsWithoutMutationOrWorkers(t *testing.T)
 	WithBrowser(BrowserConfig{AllowedOrigins: []string{"https://frontend.example.com"}})(cfg)
 	WithSession(SessionConfig{TTL: 10 * time.Hour})(cfg)
 	WithSession(SessionConfig{GraceWindow: Duration(0), TouchDebounce: Duration(0)})(cfg)
-	WithRateLimitStore(fakeRateLimitStore{})(cfg)
-	WithRateLimit(*ratelimit.DefaultRateLimitConfig())(cfg) // replaces the supplied store
-	WithTrustedIPs([]string{"192.0.2.1"})(cfg)
-	cfg.rateLimit.DisabledRoutes = []string{"GET /reports"}
-	WithRateLimitRoute("GET /reports", ratelimit.Rate{Requests: 7, Window: time.Minute})(cfg)
+	WithRateLimit(RateLimitConfig{Store: fakeRateLimitStore{}})(cfg)
+	WithProxy(ProxyConfig{TrustedIPs: []string{"192.0.2.1"}})(cfg)
+	WithRateLimit(RateLimitConfig{ // replaces the supplied store
+		DisabledRoutes: []string{"GET /reports"},
+		Routes:         map[string]ratelimit.Rate{"GET /reports": {Requests: 7, Window: time.Minute}},
+	})(cfg)
 	before := memoryStoreWorkers(t)
 	for range 3 {
 		d, err := cfg.Describe()
@@ -63,12 +64,12 @@ func TestConfigDescribeResolvesLateOptionsWithoutMutationOrWorkers(t *testing.T)
 		// Mutating a report must never configure the library.
 		d.Browser.AllowedOrigins[0] = "https://forged.example.com"
 		d.RateLimit.Routes["GET /reports"] = RateDescription{Requests: 999}
-		d.RateLimit.TrustedIPs[0] = "203.0.113.1"
+		d.Proxy.TrustedIPs[0] = "203.0.113.1"
 		d.RateLimit.DisabledRoutes[0] = "GET /forged"
 	}
-	if cfg.session.TTL != 0 || cfg.browser.APIURL != "" || cfg.rateLimit.Store != nil ||
+	if cfg.session.TTL != 0 || cfg.browser.APIURL != "" || cfg.rateLimitConfig.Store != nil ||
 		cfg.browser.AllowedOrigins[0] != "https://frontend.example.com" ||
-		cfg.rateLimit.TrustedIPs[0] != "192.0.2.1" || cfg.rateLimit.DisabledRoutes[0] != "GET /reports" {
+		cfg.proxy.TrustedIPs[0] != "192.0.2.1" || cfg.rateLimitConfig.DisabledRoutes[0] != "GET /reports" {
 		t.Fatal("description defaulting or mutation changed consumer configuration")
 	}
 	if memoryStoreWorkers(t) != before {
@@ -184,7 +185,7 @@ func TestDescribeMatchesConstructedCapabilitiesAndReusableConfig(t *testing.T) {
 		{
 			name: "disabled optional work",
 			options: []Option{
-				WithRateLimitEnabled(false), WithMaintenance(MaintenanceConfig{Disabled: true}),
+				WithRateLimit(RateLimitConfig{Disabled: true}), WithMaintenance(MaintenanceConfig{Disabled: true}),
 				WithMailer(nil), WithTwoFactor(TwoFactorConfig{DisableAdminTwoFactor: true}),
 			},
 		},
@@ -304,20 +305,20 @@ func TestConfigDescribeRateStoresAndRedisWithoutConnections(t *testing.T) {
 		notify  bool
 	}{
 		{name: "memory", store: "memory"},
-		{name: "custom", store: "custom", options: []Option{WithRateLimitStore(fakeRateLimitStore{})}},
-		{name: "disabled", store: "disabled", options: []Option{WithRateLimitEnabled(false)}},
+		{name: "custom", store: "custom", options: []Option{WithRateLimit(RateLimitConfig{Store: fakeRateLimitStore{}})}},
+		{name: "disabled", store: "disabled", options: []Option{WithRateLimit(RateLimitConfig{Disabled: true})}},
 		{
 			name: "redis", store: "redis", notify: true,
 			options: []Option{WithRedis(RedisConfig{Client: client, Tokens: boolPtr(false)})},
 		},
 		{
 			name: "redis with disabled rate", store: "disabled", notify: true,
-			options: []Option{WithRedis(RedisConfig{Client: client}), WithRateLimitEnabled(false)},
+			options: []Option{WithRedis(RedisConfig{Client: client}), WithRateLimit(RateLimitConfig{Disabled: true})},
 		},
 		{
 			name: "custom with redis snapshots only", store: "custom",
 			options: []Option{
-				WithRateLimitStore(fakeRateLimitStore{}),
+				WithRateLimit(RateLimitConfig{Store: fakeRateLimitStore{}}),
 				WithRedis(RedisConfig{
 					Client: client, RateLimits: boolPtr(false), TwoFactorNotifications: boolPtr(false),
 				}),
@@ -355,35 +356,42 @@ func TestDescribeOmitsCredentialsAndLiveObjectsInEveryRepresentation(t *testing.
 	pepper := strings.Repeat("PEPPER-SECRET-", 4)
 	throwaway := uuid.NewString()
 	dsn := fmt.Sprintf("postgres://dsn-user-%s:dsn-password-%s@unused:1/private-database", throwaway, throwaway)
-	var logs bytes.Buffer
-	cfg, err := NewConfig(minimalOpts(
-		WithApp(AppConfig{
-			Name: "app", BaseURL: "https://example.com/private-link-path",
-			Database: DatabaseConfig{Driver: DriverPostgres, URL: dsn},
-		}),
-		WithSecret(Secret{Current: root}), WithMailer(sensitiveDescriptionMailer{}),
-		WithEmail(EmailConfig{Host: "SMTP-HOST", User: "SMTP-USER", Pass: "SMTP-PASSWORD"}),
-		WithProvider(google.New(google.Config{
-			ClientID: "OAUTH-CLIENT-ID", ClientSecret: "oauth-secret-" + throwaway, RedirectURL: "https://example.com/callback",
-		})),
-		WithPasswordHashing(PasswordHashingConfig{
-			Pepper: PasswordPepperConfig{CurrentVersion: 1, Keys: map[uint32]string{1: pepper}},
-		}),
-		WithLogger(slog.New(slog.NewTextHandler(&logs, nil))),
-	)...)
-	if err != nil {
-		t.Fatal(err)
+	var representations []string
+	// A custom mailer and SMTP cannot be combined, so each is described in a
+	// configuration of its own.
+	for _, delivery := range [][]Option{
+		{WithMailer(sensitiveDescriptionMailer{})},
+		{WithMailer(nil), WithEmail(EmailConfig{Host: "SMTP-HOST", Port: 587, From: "auth@example.com", User: "SMTP-USER", Pass: "SMTP-PASSWORD"})},
+	} {
+		var logs bytes.Buffer
+		cfg, err := NewConfig(minimalOpts(append([]Option{
+			WithApp(AppConfig{
+				Name: "app", BaseURL: "https://example.com/private-link-path",
+				Database: DatabaseConfig{Driver: DriverPostgres, URL: dsn},
+			}),
+			WithSecret(Secret{Current: root}),
+			WithProvider(google.New(google.Config{
+				ClientID: "OAUTH-CLIENT-ID", ClientSecret: "oauth-secret-" + throwaway, RedirectURL: "https://example.com/callback",
+			})),
+			WithPasswordHashing(PasswordHashingConfig{
+				Pepper: PasswordPepperConfig{CurrentVersion: 1, Keys: map[uint32]string{1: pepper}},
+			}),
+			WithLogger(slog.New(slog.NewTextHandler(&logs, nil))),
+		}, delivery...)...)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := cfg.Describe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := json.Marshal(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		slog.New(slog.NewJSONHandler(&logs, nil)).Info("config", "auth", d)
+		representations = append(representations, string(encoded), fmt.Sprintf("%v %+v %#v", d, d, d), logs.String())
 	}
-	d, err := cfg.Describe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	encoded, err := json.Marshal(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	slog.New(slog.NewJSONHandler(&logs, nil)).Info("config", "auth", d)
-	representations := []string{string(encoded), fmt.Sprintf("%v %+v %#v", d, d, d), logs.String()}
 	for _, output := range representations {
 		for _, forbidden := range []string{
 			root, pepper, dsn, "dsn-password-" + throwaway, "dsn-user-" + throwaway, "SMTP-HOST", "SMTP-USER", "SMTP-PASSWORD",

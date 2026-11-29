@@ -72,7 +72,7 @@ func TestNewReusedConfigHasIndependentRateLimitStores(t *testing.T) {
 }
 
 func TestNewDisabledRateLimitDoesNotAllocateStore(t *testing.T) {
-	a := buildAuth(t, minimalOpts(WithRateLimitEnabled(false), WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}))...)
+	a := buildAuth(t, minimalOpts(WithRateLimit(RateLimitConfig{Disabled: true}), WithPasswordHashing(PasswordHashingConfig{BcryptCost: 4}))...)
 	t.Cleanup(func() { closeAuth(t, a) })
 	if a.cfg.rateLimit.Store != nil {
 		t.Fatal("disabled rate limiting allocated an owned store")

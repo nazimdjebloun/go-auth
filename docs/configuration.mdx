@@ -76,9 +76,9 @@ checks migration compatibility but never applies migrations. See
   `WithPasswordHashing`, `WithAuthentication` and `WithRegistration`, replace
   that entire group. Put all intended fields for a group in one call; a later
   call resets omitted fields according to that group's defaults.
-- Apply broad configuration before narrow overrides. For example, call
-  `WithRateLimit` before `WithRateLimitRoute`; a later broad call replaces the
-  earlier rate-limit table.
+- Option order does not matter between groups. `WithRateLimit` replaces its
+  group like the others, but its `Routes` are merged over the built-in table,
+  so naming one route never drops the limits on the rest.
 - `New` clones the configuration, reapplies defaults and validates the complete
   result before deriving keys or initializing services. Options applied after
   `NewConfig` are checked again; startup does not modify the caller's config.
@@ -163,14 +163,14 @@ Paths use exported option/configuration vocabulary, without a `Config.` prefix:
 
 - Sections use `App`, `Browser`, `Session`, `Security`, `PasswordHashing`,
   `Authentication`, `Registration`, `TwoFactor`, `Organizations`, `AppPermissions`,
-  `OrgPermissions`, `Maintenance`, `Email`, `RateLimit` and `Redis`, followed by
+  `OrgPermissions`, `Maintenance`, `Email`, `Audit`, `RateLimit`, `Proxy` and `Redis`, followed by
   exported field names. Examples: `App.Database.Driver`, `Session.GraceWindow`,
   `PasswordHashing.Pepper.CurrentVersion`.
 - Standalone options use `Secret`, `Mailer` and `Transport`. `Providers[i]` identifies the
   zero-based order of `WithProvider` calls. Provider metadata uses suffixes
   such as `.Name`, `.ClientID` and `.ClientSecret`.
 - Slices use zero-based indices: `Browser.AllowedOrigins[0]`,
-  `Browser.CORS.AllowedHeaders[1]`, `RateLimit.TrustedIPs[0]`.
+  `Browser.CORS.AllowedHeaders[1]`, `Proxy.TrustedIPs[0]`.
 - Password pepper keys use their numeric version:
   `PasswordHashing.Pepper.Keys[2]`.
 - A group path identifies a multi-field or nested-adapter constraint, such as
@@ -227,7 +227,8 @@ Apply options sequentially, without concurrently mutating a `Config`.
 | `Authentication` | Password/OAuth login and signup selection, public/invited signup, verification and global/admin 2FA policy. Account-specific and action-specific rules still apply. |
 | `Capabilities` | Optional email-change, OAuth, organization and permission services, permission-management HTTP switches, and audit recording. OAuth service availability means providers are registered; method policy controls usable flows. |
 | `Database` | Driver, source (`"url"`, `"db"`, `"pool"`), SQL-handle shutdown ownership and supplied-pool ownership. `URLLimits` contains resolved pool settings only for URL-created connections. Borrowed handle limits remain caller-managed and are not inspected. |
-| `RateLimit` | Browser middleware enablement, store selection (`"disabled"`, `"memory"`, `"redis"`, `"custom"`), ownership, budgets, exemptions and proxy policy. Services mode reports disabled and omits inactive policy values. Overrides do not enable routes. Custom stores and Redis clients remain caller-owned. |
+| `RateLimit` | Browser middleware enablement, store selection (`"disabled"`, `"memory"`, `"redis"`, `"custom"`), ownership, budgets, exemptions and IPv6 bucket size. `Routes` is the merged table. Services mode reports disabled and omits inactive policy values. Overrides do not enable routes. Custom stores and Redis clients remain caller-owned. |
+| `Proxy` | Trusted proxy addresses (`trustedIps`) and the client-IP header (`ipAddressHeader`), reported whether or not rate limiting is on. Empty in services mode. |
 | `Redis` | Selected session/token caches and rate-limit/2FA notification counters. Redis rate counters are off when route rate limiting is disabled. |
 | `Background` | Library work enabled at startup: maintenance and its interval, recovery email, external audit delivery, audit retention and owned memory-store cleanup. Audit recording alone does not enable external delivery workers. |
 
@@ -248,15 +249,15 @@ parse an optional deployment switch before adding it to the required option set
 shown above:
 
 ```go
-rateEnabled := true
+rateLimit := goauth.RateLimitConfig{}
 if raw, present := os.LookupEnv("AUTH_RATE_LIMIT_ENABLED"); present {
-    parsed, err := strconv.ParseBool(raw)
+    enabled, err := strconv.ParseBool(raw)
     if err != nil {
         return fmt.Errorf("AUTH_RATE_LIMIT_ENABLED: %w", err)
     }
-    rateEnabled = parsed
+    rateLimit.Disabled = !enabled
 }
-options = append(options, goauth.WithRateLimitEnabled(rateEnabled))
+options = append(options, goauth.WithRateLimit(rateLimit))
 cfg, err := goauth.NewConfig(options...)
 if err != nil {
     return err
@@ -523,8 +524,8 @@ goauth.WithTemplates(myTemplateProvider)
 
 | Option | Purpose | Required | Notes |
 |---|---|---|---|
-| `WithMailer(port.Mailer)` | Your own delivery implementation | Required unless every email-sending feature is off (auto-defaulted in `EnvironmentDev`, see above) | Takes precedence over `WithEmail` if both are set. |
-| `WithEmail(EmailConfig)` | Built-in SMTP delivery | Required unless every email-sending feature is off (auto-defaulted in `EnvironmentDev`, see above) | Ignored if `WithMailer` is also set: its fields are not even validated in that case. |
+| `WithMailer(port.Mailer)` | Your own delivery implementation | Required unless every email-sending feature is off (auto-defaulted in `EnvironmentDev`, see above) | Sends every email, so it cannot be combined with `WithEmail`. |
+| `WithEmail(EmailConfig)` | Built-in SMTP delivery | Required unless every email-sending feature is off (auto-defaulted in `EnvironmentDev`, see above) | Rejected together with `WithMailer`, whose mailer would leave these settings unused. |
 | `WithTemplates(port.TemplateProvider)` | Replace the built-in email templates | Optional | The library still renders subject/HTML/text and hands finished strings to the mailer either way. This replaces content; `WithMailer` replaces delivery. |
 | `TwoFactorConfig.DisableAdminTwoFactor` | Opt out of mandatory admin-account 2FA; global/per-user requirements remain | Optional, default `false` (challenge on) | Set via `WithTwoFactor`. The last of the five mailer-requiring features to disable for a mailer-free, API-only deployment. |
 
@@ -532,7 +533,7 @@ Public password-reset and verification-resend requests are delivered by the dura
 
 `mailer.NewAsync` optionally adds an in-memory queue to a mailer. `AsyncConfig.Retries` must be nonnegative; zero still makes one delivery attempt. Queued sends return before delivery, while a full queue falls back to synchronous delivery and returns any final send error. Call `Async.Stop(ctx)` separately during shutdown: its context bounds your wait, and workers continue draining if that wait expires. Repeated calls wait for the same drain. There is no default shutdown deadline; `AsyncConfig.Timeout` bounds each underlying send attempt (30 seconds by default).
 
-**`EmailConfig`** (only validated when `WithEmail` is set and `WithMailer` is not)
+**`EmailConfig`** (validated when `WithEmail` is set)
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
@@ -546,6 +547,7 @@ Public password-reset and verification-resend requests are delivered by the dura
 **Expected errors**
 
 - `Email: requires WithMailer or WithEmail; these enabled features send email: <reasons>`: reachable in any environment except `EnvironmentDev`, where the log-mailer default fills this in automatically. Empty only when no configured feature actually sends email, in which case there is no error at all.
+- `Email: conflicts with WithMailer, which sends every email, so these SMTP settings would be ignored; remove WithEmail, or remove WithMailer to send through SMTP`. The `EnvironmentDev` log mailer is a default, not a choice, so `WithEmail` replaces it without this error, even when applied after `NewConfig`.
 - `Email.Host: required; the SMTP server host`
 - `Email.Port: must be between 1 and 65535, got N`
 - `Email.From: required, e.g. "Acme <no-reply@example.com>"`
@@ -994,71 +996,66 @@ Never replace a secret in place under the same version. Add a new version instea
 
 ## Request protection
 
-### `WithRateLimit` and its narrower variants: Optional, on by default
+### `WithRateLimit`: Optional, on by default
 
-Rate limiting is **enabled by default** with an in-memory store and a built-in table of per-route limits on sensitive endpoints (login, register, password reset, etc.). `WithRateLimit` replaces that whole table. The narrower options adjust one aspect of it without disturbing the rest: each one lazily starts from the same defaults if you have not called `WithRateLimit` first.
+Rate limiting is **enabled by default** with an in-memory store and a built-in table of per-route limits on sensitive endpoints (login, register, password reset, etc.). Every zero field of `RateLimitConfig` keeps its default, so set only what you change. `Routes` is merged over the built-in table: an entry replaces the built-in rate for that route, and every other built-in rate stays. Each `WithRateLimit` call replaces the previous one.
 
 ```go
-// Replace the whole table:
-goauth.WithRateLimit(ratelimit.Config{
-    Enabled: true,                                            // optional, default true
-    Default: ratelimit.Rate{Requests: 60, Window: time.Minute}, // optional, default 60/min
-    Routes: map[string]ratelimit.Rate{ // optional, default: a built-in table of sensitive routes
+goauth.WithRateLimit(goauth.RateLimitConfig{
+    Disabled: false,                                            // optional, default false: rate limiting is on
+    Default:  ratelimit.Rate{Requests: 60, Window: time.Minute}, // optional, default 60/min
+    Routes: map[string]ratelimit.Rate{ // optional, merged over the built-in table
         "POST /auth/login": {Requests: 10, Window: time.Minute},
     },
-    Store:           nil,                        // optional, default: a bounded in-memory store
-    DisabledRoutes:  nil,                        // optional, default none
-    TrustedIPs:      []string{"10.0.0.0/8"},     // optional, default none (required if IPAddressHeader is set)
-    IPv6Subnet:      64,                         // optional, default 64
-    IPAddressHeader: "CF-Connecting-IP",         // optional, default "" (trusts RemoteAddr only)
-})
-
-// Or adjust one route without touching the rest:
-goauth.WithRateLimitRoute("POST /auth/login", ratelimit.Rate{
-    Requests: 10, Window: time.Minute,
+    DisabledRoutes: nil, // optional, default none
+    Store:          nil, // optional, default: a bounded in-memory store
+    IPv6Subnet:     0,   // optional, default 64
 })
 ```
 
-| Option | Adjusts |
-|---|---|
-| `WithRateLimit(ratelimit.Config)` | The entire configuration (see fields below). |
-| `WithRateLimitEnabled(bool)` | Just `Enabled`. |
-| `WithRateLimitDefault(ratelimit.Rate)` | Just the fallback rate for routes not listed in `Routes`. |
-| `WithRateLimitRoute(pattern, ratelimit.Rate)` | Adds or overrides one route's rate without replacing the table. |
-| `WithRateLimitStore(ratelimit.Store)` | Swaps the backing store (e.g. a Redis-backed one) without touching rates. |
-| `WithTrustedIPs([]string)` | Just `TrustedIPs`. |
-| `WithIPv6Subnet(int)` | Just `IPv6Subnet`. |
-| `WithIPAddressHeader(string)` | Just `IPAddressHeader`. |
-
-**`ratelimit.Config`**
+**`RateLimitConfig`**
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `Enabled` | `bool` | Optional | `true` | Disabling it logs a warning at startup: it is flagged as insecure for production. |
-| `Default` | `ratelimit.Rate` | Optional | `60 requests / minute` | Fallback for any route not in `Routes`. |
-| `Routes` | `map[string]ratelimit.Rate` | Optional | a built-in table covering login, register, password reset, verification, invites, etc. | Keyed by `"METHOD /path"`. A `Rate{Requests: 0}` entry disables limiting for that one route. |
-| `Store` | `ratelimit.Store` | Optional | a bounded in-memory store | Left `nil`, each successful `New` creates its own store when rate limiting is enabled; `Auth.Close()` stops it. `NewConfig` creates no store or background work. Supply one to share a distributed store (Redis, etc.) across instances. A supplied store is yours to close. |
+| `Disabled` | `bool` | Optional | `false` | Turns rate limiting off, for deployments that limit at a trusted edge. `New` logs a warning on every start while it is set. |
+| `Default` | `ratelimit.Rate` | Optional | `60 requests / minute` | Fallback for any route without an entry. An all-zero `Rate` keeps the default. |
+| `Routes` | `map[string]ratelimit.Rate` | Optional | none | Merged over a built-in table covering login, register, password reset, verification, invites, etc. Keyed by `"METHOD /path"`. An entry replaces the built-in entry for the same route even when the wildcard names differ. A `Rate{Requests: 0}` entry disables limiting for that one route. |
 | `DisabledRoutes` | `[]string` | Optional | none | ServeMux patterns exempt from rate counting; replaces `DisabledPaths`. |
-| `TrustedIPs` | `[]string` | Optional | none | IPs/CIDRs. Required if `IPAddressHeader` is set. |
-| `IPv6Subnet` | `int` | Optional | `64` | Subnet prefix length used to bucket IPv6 clients. Must be 1–128. |
-| `IPAddressHeader` | `string` | Optional | `""` (trusts `RemoteAddr` only) | The header is only honored from a peer in `TrustedIPs`; otherwise it is ignored, since an untrusted client could spoof it to pick its own rate-limit key. |
+| `Store` | `ratelimit.Store` | Optional | a bounded in-memory store | Left `nil`, each successful `New` creates its own store when rate limiting is enabled; `Auth.Close()` stops it. `NewConfig` creates no store or background work. Supply one to share a distributed store (Redis, etc.) across instances. A supplied store is yours to close. |
+| `IPv6Subnet` | `int` | Optional | `64` | Subnet prefix length used to bucket IPv6 clients. Zero keeps `64`; otherwise it must be 1–128. |
 
-<Callout type="info" title="These two fields describe your proxy setup, not just your rate limiter">
-  `TrustedIPs` and `IPAddressHeader` live under `WithRateLimit` for historical reasons, but three subsystems read them: the rate limiter (to key counters), the CSRF origin check (to recover the original scheme/host from `X-Forwarded-*`), and **the address recorded on sessions and audit events**.
+**Expected errors** (skipped while `Disabled` is set)
 
-  If go-auth sits behind a reverse proxy and you leave these unset, every session and every audit row records the *proxy's* address. The session list and the audit log, whose whole job is to show an operator where a login came from, would show the same address for every user. Setting them once fixes all three. Rate limiting does not need to be `Enabled` for the other two to read them.
-</Callout>
-
-**Expected errors** (only reachable when `Enabled: true`)
-
-- `RateLimit.Default.Requests: must be positive, got N` / `RateLimit.Default.Window: must be positive, got ...`, or the same messages under `RateLimit.Routes` for a route entry. A `Routes` entry may be exactly `0` (the per-route opt-out); `Default` may not.
+- `RateLimit.Default.Requests: must be positive, got N` / `RateLimit.Default.Window: must be positive, got ...`, or the same messages under `RateLimit.Routes` for a route entry. A `Routes` entry may have exactly `0` requests (the per-route opt-out); a `Default` with a `Window` may not.
 - `RateLimit.Routes: contains an invalid or conflicting ServeMux pattern` (and the same under `RateLimit.DisabledRoutes`).
+- `RateLimit.Routes["DELETE /admin/users/{userID}"]: names the same route as "DELETE /admin/users/{id}"; wildcard names do not tell routes apart, so keep one entry`, when one `Routes` map spells a route twice.
 - `RateLimit.Routes["POST /auth/logn"]: matches no rate-limited go-auth route (did you mean "POST /auth/login"?)` for a pattern under `/auth/` or `/admin/` a few edits from a go-auth route, or `RateLimit.DisabledRoutes[N]: "POST /auth/logn" matches no ...` for an exemption. Patterns not close to a go-auth route are treated as application routes and accepted. Naming a go-auth route that has no rate limiter reports `names a go-auth route without a rate limiter, so the entry never applies`. The submitted pattern is quoted and truncated to 120 bytes. See [rate matching](./guides/rate-limiting.mdx#how-a-request-is-matched-to-a-limit).
 - `RateLimit.IPv6Subnet: must be between 1 and 128, got N`.
-- `RateLimit.TrustedIPs[N]: is not a valid IP address or CIDR`.
-- `RateLimit.IPAddressHeader: requires RateLimit.TrustedIPs; without trusted proxies any client can spoof the header to bypass rate limiting`: call `WithTrustedIPs` alongside `WithIPAddressHeader`.
 
 Route keys and exemptions use Go ServeMux patterns: `POST /widgets/{id}`, `GET /files/{rest...}`, and methodless paths for all methods. Invalid or ambiguous patterns fail configuration validation. Replace old `*` globs with named parameters and rename `DisabledPaths` to `DisabledRoutes`. See [rate matching](./guides/rate-limiting.mdx#how-a-request-is-matched-to-a-limit).
+
+### `WithProxy`: Optional
+
+Describes the reverse proxies or CDN in front of the API. Three subsystems read it: the rate limiter (to key counters), the CSRF origin check (to recover the original scheme and host from `X-Forwarded-*`), and **the address recorded on sessions and audit events**. It is separate from `WithRateLimit` and is validated whether or not rate limiting is on. It applies only in `TransportBrowser`.
+
+```go
+goauth.WithProxy(goauth.ProxyConfig{
+    TrustedIPs:      []string{"10.0.0.0/8"}, // optional, default none
+    IPAddressHeader: "CF-Connecting-IP",     // optional, default "" (the connection address only)
+})
+```
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `TrustedIPs` | `[]string` | Optional | none | IPs/CIDRs of your proxies. Required if `IPAddressHeader` is set. |
+| `IPAddressHeader` | `string` | Optional | `""` (the connection address only) | Read only from a peer in `TrustedIPs`, taking the rightmost hop that is not itself a trusted proxy; otherwise ignored, so a client cannot spoof it. |
+
+If go-auth sits behind a reverse proxy and you leave these unset, every session and every audit row records the *proxy's* address. The session list and the audit log, whose whole job is to show an operator where a login came from, would show the same address for every user.
+
+**Expected errors**
+
+- `Proxy.TrustedIPs[N]: is not a valid IP address or CIDR`.
+- `Proxy.IPAddressHeader: requires Proxy.TrustedIPs; the header is read only from a trusted proxy, so without one it is ignored and every client is seen at the proxy's address`.
 
 ## Organizations and permissions
 
@@ -1166,7 +1163,7 @@ goauth.WithLogger(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
 No validation errors: any non-nil logger is accepted as-is.
 
-### `WithAudit` / `WithAuditSink`: Optional
+### `WithAudit`: Optional
 
 ```go
 goauth.WithAudit(goauth.AuditConfig{
@@ -1184,7 +1181,6 @@ goauth.WithAudit(goauth.AuditConfig{
     Sinks:         []audit.EventSink{myKafkaSink}, // optional, default none
     // EnqueueFailureMode: func(audit.Event) audit.FailureMode — optional, nil = fail-open everywhere
 })
-goauth.WithAuditSink(myOtherSink) // optional: adds one more sink at a time
 ```
 
 | Field | Type | Required | Default | Notes |
@@ -1203,7 +1199,7 @@ goauth.WithAuditSink(myOtherSink) // optional: adds one more sink at a time
 | `OutboxMaxRows` | `int` | Optional | `100000` | |
 | `Sinks` | `[]audit.EventSink` | Optional | none | Additional destinations: Kafka, NATS, a webhook. Each external sink must also implement `audit.BatchDeliveryTimeBounder`. |
 
-`WithAuditSink` appends one sink at a time and only takes effect when audit logging is enabled via `WithAudit`. Calling `WithAudit` more than once does not duplicate previously-added sinks. They are merged once, not accumulated per call.
+List every delivery sink in `Sinks`. Each `WithAudit` call replaces the previous one, so repeating it never registers a sink twice. Sinks require `Enabled`: `Audit.Sinks: requires Audit.Enabled; with audit off no event reaches a sink`.
 
 Construction fails when `ClaimLease` is below `1m`, does not exceed a sink's declared maximum batch time, or a sink cannot declare a finite bound. When `RetentionDays` is positive, both outbox clocks must be finite and retention must exceed `max(OutboxMaxAge, retryWindow + DeadLetterTTL)`. Construction also fails when an external sink is configured before the `audit_outbox` migration exists; the application never starts in a state that promises delivery but cannot enqueue or drain it.
 

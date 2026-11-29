@@ -58,8 +58,8 @@ TTL and scripting permissions, not only PING.
 | `TokenCacheTTL` | 1 minute; retention cap, including spent/expired metadata |
 | `MaxSnapshotBytes` | 256 KiB; accepted range 1 KiB to 16 MiB |
 
-The global `WithRateLimitEnabled(false)` still disables route limiting. If you
-supply `WithRateLimitStore`, explicitly disable Redis `RateLimits` to avoid a
+`RateLimitConfig{Disabled: true}` still disables route limiting. If you
+supply `RateLimitConfig.Store`, explicitly disable Redis `RateLimits` to avoid a
 configuration conflict. Config cloning copies capability pointers. Reusing a
 Config shares caller clients, not library-owned memory stores.
 

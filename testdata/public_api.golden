@@ -836,7 +836,10 @@ goauth: PasswordOperations.ForgotPassword
 goauth: PasswordOperations.ResetPassword
 goauth: PasswordPepperConfig
 goauth: PermissionDescription
+goauth: ProxyConfig
+goauth: ProxyDescription
 goauth: RateDescription
+goauth: RateLimitConfig
 goauth: RateLimitDescription
 goauth: RedisCacheStats
 goauth: RedisConfig
@@ -980,12 +983,9 @@ goauth: VerifySchema
 goauth: WithApp
 goauth: WithAppPermissions
 goauth: WithAudit
-goauth: WithAuditSink
 goauth: WithAuthentication
 goauth: WithBrowser
 goauth: WithEmail
-goauth: WithIPAddressHeader
-goauth: WithIPv6Subnet
 goauth: WithLogger
 goauth: WithMailer
 goauth: WithMaintenance
@@ -993,11 +993,8 @@ goauth: WithOrgPermissions
 goauth: WithOrganizations
 goauth: WithPasswordHashing
 goauth: WithProvider
+goauth: WithProxy
 goauth: WithRateLimit
-goauth: WithRateLimitDefault
-goauth: WithRateLimitEnabled
-goauth: WithRateLimitRoute
-goauth: WithRateLimitStore
 goauth: WithRedis
 goauth: WithRegistration
 goauth: WithSecret
@@ -1005,7 +1002,6 @@ goauth: WithSecurity
 goauth: WithSession
 goauth: WithTemplates
 goauth: WithTransport
-goauth: WithTrustedIPs
 goauth: WithTwoFactor
 hasher/argon2id: DefaultOptions
 hasher/argon2id: ErrInvalidHash
@@ -1147,8 +1143,6 @@ provider/google: Google.Exchange
 provider/google: Google.Name
 provider/google: Google.OAuth2Config
 provider/google: New
-ratelimit: Config
-ratelimit: DefaultRateLimitConfig
 ratelimit: IsDefaultStore
 ratelimit: MemoryStoreOption
 ratelimit: NewMemoryStore

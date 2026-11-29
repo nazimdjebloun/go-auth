@@ -7,6 +7,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/hasher"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
+	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
 	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
@@ -47,11 +48,12 @@ type Config struct {
 	mailer              port.Mailer
 	templates           port.TemplateProvider
 	providers           []port.OAuthProvider
-	auditSinks          []audit.EventSink
 	logger              *slog.Logger
-	rateLimit           *ratelimit.Config
-	passwordHasher      port.Hasher // PasswordHashingConfig.Hasher; nil = bcrypt
-	bcryptCost          int         // PasswordHashingConfig.BcryptCost; 0 = default 12
+	rateLimitConfig     RateLimitConfig
+	proxy               ProxyConfig
+	rateLimit           *ratelimitpolicy.Config // resolved from rateLimitConfig and proxy
+	passwordHasher      port.Hasher             // PasswordHashingConfig.Hasher; nil = bcrypt
+	bcryptCost          int                     // PasswordHashingConfig.BcryptCost; 0 = default 12
 	passwordConcurrency int
 	passwordWorkLimiter *hasher.WorkLimiter
 
@@ -79,6 +81,10 @@ type resolved struct {
 	// validated is set only by NewConfig() after validate() succeeds. New()
 	// checks it, which is what stops a hand-built &Config{} — the fields are
 	// unexported, so such a value can never be populated, only passed.
+	// logMailer is set while mailer is the log mailer EnvironmentDev chose
+	// because none was configured, so a later pass can replace it.
+	logMailer bool
+
 	validated bool
 }
 
@@ -88,7 +94,7 @@ type resolved struct {
 type sectionsSet struct {
 	authentication bool
 	registration   bool
-	rateLimitStore bool // true once WithRateLimitStore/WithRateLimit set a Store — that Store is the consumer's, Close() must not touch it
+	rateLimitStore bool // true once WithRateLimit set a Store — that Store is the consumer's, Close() must not touch it
 }
 
 // Option configures a config. It is an alias rather than a defined type so
@@ -152,24 +158,18 @@ func (c *Config) clone() Config {
 		e := *c.email
 		cfg.email = &e
 	}
-	if c.rateLimit != nil {
-		rl := *c.rateLimit
-		if c.rateLimit.Routes != nil {
-			rl.Routes = make(map[string]ratelimit.Rate, len(c.rateLimit.Routes))
-			for k, v := range c.rateLimit.Routes {
-				rl.Routes[k] = v
-			}
+	if c.rateLimitConfig.Routes != nil {
+		cfg.rateLimitConfig.Routes = make(map[string]ratelimit.Rate, len(c.rateLimitConfig.Routes))
+		for pattern, rate := range c.rateLimitConfig.Routes {
+			cfg.rateLimitConfig.Routes[pattern] = rate
 		}
-		rl.TrustedIPs = append([]string(nil), c.rateLimit.TrustedIPs...)
-		rl.DisabledRoutes = append([]string(nil), c.rateLimit.DisabledRoutes...)
-		// Only consumer-supplied stores may be shared across Auth instances.
-		if !c.set.rateLimitStore {
-			rl.Store = nil
-		}
-		cfg.rateLimit = &rl
 	}
+	cfg.rateLimitConfig.DisabledRoutes = append([]string(nil), c.rateLimitConfig.DisabledRoutes...)
+	cfg.proxy.TrustedIPs = append([]string(nil), c.proxy.TrustedIPs...)
+	// applyDefaults rebuilds the resolved policy from those inputs, so a
+	// store New created for another Auth is never shared.
+	cfg.rateLimit = nil
 	cfg.providers = append([]port.OAuthProvider(nil), c.providers...)
-	cfg.auditSinks = append([]audit.EventSink(nil), c.auditSinks...)
 	if c.audit.Sinks != nil {
 		cfg.audit.Sinks = append([]audit.EventSink(nil), c.audit.Sinks...)
 	}

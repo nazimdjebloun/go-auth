@@ -15,7 +15,7 @@ type Policy struct {
 }
 
 // New validates and snapshots the configuration's route tables.
-func New(cfg *ratelimit.Config) (*Policy, error) {
+func New(cfg *Config) (*Policy, error) {
 	rates, err := routepattern.New(cfg.Routes)
 	if err != nil {
 		return nil, err

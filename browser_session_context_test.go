@@ -21,7 +21,7 @@ import (
 
 // Both frontends deliberately share one API host and one browser cookie jar.
 func TestBrowserSessionContexts_IndependentOnOneAPIHost(t *testing.T) {
-	f := newAppHTTPFixture(t, true, false, WithRateLimitRoute("POST /auth/admin/login", ratelimit.Rate{Requests: 20, Window: time.Minute}))
+	f := newAppHTTPFixture(t, true, false, WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /auth/admin/login": ratelimit.Rate{Requests: 20, Window: time.Minute}}}))
 	hash, err := bcrypt.GenerateFromPassword([]byte("Passw0rd!"), 4)
 	if err != nil {
 		t.Fatal(err)

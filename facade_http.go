@@ -49,7 +49,7 @@ func (a *Auth) RateLimit(next http.Handler) http.Handler {
 // The declaration must be a valid ServeMux pattern and match the request.
 // In browser mode, invalid patterns panic at setup and mismatched requests get
 // 404. Service-only instances return a 503 http_disabled handler.
-// Use the same pattern in WithRateLimitRoute to select a custom rate.
+// Use the same pattern as a RateLimitConfig.Routes key to select a custom rate.
 func (a *Auth) RateLimitWithPattern(pattern string) func(http.Handler) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTPMiddleware
@@ -75,11 +75,7 @@ func (a *Auth) RequireCSRF(next http.Handler) http.Handler {
 	if !a.cfg.browserEnabled() {
 		return a.denyHTTP()
 	}
-	var trusted []string
-	if a.cfg.rateLimit != nil {
-		trusted = a.cfg.rateLimit.TrustedIPs
-	}
-	origin := httpmw.OriginCheck(a.cfg.resolved.origins, false, trusted, a.cfg.logger)
+	origin := httpmw.OriginCheck(a.cfg.resolved.origins, false, a.cfg.proxy.TrustedIPs, a.cfg.logger)
 	return httpmw.BrowserSession(a.cfg.logger, false)(origin(httpmw.CSRFToken(a.cfg.csrf)(next)))
 }
 

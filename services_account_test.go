@@ -393,7 +393,7 @@ func TestAccountCredentialProofs(t *testing.T) {
 }
 
 func TestAccountAndHTTPSessionPaginationSharePolicy(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithRateLimitEnabled(false))
+	f := newAppHTTPFixture(t, false, false, WithRateLimit(RateLimitConfig{Disabled: true}))
 	account := f.a.Account(f.admin)
 	// More than one page makes a cap meaningful; a one-session fixture would
 	// pass even if the Go operation accidentally fetched an unbounded result.

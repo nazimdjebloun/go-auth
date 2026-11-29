@@ -15,13 +15,14 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 )
 
 func TestExtractIP_RemoteAddr(t *testing.T) {
-	cfg := &ratelimit.Config{IPv6Subnet: 64}
+	cfg := &ratelimitpolicy.Config{IPv6Subnet: 64}
 	r := httptest.NewRequest("GET", "/", nil)
 	r.RemoteAddr = "192.168.1.1:34567"
 	ip := extractIP(r, cfg)
@@ -40,7 +41,7 @@ func TestExtractIP_RemoteAddr(t *testing.T) {
 // closest thing to a real client address: everything past it was written by
 // infrastructure we trust.
 func TestExtractIP_XForwardedFor_TakesRightmostUntrustedHop(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		IPv6Subnet:      64,
 		IPAddressHeader: "X-Forwarded-For",
 		TrustedIPs:      []string{"192.168.1.1", "10.0.0.0/8"},
@@ -56,7 +57,7 @@ func TestExtractIP_XForwardedFor_TakesRightmostUntrustedHop(t *testing.T) {
 }
 
 func TestExtractIP_XForwardedFor_IgnoresClientPrependedHop(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		IPv6Subnet:      64,
 		IPAddressHeader: "X-Forwarded-For",
 		TrustedIPs:      []string{"192.168.1.1"},
@@ -78,7 +79,7 @@ func TestExtractIP_XForwardedFor_IgnoresClientPrependedHop(t *testing.T) {
 // that put arbitrary client-chosen bytes straight into the map key — a fresh
 // counter per request, and unbounded key material, from a single IP.
 func TestExtractIP_UnparseableHeaderFallsBackToPeer(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		IPv6Subnet:      64,
 		IPAddressHeader: "X-Forwarded-For",
 		TrustedIPs:      []string{"192.168.1.1"},
@@ -102,7 +103,7 @@ func TestExtractIP_UnparseableHeaderFallsBackToPeer(t *testing.T) {
 // entry is one of our own proxies: it names no client, so the transport
 // address is the only honest answer.
 func TestExtractIP_AllHopsTrustedFallsBackToPeer(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		IPv6Subnet:      64,
 		IPAddressHeader: "X-Forwarded-For",
 		TrustedIPs:      []string{"10.0.0.0/8"},
@@ -116,7 +117,7 @@ func TestExtractIP_AllHopsTrustedFallsBackToPeer(t *testing.T) {
 }
 
 func TestExtractIP_XForwardedFor_NotSpoofableWithoutConfig(t *testing.T) {
-	cfg := &ratelimit.Config{IPv6Subnet: 64}
+	cfg := &ratelimitpolicy.Config{IPv6Subnet: 64}
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("X-Forwarded-For", "10.0.0.1")
 	r.RemoteAddr = "192.0.2.1:1234"
@@ -127,7 +128,7 @@ func TestExtractIP_XForwardedFor_NotSpoofableWithoutConfig(t *testing.T) {
 }
 
 func TestExtractIP_XRealIP(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		IPv6Subnet:      64,
 		IPAddressHeader: "X-Real-IP",
 		TrustedIPs:      []string{"192.168.1.1"},
@@ -142,7 +143,7 @@ func TestExtractIP_XRealIP(t *testing.T) {
 }
 
 func TestExtractIP_CustomHeader(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		IPv6Subnet:      64,
 		IPAddressHeader: "CF-Connecting-IP",
 		TrustedIPs:      []string{"192.168.1.1"},
@@ -157,7 +158,7 @@ func TestExtractIP_CustomHeader(t *testing.T) {
 }
 
 func TestExtractIP_HeaderIgnoredForUntrustedPeer(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		IPv6Subnet:      64,
 		IPAddressHeader: "X-Forwarded-For",
 		TrustedIPs:      []string{"10.0.0.99"},
@@ -173,7 +174,7 @@ func TestExtractIP_HeaderIgnoredForUntrustedPeer(t *testing.T) {
 }
 
 func TestExtractIP_PriorityCustomHeader(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		IPv6Subnet:      64,
 		IPAddressHeader: "CF-Connecting-IP",
 		TrustedIPs:      []string{"192.168.1.1"},
@@ -189,7 +190,7 @@ func TestExtractIP_PriorityCustomHeader(t *testing.T) {
 }
 
 func TestRateLimit_SpoofedHeaderCannotBypass(t *testing.T) {
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:         true,
 		IPv6Subnet:      64,
 		IPAddressHeader: "X-Forwarded-For",
@@ -231,7 +232,7 @@ func (failingStore) Allow(context.Context, string, ratelimit.Rate) (ratelimit.Re
 func TestRateLimit_StoreErrorLogsStructured(t *testing.T) {
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
-	cfg := &ratelimit.Config{
+	cfg := &ratelimitpolicy.Config{
 		Enabled:    true,
 		IPv6Subnet: 64,
 		Store:      failingStore{},
@@ -259,7 +260,7 @@ func TestRateLimit_StoreErrorLogsStructured(t *testing.T) {
 }
 
 func TestExtractIP_IPv6Subnet(t *testing.T) {
-	cfg := &ratelimit.Config{IPv6Subnet: 64}
+	cfg := &ratelimitpolicy.Config{IPv6Subnet: 64}
 	r := httptest.NewRequest("GET", "/", nil)
 	r.RemoteAddr = "[2001:db8::1]:34567"
 	ip := extractIP(r, cfg)
@@ -270,7 +271,7 @@ func TestExtractIP_IPv6Subnet(t *testing.T) {
 }
 
 func TestExtractIP_IPv6NoPort(t *testing.T) {
-	cfg := &ratelimit.Config{IPv6Subnet: 64}
+	cfg := &ratelimitpolicy.Config{IPv6Subnet: 64}
 	r := httptest.NewRequest("GET", "/", nil)
 	r.RemoteAddr = "2001:db8::1"
 	ip := extractIP(r, cfg)

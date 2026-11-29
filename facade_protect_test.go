@@ -21,7 +21,7 @@ import (
 )
 
 func TestProtectMutationSecurityAndParameters(t *testing.T) {
-	f := newAppHTTPFixture(t, false, false, WithRateLimitRoute("POST /widgets/{id}", ratelimit.Rate{Requests: 3, Window: time.Minute}))
+	f := newAppHTTPFixture(t, false, false, WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /widgets/{id}": ratelimit.Rate{Requests: 3, Window: time.Minute}}}))
 	called := 0
 	h := f.a.Protect("POST /widgets/{id}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called++
@@ -73,7 +73,7 @@ func TestProtectCORSApplicationPolicy(t *testing.T) {
 				ExposedHeaders: []string{"Content-Disposition"},
 			},
 		}),
-		WithRateLimitRoute("POST /exports", ratelimit.Rate{Requests: 2, Window: time.Minute}),
+		WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /exports": ratelimit.Rate{Requests: 2, Window: time.Minute}}}),
 	)
 	called := 0
 	protected := f.a.Protect("POST /exports", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

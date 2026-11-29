@@ -26,7 +26,6 @@ goauth.WithAudit(goauth.AuditConfig{
     Sinks:         []audit.EventSink{myKafkaSink}, // optional, default none
     // EnqueueFailureMode resolves fail-open vs fail-closed per event (nil = fail-open everywhere)
 })
-goauth.WithAuditSink(myOtherSink) // optional — adds one more sink at a time
 ```
 
 | Field | Type | Default | Notes |
@@ -45,7 +44,7 @@ goauth.WithAuditSink(myOtherSink) // optional — adds one more sink at a time
 | `OutboxMaxRows` | `int` | `100000` | Backlog emergency valve: dead-lettered rows are shed first, then oldest pending. Shredding never touches `audit_log`; shedding pending rows is logged at ERROR. Negative disables. |
 | `Sinks` | `[]audit.EventSink` | none | Extra destinations — Kafka, NATS, a webhook. Custom external sinks must also implement `audit.BatchDeliveryTimeBounder`. One outbox row tracks fan-out to the configured set. |
 
-`WithAuditSink` appends one sink at a time without needing to repeat the whole config; calling `WithAudit` more than once doesn't duplicate sinks already added.
+List every delivery sink in `Sinks`; each `WithAudit` call replaces the previous one, so repeating it never registers a sink twice. Sinks require `Enabled`, or `NewConfig` fails with `Audit.Sinks: requires Audit.Enabled`.
 
 Startup rejects an unsafe or unbounded sink/lease combination and refuses to enable external delivery when `audit_outbox` is missing. Apply the schema migration before deploying this write path; `goauth.New` returns an error instead of starting with a delivery configuration it cannot honor. Finite audit retention also rejects negative (unbounded) outbox clocks.
 
@@ -60,7 +59,7 @@ sink, err := audit.NewWebhookSink(audit.WebhookConfig{
     Timeout:  10 * time.Second,     // optional, default 10s
 })
 if err != nil { /* empty endpoint */ }
-goauth.WithAuditSink(sink)
+goauth.WithAudit(goauth.AuditConfig{Enabled: true, Sinks: []audit.EventSink{sink}})
 ```
 
 Each audit event is delivered as one HTTP `POST` with the JSON-serialized `audit.Event` body. When `Secret` is set, every request carries an `X-Signature: sha256=<hex>` header — the HMAC-SHA256 of the raw body — which the receiver should recompute and verify (constant-time compare) before trusting the payload; a discovered URL alone must not allow forged events.
@@ -77,7 +76,7 @@ The database claim rechecks the retry deadline before incrementing the attempt c
 
 ### Consumer notes
 
-Sinks are read once at startup: a sink added after records have already run (`WithAuditSink` on a live instance) gets no outbox rows for events recorded before it was registered — those events went to the sinks that existed then. Register every delivery sink before the first request.
+Sinks are read once at startup: a sink added after records have already run (a new `AuditConfig.Sinks` entry on a running deployment) gets no outbox rows for events recorded before it was registered — those events went to the sinks that existed then. Register every delivery sink before the first request.
 
 The outbox tracks one obligation per event, not one row per sink. If an earlier sink succeeds and a later sink fails, retrying the obligation may redeliver the event to the earlier sink. This is another reason every receiver must make event-ID deduplication atomic with its side effect.
 

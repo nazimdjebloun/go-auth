@@ -23,6 +23,7 @@ func (c *Config) validate() error {
 		c.validateDatabase,
 		c.validateSession,
 		c.validateBrowser,
+		c.validateProxy,
 		c.validateSecurity,
 		c.validateTwoFactor,
 		c.validateMailer,
@@ -105,18 +106,6 @@ func (c *Config) validateCoherence() []error {
 			"Registration", ConfigDependency,
 			"AllowPublic or InviteSignup is set but no registration method is enabled; "+
 				"set Registration.EmailPassword or Registration.OAuth",
-		))
-	}
-
-	// A forwarding header is only as trustworthy as the hop that set it.
-	// Honouring one with no trusted peers lets any client pick its own
-	// rate-limit bucket.
-	if c.httpRateLimitEnabled() &&
-		c.rateLimit.IPAddressHeader != "" && len(c.rateLimit.TrustedIPs) == 0 {
-		errs = append(errs, configIssue(
-			"RateLimit.IPAddressHeader", ConfigDependency,
-			"requires RateLimit.TrustedIPs; without trusted proxies any client can spoof the header "+
-				"to bypass rate limiting",
 		))
 	}
 
