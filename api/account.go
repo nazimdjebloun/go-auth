@@ -50,5 +50,5 @@ type ListOwnOrgsInput struct {
 	OrderBy        UserOrgSortField `json:"orderBy,omitempty"`
 	OrderDirection SortDirection    `json:"orderDirection,omitempty"`
 	Offset         int              `json:"offset"`
-	Limit          *int             `json:"limit,omitempty"`
+	Limit          int              `json:"limit,omitempty"` // 0 = the default 20; at most 100
 }

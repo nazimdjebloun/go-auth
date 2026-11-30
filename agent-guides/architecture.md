@@ -8,7 +8,7 @@
 | Construction and wiring | `auth.go`, `wire_*.go` | Build repositories, services, middleware, handlers, and adapters |
 | Public facade and capabilities | `facade_*.go`, `services.go`, `services_account.go`, `services_trusted.go` | Authentication flows, actor-bound self-service, authorized management, trusted primitives, and HTTP helpers |
 | Public operation types | `api/` | Transport-neutral inputs, results, and sort types; imports `domain` |
-| Route registration | `internal/routes/`, `internal/httproutes/`, `mount.go` | Canonical patterns, wrapped route entries, public lookup, and `http.ServeMux` registration |
+| Route registration | `routes/`, `internal/httproutes/`, `mount.go` | Public canonical patterns, wrapped route entries, public lookup, and `http.ServeMux` registration |
 | HTTP handlers | `internal/handler/` | Decode/encode HTTP, cookies, and thin service calls |
 | Business logic | `internal/service/` | Authentication, sessions, passwords, verification, invites, admin, OAuth, organizations, 2FA, app/org permissions, and catalog sync |
 | Extension points | `port/` | Public interfaces applications implement: mailer, OAuth provider, templates, password hasher |
@@ -24,7 +24,8 @@
 
 ## Request flow
 
-Canonical patterns live in `internal/routes`. `wire_http.go` builds handlers
+Canonical patterns live in the public `routes` package, one constant per
+mounted route, which applications use to name a route. `wire_http.go` builds handlers
 and middleware; `internal/httproutes` pairs enabled patterns with their exact
 wrapped handlers. `Mount` registers them on a Go 1.22+ `*http.ServeMux`. Handlers
 stay transport-focused and delegate business behavior to `internal/service`.

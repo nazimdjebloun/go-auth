@@ -2,6 +2,7 @@ package goauth
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/nazimdjebloun/go-auth/port"
@@ -81,5 +82,29 @@ func TestNewConfig_WithProvider(t *testing.T) {
 	}
 	if cfg.providers[0].Name() != "mock" {
 		t.Errorf("expected name 'mock', got %q", cfg.providers[0].Name())
+	}
+}
+
+// The provider name is the {provider} segment of every OAuth route, so a name
+// that cannot be one segment, or that a fixed route shadows, never routes.
+func TestNewConfig_RejectsProviderNamesThatCannotRoute(t *testing.T) {
+	for _, tc := range []struct{ name, want string }{
+		{"providers", `Providers[0].Name: "providers" is reserved; GET /auth/oauth/providers lists the providers`},
+		{"acme/sso", `Providers[0].Name: "acme/sso" contains a slash`},
+		{"..", `Providers[0].Name: ".." is a dot segment`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := NewConfig(append(validConfigOpts(), WithProvider(&mockProvider{name: tc.name}))...)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("provider %q: err = %v, want %q", tc.name, err, tc.want)
+			}
+		})
+	}
+	// Names that share a segment with fixed OAuth routes but are never
+	// shadowed by them still work, as do ordinary names.
+	for _, name := range []string{"invite", "google", "microsoft-entra", "Acme_SSO.v2"} {
+		if _, err := NewConfig(append(validConfigOpts(), WithProvider(&mockProvider{name: name}))...); err != nil {
+			t.Errorf("provider %q rejected: %v", name, err)
+		}
 	}
 }

@@ -3,7 +3,7 @@ package ratelimitpolicy
 import (
 	"testing"
 
-	"github.com/nazimdjebloun/go-auth/internal/routes"
+	"github.com/nazimdjebloun/go-auth/routes"
 )
 
 func TestDefaultsCoverTheSensitiveRoutes(t *testing.T) {

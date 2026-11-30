@@ -2,7 +2,6 @@ package handler
 
 import (
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -28,8 +27,10 @@ func (h *Handler) listAuditLogs(w http.ResponseWriter, r *http.Request, userID *
 		return
 	}
 
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, limit, ok := h.pageQuery(w, r)
+	if !ok {
+		return
+	}
 
 	var eventTypes []string
 	if v := r.URL.Query().Get("event_type"); v != "" {

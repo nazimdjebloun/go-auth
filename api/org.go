@@ -63,7 +63,7 @@ type AdminListOrgMembersInput struct {
 	OrderBy        OrgMemberSortField
 	OrderDirection SortDirection
 	Offset         int
-	Limit          *int // nil = default 20; explicit 0 = unlimited; else capped at 100
+	Limit          int // 0 = the default 20; at most 100
 }
 
 // AdminListOrgsInput contains administrator organization filters.
@@ -76,7 +76,7 @@ type AdminListOrgsInput struct {
 	OrderBy        OrgSortField
 	OrderDirection SortDirection
 	Offset         int
-	Limit          *int // nil = default 20; explicit 0 = unlimited; else capped at 100
+	Limit          int // 0 = the default 20; at most 100
 }
 
 // AdminListOrgsResult contains organizations and the matching total.
@@ -96,7 +96,7 @@ type AdminListUserOrgsInput struct {
 	OrderBy        UserOrgSortField
 	OrderDirection SortDirection
 	Offset         int
-	Limit          *int
+	Limit          int // 0 = the default 20; at most 100
 }
 
 // AdminOrgActionInput identifies an organization and administrator.
@@ -189,7 +189,7 @@ type ListMembersInput struct {
 	OrderBy        OrgMemberSortField
 	OrderDirection SortDirection
 	Offset         int
-	Limit          *int // nil = default 20; explicit 0 = unlimited; else capped at 100
+	Limit          int // 0 = the default 20; at most 100
 }
 
 // MemberProfile is the part of an account that fellow organization members
@@ -246,7 +246,7 @@ type ListOrgInvitesInput struct {
 	OrderBy        OrgInviteSortField
 	OrderDirection SortDirection
 	Offset         int
-	Limit          *int // nil = default 20; explicit 0 = unlimited; else capped at 100
+	Limit          int // 0 = the default 20; at most 100
 }
 
 // ListOrgInvitesResult contains invitations and the matching total.
@@ -265,7 +265,7 @@ type ListUserOrgsInput struct {
 	OrderBy        UserOrgSortField
 	OrderDirection SortDirection
 	Offset         int
-	Limit          *int // nil = default 20; explicit 0 = unlimited; else capped at 100
+	Limit          int // 0 = the default 20; at most 100
 }
 
 // ListUserOrgsResult contains organizations and the matching total.

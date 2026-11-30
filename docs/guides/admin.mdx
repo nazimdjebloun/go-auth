@@ -494,7 +494,7 @@ await apiRequest("PATCH", `/admin/users/${userId}/role`, { role: "admin" });
 
 ---
 
-### Ban / unban a user — `PATCH /admin/users/{userID}/ban`, `PATCH /admin/users/{userID}/unban`
+### Ban / unban a user — `POST /admin/users/{userID}/ban`, `POST /admin/users/{userID}/unban`
 
 Banning revokes every one of that user's sessions immediately, in the same request — a banned user can't keep using an already-open tab. `AuthService.ValidateSession` also checks `IsBanned` on every request going forward, so even a session created *after* the ban (there isn't one, since sessions are revoked) or a stale in-memory session on the client would still be rejected server-side.
 
@@ -513,7 +513,7 @@ Banning revokes every one of that user's sessions immediately, in the same reque
 
 ```bash
 CSRF=$(curl -fsS -H "X-GoAuth-Session: admin" https://api.myapp.com/auth/csrf-token -b admin-cookies.txt -c admin-cookies.txt | jq -r .token)
-curl -H "X-GoAuth-Session: admin" -X PATCH https://api.myapp.com/admin/users/b3f1.../ban \
+curl -H "X-GoAuth-Session: admin" -X POST https://api.myapp.com/admin/users/b3f1.../ban \
   -H "X-CSRF-Token: $CSRF" \
   -c admin-cookies.txt \
   -H "Origin: https://myapp.com" \
@@ -534,7 +534,7 @@ err  = auth.Services().Admin.UnbanUser(ctx, api.UnbanUserInput{UserID: userID, A
 #### Client
 
 ```ts
-await apiRequest("PATCH", `/admin/users/${userId}/ban`);
+await apiRequest("POST", `/admin/users/${userId}/ban`);
 ```
 
 ---
@@ -932,7 +932,7 @@ Platform-admin oversight of organizations: list any org, view one regardless of 
 
 ### List organizations — `GET /admin/orgs`
 
-Query (all optional): `search` (matches name or slug), `createdAfter`, `createdBefore` (RFC3339), `orderBy` (`name` default, `created_at`, `member_count`), `orderDirection` (`asc` default, `desc`), `offset`, `limit` (omit for default `20`; `0` = unlimited; else capped at `100`).
+Query (all optional): `search` (matches name or slug), `createdAfter`, `createdBefore` (RFC3339), `orderBy` (`name` default, `created_at`, `member_count`), `orderDirection` (`asc` default, `desc`), `offset`, `limit` (1–100, default `20`; see [paging](../routes/index.mdx#paging)).
 
 **Response**: `{ "orgs": [...], "limit": 20, "offset": 0 }` — no total; use `GET /admin/orgs/count` (below).
 
@@ -1067,7 +1067,7 @@ const { count } = await apiRequest("GET", "/admin/orgs/org-123/members/count");
 
 Every org `{userID}` belongs to, filterable by the membership role. The self-service `GET /auth/orgs` only ever reads the *caller's* memberships; this reads someone else's, so it requires a platform admin. Responds 404 if `{userID}` doesn't exist. Does **not** publish an audit event — it returns org metadata the admin can already list.
 
-**Query params**: `search` (org name or slug), `role` (`owner`, `admin` or `member` — any other value is a 400, as on [every org listing](./organizations.mdx#list-your-orgs--get-authorgs)), `orderBy` (`name` default, `created_at`, `member_count`), `orderDirection` (`asc` default, `desc`), `offset`, `limit` (default 20, capped at 100; `limit=0` means unlimited, as on the other list endpoints).
+**Query params**: `search` (org name or slug), `role` (`owner`, `admin` or `member` — any other value is a 400, as on [every org listing](./organizations.mdx#list-your-orgs--get-authorgs)), `orderBy` (`name` default, `created_at`, `member_count`), `orderDirection` (`asc` default, `desc`), `offset`, `limit` (1–100, default 20, as on every list; see [paging](../routes/index.mdx#paging)).
 
 **Response**: `{ "orgs": [...], "limit": 20, "offset": 0 }` — no total; use `GET /admin/users/{userID}/orgs/count` below.
 
@@ -1094,7 +1094,7 @@ result, err := auth.Services().AdminOrg.AdminListUserOrgs(ctx, api.AdminListUser
 // result.Orgs, result.Limit, result.Offset
 ```
 
-`Role` is a `*domain.OrgRole` — leave it `nil` for every role. `Limit` is a `*int` with the same `nil` / `&0` semantics as the self-service listing (see [Organizations](./organizations.mdx#list-your-orgs--get-authorgs)).
+`Role` is a `*domain.OrgRole` — leave it `nil` for every role. `Limit` is 1–100, with `0` meaning the default of 20; anything else returns `invalid_input`, as on every list (see [paging](../routes/index.mdx#paging)).
 
 ---
 
@@ -1369,7 +1369,7 @@ const { count } = await apiRequest("GET", "/admin/invites/count?status=pending")
 
 ---
 
-### Revoke an invite — `DELETE /admin/invites/{inviteID}`
+### Revoke an invite — `POST /admin/invites/{inviteID}/revoke`
 
 Soft-cancels it — sets `status: "revoked"`. The row still exists, so it still shows up in [List invites](#list-invites--get-admininvites); an attempt to redeem it fails with `invite_already_used` instead of `invite_not_found`.
 
@@ -1379,7 +1379,7 @@ Soft-cancels it — sets `status: "revoked"`. The row still exists, so it still 
 
 ```bash
 CSRF=$(curl -fsS -H "X-GoAuth-Session: admin" https://api.myapp.com/auth/csrf-token -b admin-cookies.txt -c admin-cookies.txt | jq -r .token)
-curl -H "X-GoAuth-Session: admin" -X DELETE https://api.myapp.com/admin/invites/9e2c... \
+curl -H "X-GoAuth-Session: admin" -X POST https://api.myapp.com/admin/invites/9e2c.../revoke \
   -H "X-CSRF-Token: $CSRF" \
   -c admin-cookies.txt \
   -H "Origin: https://myapp.com" \
@@ -1399,7 +1399,7 @@ err := auth.Services().AdminInvite.RevokeInvite(ctx, api.RevokeInviteInput{Invit
 #### Client
 
 ```ts
-await apiRequest("DELETE", `/admin/invites/${inviteId}`);
+await apiRequest("POST", `/admin/invites/${inviteId}/revoke`);
 ```
 
 ---
@@ -1448,7 +1448,7 @@ await apiRequest("POST", `/admin/invites/${inviteId}/resend`);
 
 ---
 
-### Permanently delete an invite — `DELETE /admin/invites/{inviteID}/hard`
+### Permanently delete an invite — `POST /admin/invites/{inviteID}/delete`
 
 Unlike revoke, this removes the row entirely — no trace left in [List invites](#list-invites--get-admininvites). Use revoke for the normal "this invite is no longer valid" case; reach for this only when the record itself shouldn't exist anymore (e.g. it was created for the wrong email).
 
@@ -1458,7 +1458,7 @@ Unlike revoke, this removes the row entirely — no trace left in [List invites]
 
 ```bash
 CSRF=$(curl -fsS -H "X-GoAuth-Session: admin" https://api.myapp.com/auth/csrf-token -b admin-cookies.txt -c admin-cookies.txt | jq -r .token)
-curl -H "X-GoAuth-Session: admin" -X DELETE https://api.myapp.com/admin/invites/9e2c.../hard \
+curl -H "X-GoAuth-Session: admin" -X POST https://api.myapp.com/admin/invites/9e2c.../delete \
   -H "X-CSRF-Token: $CSRF" \
   -c admin-cookies.txt \
   -H "Origin: https://myapp.com" \
@@ -1478,7 +1478,7 @@ err := auth.Services().AdminInvite.HardDeleteInvite(ctx, api.HardDeleteInviteInp
 #### Client
 
 ```ts
-await apiRequest("DELETE", `/admin/invites/${inviteId}/hard`);
+await apiRequest("POST", `/admin/invites/${inviteId}/delete`);
 ```
 
 ---

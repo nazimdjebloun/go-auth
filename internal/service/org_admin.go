@@ -35,14 +35,9 @@ func (s *OrgService) AdminListOrgs(ctx context.Context, input api.AdminListOrgsI
 	if err := s.requirePlatformAdmin(ctx, input.ActorID, input.ActorSessionID); err != nil {
 		return nil, err
 	}
-	limit := 20
-	if input.Limit != nil {
-		limit = *input.Limit
-		if limit < 0 {
-			limit = 20
-		} else if limit > 100 {
-			limit = 100
-		}
+	limit, err := PageLimit(input.Offset, input.Limit)
+	if err != nil {
+		return nil, err
 	}
 	orgs, err := s.orgs.List(ctx, storage.OrgFilter{
 		Search:         input.Search,
@@ -105,14 +100,9 @@ func (s *OrgService) AdminListUserOrgs(ctx context.Context, input api.AdminListU
 	if user, err := s.users.GetByID(ctx, input.UserID); err != nil || user == nil {
 		return nil, domain.ErrUserNotFound
 	}
-	limit := 20
-	if input.Limit != nil {
-		limit = *input.Limit
-		if limit < 0 {
-			limit = 20
-		} else if limit > 100 {
-			limit = 100
-		}
+	limit, err := PageLimit(input.Offset, input.Limit)
+	if err != nil {
+		return nil, err
 	}
 	orgs, err := s.orgs.ListUserOrgs(ctx, input.UserID, storage.UserOrgFilter{
 		Search:         input.Search,
@@ -177,14 +167,9 @@ func (s *OrgService) AdminListOrgMembers(ctx context.Context, input api.AdminLis
 	if err := s.requirePlatformAdmin(ctx, input.ActorID, input.ActorSessionID); err != nil {
 		return nil, err
 	}
-	limit := 20
-	if input.Limit != nil {
-		limit = *input.Limit
-		if limit < 0 {
-			limit = 20
-		} else if limit > 100 {
-			limit = 100
-		}
+	limit, err := PageLimit(input.Offset, input.Limit)
+	if err != nil {
+		return nil, err
 	}
 	members, err := s.orgs.ListMembers(ctx, input.OrgID, storage.OrgMemberFilter{
 		Role:           input.Role,

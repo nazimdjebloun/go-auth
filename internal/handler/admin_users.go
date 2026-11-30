@@ -2,7 +2,6 @@ package handler
 
 import (
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
@@ -10,17 +9,10 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
-// parseListUsersInput reads the shared /admin/users query params. Offset,
-// Limit, OrderBy and OrderDirection are only meaningful for the list;
-// CountUsers ignores them.
+// parseListUsersInput reads the shared /admin/users filter params. OrderBy and
+// OrderDirection are only meaningful for the list; CountUsers ignores them.
+// ListUsers adds the page.
 func parseListUsersInput(r *http.Request, actorID string) (api.AdminListUsersInput, error) {
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	if limit <= 0 {
-		limit = 20
-	} else if limit > 100 {
-		limit = 100
-	}
 
 	var email *string
 	if e := r.URL.Query().Get("email"); e != "" {
@@ -77,8 +69,6 @@ func parseListUsersInput(r *http.Request, actorID string) (api.AdminListUsersInp
 	return api.AdminListUsersInput{
 		AppRoleID: optionalAppRoleID(r),
 		ActorID:   actorID, ActorSessionID: actorSessionID(r),
-		Offset:           offset,
-		Limit:            limit,
 		Email:            email,
 		Role:             role,
 		IsBanned:         isBanned,
@@ -101,6 +91,10 @@ func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	input, err := parseListUsersInput(r, actor.ID)
 	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	if input.Offset, input.Limit, err = parsePage(r); err != nil {
 		h.writeError(w, err)
 		return
 	}
@@ -259,12 +253,9 @@ func (h *Handler) AdminListUserSessions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	userID := r.PathValue("userID")
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	if limit <= 0 {
-		limit = 20
-	} else if limit > 100 {
-		limit = 100
+	offset, limit, ok := h.pageQuery(w, r)
+	if !ok {
+		return
 	}
 
 	sessions, total, aerr := h.services.Admin.ListUserSessions(r.Context(), api.AdminListUserSessionsInput{
@@ -277,7 +268,7 @@ func (h *Handler) AdminListUserSessions(w http.ResponseWriter, r *http.Request) 
 		h.writeError(w, aerr)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"sessions": sessions, "total": total})
+	h.writeJSON(w, http.StatusOK, map[string]any{"sessions": sessions, "total": total, "limit": appliedLimit(offset, limit), "offset": offset})
 }
 
 // GetUserDetail returns one user's administrative details.

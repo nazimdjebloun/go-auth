@@ -19,10 +19,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
+	"github.com/nazimdjebloun/go-auth/routes"
 )
 
 type appHTTPFixture struct {
@@ -333,13 +333,13 @@ func TestAppPermissionsHTTPAccountCreationAndSessionDelegation(t *testing.T) {
 
 func TestAppPermissionsHTTPAssuranceAndOptionalManagement(t *testing.T) {
 	f := newAppHTTPFixture(t, false, true)
-	if _, ok := f.a.Handler(routes.AppAccess); !ok {
+	if _, ok := f.a.Handler(routes.GetAppAccess); !ok {
 		t.Fatal("missing self access")
 	}
-	if _, ok := f.a.Handler(routes.AppLibraryPermissions); ok {
+	if _, ok := f.a.Handler(routes.AdminListAppLibraryPermissions); ok {
 		t.Fatal("management exposed without opt-in")
 	}
-	if _, ok := f.a.Handler(routes.GetAppUserAccess); ok {
+	if _, ok := f.a.Handler(routes.AdminGetAppUserAccess); ok {
 		t.Fatal("target access exposed without management opt-in")
 	}
 	f.request(t, "GET", "/admin/users", "", f.token, 403)
@@ -646,7 +646,7 @@ func TestAppPermissionsDisabledCapabilityFailsClosed(t *testing.T) {
 	if !isDisabledCapability(a.Trusted().AppPermissions) {
 		t.Fatal("disabled capability is live")
 	}
-	for _, pattern := range []string{routes.AppAccess, routes.AppLibraryPermissions, routes.ListAppRoles, routes.GetAppUserAccess} {
+	for _, pattern := range []string{routes.GetAppAccess, routes.AdminListAppLibraryPermissions, routes.AdminListAppRoles, routes.AdminGetAppUserAccess} {
 		if _, ok := a.Handler(pattern); ok {
 			t.Fatalf("disabled route exposed: %s", pattern)
 		}

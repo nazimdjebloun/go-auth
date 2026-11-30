@@ -343,14 +343,9 @@ func (s *OrgService) DeleteOrg(ctx context.Context, input api.DeleteOrgInput) er
 
 // ListUserOrgs returns a user's organizations.
 func (s *OrgService) ListUserOrgs(ctx context.Context, input api.ListUserOrgsInput) (*api.ListUserOrgsResult, error) {
-	limit := 20
-	if input.Limit != nil {
-		limit = *input.Limit
-		if limit < 0 {
-			limit = 20
-		} else if limit > 100 {
-			limit = 100
-		}
+	limit, err := PageLimit(input.Offset, input.Limit)
+	if err != nil {
+		return nil, err
 	}
 	orgs, err := s.orgs.ListUserOrgs(ctx, input.UserID, storage.UserOrgFilter{
 		Search:         input.Search,
@@ -857,14 +852,9 @@ func (s *OrgService) ListMembers(ctx context.Context, input api.ListMembersInput
 	if err := s.requireRole(ctx, input.OrgID, input.ActorID, domain.OrgRoleMember); err != nil {
 		return nil, err
 	}
-	limit := 20
-	if input.Limit != nil {
-		limit = *input.Limit
-		if limit < 0 {
-			limit = 20
-		} else if limit > 100 {
-			limit = 100
-		}
+	limit, err := PageLimit(input.Offset, input.Limit)
+	if err != nil {
+		return nil, err
 	}
 	members, err := s.orgs.ListMembers(ctx, input.OrgID, storage.OrgMemberFilter{
 		Role:           input.Role,

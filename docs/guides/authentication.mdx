@@ -316,7 +316,7 @@ For a complete email verification form with resend, see [Client → Email verifi
 
 Two-step: look up the invite to pre-fill the form, then complete registration with it. Invite accounts are created **pre-verified** — there's no separate email-verification step.
 
-**`GET /auth/invite/info?token=...`** — public lookup, used to show "you're signing up as `ada@example.com`" before the user types a password.
+**`POST /auth/invite/lookup`** — body `{ "code" }`. A public lookup, used to show "you're signing up as `ada@example.com`" before the user types a password. The code travels in the body rather than the URL, which access logs and browser history record.
 
 ```json
 { "email": "ada@example.com" }
@@ -324,12 +324,13 @@ Two-step: look up the invite to pre-fill the form, then complete registration wi
 
 | Code | Status | Cause |
 |---|---|---|
-| `missing_token` | 400 | `token` query param omitted |
-| `invite_not_found` | 404 | Token doesn't match any invite |
+| `missing_token` | 400 | `code` omitted |
+| `invite_not_found` | 404 | Code doesn't match any invite |
 | `invite_already_used` | 410 | Invite was already accepted |
+| `invite_expired` | 410 | Invite has expired |
 | `invite_revoked` | 403 | Invite was revoked by an admin |
 
-**`POST /auth/invite/register`** — body `{ "code", "name", "password", "confirmPassword" }`. `code` is the same raw token as `token` above, just renamed in the body.
+**`POST /auth/invite/register`** — body `{ "code", "name", "password", "confirmPassword" }`, with the same `code` as the lookup.
 
 ```json
 {
@@ -351,11 +352,17 @@ Two-step: look up the invite to pre-fill the form, then complete registration wi
 #### curl
 
 ```bash
+CSRF=$(curl -fsS https://api.myapp.com/auth/csrf-token -b cookies.txt -c cookies.txt | jq -r .token)
+
 # 1. Look up the invite
-curl "https://api.myapp.com/auth/invite/info?token=THE_RAW_CODE"
+curl -X POST https://api.myapp.com/auth/invite/lookup \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt \
+  -H "Content-Type: application/json" \
+  -H "Origin: https://myapp.com" \
+  -d '{"code":"THE_RAW_CODE"}'
 
 # 2. Complete registration
-CSRF=$(curl -fsS https://api.myapp.com/auth/csrf-token -b cookies.txt -c cookies.txt | jq -r .token)
 curl -X POST https://api.myapp.com/auth/invite/register \
   -H "X-CSRF-Token: $CSRF" \
   -b cookies.txt \
@@ -388,9 +395,7 @@ result, err := auth.Services().Invite.CompleteInviteRegistration(ctx, api.Comple
 #### Client
 
 ```ts
-const { email } = await apiRequest(
-  API_BASE, "GET", `/auth/invite/info?token=${encodeURIComponent(token)}`
-);
+const { email } = await apiRequest(API_BASE, "POST", "/auth/invite/lookup", { code: token });
 
 const result = await apiRequest(API_BASE, "POST", "/auth/invite/register", {
   code: token,

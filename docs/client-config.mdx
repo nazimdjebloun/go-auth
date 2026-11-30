@@ -270,8 +270,6 @@ export const sessionsApi = {
   list: (offset = 0, limit = 20) =>
     apiRequest("GET", `/auth/sessions?offset=${offset}&limit=${limit}`),
 
-  listAll: () => apiRequest("GET", "/auth/sessions/all"),
-
   revoke: (sessionId: string) =>
     apiRequest("DELETE", `/auth/sessions/${sessionId}`),
 

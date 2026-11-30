@@ -238,7 +238,7 @@ for {
 }
 ```
 
-`List` returns entries newest first; `Limit` 0 selects 50 and larger values are capped at 200. `Count` and `CountByDay` take the same filters and ignore `Offset` and `Limit`, and `Get(ctx, id)` returns one entry or `domain.ErrAuditLogNotFound`.
+`List` returns entries newest first; `Limit` 0 selects 50, and a `Limit` above 200 or a negative `Offset` returns `invalid_input`. `Count` and `CountByDay` take the same filters and ignore `Offset` and `Limit`, and `Get(ctx, id)` returns one entry or `domain.ErrAuditLogNotFound`.
 
 ---
 

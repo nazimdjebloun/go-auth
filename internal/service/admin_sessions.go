@@ -46,11 +46,9 @@ func (s *AdminService) ListSessions(ctx context.Context, input api.AdminListSess
 	if err := s.requireOperation(ctx, input.ActorID, input.ActorSessionID, "goauth.app.sessions.read"); err != nil {
 		return nil, err
 	}
-	limit := input.Limit
-	if limit <= 0 {
-		limit = 20
-	} else if limit > 100 {
-		limit = 100
+	limit, err := PageLimit(input.Offset, input.Limit)
+	if err != nil {
+		return nil, err
 	}
 
 	sessions, err := s.sessions.ListAll(ctx, s.sessionFilterFromInput(input, limit))
@@ -101,12 +99,15 @@ func (s *AdminService) ListUserSessions(ctx context.Context, input api.AdminList
 	if err := s.requireOperation(ctx, input.ActorID, input.ActorSessionID, "goauth.app.sessions.read"); err != nil {
 		return nil, 0, err
 	}
-	_, err := s.targetUser(ctx, input.UserID)
+	limit, err := PageLimit(input.Offset, input.Limit)
 	if err != nil {
 		return nil, 0, err
 	}
+	if _, err := s.targetUser(ctx, input.UserID); err != nil {
+		return nil, 0, err
+	}
 
-	sessions, total, err := s.sessions.ListByUserID(ctx, input.UserID, input.Offset, input.Limit)
+	sessions, total, err := s.sessions.ListByUserID(ctx, input.UserID, input.Offset, limit)
 	if err != nil {
 		s.log.Error("failed to list user sessions", "err", err, "user_id", input.UserID)
 		return nil, 0, domain.ErrInternal

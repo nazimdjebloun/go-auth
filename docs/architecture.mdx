@@ -74,8 +74,8 @@ direct Go calls retain enforcement. No permission snapshot is stored in a sessio
 The self org list checks `organization.read` separately for every returned org
 before exposing its metadata and creator. These live checks can read the actor,
 membership, role, session and relevant definitions/grants per row; query cost
-therefore grows with the number of listed orgs. Paginate large membership lists
-and avoid `limit=0` on that hot path. There is no batched permission evaluation.
+therefore grows with the number of listed orgs. Pages hold at most 100 orgs, which bounds
+that cost per request. There is no batched permission evaluation.
 See [org permissions](./guides/org-permissions.mdx) and its
 [HTTP reference](./routes/org-authorization.mdx). The fixed-role access model
 below describes the default mode; opt-in custom roles use explicit operation grants.
@@ -106,7 +106,7 @@ implement this input contract as well.
 | `middleware` | Public read-only request accessors (`Actor`, `User`, `Session`, `OrgID`, `OrgRole`) over `internal/httpmw`, plus `middleware/middlewaretest` for handler tests. |
 | `internal/httpmw` | Cross-cutting HTTP concerns: `AuthMiddleware`/`RequireRole` (session and role gating), `OriginCheck`/`CSRFToken` (CSRF), `RateLimit`, `CORS`, `RequireOrgMember`/`RequireOrgRole` (org access control, resolved from an `{orgID}` path segment), `RequireActiveOrg` (the same role check, resolved from the session's active org instead). The root facade's organization guards (`goauth.OrgRole`, `goauth.ActiveOrgRole` and the permission guards) compose these checks, and `Auth.HandleOrg`/`Auth.ProtectOrg` pass an authorized `OrgScope` directly to application handlers. |
 | `provider` | Built-in OAuth provider adapters (`provider/google`, `provider/github`), each implementing `port.OAuthProvider`. |
-| `ratelimit` | The rate limiter itself: `Config`, the `Store` interface, and the built-in in-memory implementation. |
+| `ratelimit` | The rate limiter's storage contract: `Rate`, `Result`, the `Store` interface, and the built-in in-memory implementation. The limiter's resolved policy lives in `internal/ratelimitpolicy`, built from `RateLimitConfig` and `ProxyConfig`. |
 | `audit` | The durable audit pipeline: `Service.Record` writes the record and its outbox obligation inside the caller's transaction (successful writes commit or roll back with the change; failed writes follow the configured enqueue policy), the dispatcher claims and delivers external sinks, and the janitor enforces the outbox clocks. |
 | `emailtemplate` | The default `TemplateProvider`: embedded HTML/text templates for every email the library sends. |
 | `internal/token` | Cryptographically random opaque token generation (`crypto/rand`, 32 bytes, hex-encoded). |
@@ -114,12 +114,12 @@ implement this input contract as well.
 | `internal/handler` | HTTP adapters. Decodes requests, calls a service method, writes the JSON response, or sets cookies. Files are split by concern, including auth, sessions, OAuth, organizations, and admin operations. |
 | `internal/migrations` | Immutable embedded catalogs, standalone execution, database history, migration locks, baseline adoption, verification and artifact export. The root migration functions expose this independently of `Auth`. |
 | `internal/sqlstore` | The `internal/storage` repository interfaces implemented over `database/sql`. One `_repo.go` per aggregate, plus the `DB` wrapper described below. |
-| `internal/routes` | Canonical `"METHOD /path"` constants used by HTTP wiring and rate limit configuration. |
+| `routes` | Public canonical `"METHOD /path"` constants for every mounted route, used by HTTP wiring, rate limit configuration and applications naming a route. |
 | `internal/sessioncontext` | Internal app/admin credential context carried through services, refresh, 2FA, and OAuth. HTTP middleware validates the selector; it grants no permissions. |
 | `internal/httproutes` | The enabled route registry: pairs canonical patterns with handlers and each route's exact middleware chain. |
 | `internal` | Other unexported packages not part of the public API: `schema` (the embedded SQL statements + the statement splitter), `testutil` (hand-written fakes for the `internal/storage` interfaces), and low-level `crypto`/`keyring`/`otp` helpers. |
 
-The dependency direction is strict: `domain` depends on nothing in this module; `permission` is independent; `api` depends on `domain` and `permission`; `port` and `internal/storage` depend on `api`, `domain` and `permission`; and `service` depends on those public types plus the immutable internal permission catalog. The root package owns the public `Services` capability interfaces in `services.go` and wires concrete service implementations behind them. `internal/sqlstore` implements repository interfaces; `internal/handler` and `internal/httpmw` consume the service operations for HTTP. `internal/httproutes` composes `internal/handler` with the canonical patterns in `internal/routes`. Nothing in `service` imports `internal/sqlstore` or `internal/handler`; it touches `net/http` only for cookie constants (`http.SameSite`), never for request/response handling.
+The dependency direction is strict: `domain` depends on nothing in this module; `permission` is independent; `api` depends on `domain` and `permission`; `port` and `internal/storage` depend on `api`, `domain` and `permission`; and `service` depends on those public types plus the immutable internal permission catalog. The root package owns the public `Services` capability interfaces in `services.go` and wires concrete service implementations behind them. `internal/sqlstore` implements repository interfaces; `internal/handler` and `internal/httpmw` consume the service operations for HTTP. `internal/httproutes` composes `internal/handler` with the canonical patterns in `routes`, which imports nothing. Nothing in `service` imports `internal/sqlstore` or `internal/handler`; it touches `net/http` only for cookie constants (`http.SameSite`), never for request/response handling.
 
 ## The `Auth` struct and `New()`
 

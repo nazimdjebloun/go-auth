@@ -9,8 +9,8 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/internal/httproutes"
 	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
-	"github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
+	"github.com/nazimdjebloun/go-auth/routes"
 )
 
 func rateRouteIssues(t *testing.T, opts ...Option) []ConfigIssue {
@@ -113,8 +113,8 @@ func TestRateLimitOverrideWithOtherWildcardNamesReplacesTheDefault(t *testing.T)
 	if got, ok := cfg.rateLimit.Routes["DELETE /admin/users/{id}"]; !ok || got != rate {
 		t.Fatalf("override missing: %+v", cfg.rateLimit.Routes)
 	}
-	if _, ok := cfg.rateLimit.Routes[routes.DeleteUser]; ok {
-		t.Fatalf("default entry %s kept beside the override", routes.DeleteUser)
+	if _, ok := cfg.rateLimit.Routes[routes.AdminDeleteUser]; ok {
+		t.Fatalf("default entry %s kept beside the override", routes.AdminDeleteUser)
 	}
 
 	// Two entries of the caller's own for one route both stay; the issue
@@ -136,8 +136,8 @@ func TestAllRoutesReflectsRateLimitWrapping(t *testing.T) {
 		limited[route.Pattern] = route.RateLimited
 	}
 	for pattern, want := range map[string]bool{
-		routes.Login: true, routes.RefreshToken: true, routes.OAuthCallbackPost: true,
-		routes.CreateOrgInvite: true, routes.ListUsers: true,
+		routes.Login: true, routes.RefreshSession: true, routes.OAuthCallbackPost: true,
+		routes.CreateOrgInvite: true, routes.AdminListUsers: true,
 		routes.Logout: false, routes.ChangeName: false, routes.CSRFToken: false,
 	} {
 		if got, ok := limited[pattern]; !ok || got != want {

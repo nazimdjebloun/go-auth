@@ -14,10 +14,13 @@ Rate limiting is **on by default** — an in-memory store plus a built-in table 
 goauth.WithRateLimit(goauth.RateLimitConfig{
     Default: ratelimit.Rate{Requests: 60, Window: time.Minute}, // optional, default 60/min
     Routes: map[string]ratelimit.Rate{ // optional, merged over the built-in table below
-        "POST /auth/login": {Requests: 10, Window: time.Minute},
+        routes.Login:     {Requests: 10, Window: time.Minute}, // a go-auth route, by its constant
+        "POST /widgets": {Requests: 30, Window: time.Minute},  // one of your routes, by its pattern
     },
 })
 ```
+
+`routes` is `github.com/nazimdjebloun/go-auth/routes`, which names every route go-auth mounts. A constant is the route's pattern, so `routes.Login` and `"POST /auth/login"` are the same key; the constant turns a typo into a compile error. Your own routes have no constants and are written as patterns.
 
 Every zero field keeps its default, so set only what you change. `Routes` is merged over the built-in table: the example raises login to 10 a minute and leaves every other built-in limit in place. Each `WithRateLimit` call replaces the previous one.
 
@@ -79,7 +82,7 @@ Wildcard names don't tell routes apart: `DELETE /admin/users/{id}` and `DELETE /
 
 Your application may register its own routes under `/auth/` and `/admin/`. A pattern that isn't close to a go-auth route, such as `GET /admin/reports`, is treated as one of yours and accepted, as is the same path as a go-auth route under another method, such as an application page at `GET /auth/login`. The one false alarm is an application route a letter or two away from a go-auth route, such as your own `GET /admin/user` next to go-auth's `GET /admin/users`; rename it to keep its rate.
 
-A few go-auth routes have no rate limiter, so naming one is rejected because its rate would never apply: `POST /auth/logout`, `GET /auth/csrf-token`, `PUT /auth/name`, the `/auth/sessions` routes, `POST /auth/oauth/{provider}/unlink`, `GET /auth/oauth/providers`, `GET /auth/orgs`, `GET /auth/orgs/count` and `GET /auth/orgs/{orgID}/members/count`.
+A few go-auth routes have no rate limiter, so naming one is rejected because its rate would never apply: `POST /auth/logout`, `GET /auth/csrf-token`, `PUT /auth/name`, the session revocation routes (`DELETE /auth/sessions/{sessionID}`, `POST /auth/sessions/revoke`, `DELETE /auth/sessions`) and `POST /auth/oauth/{provider}/unlink`. Every list and count route is rate-limited: a count runs its list's full query, so it is the expensive call.
 
 Patterns for your own routes are otherwise not checked, because those routes are registered after configuration: a misspelled one leaves its route on `Default`.
 
@@ -126,7 +129,7 @@ Every rate-limited route below has a limit unless you override it. A route wrapp
 | `POST /auth/account/delete/request` | 3/hour |
 | `POST /auth/account/delete/confirm` | 3/hour |
 | `POST /auth/invite/register` | 10/min |
-| `GET /auth/invite/info` | 30/min |
+| `POST /auth/invite/lookup` | 30/min |
 | `POST /auth/refresh` | 3/min |
 | `POST /auth/2fa/verify` | 5/min |
 | `POST /auth/2fa/resend` | 3/min |
@@ -138,7 +141,7 @@ Every rate-limited route below has a limit unless you override it. A route wrapp
 | `POST /auth/oauth/{provider}/callback` | 10/min |
 | `POST /auth/orgs` | 5/hour |
 | `GET /auth/orgs/{orgID}` | 60/min |
-| `PUT /auth/orgs/{orgID}` | 10/min |
+| `PATCH /auth/orgs/{orgID}` | 10/min |
 | `DELETE /auth/orgs/{orgID}` | 5/min |
 | `GET /auth/orgs/{orgID}/members` | 60/min |
 | `DELETE /auth/orgs/{orgID}/members/{userID}` | 5/min |
@@ -153,14 +156,14 @@ Every rate-limited route below has a limit unless you override it. A route wrapp
 | `DELETE /auth/orgs/{orgID}/invites/{inviteID}` | 10/min |
 | `GET /admin/users` | 60/min |
 | `POST /admin/users` | 10/min |
-| `PATCH /admin/users/{userID}/role`, `PATCH /admin/users/{userID}/ban`, `PATCH /admin/users/{userID}/unban` | 30/min |
+| `PATCH /admin/users/{userID}/role`, `POST /admin/users/{userID}/ban`, `POST /admin/users/{userID}/unban` | 30/min |
 | `DELETE /admin/users/{userID}` | 10/min |
 | `GET /admin/users/{userID}/sessions` | 60/min |
 | `DELETE /admin/users/{userID}/sessions`, `DELETE /admin/users/{userID}/sessions/{sessionID}` | 20/min |
 | `POST /admin/invites` | 10/min |
 | `GET /admin/invites` | 60/min |
-| `DELETE /admin/invites/{inviteID}` | 10/min |
-| `DELETE /admin/invites/{inviteID}/hard` | 10/min |
+| `POST /admin/invites/{inviteID}/revoke` | 10/min |
+| `POST /admin/invites/{inviteID}/delete` | 10/min |
 | `POST /admin/invites/{inviteID}/resend` | 5/min |
 
 The table uses the library's canonical route constants directly, so parameter syntax stays identical to `Auth.Mount`.

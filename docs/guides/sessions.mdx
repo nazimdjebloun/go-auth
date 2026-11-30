@@ -62,7 +62,7 @@ The admin context uses `goauth_admin_session` / `goauth_admin_refresh` and its o
 
 ## Writing your own login handler
 
-`a.Services().Auth.Login` (and `Register`) return raw tokens — service calls do not write HTTP responses or set cookies. If you're writing a custom handler (a different response shape, extra steps before the session is issued) instead of using the built-in handler from `a.Handler("POST /auth/login")`, use these three methods to reproduce the exact cookie behavior the built-in handlers use:
+`a.Services().Auth.Login` (and `Register`) return raw tokens — service calls do not write HTTP responses or set cookies. If you're writing a custom handler (a different response shape, extra steps before the session is issued) instead of using the built-in handler from `a.Handler(routes.Login)` (or `a.Handler("POST /auth/login")`), use these three methods to reproduce the exact cookie behavior the built-in handlers use:
 
 Import `github.com/nazimdjebloun/go-auth/api` for `api.LoginInput` in this example.
 
@@ -373,50 +373,7 @@ const { sessions, total, currentSessionId } = await apiRequest(
 );
 ```
 
-For a complete session list UI with pagination, see [Client → Sessions](./client/sessions.mdx#list-sessions-paginated).
-
----
-
-### All at once — `GET /auth/sessions/all`
-
-No query params, no pagination — every active session in one response. Same per-session shape as above, just without `total`/`limit`/`offset`.
-
-```json
-{
-  "sessions": [
-    { "id": "9e2c...", "userId": "b3f1..." }
-  ],
-  "currentSessionId": "9e2c..."
-}
-```
-
-Errors are the same as the paginated endpoint.
-
----
-
-#### curl
-
-```bash
-curl https://api.myapp.com/auth/sessions/all -b cookies.txt -c cookies.txt
-```
-
----
-
-#### Programmatic (Go)
-
-```go
-sessions, err := auth.Account(actor).Session.ListAll(ctx)
-```
-
----
-
-#### Client
-
-```ts
-const { sessions, currentSessionId } = await apiRequest(API_BASE, "GET", "/auth/sessions/all");
-```
-
-For a complete session list UI, see [Client → Sessions](./client/sessions.mdx#list-all-sessions).
+For a complete session list UI with pagination, see [Client → Sessions](./client/sessions.mdx#list-sessions-paginated). There is no unpaginated list: a user's session count has no upper bound, so page through it.
 
 ## Revoking sessions
 

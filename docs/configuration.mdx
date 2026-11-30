@@ -694,6 +694,7 @@ goauth.WithProvider(github.New(github.Config{
 | Non-nil | A nil provider is rejected. |
 | Non-empty `Name()` | Each provider reports its own name. |
 | Unique `Name()` | Registering two providers under the same name is rejected. |
+| Routable `Name()` | The name is the `{provider}` segment of every OAuth route, so it cannot contain `/`, be `.` or `..`, or be `providers`, which `GET /auth/oauth/providers` already answers. |
 
 **Expected errors**
 
@@ -702,6 +703,8 @@ Provider issues use the provider's registration index, such as `Providers[0]`.
 - `Providers[N]: is nil; WithProvider received a nil provider`.
 - `Providers[N].Name: required; the provider's Name() returned an empty string`.
 - `Providers[N].Name: duplicates another provider's name`.
+- `Providers[N].Name: "acme/sso" contains a slash; the name is one path segment of /auth/oauth/{provider}`, or `".." is a dot segment, which URL paths resolve away`.
+- `Providers[N].Name: "providers" is reserved; GET /auth/oauth/providers lists the providers, so sign-in for one of that name could never start`.
 - `Providers[N]: OAuth2Config() returned nil`.
 - `Providers[N].ClientID: required; the OAuth client ID issued by the provider`.
 - `Providers[N].ClientSecret: required; the OAuth client secret issued by the provider`.
@@ -1020,7 +1023,7 @@ goauth.WithRateLimit(goauth.RateLimitConfig{
     Disabled: false,                                            // optional, default false: rate limiting is on
     Default:  ratelimit.Rate{Requests: 60, Window: time.Minute}, // optional, default 60/min
     Routes: map[string]ratelimit.Rate{ // optional, merged over the built-in table
-        "POST /auth/login": {Requests: 10, Window: time.Minute},
+        routes.Login: {Requests: 10, Window: time.Minute}, // or "POST /auth/login"
     },
     DisabledRoutes: nil, // optional, default none
     Store:          nil, // optional, default: a bounded in-memory store
@@ -1047,7 +1050,7 @@ goauth.WithRateLimit(goauth.RateLimitConfig{
 - `RateLimit.Routes["POST /auth/logn"]: matches no rate-limited go-auth route (did you mean "POST /auth/login"?)` for a pattern under `/auth/` or `/admin/` a few edits from a go-auth route, or `RateLimit.DisabledRoutes[N]: "POST /auth/logn" matches no ...` for an exemption. Patterns not close to a go-auth route are treated as application routes and accepted. Naming a go-auth route that has no rate limiter reports `names a go-auth route without a rate limiter, so the entry never applies`. The submitted pattern is quoted and truncated to 120 bytes. See [rate matching](./guides/rate-limiting.mdx#how-a-request-is-matched-to-a-limit).
 - `RateLimit.IPv6Subnet: must be between 1 and 128, got N`.
 
-Route keys and exemptions use Go ServeMux patterns: `POST /widgets/{id}`, `GET /files/{rest...}`, and methodless paths for all methods. Invalid or ambiguous patterns fail configuration validation. Replace old `*` globs with named parameters and rename `DisabledPaths` to `DisabledRoutes`. See [rate matching](./guides/rate-limiting.mdx#how-a-request-is-matched-to-a-limit).
+Route keys and exemptions use Go ServeMux patterns: `POST /widgets/{id}`, `GET /files/{rest...}`, and methodless paths for all methods. Name a go-auth route with its constant from `github.com/nazimdjebloun/go-auth/routes`, such as `routes.Login`, so a typo fails to compile; the pattern written out, `"POST /auth/login"`, works the same. Your own routes are written as patterns. Invalid or ambiguous patterns fail configuration validation. Replace old `*` globs with named parameters and rename `DisabledPaths` to `DisabledRoutes`. See [rate matching](./guides/rate-limiting.mdx#how-a-request-is-matched-to-a-limit).
 
 ### `WithProxy`: Optional
 

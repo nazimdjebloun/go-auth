@@ -211,3 +211,94 @@ as each change lands.
   |---|---|
   | `cfg, _ := goauth.NewConfig(opts...)`, then `goauth.WithRedis(r)(cfg)` | `opts = append(opts, goauth.WithRedis(r))`, then `goauth.NewConfig(opts...)` |
   | a hand-written `func(c *goauth.Config) { goauth.WithApp(a)(c) }` passed as an option | `goauth.WithApp(a)`, or a `[]goauth.Option` for a reusable bundle |
+
+## Routes
+
+- New package `github.com/nazimdjebloun/go-auth/routes` names every route
+  go-auth mounts, one constant per route, so a route can be named without
+  typing its pattern. A constant is the route's pattern as an untyped string:
+  `routes.Login` is `"POST /auth/login"`, and either works wherever go-auth
+  takes a pattern, such as `RateLimitConfig.Routes`, `DisabledRoutes` and
+  `Auth.Handler`. A misspelled constant fails to compile, where a misspelled
+  pattern fails `NewConfig` only when it is close to a go-auth route and
+  otherwise matches nothing. Every route under `/admin/` is named `Admin...`.
+  Apart from the routes below, no method or path changed.
+
+  | Before | After |
+  |---|---|
+  | `Routes: map[string]ratelimit.Rate{"POST /auth/orgs/{orgID}/invites": r}` | `Routes: map[string]ratelimit.Rate{routes.CreateOrgInvite: r}` |
+  | `auth.Handler("POST /auth/login")` | `auth.Handler(routes.Login)` |
+- The route reference shows each route's constant. Its admin, session and
+  invite pages named path parameters `{id}` and `{sessionId}`; they now use the
+  names the routes register, such as `{userID}`, `{sessionID}` and
+  `{inviteID}`, which a custom router must set with `PathValue`.
+- The invite lookup is `POST /auth/invite/lookup` with the code in the body,
+  `{"code": "..."}`, the field `POST /auth/invite/register` already uses.
+  Before, it was `GET /auth/invite/info?token=...`, which wrote a code that
+  creates an account into access logs, proxy logs and browser history. As a
+  POST it needs the usual `Origin` and `X-CSRF-Token`, like the registration
+  that follows it. The old route is gone, so it answers `404`.
+
+  | Before | After |
+  |---|---|
+  | `GET /auth/invite/info?token=CODE` | `POST /auth/invite/lookup` with `{"code":"CODE"}` |
+  | `Routes` key `"GET /auth/invite/info"` | `routes.LookupInvite` |
+- Updating an organization is `PATCH /auth/orgs/{orgID}`. It always changed
+  only the fields sent, which PUT does not promise; the role, member and app
+  user updates already used PATCH. `PUT` now answers `405`.
+
+  | Before | After |
+  |---|---|
+  | `PUT /auth/orgs/{orgID}` | `PATCH /auth/orgs/{orgID}` |
+  | `Routes` key `"PUT /auth/orgs/{orgID}"` | `routes.UpdateOrg` |
+
+- An OAuth provider name must work as the `{provider}` path segment, or
+  `NewConfig` fails on `Providers[N].Name`. A name containing `/`, a `.` or
+  `..` name, and `providers` are rejected. Before, they were accepted and the
+  provider's sign-in never routed: `GET /auth/oauth/providers` lists the
+  providers, so a provider of that name could never start a login.
+- Admin actions are POSTs, like their bulk forms. Banning and unbanning a user
+  were `PATCH` with no body; revoking an invite was `DELETE /admin/invites/{id}`,
+  which kept the row, and deleting it was `DELETE /admin/invites/{id}/hard`.
+  The old routes are gone rather than reused: a client still sending `DELETE`
+  to revoke gets `404` instead of a permanent delete.
+
+  | Before | After |
+  |---|---|
+  | `PATCH /admin/users/{userID}/ban` | `POST /admin/users/{userID}/ban` |
+  | `PATCH /admin/users/{userID}/unban` | `POST /admin/users/{userID}/unban` |
+  | `DELETE /admin/invites/{inviteID}` (revoke) | `POST /admin/invites/{inviteID}/revoke` |
+  | `DELETE /admin/invites/{inviteID}/hard` | `POST /admin/invites/{inviteID}/delete` (`routes.AdminDeleteInvite`) |
+- `GET /auth/sessions/all` and `Account(actor).Session.ListAll` are removed.
+  They returned every session in one response, and a user's session count has
+  no bound; the route also had no rate limiter. Page through
+  `GET /auth/sessions` or `Account(actor).Session.List` instead.
+  `Trusted().Session.ListAll` remains for backend code.
+- Every list follows one paging rule, over HTTP and from Go: `offset` is zero
+  or more, and `limit` is 1–100 with a default of 20 (audit logs 1–200,
+  default 50). Anything else is `400 invalid_input`, and every list answers
+  with the `limit` and `offset` it used. Before, the lists disagreed:
+  - a negative `offset` reached SQL on most lists, so PostgreSQL and MySQL
+    answered `500`; SQLite ignored it
+  - most lists clamped `limit` and ignored a value that was not a number,
+    so a caller could get a different page than it asked for without being
+    told
+  - the organization lists read `limit=0` as "every row", an unbounded
+    response; the other lists read it as 20
+  - the role and permission lists already answered `400`, and echoed no page
+  - `GET /admin/users` left `offset` out at 0, and `GET /admin/invites`,
+    `GET /admin/users/{userID}/sessions` and the role and permission lists
+    did not report `limit` or `offset`
+
+  A `/count` route still counts every match and ignores `offset` and `limit`.
+
+  | Before | After |
+  |---|---|
+  | `GET /auth/orgs?limit=0` (every org) | `400 invalid_input`; page with `limit` up to 100 |
+  | `GET /admin/users?limit=500` (100 rows) | `400 invalid_input` |
+  | `GET /admin/users?offset=-1` (`500` on PostgreSQL) | `400 invalid_input` |
+  | `api.ListMembersInput{Limit: &zero}` (every member) | `Limit: 0` is the default page of 20; `Limit` is an `int` on every list input |
+- `GET /auth/orgs`, `GET /auth/orgs/count`, `GET /auth/orgs/{orgID}/members/count`,
+  `GET /auth/sessions` and `GET /auth/oauth/providers` are rate-limited, on
+  `RateLimitConfig.Default` unless `Routes` names them. A count runs its list's
+  full query, yet these had no limiter at all.

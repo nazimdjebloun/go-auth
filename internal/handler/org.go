@@ -2,7 +2,6 @@ package handler
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -126,13 +125,9 @@ func (h *Handler) ListUserOrgs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-
-	var limit *int
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			limit = &n
-		}
+	offset, limit, ok := h.pageQuery(w, r)
+	if !ok {
+		return
 	}
 
 	var search *string
@@ -207,13 +202,9 @@ func (h *Handler) ListOrgMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	orgID := r.PathValue("orgID")
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-
-	var limit *int
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			limit = &n
-		}
+	offset, limit, ok := h.pageQuery(w, r)
+	if !ok {
+		return
 	}
 
 	var search *string
@@ -477,13 +468,9 @@ func (h *Handler) ListOrgInvites(w http.ResponseWriter, r *http.Request) {
 	}
 	orgID := r.PathValue("orgID")
 
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-
-	var limit *int
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			limit = &n
-		}
+	offset, limit, ok := h.pageQuery(w, r)
+	if !ok {
+		return
 	}
 
 	var search *string

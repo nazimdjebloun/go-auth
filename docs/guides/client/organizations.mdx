@@ -62,7 +62,7 @@ export const orgApi = {
     apiRequest(API_BASE, "GET", `/auth/orgs/${orgId}`),
 
   update: (orgId: string, input: { name?: string; slug?: string }) =>
-    apiRequest(API_BASE, "PUT", `/auth/orgs/${orgId}`, input),
+    apiRequest(API_BASE, "PATCH", `/auth/orgs/${orgId}`, input),
 
   delete: (orgId: string) =>
     apiRequest(API_BASE, "DELETE", `/auth/orgs/${orgId}`),
@@ -384,7 +384,7 @@ Used internally by the wrapper. No dedicated UI — use the organization data fr
 
 ## Update organization
 
-`PUT /auth/orgs/{orgID}`
+`PATCH /auth/orgs/{orgID}`
 
 ### Form
 

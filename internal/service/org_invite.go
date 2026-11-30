@@ -310,14 +310,9 @@ func (s *OrgInviteService) ListOrgInvites(ctx context.Context, input api.ListOrg
 	if err := s.requireRole(ctx, input.OrgID, input.ActorID, domain.OrgRoleAdmin); err != nil {
 		return nil, err
 	}
-	limit := 20
-	if input.Limit != nil {
-		limit = *input.Limit
-		if limit < 0 {
-			limit = 20
-		} else if limit > 100 {
-			limit = 100
-		}
+	limit, err := PageLimit(input.Offset, input.Limit)
+	if err != nil {
+		return nil, err
 	}
 	filter := orgInviteFilterFromInput(input, limit)
 	filter.IncludeOrgRole = s.orgPermissions != nil

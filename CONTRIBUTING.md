@@ -58,8 +58,9 @@ belongs before you start writing it.
 - **`internal/handler`** — HTTP adapters: decode a request, call a
   service method, write JSON or set a cookie. Never contains business
   logic itself.
-- **`internal/routes`** — canonical `"METHOD /path"` constants shared by
-  route wiring and rate limit configuration.
+- **`routes`** — public canonical `"METHOD /path"` constants, one per
+  mounted route, shared by route wiring, rate limit configuration and
+  applications that name a route.
 - **`internal/httproutes`** — pairs enabled route patterns with handlers and
   their exact middleware chains.
 - **`middleware`** — cross-cutting HTTP concerns (auth/role gating,
@@ -80,7 +81,7 @@ configuration hooks.
   method to the relevant narrow `internal/storage` capability first, then
   implement it in `internal/sqlstore`.
 - New HTTP-reachable operation → service method (above), then a handler
-  in `internal/handler`, a pattern constant in `internal/routes`, and an
+  in `internal/handler`, a pattern constant in `routes`, and an
   entry in `internal/httproutes` (the entry exposes the handler).
 - New OAuth provider → a new package under `provider/`, implementing
   `port.OAuthProvider` (`Name()`, `AuthURL()`, `Exchange()`).

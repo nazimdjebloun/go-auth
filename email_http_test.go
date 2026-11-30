@@ -12,8 +12,8 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
+	"github.com/nazimdjebloun/go-auth/routes"
 )
 
 type emailHTTPMailer struct {

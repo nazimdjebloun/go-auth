@@ -69,7 +69,7 @@ Gated 2FA shape (login, register, invite register when a second factor is owed):
 
 ### Register
 
-POST /auth/register
+POST /auth/register · `routes.Register`
 
 Creates a user. `Auth:` Public.
 
@@ -118,7 +118,7 @@ Public resend responses remain account-independent. See
 
 ### Login
 
-POST /auth/login
+POST /auth/login · `routes.Login`
 
 Authenticates with email and password. `Auth:` Public.
 
@@ -155,7 +155,7 @@ Authenticates with email and password. `Auth:` Public.
 
 ### Logout
 
-POST /auth/logout
+POST /auth/logout · `routes.Logout`
 
 Terminates the current session and clears both cookies. `Auth:` Session.
 
@@ -169,7 +169,7 @@ Terminates the current session and clears both cookies. `Auth:` Session.
 
 ### Get me
 
-GET /auth/me
+GET /auth/me · `routes.Me`
 
 Returns the caller: full user object, whether the account has a password, and the current session (token hashes are never serialized). `Auth:` Session. When email verification is required and the account is unverified, the response is restricted instead:
 
@@ -208,7 +208,7 @@ fetch `/auth/me` again to load the full profile and session.
 
 ### Change name
 
-PUT /auth/name
+PUT /auth/name · `routes.ChangeName`
 
 Changes the caller's display name. `Auth:` Session.
 
@@ -228,7 +228,7 @@ Changes the caller's display name. `Auth:` Session.
 
 ### Forgot password
 
-POST /auth/forgot-password
+POST /auth/forgot-password · `routes.ForgotPassword`
 
 Queues the reset request before looking up the account. Unknown, passwordless, and password-bearing accounts receive the same acceptance response; a background worker sends a link only if the account has an existing password. `Auth:` Public.
 
@@ -248,7 +248,7 @@ Queues the reset request before looking up the account. Unknown, passwordless, a
 
 ### Reset password
 
-POST /auth/reset-password
+POST /auth/reset-password · `routes.ResetPassword`
 
 Consumes the reset code and sets the new password. Every session for the user is revoked, including any current session. `Auth:` Public. No email field: the code already identifies the account.
 
@@ -271,7 +271,7 @@ Consumes the reset code and sets the new password. Every session for the user is
 
 ### Change password
 
-POST /auth/change-password
+POST /auth/change-password · `routes.ChangePassword`
 
 Changes the password for a logged-in user; the old password is required. Keeps the current session, revokes every other one. `Auth:` Session.
 
@@ -294,7 +294,7 @@ Changes the password for a logged-in user; the old password is required. Keeps t
 
 ### Request set-password code
 
-POST /auth/set-password/request
+POST /auth/set-password/request · `routes.RequestSetPassword`
 
 Mails a set-password code to an OAuth-only account (one with no password yet). `Auth:` Session. No body.
 
@@ -310,7 +310,7 @@ The response's wording says “link”, but the default email template sends an 
 
 ### Confirm set-password
 
-POST /auth/set-password/confirm
+POST /auth/set-password/confirm · `routes.ConfirmSetPassword`
 
 Consumes the set-password code. `Auth:` Public.
 
@@ -338,7 +338,7 @@ rejected as `code_used`; the password and code remain unchanged by that attempt.
 
 ### Verify email
 
-POST /auth/verify-email
+POST /auth/verify-email · `routes.VerifyEmail`
 
 Verifies the email with the code from the registration or resend email. This does not create a session. It returns `step: "authenticated"` if the selected context already has this user's live session, otherwise `step: "sign_in"`. Only the code is used. `Auth:` Public.
 
@@ -361,7 +361,7 @@ Verifies the email with the code from the registration or resend email. This doe
 
 ### Resend verification
 
-POST /auth/verify-email/resend
+POST /auth/verify-email/resend · `routes.ResendEmailVerification`
 
 Resends the verification email. The body decides which account it goes to:
 
@@ -390,7 +390,7 @@ Resends the verification email. The body decides which account it goes to:
 
 ### Delete account
 
-DELETE /auth/account
+DELETE /auth/account · `routes.DeleteAccount`
 
 Deletes the caller's account immediately with password confirmation. Clears both cookies. `Auth:` Session. OAuth-only accounts (no password) use the code flow below instead.
 
@@ -414,7 +414,7 @@ authentication state changed before deletion), `user_banned` (`403`).
 
 ### Request account deletion code
 
-POST /auth/account/delete/request
+POST /auth/account/delete/request · `routes.RequestDeleteAccount`
 
 Mails a deletion code for accounts without a password. Accounts with a password must use `DELETE /auth/account` instead. `Auth:` Session. No body.
 
@@ -428,7 +428,7 @@ Mails a deletion code for accounts without a password. Accounts with a password 
 
 ### Confirm account deletion
 
-POST /auth/account/delete/confirm
+POST /auth/account/delete/confirm · `routes.ConfirmDeleteAccount`
 
 Consumes the deletion code. The user ID comes from the session, never the body. Clears both cookies. `Auth:` Session.
 
@@ -446,17 +446,19 @@ Consumes the deletion code. The user ID comes from the session, never the body. 
 
 **Errors:** `delete_code_invalid`, `delete_code_expired` (`410`), `delete_code_already_used` (`410`).
 
-### Get invite info
+### Look up an invite
 
-GET /auth/invite/info
+POST /auth/invite/lookup · `routes.LookupInvite`
 
-Reads an invite code (from the emailed link) and returns who it was issued to. Only mounted when `InviteSignup` is true. `Auth:` Public.
+Reads an invite code (from the emailed link) and returns who it was issued to, so the signup form can show the address before the user picks a password. Only mounted when `InviteSignup` is true. `Auth:` Public, with the usual `Origin` and `X-CSRF-Token` of a POST.
 
-**Query:**
+The code is sent in the body, never in the URL: a query string is written to access logs, proxy logs and browser history, and this code creates an account.
 
-| Param | Type | Required | Notes |
-|---|---|---|---|
-| `token` | string | Required | The raw invite code from the email link |
+**Request body:**
+
+```json
+{ "code": "the raw invite code from the email link" }
+```
 
 **Response `200 OK`:**
 
@@ -464,11 +466,11 @@ Reads an invite code (from the emailed link) and returns who it was issued to. O
 { "email": "invitee@example.com" }
 ```
 
-**Errors:** `missing_token` (no `?token=`), `invite_not_found` (`404`), `invite_already_used` (`410`), `invite_revoked` (`410`), `invite_expired` (`410`).
+**Errors:** `missing_token` (`400`, no `code`), `invite_not_found` (`404`), `invite_already_used` (`410`), `invite_expired` (`410`), `invite_revoked` (`403`).
 
 ### Register from invite
 
-POST /auth/invite/register
+POST /auth/invite/register · `routes.RegisterWithInvite`
 
 Completes registration from an invite code, creating the account and a session in one step. Only mounted when `InviteSignup` is true. `Auth:` Public.
 
@@ -499,7 +501,7 @@ With `RequireEmail2FA` on, the gated 2FA shape is returned instead (see Login).
 
 ### Verify 2FA code
 
-POST /auth/2fa/verify
+POST /auth/2fa/verify · `routes.VerifyTwoFactor`
 
 Completes any gated flow (login, admin login, register, invite register). Needs the binding cookie set alongside the challenge, unless challenge binding is disabled. `Auth:` Public with cookie.
 
@@ -526,7 +528,7 @@ Completes any gated flow (login, admin login, register, invite register). Needs 
 
 ### Resend 2FA code
 
-POST /auth/2fa/resend
+POST /auth/2fa/resend · `routes.ResendTwoFactor`
 
 Refreshes the code on the same challenge; `challengeId` does not change. Unknown or mismatched challenge IDs answer the same `200` with `challenge_not_found` instead, so callers cannot probe for real IDs. `Auth:` Public with cookie.
 
@@ -549,7 +551,7 @@ Refreshes the code on the same challenge; `challengeId` does not change. Unknown
 
 ### Confirm an optional 2FA setting by email
 
-POST /auth/2fa/settings/challenge
+POST /auth/2fa/settings/challenge · `routes.RequestTwoFactorSettingsChallenge`
 
 Requests a confirmation code bound to the current session and the selected
 operation. Passwordless accounts can use this without setting a password.
@@ -573,7 +575,7 @@ or authorize the opposite setting change.
 
 ### Enable 2FA
 
-POST /auth/2fa/enable
+POST /auth/2fa/enable · `routes.EnableTwoFactor`
 
 Opts the caller into 2FA. `keepOtherSessions` defaults to `false` (omitted revokes every other session). `Auth:` Session.
 
@@ -598,7 +600,7 @@ Alternatively submit `{ "challengeId": "...", "code": "123456", "keepOtherSessio
 
 ### Disable 2FA
 
-POST /auth/2fa/disable
+POST /auth/2fa/disable · `routes.DisableTwoFactor`
 
 Opts the caller out. No session revocation. `Auth:` Session.
 
@@ -630,18 +632,18 @@ routes require a session, current verification/MFA policy, CSRF and an allowed
 origin. Disabled routes are absent. Inputs are flat JSON objects limited to
 4 KiB; duplicate, unknown, case-variant, null and non-string fields are rejected.
 
-- `POST /auth/email/change/request`: `{"newEmail":"new@example.com","password":"current password"}`.
+- `POST /auth/email/change/request` (`routes.RequestEmailChange`): `{"newEmail":"new@example.com","password":"current password"}`.
   Password is required when the account has an enabled password method. Returns
   `200 {"requestId":"...","expiresAt":"..."}` after sending separate proofs to
   both mailboxes. The old address stays active. Occupancy is checked after proof.
-- `POST /auth/email/change/confirm`: `{"requestId":"...","currentEmailCode":"ABCD2345","newEmailCode":"WXYZ6789"}`.
+- `POST /auth/email/change/confirm` (`routes.ConfirmEmailChange`): `{"requestId":"...","currentEmailCode":"ABCD2345","newEmailCode":"WXYZ6789"}`.
   Both codes must match the request and initiating session/context. Success
   returns `200 {"step":"sign_in","message":"Email changed. Sign in again."}`
   after committing the verified address, credential revocation and notices.
-- `POST /auth/email/change/resend`: `{"requestId":"...","destination":"current"}`.
+- `POST /auth/email/change/resend` (`routes.ResendEmailChange`): `{"requestId":"...","destination":"current"}`.
   Destination is only `current` or `new`. Returns the same request ID and expiry
   after rotating that mailbox's code. It does not reset failed guesses.
-- `DELETE /auth/email/change/{requestID}`: cancels the initiating session's
+- `DELETE /auth/email/change/{requestID}` (`routes.CancelEmailChange`): cancels the initiating session's
   pending request and returns 204. It does not refund the hourly start budget.
 
 See [email changes](../guides/email-changes.mdx) for limits and Go APIs.

@@ -16,24 +16,25 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/internal/httproutes"
-	"github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
+	"github.com/nazimdjebloun/go-auth/routes"
 )
 
 func TestHandlerRegistryRespectsFeatureGates(t *testing.T) {
 	a := buildAuth(t, minimalOpts()...)
 	defer closeAuth(t, a)
 
-	if len(a.routes) != 52 {
-		t.Fatalf("default route count = %d, want 52", len(a.routes))
+	// GET /auth/sessions/all is gone; GET /auth/sessions pages instead.
+	if len(a.routes) != 51 {
+		t.Fatalf("default route count = %d, want 51", len(a.routes))
 	}
 	for _, pattern := range []string{routes.Login, routes.Register, routes.Me} {
 		if h, ok := a.Handler(pattern); !ok || h == nil {
 			t.Errorf("enabled route %q is unavailable", pattern)
 		}
 	}
-	for _, pattern := range []string{routes.InviteInfo, routes.OAuthInitiate, routes.CreateOrg, "GET /unknown"} {
+	for _, pattern := range []string{routes.LookupInvite, routes.StartOAuth, routes.CreateOrg, "GET /unknown"} {
 		if h, ok := a.Handler(pattern); ok || h != nil {
 			t.Errorf("disabled or unknown route %q is available", pattern)
 		}

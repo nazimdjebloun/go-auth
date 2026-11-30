@@ -3,6 +3,7 @@ package goauth
 import (
 	"fmt"
 	"net/mail"
+	"strings"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -150,6 +151,23 @@ func (c *Config) validateMailer() []error {
 	return errs
 }
 
+// oauthProviderNameIssue explains why a provider name cannot be the {provider}
+// segment of the OAuth routes, or returns "". The name is matched against
+// one path segment, so it cannot contain a slash or be a dot segment, and it
+// cannot be "providers": GET /auth/oauth/providers lists providers, so
+// sign-in for a provider of that name could never start.
+func oauthProviderNameIssue(name string) string {
+	switch {
+	case strings.Contains(name, "/"):
+		return fmt.Sprintf("%q contains a slash; the name is one path segment of /auth/oauth/{provider}", name)
+	case name == "." || name == "..":
+		return fmt.Sprintf("%q is a dot segment, which URL paths resolve away", name)
+	case name == "providers":
+		return `"providers" is reserved; GET /auth/oauth/providers lists the providers, so sign-in for one of that name could never start`
+	}
+	return ""
+}
+
 func (c *Config) validateProviders() []error {
 	var errs []error
 	seen := map[string]bool{}
@@ -163,6 +181,9 @@ func (c *Config) validateProviders() []error {
 		if name == "" {
 			errs = append(errs, configIssue(field+".Name", ConfigRequired, "required; the provider's Name() returned an empty string"))
 			continue
+		}
+		if issue := oauthProviderNameIssue(name); issue != "" {
+			errs = append(errs, configIssue(field+".Name", ConfigInvalid, issue))
 		}
 		if seen[name] {
 			errs = append(errs, configIssue(field+".Name", ConfigDuplicate, "duplicates another provider's name"))

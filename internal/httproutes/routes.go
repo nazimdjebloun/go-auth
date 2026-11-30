@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/internal/handler"
-	"github.com/nazimdjebloun/go-auth/internal/routes"
+	"github.com/nazimdjebloun/go-auth/routes"
 )
 
 // Entry pairs a canonical route pattern with its fully wrapped handler.
@@ -71,52 +71,51 @@ func Build(features Features, h *handler.Handler, oauthHandlers *handler.OAuthHa
 		{routes.ForgotPassword, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.ForgotPassword)))))},
 		{routes.ResetPassword, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.ResetPassword)))))},
 		{routes.VerifyEmail, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.VerifyEmail)))))},
-		{routes.TwoFactorSettingsChallenge, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.RequestTwoFactorSettingsChallenge))))))},
-		{routes.TwoFactorVerify, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.VerifyTwoFactor)))))},
-		{routes.TwoFactorResend, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.ResendTwoFactor)))))},
-		{routes.TwoFactorEnable, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.Enable2FA))))))},
-		{routes.TwoFactorDisable, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.Disable2FA))))))},
+		{routes.RequestTwoFactorSettingsChallenge, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.RequestTwoFactorSettingsChallenge))))))},
+		{routes.VerifyTwoFactor, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.VerifyTwoFactor)))))},
+		{routes.ResendTwoFactor, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.ResendTwoFactor)))))},
+		{routes.EnableTwoFactor, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.Enable2FA))))))},
+		{routes.DisableTwoFactor, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.Disable2FA))))))},
 		{routes.Logout, corsMW(csrfTokenMW(csrfMW(pendingMW(http.HandlerFunc(h.Logout)))))},
 		{routes.Me, corsMW(rateLimitMW(pendingMW(http.HandlerFunc(h.GetMe))))},
 		{routes.CSRFToken, corsMW(csrfTokenMW(http.HandlerFunc(h.GetCSRFToken)))},
 		{routes.ChangeName, corsMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.ChangeName)))))},
-		{routes.ListSessions, corsMW(authMW(http.HandlerFunc(h.ListSessions)))},
-		{routes.AllSessions, corsMW(authMW(http.HandlerFunc(h.GetAllSessions)))},
+		{routes.ListSessions, corsMW(rateLimitMW(authMW(http.HandlerFunc(h.ListSessions))))},
 		{routes.RevokeSession, corsMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.RevokeSession)))))},
 		{routes.RevokeManySessions, corsMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.RevokeManySessions)))))},
 		{routes.RevokeAllSessions, corsMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.RevokeAllSessions)))))},
 		{routes.ChangePassword, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.ChangePassword))))))},
-		{routes.SetPasswordRequest, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.SetPasswordRequest))))))},
-		{routes.SetPasswordConfirm, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.SetPasswordConfirm)))))},
+		{routes.RequestSetPassword, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.SetPasswordRequest))))))},
+		{routes.ConfirmSetPassword, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.SetPasswordConfirm)))))},
 		{routes.DeleteAccount, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.DeleteAccount))))))},
 		{routes.RequestDeleteAccount, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.RequestDeleteAccount))))))},
 		{routes.ConfirmDeleteAccount, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.ConfirmDeleteAccount))))))},
-		{routes.ResendVerification, corsMW(rateLimitMW(csrfTokenMW(csrfMW(h.ResendVerification(pendingMW(http.HandlerFunc(h.ResendVerificationToAccount)))))))},
-		{routes.RefreshToken, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.RefreshToken)))))},
-		{routes.ListUsers, corsMW(rateLimitMW(authMW(operation("goauth.app.users.read")(http.HandlerFunc(h.ListUsers)))))},
+		{routes.ResendEmailVerification, corsMW(rateLimitMW(csrfTokenMW(csrfMW(h.ResendVerification(pendingMW(http.HandlerFunc(h.ResendVerificationToAccount)))))))},
+		{routes.RefreshSession, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.RefreshToken)))))},
+		{routes.AdminListUsers, corsMW(rateLimitMW(authMW(operation("goauth.app.users.read")(http.HandlerFunc(h.ListUsers)))))},
 		{routes.AdminCountUsers, corsMW(rateLimitMW(authMW(operation("goauth.app.users.read")(http.HandlerFunc(h.CountUsers)))))},
-		{routes.GetUserDetail, corsMW(rateLimitMW(authMW(operation("goauth.app.users.read")(http.HandlerFunc(h.GetUserDetail)))))},
-		{routes.UpdateUserRole, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.roles.assign")(http.HandlerFunc(h.UpdateUserRole)))))))},
-		{routes.BanUser, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.ban")(http.HandlerFunc(h.BanUser)))))))},
-		{routes.UnbanUser, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.unban")(http.HandlerFunc(h.UnbanUser)))))))},
-		{routes.DeleteUser, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.delete")(http.HandlerFunc(h.DeleteUser)))))))},
+		{routes.AdminGetUser, corsMW(rateLimitMW(authMW(operation("goauth.app.users.read")(http.HandlerFunc(h.GetUserDetail)))))},
+		{routes.AdminUpdateUserRole, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.roles.assign")(http.HandlerFunc(h.UpdateUserRole)))))))},
+		{routes.AdminBanUser, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.ban")(http.HandlerFunc(h.BanUser)))))))},
+		{routes.AdminUnbanUser, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.unban")(http.HandlerFunc(h.UnbanUser)))))))},
+		{routes.AdminDeleteUser, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.delete")(http.HandlerFunc(h.DeleteUser)))))))},
 		{routes.AdminCreateUser, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.create")(http.HandlerFunc(h.AdminCreateUser)))))))},
 		{routes.AdminListUserSessions, corsMW(rateLimitMW(authMW(operation("goauth.app.sessions.read")(http.HandlerFunc(h.AdminListUserSessions)))))},
 		{routes.AdminRevokeUserSession, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.sessions.revoke")(http.HandlerFunc(h.AdminRevokeUserSession)))))))},
-		{routes.RevokeUserSessions, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.sessions.revoke")(http.HandlerFunc(h.RevokeUserSessions)))))))},
+		{routes.AdminRevokeAllUserSessions, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.sessions.revoke")(http.HandlerFunc(h.RevokeUserSessions)))))))},
 		{routes.AdminListAuditLogs, wrappedAdminListAuditLogs},
 		{routes.AdminCountAuditLogs, wrappedAdminListAuditLogs},
 		{routes.AdminListUserAuditLogs, wrappedAdminListUserAuditLogs},
 		{routes.AdminCountUserAuditLogs, wrappedAdminListUserAuditLogs},
-		{routes.AdminStats, corsMW(rateLimitMW(authMW(operation("goauth.app.stats.read")(http.HandlerFunc(h.GetAdminStats)))))},
-		{routes.AdminRegistrationTrend, corsMW(rateLimitMW(authMW(operation("goauth.app.stats.read")(http.HandlerFunc(h.GetRegistrationTrend)))))},
-		{routes.AdminLoginActivity, corsMW(rateLimitMW(authMW(operation("goauth.app.stats.read")(http.HandlerFunc(h.GetLoginActivity)))))},
+		{routes.AdminGetStats, corsMW(rateLimitMW(authMW(operation("goauth.app.stats.read")(http.HandlerFunc(h.GetAdminStats)))))},
+		{routes.AdminGetRegistrationTrend, corsMW(rateLimitMW(authMW(operation("goauth.app.stats.read")(http.HandlerFunc(h.GetRegistrationTrend)))))},
+		{routes.AdminGetLoginActivity, corsMW(rateLimitMW(authMW(operation("goauth.app.stats.read")(http.HandlerFunc(h.GetLoginActivity)))))},
 		{routes.AdminListSessions, wrappedAdminListSessions},
 		{routes.AdminCountSessions, wrappedAdminListSessions},
-		{routes.BulkBanUsers, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.ban")(http.HandlerFunc(h.BulkBanUsers)))))))},
-		{routes.BulkUnbanUsers, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.unban")(http.HandlerFunc(h.BulkUnbanUsers)))))))},
-		{routes.BulkDeleteUsers, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.delete")(http.HandlerFunc(h.BulkDeleteUsers)))))))},
-		{routes.BulkRevokeUserSessions, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.sessions.revoke")(http.HandlerFunc(h.BulkRevokeUserSessions)))))))},
+		{routes.AdminBulkBanUsers, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.ban")(http.HandlerFunc(h.BulkBanUsers)))))))},
+		{routes.AdminBulkUnbanUsers, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.unban")(http.HandlerFunc(h.BulkUnbanUsers)))))))},
+		{routes.AdminBulkDeleteUsers, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.users.delete")(http.HandlerFunc(h.BulkDeleteUsers)))))))},
+		{routes.AdminBulkRevokeUserSessions, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.sessions.revoke")(http.HandlerFunc(h.BulkRevokeUserSessions)))))))},
 	}
 
 	if features.EmailChange {
@@ -124,7 +123,7 @@ func Build(features Features, h *handler.Handler, oauthHandlers *handler.OAuthHa
 		entries = append(entries, Entry{routes.RequestEmailChange, write(h.RequestEmailChange)}, Entry{routes.ConfirmEmailChange, write(h.ConfirmEmailChange)}, Entry{routes.ResendEmailChange, write(h.ResendEmailChange)}, Entry{routes.CancelEmailChange, write(h.CancelEmailChange)})
 	}
 	if features.AppPermissions {
-		entries = append(entries, Entry{routes.AppAccess, corsMW(rateLimitMW(authMW(http.HandlerFunc(h.AppAccess))))})
+		entries = append(entries, Entry{routes.GetAppAccess, corsMW(rateLimitMW(authMW(http.HandlerFunc(h.AppAccess))))})
 	}
 	if features.AppPermissionManagement {
 		read := func(fn http.HandlerFunc, key string) http.Handler {
@@ -134,20 +133,20 @@ func Build(features Features, h *handler.Handler, oauthHandlers *handler.OAuthHa
 			return corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation(key)(fn))))))
 		}
 		entries = append(entries,
-			Entry{routes.AppLibraryPermissions, corsMW(rateLimitMW(authMW(adminMW(http.HandlerFunc(h.AppLibraryPermissions)))))},
-			Entry{routes.ListAppPermissions, read(h.ListAppPermissions, "goauth.app.permissions.read")},
-			Entry{routes.ListAppRoles, read(h.ListAppRoles, "goauth.app.roles.read")},
-			Entry{routes.CreateAppRole, write(h.CreateAppRole, "goauth.app.roles.create")},
-			Entry{routes.UpdateAppRole, write(h.UpdateAppRole, "goauth.app.roles.update")},
-			Entry{routes.SetAppRolePermissions, write(h.SetAppRolePermissions, "goauth.app.roles.update")},
-			Entry{routes.DeleteAppRole, write(h.DeleteAppRole, "goauth.app.roles.delete")},
-			Entry{routes.GetAppUserRole, read(h.GetAppUserRole, "goauth.app.roles.read")},
-			Entry{routes.GetAppUserAccess, read(h.GetAppUserAccess, "goauth.app.roles.read")},
-			Entry{routes.SetAppUserRole, write(h.SetAppUserRole, "goauth.app.roles.assign")},
+			Entry{routes.AdminListAppLibraryPermissions, corsMW(rateLimitMW(authMW(adminMW(http.HandlerFunc(h.AppLibraryPermissions)))))},
+			Entry{routes.AdminListAppPermissions, read(h.ListAppPermissions, "goauth.app.permissions.read")},
+			Entry{routes.AdminListAppRoles, read(h.ListAppRoles, "goauth.app.roles.read")},
+			Entry{routes.AdminCreateAppRole, write(h.CreateAppRole, "goauth.app.roles.create")},
+			Entry{routes.AdminUpdateAppRole, write(h.UpdateAppRole, "goauth.app.roles.update")},
+			Entry{routes.AdminSetAppRolePermissions, write(h.SetAppRolePermissions, "goauth.app.roles.update")},
+			Entry{routes.AdminDeleteAppRole, write(h.DeleteAppRole, "goauth.app.roles.delete")},
+			Entry{routes.AdminGetAppUserRole, read(h.GetAppUserRole, "goauth.app.roles.read")},
+			Entry{routes.AdminGetAppUserAccess, read(h.GetAppUserAccess, "goauth.app.roles.read")},
+			Entry{routes.AdminSetAppUserRole, write(h.SetAppUserRole, "goauth.app.roles.assign")},
 		)
 	}
 	if features.OrgPermissions {
-		entries = append(entries, Entry{routes.OrgAccess, corsMW(rateLimitMW(authMW(http.HandlerFunc(h.OrgAccess))))})
+		entries = append(entries, Entry{routes.GetOrgAccess, corsMW(rateLimitMW(authMW(http.HandlerFunc(h.OrgAccess))))})
 	}
 	if features.OrgPermissionManagement {
 		entries = append(entries, Entry{routes.InitializeOrgPermissions, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(orgMemberMW(http.HandlerFunc(h.InitializeOrgPermissions)))))))})
@@ -159,7 +158,7 @@ func Build(features Features, h *handler.Handler, oauthHandlers *handler.OAuthHa
 			return corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(orgMemberMW(orgOperation(key, orgMemberMW)(fn)))))))
 		}
 		entries = append(entries,
-			Entry{routes.OrgLibraryPermissions, corsMW(rateLimitMW(authMW(orgMemberMW(http.HandlerFunc(h.OrgLibraryPermissions)))))},
+			Entry{routes.ListOrgLibraryPermissions, corsMW(rateLimitMW(authMW(orgMemberMW(http.HandlerFunc(h.OrgLibraryPermissions)))))},
 			Entry{routes.ListOrgPermissions, read(h.ListOrgPermissions, "goauth.org.permissions.read")},
 			Entry{routes.ListOrgRoles, read(h.ListOrgRoles, "goauth.org.roles.read")},
 			Entry{routes.CreateOrgRole, write(h.CreateOrgRole, "goauth.org.roles.create")},
@@ -179,31 +178,31 @@ func Build(features Features, h *handler.Handler, oauthHandlers *handler.OAuthHa
 
 	if features.Invite {
 		entries = append(entries,
-			Entry{routes.InviteInfo, corsMW(rateLimitMW(http.HandlerFunc(h.GetInviteInfo)))},
-			Entry{routes.InviteRegister, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.InviteRegister)))))},
-			Entry{routes.CreateInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.create")(http.HandlerFunc(h.CreateInvite)))))))},
-			Entry{routes.ListInvites, corsMW(rateLimitMW(authMW(operation("goauth.app.invites.read")(http.HandlerFunc(h.ListInvites)))))},
+			Entry{routes.LookupInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.LookupInvite)))))},
+			Entry{routes.RegisterWithInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(h.InviteRegister)))))},
+			Entry{routes.AdminCreateInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.create")(http.HandlerFunc(h.CreateInvite)))))))},
+			Entry{routes.AdminListInvites, corsMW(rateLimitMW(authMW(operation("goauth.app.invites.read")(http.HandlerFunc(h.ListInvites)))))},
 			Entry{routes.AdminCountInvites, corsMW(rateLimitMW(authMW(operation("goauth.app.invites.read")(http.HandlerFunc(h.CountInvites)))))},
-			Entry{routes.RevokeInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.revoke")(http.HandlerFunc(h.RevokeInvite)))))))},
-			Entry{routes.ResendInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.resend")(http.HandlerFunc(h.ResendInvite)))))))},
-			Entry{routes.HardDeleteInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.delete")(http.HandlerFunc(h.HardDeleteInvite)))))))},
-			Entry{routes.BulkSendInvites, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.create")(http.HandlerFunc(h.BulkSendInvites)))))))},
-			Entry{routes.BulkResendInvites, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.resend")(http.HandlerFunc(h.BulkResendInvites)))))))},
-			Entry{routes.BulkRevokeInvites, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.revoke")(http.HandlerFunc(h.BulkRevokeInvites)))))))},
-			Entry{routes.BulkDeleteInvites, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.delete")(http.HandlerFunc(h.BulkDeleteInvites)))))))},
+			Entry{routes.AdminRevokeInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.revoke")(http.HandlerFunc(h.RevokeInvite)))))))},
+			Entry{routes.AdminResendInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.resend")(http.HandlerFunc(h.ResendInvite)))))))},
+			Entry{routes.AdminDeleteInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.delete")(http.HandlerFunc(h.HardDeleteInvite)))))))},
+			Entry{routes.AdminBulkSendInvites, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.create")(http.HandlerFunc(h.BulkSendInvites)))))))},
+			Entry{routes.AdminBulkResendInvites, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.resend")(http.HandlerFunc(h.BulkResendInvites)))))))},
+			Entry{routes.AdminBulkRevokeInvites, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.revoke")(http.HandlerFunc(h.BulkRevokeInvites)))))))},
+			Entry{routes.AdminBulkDeleteInvites, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(operation("goauth.app.invites.delete")(http.HandlerFunc(h.BulkDeleteInvites)))))))},
 		)
 	}
 
 	if features.OAuth {
-		entries = append(entries, Entry{routes.OAuthInviteInitiate, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(oauthHandlers.InitiateInvite)))))}, Entry{routes.OAuthInviteVerify, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(oauthHandlers.VerifyInviteEmail)))))})
+		entries = append(entries, Entry{routes.StartOAuthInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(oauthHandlers.InitiateInvite)))))}, Entry{routes.VerifyOAuthInvite, corsMW(rateLimitMW(csrfTokenMW(csrfMW(http.HandlerFunc(oauthHandlers.VerifyInviteEmail)))))})
 		wrappedOAuthCallback := corsMW(rateLimitMW(http.HandlerFunc(oauthHandlers.Callback)))
 		entries = append(entries,
-			Entry{routes.OAuthInitiate, corsMW(rateLimitMW(http.HandlerFunc(oauthHandlers.Initiate)))},
-			Entry{routes.OAuthCallbackGet, wrappedOAuthCallback},
+			Entry{routes.StartOAuth, corsMW(rateLimitMW(http.HandlerFunc(oauthHandlers.Initiate)))},
+			Entry{routes.OAuthCallback, wrappedOAuthCallback},
 			Entry{routes.OAuthCallbackPost, wrappedOAuthCallback},
-			Entry{routes.OAuthLink, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(oauthHandlers.InitiateLink))))))},
-			Entry{routes.OAuthUnlink, corsMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(oauthHandlers.Unlink)))))},
-			Entry{routes.OAuthProviders, corsMW(authMW(http.HandlerFunc(oauthHandlers.ListConnected)))},
+			Entry{routes.LinkOAuth, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(oauthHandlers.InitiateLink))))))},
+			Entry{routes.UnlinkOAuth, corsMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(oauthHandlers.Unlink)))))},
+			Entry{routes.ListOAuthProviders, corsMW(rateLimitMW(authMW(http.HandlerFunc(oauthHandlers.ListConnected))))},
 		)
 	}
 
@@ -213,13 +212,13 @@ func Build(features Features, h *handler.Handler, oauthHandlers *handler.OAuthHa
 		wrappedAdminListUserOrgs := corsMW(rateLimitMW(authMW(adminMW(http.HandlerFunc(h.AdminListUserOrgs)))))
 		entries = append(entries,
 			Entry{routes.CreateOrg, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(http.HandlerFunc(h.CreateOrg))))))},
-			Entry{routes.ListUserOrgs, corsMW(authMW(http.HandlerFunc(h.ListUserOrgs)))},
-			Entry{routes.CountUserOrgs, corsMW(authMW(http.HandlerFunc(h.CountUserOrgs)))},
+			Entry{routes.ListOrgs, corsMW(rateLimitMW(authMW(http.HandlerFunc(h.ListUserOrgs))))},
+			Entry{routes.CountOrgs, corsMW(rateLimitMW(authMW(http.HandlerFunc(h.CountUserOrgs))))},
 			Entry{routes.GetOrg, corsMW(rateLimitMW(authMW(orgMemberMW(http.HandlerFunc(h.GetOrg)))))},
 			Entry{routes.UpdateOrg, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(orgMemberMW(orgOperation("goauth.org.organization.update", orgAdminMW)(http.HandlerFunc(h.UpdateOrg))))))))},
 			Entry{routes.DeleteOrg, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(orgMemberMW(orgOperation("goauth.org.organization.delete", orgOwnerMW)(http.HandlerFunc(h.DeleteOrg))))))))},
 			Entry{routes.ListOrgMembers, corsMW(rateLimitMW(authMW(orgMemberMW(http.HandlerFunc(h.ListOrgMembers)))))},
-			Entry{routes.CountOrgMembers, corsMW(authMW(orgMemberMW(http.HandlerFunc(h.CountOrgMembers))))},
+			Entry{routes.CountOrgMembers, corsMW(rateLimitMW(authMW(orgMemberMW(http.HandlerFunc(h.CountOrgMembers)))))},
 			Entry{routes.RemoveOrgMember, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(orgMemberMW(orgOperation("goauth.org.members.remove", orgAdminMW)(http.HandlerFunc(h.RemoveMember))))))))},
 			Entry{routes.UpdateOrgMemberRole, corsMW(rateLimitMW(csrfTokenMW(csrfMW(authMW(orgMemberMW(orgOperation("goauth.org.roles.assign", orgAdminMW)(http.HandlerFunc(h.UpdateMemberRole))))))))},
 			Entry{routes.AdminListOrgs, wrappedAdminListOrgs},

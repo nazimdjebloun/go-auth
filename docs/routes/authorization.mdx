@@ -16,19 +16,19 @@ compact, brace-wrapped and `urn:uuid:` forms return `400 invalid_input`.
 The same rule applies to administrative `appRoleId` bodies and filters, and
 to direct Go service inputs.
 
-| Method and path | Access | Request |
-|---|---|---|
-| `GET /auth/access` | Authenticated account with an enabled current role | None |
-| `GET /admin/authorization/library-permissions` | Protected admin plus required MFA | None; fixed `{permissions:[{key,name,description}]}` without installation status |
-| `GET /admin/authorization/permissions` | `goauth.app.permissions.read` | Optional `limit`, `offset` query; `{permissions:[...]}` |
-| `GET /admin/authorization/roles` | `goauth.app.roles.read` | Optional `limit`, `offset` query; `{roles:[...]}` with explicit keys |
-| `POST /admin/authorization/roles` | `goauth.app.roles.create` | `{slug,name,description?,permissionKeys?}`; returns role, 201 |
-| `PATCH /admin/authorization/roles/{roleID}` | `goauth.app.roles.update` | If-Match header; `{name?,description?,isEnabled?}` |
-| `PUT /admin/authorization/roles/{roleID}/permissions` | `goauth.app.roles.update` | If-Match header; `{permissionKeys:[...]}`; replaces entire grant set |
-| `DELETE /admin/authorization/roles/{roleID}` | `goauth.app.roles.delete` | Required `If-Match` header; 204 |
-| `GET /admin/authorization/users/{userID}/role` | `goauth.app.roles.read` | None; `{role,assignmentRevision}` |
-| `GET /admin/authorization/users/{userID}/access` | `goauth.app.roles.read` | None; target account's `{role,isFullAccess,permissionKeys,assignmentRevision,revision}` |
-| `PUT /admin/authorization/users/{userID}/role` | `goauth.app.roles.assign` | `{roleId,expectedRoleRevision,expectedAssignmentRevision}`; returns assignment |
+| Method and path | Constant | Access | Request |
+|---|---|---|---|
+| `GET /auth/access` | `routes.GetAppAccess` | Authenticated account with an enabled current role | None |
+| `GET /admin/authorization/library-permissions` | `routes.AdminListAppLibraryPermissions` | Protected admin plus required MFA | None; fixed `{permissions:[{key,name,description}]}` without installation status |
+| `GET /admin/authorization/permissions` | `routes.AdminListAppPermissions` | `goauth.app.permissions.read` | Optional `limit`, `offset` query; `{permissions:[...],limit,offset}` |
+| `GET /admin/authorization/roles` | `routes.AdminListAppRoles` | `goauth.app.roles.read` | Optional `limit`, `offset` query; `{roles:[...],limit,offset}` with explicit keys |
+| `POST /admin/authorization/roles` | `routes.AdminCreateAppRole` | `goauth.app.roles.create` | `{slug,name,description?,permissionKeys?}`; returns role, 201 |
+| `PATCH /admin/authorization/roles/{roleID}` | `routes.AdminUpdateAppRole` | `goauth.app.roles.update` | If-Match header; `{name?,description?,isEnabled?}` |
+| `PUT /admin/authorization/roles/{roleID}/permissions` | `routes.AdminSetAppRolePermissions` | `goauth.app.roles.update` | If-Match header; `{permissionKeys:[...]}`; replaces entire grant set |
+| `DELETE /admin/authorization/roles/{roleID}` | `routes.AdminDeleteAppRole` | `goauth.app.roles.delete` | Required `If-Match` header; 204 |
+| `GET /admin/authorization/users/{userID}/role` | `routes.AdminGetAppUserRole` | `goauth.app.roles.read` | None; `{role,assignmentRevision}` |
+| `GET /admin/authorization/users/{userID}/access` | `routes.AdminGetAppUserAccess` | `goauth.app.roles.read` | None; target account's `{role,isFullAccess,permissionKeys,assignmentRevision,revision}` |
+| `PUT /admin/authorization/users/{userID}/role` | `routes.AdminSetAppUserRole` | `goauth.app.roles.assign` | `{roleId,expectedRoleRevision,expectedAssignmentRevision}`; returns assignment |
 
 Guarded role PATCH, grant-replacement PUT and DELETE requests all
 require one strong revision tag in `If-Match`, for example `If-Match: "3"`, from

@@ -422,6 +422,11 @@ func (s *InviteService) ListInvites(ctx context.Context, input api.ListInvitesIn
 	if err := s.requireOperation(ctx, input.ActorID, input.ActorSessionID, "goauth.app.invites.read"); err != nil {
 		return nil, err
 	}
+	limit, err := PageLimit(input.Offset, input.Limit)
+	if err != nil {
+		return nil, err
+	}
+	input.Limit = limit
 	invites, err := s.invites.List(ctx, inviteFilterFromInput(input))
 	if err != nil {
 		s.log.Error("failed to list invites", "err", err)

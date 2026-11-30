@@ -81,7 +81,6 @@ func publicAccountTypesCompile(ctx context.Context, a *goauth.Auth, actor api.Ac
 	_ = account.Profile.ChangeName(ctx, "New name")
 	_ = account.Password.ChangePassword(ctx, api.ChangeOwnPasswordInput{})
 	_, _, _ = account.Session.List(ctx, api.ListOwnSessionsInput{})
-	_, _ = account.Session.ListAll(ctx)
 	_, _ = account.Session.RevokeByID(ctx, "session-id")
 	_ = account.Session.RevokeOthers(ctx)
 	_, _ = account.Org.CreateOrg(ctx, api.CreateOwnOrgInput{})

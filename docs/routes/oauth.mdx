@@ -10,7 +10,7 @@ Mounted when `AuthenticationConfig.OAuth` is true with at least one configured p
 
 ### Initiate login
 
-GET /auth/oauth/\{provider\}
+GET /auth/oauth/\{provider\} · `routes.StartOAuth`
 
 Starts a login. Returns the provider authorization URL as JSON and sets a short-lived, host-only `HttpOnly` state cookie. The frontend must use the same browser and cookie jar for the callback. `Auth:` Public.
 
@@ -30,7 +30,7 @@ Starts a login. Returns the provider authorization URL as JSON and sets a short-
 
 ### Callback
 
-GET /auth/oauth/\{provider\}/callback, POST /auth/oauth/\{provider\}/callback
+GET /auth/oauth/\{provider\}/callback · `routes.OAuthCallback`, POST /auth/oauth/\{provider\}/callback · `routes.OAuthCallbackPost`
 
 Provider redirect target (redirect URI ends here). GET reads `code` and `state` from the query without parsing a body. POST accepts `application/x-www-form-urlencoded` with a maximum 64 KiB body; body values take precedence over query values. Multipart uploads, other content types, malformed forms and oversized bodies redirect with `invalid_request` before consuming state. The callback requires the matching browser state cookie and clears it. A provider-link callback also requires the same live session that started the link. No JSON responses: every outcome is a redirect or an HTML page. `Auth:` Public, with the extra session requirement for links.
 
@@ -54,7 +54,7 @@ The state cookie uses `SameSite=None; Secure` when secure cookies are enabled so
 
 ### Link provider
 
-POST /auth/oauth/\{provider\}/link
+POST /auth/oauth/\{provider\}/link · `routes.LinkOAuth`
 
 Starts linking a provider to the logged-in account. Returns the authorization URL as JSON and sets the browser state cookie. The callback must carry this cookie and the same live session. `Auth:` Session.
 
@@ -80,7 +80,7 @@ prevents the link. The provider request runs outside those database locks.
 
 ### Unlink provider
 
-POST /auth/oauth/\{provider\}/unlink
+POST /auth/oauth/\{provider\}/unlink · `routes.UnlinkOAuth`
 
 Removes the provider link. Blocked when it is the account's last usable login method. A disabled password method or an unavailable provider does not count as an alternative. `Auth:` Session. No body.
 
@@ -100,7 +100,7 @@ Removes the provider link. Blocked when it is the account's last usable login me
 
 ### List connected providers
 
-GET /auth/oauth/providers
+GET /auth/oauth/providers · `routes.ListOAuthProviders`
 
 Lists the caller's connected providers. Profile fields only. `Auth:` Session.
 
@@ -122,7 +122,7 @@ Lists the caller's connected providers. Profile fields only. `Auth:` Session.
 
 ### Start invited signup
 
-POST /auth/oauth/\{provider\}/invite
+POST /auth/oauth/\{provider\}/invite · `routes.StartOAuthInvite`
 
 Starts provider signup from an account invitation while public signup can remain
 closed. Requires authentication `OAuth`, registration `OAuth`, and
@@ -141,7 +141,7 @@ An expired, revoked or consumed invitation cannot create an account.
 
 ### Confirm an invited provider email
 
-POST /auth/oauth/invite/verify
+POST /auth/oauth/invite/verify · `routes.VerifyOAuthInvite`
 
 Only needed when the provider did not confirm ownership of the invited address.
 The callback has already mailed a code and returned the invitation challenge ID.

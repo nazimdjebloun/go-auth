@@ -26,11 +26,9 @@ func (s *AdminService) ListUsers(ctx context.Context, input api.AdminListUsersIn
 			return nil, err
 		}
 	}
-	limit := input.Limit
-	if limit <= 0 {
-		limit = 20
-	} else if limit > 100 {
-		limit = 100
+	limit, err := PageLimit(input.Offset, input.Limit)
+	if err != nil {
+		return nil, err
 	}
 	filter := storage.UserFilter{
 		Email:            input.Email,

@@ -2,7 +2,6 @@ package handler
 
 import (
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -30,13 +29,9 @@ func (h *Handler) AdminListOrgs(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-
-	var limit *int
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			limit = &n
-		}
+	offset, limit, ok := h.pageQuery(w, r)
+	if !ok {
+		return
 	}
 
 	var search *string
@@ -123,13 +118,9 @@ func (h *Handler) AdminListOrgMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	orgID := r.PathValue("orgID")
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-
-	var limit *int
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			limit = &n
-		}
+	offset, limit, ok := h.pageQuery(w, r)
+	if !ok {
+		return
 	}
 
 	var search *string
@@ -288,13 +279,9 @@ func (h *Handler) AdminListUserOrgs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := r.PathValue("userID")
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-
-	var limit *int
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			limit = &n
-		}
+	offset, limit, ok := h.pageQuery(w, r)
+	if !ok {
+		return
 	}
 
 	var search *string

@@ -45,7 +45,7 @@ func (h *Handler) ListOrgPermissions(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": result})
+	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": result, "limit": appliedLimit(offset, limit), "offset": offset})
 }
 
 // ListOrgRoles includes the explicit grant keys for each role.
@@ -59,7 +59,7 @@ func (h *Handler) ListOrgRoles(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"roles": result})
+	h.writeJSON(w, http.StatusOK, map[string]any{"roles": result, "limit": appliedLimit(offset, limit), "offset": offset})
 }
 
 // CreateOrgRole creates one custom role and its initial explicit grant set.

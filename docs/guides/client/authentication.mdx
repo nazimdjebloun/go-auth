@@ -58,8 +58,8 @@ export const authApi = {
   resendVerification: (email: string) =>
     apiRequest(API_BASE, "POST", "/auth/verify-email/resend", { email }),
 
-  getInviteInfo: (token: string) =>
-    apiRequest(API_BASE, "GET", `/auth/invite/info?token=${encodeURIComponent(token)}`),
+  lookupInvite: (code: string) =>
+    apiRequest(API_BASE, "POST", "/auth/invite/lookup", { code }),
 
   completeInviteRegistration: (input: {
     code: string;
@@ -378,7 +378,7 @@ export function InviteRegisterForm({ token }: { token: string }) {
 
   useEffect(() => {
     authApi
-      .getInviteInfo(token)
+      .lookupInvite(token)
       .then((res) => setEmail(res.email))
       .catch(() => setError("Invalid or expired invite"))
       .finally(() => setFetching(false));

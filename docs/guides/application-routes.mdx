@@ -245,7 +245,7 @@ browser endpoints.
 | `RateLimit(handler)` | Configured limiter using the router's route pattern. |
 | `RateLimitWithPattern(pattern)(handler)` | Configured limiter with an explicit, validated pattern for custom routers. |
 | `Mount(mux)` | Registers enabled built-in auth routes and their middleware. |
-| `Handler(pattern)` | Looks up an enabled built-in wrapped handler; custom routers must populate its path parameters. |
+| `Handler(pattern)` | Looks up an enabled built-in wrapped handler, named by a `routes` constant such as `routes.Login` or by its pattern; custom routers must populate its path parameters. |
 | `SetSessionCookies(w, r, result)` | Issues credentials and session-bound CSRF protection for a result that issued a session. |
 | `ClearSessionCookies(w, r)` | Clears browser credentials and issues anonymous CSRF protection; revoke the session first. |
 | `RotateCSRFToken(w, r)` | Replaces request CSRF protection; credential cookie helpers already rotate it. |

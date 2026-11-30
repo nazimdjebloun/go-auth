@@ -420,7 +420,7 @@ func TestListUserOrgs_SearchParam(t *testing.T) {
 	}
 }
 
-func TestListUserOrgs_ExplicitZeroLimit(t *testing.T) {
+func TestListUserOrgs_DefaultAndZeroLimit(t *testing.T) {
 	th := newTestHarness()
 	user := seedOrgUser(t, th)
 	for i := 0; i < 25; i++ {
@@ -457,23 +457,12 @@ func TestListUserOrgs_ExplicitZeroLimit(t *testing.T) {
 			len(defaultResp.Orgs), defaultResp.Limit, defaultResp.Total)
 	}
 
-	// ?limit=0 — must return everything.
+	// ?limit=0 once meant "every row"; there is no unlimited list now.
 	req = httptest.NewRequest(http.MethodGet, "/orgs?limit=0", nil)
 	req = req.WithContext(httpmw.ContextWithUser(req.Context(), user))
 	w = httptest.NewRecorder()
 	th.handler.ListUserOrgs(w, req)
-
-	var unlimitedResp struct {
-		Orgs  []domain.Organization `json:"orgs"`
-		Limit int                   `json:"limit"`
-	}
-	if err := json.NewDecoder(w.Result().Body).Decode(&unlimitedResp); err != nil {
-		t.Fatal(err)
-	}
-	if len(unlimitedResp.Orgs) != 25 || unlimitedResp.Limit != 0 {
-		t.Errorf("expected all 25 orgs with limit=0 (unlimited), got %d orgs, limit=%d",
-			len(unlimitedResp.Orgs), unlimitedResp.Limit)
-	}
+	assertInvalidPage(t, w)
 }
 
 func TestListUserOrgs_Unauthenticated(t *testing.T) {
@@ -566,7 +555,7 @@ func TestListOrgMembers_RoleFilterParam(t *testing.T) {
 	}
 }
 
-func TestListOrgMembers_ExplicitZeroLimit(t *testing.T) {
+func TestListOrgMembers_DefaultAndZeroLimit(t *testing.T) {
 	th := newTestHarness()
 	owner := seedOrgUser(t, th)
 	org := seedOrg(t, th, owner.ID)
@@ -598,25 +587,13 @@ func TestListOrgMembers_ExplicitZeroLimit(t *testing.T) {
 			len(defaultResp.Members), defaultResp.Limit, defaultResp.Total)
 	}
 
-	// ?limit=0 — must return everything.
+	// ?limit=0 once meant "every row"; there is no unlimited list now.
 	req = httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/members?limit=0", nil)
 	req.SetPathValue("orgID", org.ID)
 	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w = httptest.NewRecorder()
 	th.handler.ListOrgMembers(w, req)
-
-	var unlimitedResp struct {
-		Members []api.OrgMemberView `json:"members"`
-		Total   int                 `json:"total"`
-		Limit   int                 `json:"limit"`
-	}
-	if err := json.NewDecoder(w.Result().Body).Decode(&unlimitedResp); err != nil {
-		t.Fatal(err)
-	}
-	if len(unlimitedResp.Members) != 25 || unlimitedResp.Limit != 0 {
-		t.Errorf("expected all 25 members with limit=0 (unlimited), got %d members, limit=%d",
-			len(unlimitedResp.Members), unlimitedResp.Limit)
-	}
+	assertInvalidPage(t, w)
 }
 
 func TestListOrgMembers_NotFound(t *testing.T) {
@@ -942,7 +919,7 @@ func TestListOrgInvites_InvalidSort_BadRequest(t *testing.T) {
 	}
 }
 
-func TestListOrgInvites_ExplicitZeroLimit(t *testing.T) {
+func TestListOrgInvites_ZeroLimit(t *testing.T) {
 	th := newTestHarness()
 	owner := seedOrgUser(t, th)
 	org := seedOrg(t, th, owner.ID)
@@ -955,22 +932,13 @@ func TestListOrgInvites_ExplicitZeroLimit(t *testing.T) {
 		}
 	}
 
+	// ?limit=0 once meant "every row"; there is no unlimited list now.
 	req := httptest.NewRequest(http.MethodGet, "/orgs/"+org.ID+"/invites?limit=0", nil)
 	req.SetPathValue("orgID", org.ID)
 	req = req.WithContext(httpmw.ContextWithUser(req.Context(), owner))
 	w := httptest.NewRecorder()
 	th.handler.ListOrgInvites(w, req)
-
-	var resp struct {
-		Invites []domain.OrgInvite `json:"invites"`
-		Limit   int                `json:"limit"`
-	}
-	if err := json.NewDecoder(w.Result().Body).Decode(&resp); err != nil {
-		t.Fatal(err)
-	}
-	if len(resp.Invites) != 25 || resp.Limit != 0 {
-		t.Errorf("expected all 25 invites with limit=0 (unlimited), got %d, limit=%d", len(resp.Invites), resp.Limit)
-	}
+	assertInvalidPage(t, w)
 }
 
 func TestDeleteOrgInvite_HappyPath(t *testing.T) {
@@ -1023,5 +991,17 @@ func TestDeleteOrgInvite_NotFound(t *testing.T) {
 	res := w.Result()
 	if res.StatusCode != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d", res.StatusCode)
+	}
+}
+
+// assertInvalidPage checks that a list refused its paging parameters.
+func assertInvalidPage(t *testing.T, w *httptest.ResponseRecorder) {
+	t.Helper()
+	var body struct{ Error, Message string }
+	if err := json.NewDecoder(w.Result().Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != http.StatusBadRequest || body.Error != "invalid_input" {
+		t.Fatalf("status %d, body %+v; want 400 invalid_input", w.Code, body)
 	}
 }

@@ -81,22 +81,20 @@ func TestOrgPermissionsMemberListRoleEnrichment(t *testing.T) {
 	wantRoleIDs[custom.UserID] = role.ID
 	counter := &orgRoleReadCounter{OrgPermissionRoleStore: f.s.roles}
 	f.s.roles = counter
-	one := 1
-	input := api.ListMembersInput{OrgID: f.owner.OrgID, ActorID: f.owner.UserID, Limit: &one, Offset: 1, OrderBy: api.OrgMemberSortName, OrderDirection: api.SortAscending}
+	input := api.ListMembersInput{OrgID: f.owner.OrgID, ActorID: f.owner.UserID, Limit: 1, Offset: 1, OrderBy: api.OrgMemberSortName, OrderDirection: api.SortAscending}
 	page, err := f.org.ListMembers(t.Context(), input)
 	if err != nil || len(page.Members) != 1 || page.Members[0].UserID != admin.UserID {
 		t.Fatalf("member page = %+v, error = %v", page, err)
 	}
 	pageReads := counter.reads
 	counter.reads = 0
-	zero := 0
-	input.Limit, input.Offset = &zero, 0
+	input.Limit, input.Offset = 0, 0 // the default page holds every row here
 	all, err := f.org.ListMembers(t.Context(), input)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(all.Members) != len(actors) || counter.reads != pageReads {
-		t.Fatalf("unlimited members = %d, role reads = %d (page = %d)", len(all.Members), counter.reads, pageReads)
+		t.Fatalf("default-page members = %d, role reads = %d (page = %d)", len(all.Members), counter.reads, pageReads)
 	}
 	for i, got := range all.Members {
 		wantRevision := uint64(0)
@@ -140,22 +138,20 @@ func TestOrgPermissionsInviteListRoleEnrichment(t *testing.T) {
 	}
 	counter := &orgRoleReadCounter{OrgPermissionRoleStore: f.s.roles}
 	f.s.roles = counter
-	one := 1
-	input := api.ListOrgInvitesInput{OrgID: f.owner.OrgID, ActorID: f.owner.UserID, Limit: &one, Offset: 1, OrderBy: api.OrgInviteSortEmail, OrderDirection: api.SortAscending}
+	input := api.ListOrgInvitesInput{OrgID: f.owner.OrgID, ActorID: f.owner.UserID, Limit: 1, Offset: 1, OrderBy: api.OrgInviteSortEmail, OrderDirection: api.SortAscending}
 	page, err := f.invites.ListOrgInvites(t.Context(), input)
 	if err != nil || len(page.Invites) != 1 || page.Invites[0].ID != builtin.ID {
 		t.Fatalf("invite page = %+v, error = %v", page, err)
 	}
 	pageReads := counter.reads
 	counter.reads = 0
-	zero := 0
-	input.Limit, input.Offset = &zero, 0
+	input.Limit, input.Offset = 0, 0 // the default page holds every row here
 	all, err := f.invites.ListOrgInvites(t.Context(), input)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(all.Invites) != 3 || counter.reads != pageReads {
-		t.Fatalf("unlimited invites = %d, role reads = %d (page = %d)", len(all.Invites), counter.reads, pageReads)
+		t.Fatalf("default-page invites = %d, role reads = %d (page = %d)", len(all.Invites), counter.reads, pageReads)
 	}
 	if got := all.Invites[0]; got.ID != custom.ID || got.OrgRoleID == nil || *got.OrgRoleID != role.ID || got.OrgRoleRevision != custom.OrgRoleRevision {
 		t.Fatalf("custom invitation lost its original role revision: %+v", got)

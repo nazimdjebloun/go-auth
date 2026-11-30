@@ -238,10 +238,10 @@ export const adminApi = {
     apiRequest("PATCH", `/admin/users/${userId}/role`, { role }),
 
   ban: (userId: string) =>
-    apiRequest("PATCH", `/admin/users/${userId}/ban`),
+    apiRequest("POST", `/admin/users/${userId}/ban`),
 
   unban: (userId: string) =>
-    apiRequest("PATCH", `/admin/users/${userId}/unban`),
+    apiRequest("POST", `/admin/users/${userId}/unban`),
 
   deleteUser: (userId: string) =>
     apiRequest("DELETE", `/admin/users/${userId}`),
@@ -285,13 +285,13 @@ export const adminApi = {
     apiRequest("GET", `/admin/invites?${new URLSearchParams(params as Record<string, string>)}`),
 
   revokeInvite: (inviteId: string) =>
-    apiRequest("DELETE", `/admin/invites/${inviteId}`),
+    apiRequest("POST", `/admin/invites/${inviteId}/revoke`),
 
   resendInvite: (inviteId: string) =>
     apiRequest("POST", `/admin/invites/${inviteId}/resend`),
 
   deleteInvite: (inviteId: string) =>
-    apiRequest("DELETE", `/admin/invites/${inviteId}/hard`),
+    apiRequest("POST", `/admin/invites/${inviteId}/delete`),
 }
 ```
 

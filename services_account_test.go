@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"reflect"
 	"strconv"
 	"testing"
@@ -93,7 +94,6 @@ func TestAccountEveryCapabilityRejectsRevokedActor(t *testing.T) {
 			_, _, err := account.Session.List(ctx, api.ListOwnSessionsInput{})
 			return err
 		}},
-		{name: "list all sessions", call: func(ctx context.Context) error { _, err := account.Session.ListAll(ctx); return err }},
 		{name: "revoke session", call: func(ctx context.Context) error { _, err := account.Session.RevokeByID(ctx, "target"); return err }},
 		{name: "revoke many", call: func(ctx context.Context) error {
 			_, err := account.Session.RevokeMany(ctx, []string{"target"})
@@ -410,8 +410,6 @@ func TestAccountAndHTTPSessionPaginationSharePolicy(t *testing.T) {
 		wantLimit, wantOffset, wantCount int
 	}{
 		{name: "default", wantLimit: 20, wantCount: 20},
-		{name: "negative limit", input: api.ListOwnSessionsInput{Limit: -1}, wantLimit: 20, wantCount: 20},
-		{name: "negative offset", input: api.ListOwnSessionsInput{Offset: -1, Limit: 5}, wantLimit: 5, wantCount: 5},
 		{
 			name:       "normal page",
 			input:      api.ListOwnSessionsInput{Offset: 100, Limit: 10},
@@ -420,15 +418,13 @@ func TestAccountAndHTTPSessionPaginationSharePolicy(t *testing.T) {
 			wantCount:  5,
 		},
 		{name: "maximum", input: api.ListOwnSessionsInput{Limit: 100}, wantLimit: 100, wantCount: 100},
-		{name: "above maximum", input: api.ListOwnSessionsInput{Limit: 101}, wantLimit: 100, wantCount: 100},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			rows, total, err := account.Session.List(t.Context(), test.input)
 			if err != nil || total != 105 || len(rows) != test.wantCount {
 				t.Fatalf("Go page: count=%d total=%d error=%v", len(rows), total, err)
 			}
-			path := "/auth/sessions?offset=" + strconv.Itoa(test.input.Offset) + "&limit=" + strconv.Itoa(test.input.Limit)
-			response := f.request(t, "GET", path, "", f.token, http.StatusOK)
+			response := f.request(t, "GET", sessionPagePath(test.input), "", f.token, http.StatusOK)
 			var page struct {
 				Sessions []domain.Session `json:"sessions"`
 				Total    int              `json:"total"`
@@ -447,12 +443,35 @@ func TestAccountAndHTTPSessionPaginationSharePolicy(t *testing.T) {
 			}
 		})
 	}
-	rows, _, err := f.a.Trusted().Session.List(t.Context(), api.ListSessionsInput{
-		UserID: f.admin.UserID, Limit: 101,
-	})
-	if err != nil || len(rows) != 100 {
-		t.Fatalf("service-level pagination not enforced: %d %v", len(rows), err)
+	// Out-of-range pages are refused the same way over HTTP and from Go,
+	// instead of being clamped; a negative offset never reaches SQL.
+	for _, input := range []api.ListOwnSessionsInput{{Limit: -1}, {Limit: 101}, {Offset: -1}} {
+		_, _, err := account.Session.List(t.Context(), input)
+		var failure *domain.AuthError
+		if !errors.As(err, &failure) || failure.Code != "invalid_input" {
+			t.Fatalf("Go page %+v: %v, want invalid_input", input, err)
+		}
+		f.request(t, "GET", sessionPagePath(input), "", f.token, http.StatusBadRequest)
 	}
+	if _, _, err := f.a.Trusted().Session.List(t.Context(), api.ListSessionsInput{UserID: f.admin.UserID, Limit: 101}); err == nil {
+		t.Fatal("service-level pagination not enforced")
+	}
+}
+
+// sessionPagePath sends only the parameters a test sets, since an explicit
+// limit=0 is itself invalid.
+func sessionPagePath(input api.ListOwnSessionsInput) string {
+	query := url.Values{}
+	if input.Offset != 0 {
+		query.Set("offset", strconv.Itoa(input.Offset))
+	}
+	if input.Limit != 0 {
+		query.Set("limit", strconv.Itoa(input.Limit))
+	}
+	if len(query) == 0 {
+		return "/auth/sessions"
+	}
+	return "/auth/sessions?" + query.Encode()
 }
 
 func TestAccountAndHTTPBatchRevocationShareValidation(t *testing.T) {

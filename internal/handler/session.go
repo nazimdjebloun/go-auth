@@ -3,7 +3,6 @@ package handler
 import (
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -83,16 +82,22 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	currentSession := httpmw.Session(r.Context())
 
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	page := service.NormalizeSessionPage(api.ListOwnSessionsInput{Offset: offset, Limit: limit})
+	offset, limit, ok := h.pageQuery(w, r)
+	if !ok {
+		return
+	}
 
 	sessions, total, err := h.services.Session.List(r.Context(), api.ListSessionsInput{
 		UserID: user.ID,
-		Offset: page.Offset,
-		Limit:  page.Limit,
+		Offset: offset,
+		Limit:  limit,
 	})
 	if err != nil {
+		var invalid *domain.AuthError
+		if errors.As(err, &invalid) {
+			h.writeError(w, err)
+			return
+		}
 		h.log.Error("failed to list sessions", "err", err, "user_id", user.ID)
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error", "message": "Internal server error"})
 		return
@@ -104,33 +109,8 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, map[string]any{
 		"sessions":         sessions,
 		"total":            total,
-		"limit":            page.Limit,
-		"offset":           page.Offset,
-		"currentSessionId": currentSessionID,
-	})
-}
-
-// GetAllSessions responds with all active sessions for the authenticated user.
-func (h *Handler) GetAllSessions(w http.ResponseWriter, r *http.Request) {
-	user := httpmw.User(r.Context())
-	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
-		return
-	}
-	currentSession := httpmw.Session(r.Context())
-
-	sessions, err := h.services.Session.ListAll(r.Context(), user.ID)
-	if err != nil {
-		h.log.Error("failed to list all sessions", "err", err, "user_id", user.ID)
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error", "message": "Internal server error"})
-		return
-	}
-	currentSessionID := ""
-	if currentSession != nil {
-		currentSessionID = currentSession.ID
-	}
-	h.writeJSON(w, http.StatusOK, map[string]any{
-		"sessions":         sessions,
+		"limit":            appliedLimit(offset, limit),
+		"offset":           offset,
 		"currentSessionId": currentSessionID,
 	})
 }

@@ -2,7 +2,6 @@ package handler
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -32,18 +31,8 @@ func appRequestActor(r *http.Request) api.AppPermissionActor {
 }
 
 func (h *Handler) appPage(w http.ResponseWriter, r *http.Request) (int, int, bool) {
-	var values [2]int
-	for i, key := range []string{"limit", "offset"} {
-		if raw := r.URL.Query().Get(key); raw != "" {
-			v, err := strconv.Atoi(raw)
-			if err != nil || v < 0 {
-				h.writeError(w, domain.NewError("invalid_input", "Invalid pagination"))
-				return 0, 0, false
-			}
-			values[i] = v
-		}
-	}
-	return values[0], values[1], true
+	offset, limit, ok := h.pageQuery(w, r)
+	return limit, offset, ok
 }
 
 // AppLibraryPermissions returns only the fixed catalog; it never queries definitions.
@@ -66,7 +55,7 @@ func (h *Handler) ListAppPermissions(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": result})
+	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": result, "limit": appliedLimit(offset, limit), "offset": offset})
 }
 
 // ListAppRoles includes the explicit grant keys for each role.
@@ -80,7 +69,7 @@ func (h *Handler) ListAppRoles(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"roles": result})
+	h.writeJSON(w, http.StatusOK, map[string]any{"roles": result, "limit": appliedLimit(offset, limit), "offset": offset})
 }
 
 // CreateAppRole creates one custom role and its initial explicit grant set.

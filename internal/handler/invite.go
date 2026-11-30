@@ -3,7 +3,6 @@ package handler
 import (
 	"context"
 	"net/http"
-	"strconv"
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -11,15 +10,22 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 )
 
-// GetInviteInfo returns public invitation details.
-func (h *Handler) GetInviteInfo(w http.ResponseWriter, r *http.Request) {
-	token := r.URL.Query().Get("token")
-	if token == "" {
-		h.writeError(w, domain.NewError("missing_token", "Token is required"))
+// LookupInvite returns who an invitation was issued to. The code arrives in
+// the body, as in InviteRegister: a query string would put it in access logs,
+// proxy logs and browser history.
+func (h *Handler) LookupInvite(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Code string `json:"code"`
+	}
+	if !h.decodeJSON(w, r, &body) {
+		return
+	}
+	if body.Code == "" {
+		h.writeError(w, domain.NewError("missing_token", "Invite code is required"))
 		return
 	}
 
-	invite, err := h.services.Invite.GetInviteByToken(r.Context(), token)
+	invite, err := h.services.Invite.GetInviteByToken(r.Context(), body.Code)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -100,12 +106,9 @@ func (h *Handler) ListInvites(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
 		return
 	}
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	if limit <= 0 {
-		limit = 20
-	} else if limit > 100 {
-		limit = 100
+	offset, limit, ok := h.pageQuery(w, r)
+	if !ok {
+		return
 	}
 
 	orderBy, orderDirection, err := parseInviteSort(r.URL.Query())
@@ -127,7 +130,7 @@ func (h *Handler) ListInvites(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"invites": invites})
+	h.writeJSON(w, http.StatusOK, map[string]any{"invites": invites, "limit": appliedLimit(offset, limit), "offset": offset})
 }
 
 // CountInvites — GET /admin/invites/count

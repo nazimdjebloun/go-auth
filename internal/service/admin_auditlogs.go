@@ -90,11 +90,9 @@ func (s *AdminService) ListAuditLogs(ctx context.Context, input api.AdminListAud
 		return nil, err
 	}
 
-	limit := input.Limit
-	if limit <= 0 {
-		limit = 50
-	} else if limit > 200 {
-		limit = 200
+	limit, err := AuditPageLimit(input.Offset, input.Limit)
+	if err != nil {
+		return nil, err
 	}
 	filter.Offset = input.Offset
 	filter.Limit = limit

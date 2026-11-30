@@ -13,8 +13,8 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
-	"github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
+	"github.com/nazimdjebloun/go-auth/routes"
 )
 
 // Setting a Default and one route used to replace the whole table, so login
@@ -158,7 +158,7 @@ func TestProxyDecidesTheSessionIPWithRateLimitingOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var ips []string
 	for rows.Next() {
 		var ip string

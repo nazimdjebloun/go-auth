@@ -17,20 +17,20 @@ Actors come from the session, never the JSON body.
 For management paths below, `BASE` is `/auth/orgs/{orgID}/authorization`.
 The exact operation keys listed below start with `goauth.org.`.
 
-| Method and path | Access | Input / result |
-|---|---|---|
-| `GET /auth/orgs/{orgID}/access` | Current enabled member role | `{role,isFullAccess,permissionKeys,assignmentRevision,revision}` |
-| `POST BASE/initialize` | Current owner | No body; 204 |
-| `GET BASE/library-permissions` | Protected owner | `{permissions:[{key,name,description}]}` |
-| `GET BASE/permissions` | `permissions.read` | `limit`, `offset`; `{permissions:[...]}` |
-| `GET BASE/roles` | `roles.read` | `limit`, `offset`; `{roles:[...]}` |
-| `POST BASE/roles` | `roles.create` | `{slug,name,description?,permissionKeys?}`; role, 201 |
-| `PATCH BASE/roles/{roleID}` | `roles.update` | If-Match header; `{name?,description?,isEnabled?}` |
-| `PUT BASE/roles/{roleID}/permissions` | `roles.update` | If-Match header; `{permissionKeys:[...]}`; replaces grants, `[]` clears |
-| `DELETE BASE/roles/{roleID}` | `roles.delete` | Required `If-Match` header; 204 |
-| `GET BASE/members/{userID}/role` | `roles.read`, including for self | `{role,assignmentRevision}` |
-| `GET BASE/members/{userID}/access` | `roles.read` for another member | Target member's effective access |
-| `PUT BASE/members/{userID}/role` | `roles.assign` | `{roleId,expectedRoleRevision,expectedAssignmentRevision}`; assignment |
+| Method and path | Constant | Access | Input / result |
+|---|---|---|---|
+| `GET /auth/orgs/{orgID}/access` | `routes.GetOrgAccess` | Current enabled member role | `{role,isFullAccess,permissionKeys,assignmentRevision,revision}` |
+| `POST BASE/initialize` | `routes.InitializeOrgPermissions` | Current owner | No body; 204 |
+| `GET BASE/library-permissions` | `routes.ListOrgLibraryPermissions` | Protected owner | `{permissions:[{key,name,description}]}` |
+| `GET BASE/permissions` | `routes.ListOrgPermissions` | `permissions.read` | `limit`, `offset`; `{permissions:[...],limit,offset}` |
+| `GET BASE/roles` | `routes.ListOrgRoles` | `roles.read` | `limit`, `offset`; `{roles:[...],limit,offset}` |
+| `POST BASE/roles` | `routes.CreateOrgRole` | `roles.create` | `{slug,name,description?,permissionKeys?}`; role, 201 |
+| `PATCH BASE/roles/{roleID}` | `routes.UpdateOrgRole` | `roles.update` | If-Match header; `{name?,description?,isEnabled?}` |
+| `PUT BASE/roles/{roleID}/permissions` | `routes.SetOrgRolePermissions` | `roles.update` | If-Match header; `{permissionKeys:[...]}`; replaces grants, `[]` clears |
+| `DELETE BASE/roles/{roleID}` | `routes.DeleteOrgRole` | `roles.delete` | Required `If-Match` header; 204 |
+| `GET BASE/members/{userID}/role` | `routes.GetOrgMemberRole` | `roles.read`, including for self | `{role,assignmentRevision}` |
+| `GET BASE/members/{userID}/access` | `routes.GetOrgMemberAccess` | `roles.read` for another member | Target member's effective access |
+| `PUT BASE/members/{userID}/role` | `routes.SetOrgMemberRole` | `roles.assign` | `{roleId,expectedRoleRevision,expectedAssignmentRevision}`; assignment |
 
 Guarded role PATCH, grant-replacement PUT and DELETE requests all
 require one strong revision tag in `If-Match`, for example `If-Match: "3"`, from

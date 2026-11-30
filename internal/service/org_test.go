@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -394,7 +395,7 @@ func TestListUserOrgs_DefaultLimit(t *testing.T) {
 		checkTestErrors(t).result(svc.CreateOrg(ctx, api.CreateOrgInput{Name: slug, Slug: slug, OwnerID: "user-1"}))
 	}
 
-	// Limit left nil (not set) — must default to 20, not return everything.
+	// Limit left 0 (not set) — must default to 20, not return everything.
 	result, err := svc.ListUserOrgs(ctx, api.ListUserOrgsInput{UserID: "user-1"})
 	if err != nil {
 		t.Fatalf("ListUserOrgs failed: %v", err)
@@ -411,23 +412,21 @@ func TestListUserOrgs_DefaultLimit(t *testing.T) {
 	}
 }
 
-func TestListUserOrgs_Unlimited(t *testing.T) {
+// There is no unlimited list: a page past the maximum, a negative limit or a
+// negative offset is invalid_input, never every row and never raw SQL.
+func TestListUserOrgs_RejectsOutOfRangePage(t *testing.T) {
 	svc := newTestOrgServiceWithMaxOrgs(30)
 	ctx := context.Background()
-
-	for i := 0; i < 25; i++ {
-		slug := "org-" + string(rune('a'+i))
-		checkTestErrors(t).result(svc.CreateOrg(ctx, api.CreateOrgInput{Name: slug, Slug: slug, OwnerID: "user-1"}))
-	}
-
-	// Explicit Limit: 0 must return every row, not the default 20.
-	zero := 0
-	result, err := svc.ListUserOrgs(ctx, api.ListUserOrgsInput{UserID: "user-1", Limit: &zero})
-	if err != nil {
-		t.Fatalf("ListUserOrgs failed: %v", err)
-	}
-	if len(result.Orgs) != 25 || result.Limit != 0 {
-		t.Errorf("expected all 25 orgs (unlimited), got %d orgs, limit=%d", len(result.Orgs), result.Limit)
+	for _, input := range []api.ListUserOrgsInput{
+		{UserID: "user-1", Limit: 101},
+		{UserID: "user-1", Limit: -1},
+		{UserID: "user-1", Offset: -1},
+	} {
+		_, err := svc.ListUserOrgs(ctx, input)
+		var invalid *domain.AuthError
+		if !errors.As(err, &invalid) || invalid.Code != "invalid_input" {
+			t.Errorf("ListUserOrgs(limit %d, offset %d) error = %v, want invalid_input", input.Limit, input.Offset, err)
+		}
 	}
 }
 
@@ -948,8 +947,7 @@ func TestListMembers_Pagination(t *testing.T) {
 		checkTestErrors(t).noError(svc.AddMember(ctx, api.AddMemberInput{OrgID: org.ID, UserID: uid, Role: domain.OrgRoleMember, ActorID: "user-1"}))
 	}
 
-	two := 2
-	result, err := svc.ListMembers(ctx, api.ListMembersInput{OrgID: org.ID, ActorID: "user-1", Offset: 0, Limit: &two})
+	result, err := svc.ListMembers(ctx, api.ListMembersInput{OrgID: org.ID, ActorID: "user-1", Offset: 0, Limit: 2})
 	if err != nil {
 		t.Fatalf("ListMembers failed: %v", err)
 	}
@@ -975,7 +973,7 @@ func TestListMembers_DefaultLimit(t *testing.T) {
 		checkTestErrors(t).noError(svc.AddMember(ctx, api.AddMemberInput{OrgID: org.ID, UserID: uid, Role: domain.OrgRoleMember, ActorID: "user-1"}))
 	}
 
-	// Limit left nil (not set) — must default to 20, not return everything.
+	// Limit left 0 (not set) — must default to 20, not return everything.
 	result, err := svc.ListMembers(ctx, api.ListMembersInput{OrgID: org.ID, ActorID: "user-1"})
 	if err != nil {
 		t.Fatalf("ListMembers failed: %v", err)
@@ -992,24 +990,16 @@ func TestListMembers_DefaultLimit(t *testing.T) {
 	}
 }
 
-func TestListMembers_Unlimited(t *testing.T) {
+func TestListMembers_RejectsOutOfRangePage(t *testing.T) {
 	svc := newTestOrgService()
 	ctx := context.Background()
-
 	org, _ := svc.CreateOrg(ctx, api.CreateOrgInput{Name: "O", Slug: "acme", OwnerID: "user-1"})
-	for i := 0; i < 25; i++ {
-		uid := "user-" + string(rune('a'+i))
-		checkTestErrors(t).noError(svc.AddMember(ctx, api.AddMemberInput{OrgID: org.ID, UserID: uid, Role: domain.OrgRoleMember, ActorID: "user-1"}))
-	}
-
-	// Explicit Limit: 0 must return every row, not the default 20.
-	zero := 0
-	result, err := svc.ListMembers(ctx, api.ListMembersInput{OrgID: org.ID, ActorID: "user-1", Limit: &zero})
-	if err != nil {
-		t.Fatalf("ListMembers failed: %v", err)
-	}
-	if len(result.Members) != 26 || result.Limit != 0 {
-		t.Errorf("expected all 26 members (unlimited), got %d members, limit=%d", len(result.Members), result.Limit)
+	for _, page := range []struct{ offset, limit int }{{0, 101}, {0, -1}, {-1, 0}} {
+		_, err := svc.ListMembers(ctx, api.ListMembersInput{OrgID: org.ID, ActorID: "user-1", Offset: page.offset, Limit: page.limit})
+		var invalid *domain.AuthError
+		if !errors.As(err, &invalid) || invalid.Code != "invalid_input" {
+			t.Errorf("ListMembers(%+v) error = %v, want invalid_input", page, err)
+		}
 	}
 }
 
@@ -1365,24 +1355,16 @@ func TestListOrgInvites_DefaultLimit(t *testing.T) {
 	}
 }
 
-func TestListOrgInvites_Unlimited(t *testing.T) {
+func TestListOrgInvites_RejectsOutOfRangePage(t *testing.T) {
 	orgSvc, inviteSvc := newTestOrgInviteService()
 	ctx := context.Background()
-
 	org, _ := orgSvc.CreateOrg(ctx, api.CreateOrgInput{Name: "O", Slug: "acme", OwnerID: "owner-1"})
-	for i := 0; i < 25; i++ {
-		checkTestErrors(t).result(inviteSvc.CreateOrgInvite(ctx, api.CreateOrgInviteInput{
-			OrgID: org.ID, Email: fmt.Sprintf("invite%d@test.com", i), Role: domain.OrgRoleMember, InvitedBy: "owner-1",
-		}))
-	}
-
-	zero := 0
-	result, err := inviteSvc.ListOrgInvites(ctx, api.ListOrgInvitesInput{OrgID: org.ID, ActorID: "owner-1", Limit: &zero})
-	if err != nil {
-		t.Fatalf("ListOrgInvites failed: %v", err)
-	}
-	if len(result.Invites) != 25 || result.Limit != 0 {
-		t.Errorf("expected all 25 invites (unlimited), got %d, limit=%d", len(result.Invites), result.Limit)
+	for _, page := range []struct{ offset, limit int }{{0, 101}, {0, -1}, {-1, 0}} {
+		_, err := inviteSvc.ListOrgInvites(ctx, api.ListOrgInvitesInput{OrgID: org.ID, ActorID: "owner-1", Offset: page.offset, Limit: page.limit})
+		var invalid *domain.AuthError
+		if !errors.As(err, &invalid) || invalid.Code != "invalid_input" {
+			t.Errorf("ListOrgInvites(%+v) error = %v, want invalid_input", page, err)
+		}
 	}
 }
 

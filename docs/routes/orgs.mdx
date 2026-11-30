@@ -31,11 +31,11 @@ Orgs serialize camelCase:
 }
 ```
 
-List routes share pagination semantics: absent or unparsable `limit` means the default page of 20; `limit=0` means unlimited. Other values are capped at `100`.
+List routes follow the [paging rule](./index.mdx#paging): `limit` 1–100 with a default of `20`, `offset` zero or more, anything else `400 invalid_input`.
 
 ### Create org
 
-POST /auth/orgs
+POST /auth/orgs · `routes.CreateOrg`
 
 Creates an org; the caller becomes its owner. `Auth:` Session.
 
@@ -54,7 +54,7 @@ Creates an org; the caller becomes its owner. `Auth:` Session.
 
 ### List my orgs
 
-GET /auth/orgs
+GET /auth/orgs · `routes.ListOrgs`
 
 Lists the caller's orgs. `Auth:` Session.
 
@@ -65,7 +65,7 @@ With org permissions enabled, every returned membership stays listed, but rows f
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Omit for the default page; `0` = unlimited; else capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `search` | string | none | Optional | Matches name or slug |
 | `role` | string | none | Optional | `owner`, `admin`, or `member`; anything else is `400 invalid_input` |
 | `orderBy` | string | `name` | Optional | Or `created_at`, `member_count` |
@@ -73,7 +73,7 @@ With org permissions enabled, every returned membership stays listed, but rows f
 
 ### Count my orgs
 
-GET /auth/orgs/count
+GET /auth/orgs/count · `routes.CountOrgs`
 
 Total for the list above. Same `search`/`role` params, no pagination. `Auth:` Session.
 
@@ -85,7 +85,7 @@ Total for the list above. Same `search`/`role` params, no pagination. `Auth:` Se
 
 ### Get org
 
-GET /auth/orgs/\{orgID\}
+GET /auth/orgs/\{orgID\} · `routes.GetOrg`
 
 One org; membership required. `Auth:` Session.
 
@@ -101,7 +101,7 @@ One org; membership required. `Auth:` Session.
 
 ### Update org
 
-PUT /auth/orgs/\{orgID\}
+PATCH /auth/orgs/\{orgID\} · `routes.UpdateOrg`
 
 Renames or re-slugs an org. Both fields optional (pointers: omitted leaves the value alone). `Auth:` Session, org admin.
 
@@ -126,7 +126,7 @@ Renames or re-slugs an org. Both fields optional (pointers: omitted leaves the v
 
 ### Delete org
 
-DELETE /auth/orgs/\{orgID\}
+DELETE /auth/orgs/\{orgID\} · `routes.DeleteOrg`
 
 Deletes the org. `Auth:` Session, org owner.
 
@@ -146,7 +146,7 @@ Deletes the org. `Auth:` Session, org owner.
 
 ### List members
 
-GET /auth/orgs/\{orgID\}/members
+GET /auth/orgs/\{orgID\}/members · `routes.ListOrgMembers`
 
 Lists members, each with the member's `user` profile: `id`, `email` and `name` only. Account details such as the platform role, ban, verification and two-factor status are on the [admin members list](./admin.mdx#list-org-members). `Auth:` Session, member.
 
@@ -161,7 +161,7 @@ Lists members, each with the member's `user` profile: `id`, `email` and `name` o
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Omit for the default page; `0` = unlimited; else capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `search` | string | none | Optional | Matches name or email |
 | `role` | string | none | Optional | `owner`, `admin`, or `member`; anything else is `400 invalid_input` |
 | `orderBy` | string | `joined_at` | Optional | Or `role`, `name`, `email` |
@@ -169,7 +169,7 @@ Lists members, each with the member's `user` profile: `id`, `email` and `name` o
 
 ### Count members
 
-GET /auth/orgs/\{orgID\}/members/count
+GET /auth/orgs/\{orgID\}/members/count · `routes.CountOrgMembers`
 
 Total for the list above. `Auth:` Session, member.
 
@@ -187,7 +187,7 @@ Total for the list above. `Auth:` Session, member.
 
 ### Remove member
 
-DELETE /auth/orgs/\{orgID\}/members/\{userID\}
+DELETE /auth/orgs/\{orgID\}/members/\{userID\} · `routes.RemoveOrgMember`
 
 Removes a member. Only an owner can remove another owner; the last owner cannot be removed. `Auth:` Session, org admin. No body.
 
@@ -208,7 +208,7 @@ Removes a member. Only an owner can remove another owner; the last owner cannot 
 
 ### Change member role
 
-PATCH /auth/orgs/\{orgID\}/members/\{userID\}/role
+PATCH /auth/orgs/\{orgID\}/members/\{userID\}/role · `routes.UpdateOrgMemberRole`
 
 Changes a member's role. Granting or keeping `owner` requires the caller to already be an owner. `Auth:` Session, org admin.
 
@@ -235,7 +235,7 @@ Changes a member's role. Granting or keeping `owner` requires the caller to alre
 
 ### Leave org
 
-POST /auth/orgs/\{orgID\}/leave
+POST /auth/orgs/\{orgID\}/leave · `routes.LeaveOrg`
 
 Leaves the org. Refused for the last owner. `Auth:` Session, member. No body.
 
@@ -255,7 +255,7 @@ Leaves the org. Refused for the last owner. `Auth:` Session, member. No body.
 
 ### Set active org
 
-PUT /auth/orgs/active
+PUT /auth/orgs/active · `routes.SetActiveOrg`
 
 Points the current session at one of the caller's orgs. `Auth:` Session.
 
@@ -275,7 +275,7 @@ Points the current session at one of the caller's orgs. `Auth:` Session.
 
 ### Clear active org
 
-DELETE /auth/orgs/active
+DELETE /auth/orgs/active · `routes.ClearActiveOrg`
 
 Clears the session's active org. `Auth:` Session. No body.
 
@@ -287,7 +287,7 @@ Clears the session's active org. `Auth:` Session. No body.
 
 ### Create org invite
 
-POST /auth/orgs/\{orgID\}/invites
+POST /auth/orgs/\{orgID\}/invites · `routes.CreateOrgInvite`
 
 Invites an email address with a role. Inviting as `owner` requires the caller to be an owner. `Auth:` Session, org admin.
 
@@ -312,7 +312,7 @@ Invites an email address with a role. Inviting as `owner` requires the caller to
 
 ### Accept org invite
 
-POST /auth/orgs/invites/accept
+POST /auth/orgs/invites/accept · `routes.AcceptOrgInvite`
 
 Accepts an invite with the emailed code. `Auth:` Session.
 
@@ -339,7 +339,7 @@ acceptance with
 
 ### List org invites
 
-GET /auth/orgs/\{orgID\}/invites
+GET /auth/orgs/\{orgID\}/invites · `routes.ListOrgInvites`
 
 Lists pending invitations. `Auth:` Session, org admin.
 
@@ -354,7 +354,7 @@ Lists pending invitations. `Auth:` Session, org admin.
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Omit for the default page; `0` = unlimited; else capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `search` | string | none | Optional | Matches email |
 | `role` | string | none | Optional | `owner`, `admin`, or `member`; anything else is `400 invalid_input` |
 | `status` | string | none | Optional | `pending` or `expired`; anything else is ignored |
@@ -363,7 +363,7 @@ Lists pending invitations. `Auth:` Session, org admin.
 
 ### Count org invites
 
-GET /auth/orgs/\{orgID\}/invites/count
+GET /auth/orgs/\{orgID\}/invites/count · `routes.CountOrgInvites`
 
 Total for the list above. `Auth:` Session, org admin.
 
@@ -381,7 +381,7 @@ Total for the list above. `Auth:` Session, org admin.
 
 ### Resend org invite
 
-POST /auth/orgs/\{orgID\}/invites/\{inviteID\}/resend
+POST /auth/orgs/\{orgID\}/invites/\{inviteID\}/resend · `routes.ResendOrgInvite`
 
 Mails a fresh code for the invite. `Auth:` Session, org admin. No body.
 
@@ -413,7 +413,7 @@ resend return `409 org_invite_role_changed` with that recovery instruction.
 
 ### Delete org invite
 
-DELETE /auth/orgs/\{orgID\}/invites/\{inviteID\}
+DELETE /auth/orgs/\{orgID\}/invites/\{inviteID\} · `routes.DeleteOrgInvite`
 
 Deletes the invite. `Auth:` Session, org admin. No body.
 

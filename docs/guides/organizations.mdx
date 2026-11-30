@@ -138,14 +138,10 @@ Auth: any authenticated user. Every org the caller belongs to, any role. Query p
 | `orderBy` | `name`, `created_at`, `member_count` | `name` | An explicitly supplied unsupported value is a **400**. |
 | `orderDirection` | `asc`, `desc` | `asc` | An explicitly supplied unsupported value is a **400**. |
 | `offset` | integer | `0` | |
-| `limit` | integer | `20` | **Omit entirely** for the default page of 20. **`limit=0`** explicitly means unlimited — every org the caller belongs to, in one response. Any other value is capped at `100`. This distinction only exists because the param was left off vs. sent as `0` — see the callout below. |
+| `limit` | integer | `20` | 1–100. Omit it for the default page of 20; `0`, a negative or larger value is `400 invalid_input`. See [paging](../routes/index.mdx#paging). |
 
 <Callout type="warn" title="Explicit invalid filters and sorts are rejected">
   Every organization listing rejects a supplied unsupported `role`, `orderBy`, or `orderDirection` with `400 invalid_input`; omitted sort params still use the documented defaults. This avoids a request silently producing a list ordered differently from what its caller asked for. An empty `role=` remains "no filter", so a `<select>` bound directly to the query param works unchanged.
-</Callout>
-
-<Callout type="info" title="Why limit=0 means something different from omitting it">
-  `ListUserOrgsInput.Limit` is `*int`, not `int`, specifically so the service can tell "the caller didn't say" (`nil` → default 20) apart from "the caller explicitly wants everything" (`&0` → unlimited). A plain `int` can't make that distinction — Go's zero value is `0` either way. The HTTP handler mirrors this by checking whether the `limit` query param is *present*, not just parsing it: an absent or unparsable `limit` becomes `nil`, `limit=0` becomes a pointer to `0`. The same semantics apply to [members](#list-members--get-authorgsorgidmembers) and [invites](#listing-invites--get-authorgsorgidinvites) below — but not to the admin `GET /admin/users` listing, which has no unlimited escape hatch.
 </Callout>
 
 ```json
@@ -184,7 +180,7 @@ curl "https://api.myapp.com/auth/orgs/count?search=acme" -b cookies.txt -c cooki
 
 ```go
 result, err := auth.Account(actor).Org.ListUserOrgs(ctx, api.ListOwnOrgsInput{
-    Offset: 0, Limit: nil, // nil = default 20; &0 = unlimited
+    Offset: 0, Limit: 0, // 0 = the default 20; at most 100
     OrderBy: api.UserOrgSortCreatedAt, OrderDirection: api.SortDescending,
 })
 // result.Orgs, result.Limit, result.Offset
@@ -243,7 +239,7 @@ See [Get organization](./client/organizations.mdx#get-organization) for the wrap
 
 ## Updating and deleting orgs
 
-### Update an org — `PUT /auth/orgs/{orgID}`
+### Update an org — `PATCH /auth/orgs/{orgID}`
 
 Auth: org admin or above. Body: `{ "name"?, "slug"? }`. Both fields are pointers, so omitting one leaves it unchanged rather than clearing it. Unlike `WithRegistration`, this is a partial update.
 
@@ -347,7 +343,7 @@ Auth: org member. Query params, all optional:
 | `orderBy` | `joined_at`, `role`, `name`, `email` | `joined_at` | An explicitly supplied unsupported value is a **400**. |
 | `orderDirection` | `asc`, `desc` | `asc` | An explicitly supplied unsupported value is a **400**. |
 | `offset` | integer | `0` | |
-| `limit` | integer | `20` | Omit for the default page of 20. **`limit=0`** is explicit unlimited — every member of the org, in one response. Other values are capped at `100`. See the `limit=0` callout under [List your orgs](#list-your-orgs--get-authorgs) — same semantics here. |
+| `limit` | integer | `20` | 1–100, default 20. See [paging](../routes/index.mdx#paging). |
 
 ```json
 {
@@ -388,7 +384,7 @@ curl "https://api.myapp.com/auth/orgs/a1b2.../members/count?role=admin&search=ja
 
 ```go
 result, err := auth.Services().Org.ListMembers(ctx, api.ListMembersInput{
-    OrgID: orgID, ActorID: callerUserID, Offset: 0, Limit: nil, // nil = default 20; &0 = unlimited
+    OrgID: orgID, ActorID: callerUserID, Offset: 0, Limit: 0, // 0 = the default 20; at most 100
     OrderBy: api.OrgMemberSortName, OrderDirection: api.SortAscending,
 })
 // result.Members, result.Limit, result.Offset
@@ -745,7 +741,7 @@ Auth: org admin. `rawCode` is never present here (see [Creating an invite](#crea
 | `orderBy` | `created_at`, `expires_at`, `email`, `role` | `created_at` | An explicitly supplied unsupported value is a **400**. |
 | `orderDirection` | `asc`, `desc` | `desc` | An explicitly supplied unsupported value is a **400**. The default is newest first. |
 | `offset` | integer | `0` | |
-| `limit` | integer | `20` | Omit for the default page of 20. **`limit=0`** is explicit unlimited — every invite for the org, in one response. Other values are capped at `100`. See the `limit=0` callout under [List your orgs](#list-your-orgs--get-authorgs) — same semantics here. |
+| `limit` | integer | `20` | 1–100, default 20. See [paging](../routes/index.mdx#paging). |
 
 ```json
 {
@@ -786,7 +782,7 @@ curl "https://api.myapp.com/auth/orgs/a1b2.../invites/count?status=pending&searc
 ```go
 status := "pending"
 result, err := auth.Services().OrgInvite.ListOrgInvites(ctx, api.ListOrgInvitesInput{
-    OrgID: orgID, ActorID: callerUserID, Offset: 0, Limit: nil, // nil = default 20; &0 = unlimited
+    OrgID: orgID, ActorID: callerUserID, Offset: 0, Limit: 0, // 0 = the default 20; at most 100
     Status: &status, OrderBy: api.OrgInviteSortCreatedAt, OrderDirection: api.SortDescending,
 })
 // result.Invites, result.Limit, result.Offset
@@ -816,7 +812,7 @@ or:
 { "message": "Invite deleted" }
 ```
 
-Delete here is a hard delete of the invite record — distinct from revoking a self-service signup invite (see [Routes → Invites](../routes/auth.mdx#get-invite-info)), which is a different feature with its own soft-cancel semantics.
+Delete here is a hard delete of the invite record — distinct from revoking a self-service signup invite (see [Revoke invite](../routes/admin.mdx#revoke-invite)), which is a different feature with its own soft-cancel semantics.
 
 ---
 

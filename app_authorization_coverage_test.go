@@ -20,31 +20,31 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/handler"
 	"github.com/nazimdjebloun/go-auth/internal/httproutes"
-	"github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/internal/service"
+	"github.com/nazimdjebloun/go-auth/routes"
 )
 
 // Independent expectations: production route registration must not define its
 // own expected policy. Organization oversight and provisioning stay protected.
 var appRoutePolicies = map[string]string{
-	routes.ListUsers: "users.read", routes.AdminCountUsers: "users.read", routes.GetUserDetail: "users.read",
-	routes.AdminCreateUser: "users.create", routes.UpdateUserRole: "roles.assign",
-	routes.BanUser: "users.ban", routes.UnbanUser: "users.unban", routes.DeleteUser: "users.delete",
-	routes.BulkBanUsers: "users.ban", routes.BulkUnbanUsers: "users.unban", routes.BulkDeleteUsers: "users.delete",
+	routes.AdminListUsers: "users.read", routes.AdminCountUsers: "users.read", routes.AdminGetUser: "users.read",
+	routes.AdminCreateUser: "users.create", routes.AdminUpdateUserRole: "roles.assign",
+	routes.AdminBanUser: "users.ban", routes.AdminUnbanUser: "users.unban", routes.AdminDeleteUser: "users.delete",
+	routes.AdminBulkBanUsers: "users.ban", routes.AdminBulkUnbanUsers: "users.unban", routes.AdminBulkDeleteUsers: "users.delete",
 	routes.AdminListSessions: "sessions.read", routes.AdminCountSessions: "sessions.read", routes.AdminListUserSessions: "sessions.read",
-	routes.AdminRevokeUserSession: "sessions.revoke", routes.RevokeUserSessions: "sessions.revoke", routes.BulkRevokeUserSessions: "sessions.revoke",
+	routes.AdminRevokeUserSession: "sessions.revoke", routes.AdminRevokeAllUserSessions: "sessions.revoke", routes.AdminBulkRevokeUserSessions: "sessions.revoke",
 	routes.AdminListAuditLogs: "audit.read", routes.AdminCountAuditLogs: "audit.read",
 	routes.AdminListUserAuditLogs: "audit.read", routes.AdminCountUserAuditLogs: "audit.read",
-	routes.AdminStats: "stats.read", routes.AdminRegistrationTrend: "stats.read", routes.AdminLoginActivity: "stats.read",
-	routes.CreateInvite: "invites.create", routes.BulkSendInvites: "invites.create",
-	routes.ListInvites: "invites.read", routes.AdminCountInvites: "invites.read",
-	routes.RevokeInvite: "invites.revoke", routes.BulkRevokeInvites: "invites.revoke",
-	routes.HardDeleteInvite: "invites.delete", routes.BulkDeleteInvites: "invites.delete",
-	routes.ResendInvite: "invites.resend", routes.BulkResendInvites: "invites.resend",
-	routes.ListAppPermissions: "permissions.read", routes.ListAppRoles: "roles.read", routes.CreateAppRole: "roles.create", routes.UpdateAppRole: "roles.update",
-	routes.SetAppRolePermissions: "roles.update", routes.DeleteAppRole: "roles.delete",
-	routes.GetAppUserRole: "roles.read", routes.GetAppUserAccess: "roles.read", routes.SetAppUserRole: "roles.assign",
-	routes.AppLibraryPermissions: "protected", routes.AdminListOrgs: "protected", routes.AdminCountOrgs: "protected", routes.AdminGetOrg: "protected",
+	routes.AdminGetStats: "stats.read", routes.AdminGetRegistrationTrend: "stats.read", routes.AdminGetLoginActivity: "stats.read",
+	routes.AdminCreateInvite: "invites.create", routes.AdminBulkSendInvites: "invites.create",
+	routes.AdminListInvites: "invites.read", routes.AdminCountInvites: "invites.read",
+	routes.AdminRevokeInvite: "invites.revoke", routes.AdminBulkRevokeInvites: "invites.revoke",
+	routes.AdminDeleteInvite: "invites.delete", routes.AdminBulkDeleteInvites: "invites.delete",
+	routes.AdminResendInvite: "invites.resend", routes.AdminBulkResendInvites: "invites.resend",
+	routes.AdminListAppPermissions: "permissions.read", routes.AdminListAppRoles: "roles.read", routes.AdminCreateAppRole: "roles.create", routes.AdminUpdateAppRole: "roles.update",
+	routes.AdminSetAppRolePermissions: "roles.update", routes.AdminDeleteAppRole: "roles.delete",
+	routes.AdminGetAppUserRole: "roles.read", routes.AdminGetAppUserAccess: "roles.read", routes.AdminSetAppUserRole: "roles.assign",
+	routes.AdminListAppLibraryPermissions: "protected", routes.AdminListOrgs: "protected", routes.AdminCountOrgs: "protected", routes.AdminGetOrg: "protected",
 	routes.AdminListOrgMembers: "protected", routes.AdminCountOrgMembers: "protected",
 	routes.AdminAddOrgMember: "protected", routes.AdminDeleteOrg: "protected",
 	routes.AdminRemoveOrgMember: "protected", routes.AdminUpdateOrgMemberRole: "protected",
@@ -56,9 +56,11 @@ func appIsAdministrativeRoute(pattern string) bool {
 	return path == "/admin" || strings.HasPrefix(path, "/admin/")
 }
 
-func appDeclaredAdminRoutes(t *testing.T) map[string]bool {
+// declaredRoutes parses routes/routes.go and returns each exported constant's
+// pattern by name.
+func declaredRoutes(t *testing.T) map[string]string {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "internal/routes/routes.go", nil, 0)
+	file, err := parser.ParseFile(token.NewFileSet(), "routes/routes.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,8 +103,13 @@ func appDeclaredAdminRoutes(t *testing.T) map[string]bool {
 			}
 		}
 	}
+	return constants
+}
+
+func appDeclaredAdminRoutes(t *testing.T) map[string]bool {
+	t.Helper()
 	result := map[string]bool{}
-	for _, pattern := range constants {
+	for _, pattern := range declaredRoutes(t) {
 		if appIsAdministrativeRoute(pattern) {
 			result[pattern] = true
 		}

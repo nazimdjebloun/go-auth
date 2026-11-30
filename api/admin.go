@@ -117,11 +117,11 @@ type AdminListUsersInput struct {
 	OrderDirection  SortDirection
 }
 
-// AdminListUsersResult contains users and the matching total.
+// AdminListUsersResult is one page of users; GET /admin/users/count counts them.
 type AdminListUsersResult struct {
 	Users  []domain.User `json:"users"`
-	Limit  int           `json:"limit,omitempty"`
-	Offset int           `json:"offset,omitempty"`
+	Limit  int           `json:"limit"`
+	Offset int           `json:"offset"`
 }
 
 // AdminStats is a snapshot of platform-wide counts for an admin dashboard.

@@ -22,8 +22,15 @@ Follow this sequence for feature work.
    identities instead of becoming domain errors.
 6. **Keep handlers thin.** Decode camelCase JSON, call the service, use the shared
    error writer, and set cookies through middleware helpers.
-7. **Wire the route explicitly.** Add the canonical pattern in `internal/routes`,
-   then add the handler with its exact middleware chain in `internal/httproutes`.
+7. **Wire the route explicitly.** Add the canonical pattern in the public
+   `routes` package, then add the handler with its exact middleware chain in
+   `internal/httproutes`. Name the constant by the package rules: `Admin...`
+   for every `/admin/` path, otherwise a verb and its object (`ListSessions`,
+   `CreateOrgInvite`). `TestRouteConstantsMatchMountedRoutes` and
+   `TestRouteConstantNamesMarkAdministratorRoutes` enforce both, and the
+   constant is public API, so add it to `testdata/public_api.golden` and show
+   it beside the route in `docs/routes/`. Credentials such as invite codes go
+   in the body, never the query string, and a partial update is `PATCH`.
    A rate-limit config entry alone does not protect a route.
 8. **Update persistence.** Change all three embedded schemas when the data model
    changes and implement the repository in `internal/sqlstore` behind a narrow

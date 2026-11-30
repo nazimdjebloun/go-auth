@@ -27,6 +27,6 @@ func TestRenamedPathParametersReachTheirHandlers(t *testing.T) {
 		t.Fatalf("create invite: %s", w.Body.String())
 	}
 	f.request(t, "POST", "/admin/invites/"+invite.ID+"/resend", "", f.token, 200)
-	f.request(t, "DELETE", "/admin/invites/"+invite.ID, "", f.token, 200)
-	f.request(t, "DELETE", "/admin/invites/"+invite.ID+"/hard", "", f.token, 200)
+	f.request(t, "POST", "/admin/invites/"+invite.ID+"/revoke", "", f.token, 200)
+	f.request(t, "POST", "/admin/invites/"+invite.ID+"/delete", "", f.token, 200)
 }

@@ -41,7 +41,6 @@ type AccountProfileOperations interface {
 type AccountSessionOperations interface {
 	Logout(ctx context.Context) error
 	List(ctx context.Context, input api.ListOwnSessionsInput) ([]domain.Session, int, error)
-	ListAll(ctx context.Context) ([]domain.Session, error)
 	RevokeByID(ctx context.Context, sessionID string) (bool, error)
 	RevokeMany(ctx context.Context, sessionIDs []string) (int, error)
 	RevokeOthers(ctx context.Context) error
@@ -214,13 +213,6 @@ func (s accountSession) List(ctx context.Context, input api.ListOwnSessionsInput
 			Limit:  input.Limit,
 		},
 	)
-}
-
-func (s accountSession) ListAll(ctx context.Context) ([]domain.Session, error) {
-	if _, _, err := s.bound.check(ctx); err != nil {
-		return nil, err
-	}
-	return s.bound.auth.services.Session.ListAll(ctx, s.bound.actor.UserID)
 }
 
 func (s accountSession) RevokeByID(ctx context.Context, sessionID string) (bool, error) {

@@ -33,7 +33,7 @@ session can still finish verification and log out.
 
 ### Refresh token
 
-POST /auth/refresh
+POST /auth/refresh · `routes.RefreshSession`
 
 Rotates both tokens using the refresh cookie and sets the new cookies only while the session is within its idle timeout and optional maximum lifetime. No body: the refresh token is read from the cookie, not the JSON. A service-level refresh failure clears both cookies; a missing or empty refresh cookie returns `401 invalid_refresh` without clearing cookies. `Auth:` refresh cookie.
 
@@ -58,7 +58,7 @@ protected routes continue to enforce the current policy.
 
 ### List sessions
 
-GET /auth/sessions
+GET /auth/sessions · `routes.ListSessions`
 
 Lists the caller's sessions, newest activity first, with the current one identified. `Auth:` Session.
 
@@ -67,7 +67,7 @@ Lists the caller's sessions, newest activity first, with the current one identif
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 
 **Response `200 OK`:**
 
@@ -81,24 +81,9 @@ Lists the caller's sessions, newest activity first, with the current one identif
 }
 ```
 
-### List all sessions
-
-GET /auth/sessions/all
-
-Same sessions without pagination. `Auth:` Session.
-
-**Response `200 OK`:**
-
-```json
-{
-  "sessions": [{ "...": "session objects" }],
-  "currentSessionId": "550e8400-..."
-}
-```
-
 ### Revoke one session
 
-DELETE /auth/sessions/\{id\}
+DELETE /auth/sessions/\{sessionID\} · `routes.RevokeSession`
 
 Terminates a specific session. `Auth:` Session.
 
@@ -112,7 +97,7 @@ Terminates a specific session. `Auth:` Session.
 
 ### Revoke many sessions
 
-POST /auth/sessions/revoke
+POST /auth/sessions/revoke · `routes.RevokeManySessions`
 
 Revokes several of the caller's sessions at once (1 to 100). `Auth:` Session.
 
@@ -132,7 +117,7 @@ Revokes several of the caller's sessions at once (1 to 100). `Auth:` Session.
 
 ### Revoke all sessions
 
-DELETE /auth/sessions
+DELETE /auth/sessions · `routes.RevokeAllSessions`
 
 Revokes every session except the current one. `Auth:` Session.
 
@@ -144,7 +129,7 @@ Revokes every session except the current one. `Auth:` Session.
 
 ### Get CSRF token
 
-GET /auth/csrf-token
+GET /auth/csrf-token · `routes.CSRFToken`
 
 Initializes or reads the browser/session-bound double-submit token. `Auth:` Public; send credentials so the server can bind to the current session or establish an anonymous browser binding.
 

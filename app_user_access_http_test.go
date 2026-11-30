@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/internal/routes"
+	"github.com/nazimdjebloun/go-auth/routes"
 )
 
 func TestAppPermissionsTargetAccessHTTP(t *testing.T) {
@@ -30,7 +30,7 @@ func TestAppPermissionsTargetAccessHTTP(t *testing.T) {
 	target := register("access-target@example.com")
 	viewer := register("access-viewer@example.com")
 	path := "/admin/authorization/users/" + target.User.ID + "/access"
-	if _, ok := f.a.Handler(routes.GetAppUserAccess); !ok {
+	if _, ok := f.a.Handler(routes.AdminGetAppUserAccess); !ok {
 		t.Fatal("target access route missing")
 	}
 	f.request(t, "GET", path, "", "", 401)

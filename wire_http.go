@@ -10,9 +10,9 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/handler"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/httproutes"
-	routepatterns "github.com/nazimdjebloun/go-auth/internal/routes"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
+	routepatterns "github.com/nazimdjebloun/go-auth/routes"
 )
 
 type httpMiddleware func(http.Handler) http.Handler

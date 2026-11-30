@@ -192,8 +192,9 @@ Read it with `middleware.Actor` after HTTP authentication, or
 `Auth.Authenticate(ctx, raw).Actor` for a raw session credential. See
 [actors and tenant scopes](docs/guides/integration.mdx#actors-and-tenant-scopes).
 
-For a custom router, `handler, ok := auth.Handler("POST /auth/login")` returns a
-built-in route with its middleware. Your router must populate `PathValue` for
+For a custom router, `handler, ok := auth.Handler(routes.Login)` returns a
+built-in route with its middleware. Package `routes` names every route go-auth
+mounts; `auth.Handler("POST /auth/login")` works the same. Your router must populate `PathValue` for
 parameterized routes, under the names in the pattern: `{userID}`, `{sessionID}`,
 `{orgID}`, `{inviteID}`, `{roleID}`, `{requestID}` or `{provider}`. See the
 [integration contract](docs/guides/integration.mdx).

@@ -28,8 +28,6 @@ export const sessionsApi = {
   list: (offset = 0, limit = 20) =>
     apiRequest(API_BASE, "GET", `/auth/sessions?offset=${offset}&limit=${limit}`),
 
-  listAll: () => apiRequest(API_BASE, "GET", "/auth/sessions/all"),
-
   refresh: () => apiRequest(API_BASE, "POST", "/auth/refresh"),
 
   revoke: (sessionId: string) =>
@@ -180,108 +178,6 @@ export function SessionList() {
               </div>
             </div>
           </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-```
-
----
-
-## List all sessions
-
-`GET /auth/sessions/all`
-
-No pagination — every session in one response.
-
-```tsx
-// components/session-list-all.tsx
-"use client";
-
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { sessionsApi } from "../lib/api/sessions";
-import { getSessionErrorMessage } from "../lib/session-errors";
-
-interface Session {
-  id: string;
-  ipAddress?: string;
-  userAgent?: string;
-  parsedUA?: { browser: string; os: string; deviceType: string };
-  isRevoked: boolean;
-  expiresAt: string;
-  createdAt: string;
-  lastActiveAt?: string;
-}
-
-export function SessionListAll() {
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [currentSessionId, setCurrentSessionId] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => { loadSessions(); }, []);
-
-  async function loadSessions() {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await sessionsApi.listAll();
-      setSessions(result.sessions);
-      setCurrentSessionId(result.currentSessionId);
-    } catch (err: any) {
-      setError(getSessionErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function formatDevice(session: Session): string {
-    if (session.parsedUA) {
-      return `${session.parsedUA.browser} on ${session.parsedUA.os} (${session.parsedUA.deviceType})`;
-    }
-    return session.userAgent ?? "Unknown device";
-  }
-
-  return (
-    <Card className="w-full max-w-2xl">
-      <CardHeader>
-        <CardTitle>All sessions</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
-        {loading ? (
-          <p className="text-sm text-muted-foreground">Loading sessions...</p>
-        ) : sessions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No active sessions</p>
-        ) : (
-          <div className="space-y-2">
-            {sessions.map((session) => {
-              const isCurrent = session.id === currentSessionId;
-              return (
-                <div key={session.id} className="flex items-center justify-between rounded-lg border p-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium">{formatDevice(session)}</span>
-                      {isCurrent && <Badge variant="secondary">Current</Badge>}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {session.ipAddress && `${session.ipAddress} · `}
-                      Last active {new Date(session.lastActiveAt ?? session.createdAt).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         )}
       </CardContent>
     </Card>
@@ -555,9 +451,6 @@ await sessionsApi.refresh();
 ```ts
 // Paginated list
 const { sessions, currentSessionId, total } = await sessionsApi.list(0, 20);
-
-// All sessions
-const { sessions, currentSessionId } = await sessionsApi.listAll();
 
 // Revoke one
 await sessionsApi.revoke(sessionId);

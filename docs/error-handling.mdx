@@ -167,8 +167,9 @@ optional rehashing after successful verification may be skipped instead.
 | `token_already_rotated` | 409 | This refresh token has already been rotated — use the new one | Returned only to programmatic `Services().Session.RefreshSession` callers that lose a concurrent refresh inside `SessionConfig.GraceWindow`. `POST /auth/refresh` and the auth middleware resolve that race themselves and answer with the rotated session. |
 | `max_lifetime_exceeded` | 401 | Session lifetime exceeded, please re-authenticate | Only reachable when `SessionConfig.MaxLifetime` is set. |
 | `invalid_refresh` | 401 | No refresh token provided | |
-| `missing_token` | 400 | Token is required | |
+| `missing_token` | 400 | Invite code is required | `POST /auth/invite/lookup` without a `code` |
 | `invalid_input` | 400 | `sessionIds must not be empty` / `cannot revoke more than 100 sessions at once` | From bulk session revoke. |
+| `invalid_input` | 400 | `limit must be between 1 and 100` / `offset must be zero or more` / `limit must be a whole number` | From any list outside the [paging rule](./routes/index.mdx#paging); audit logs allow a `limit` of up to 200. |
 
 ## Password
 

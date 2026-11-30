@@ -492,8 +492,7 @@ func TestOrg_ListMembers(t *testing.T) {
 		}
 	}
 
-	two := 2
-	result, err := a.Services().Org.ListMembers(ctx, api.ListMembersInput{OrgID: org.ID, ActorID: owner.User.ID, Offset: 0, Limit: &two})
+	result, err := a.Services().Org.ListMembers(ctx, api.ListMembersInput{OrgID: org.ID, ActorID: owner.User.ID, Offset: 0, Limit: 2})
 	if err != nil {
 		t.Fatalf("ListMembers failed: %v", err)
 	}
@@ -575,15 +574,10 @@ func TestOrg_ListMembers_LimitSemantics(t *testing.T) {
 		t.Errorf("expected total 25, got %d", count2)
 	}
 
-	// Explicit Limit: 0 — must return everything, proving the repo's real
-	// SQL genuinely omits LIMIT/OFFSET rather than defaulting.
-	zero := 0
-	unlimited, err := a.Services().Org.ListMembers(ctx, api.ListMembersInput{OrgID: org.ID, ActorID: owner.User.ID, Limit: &zero})
-	if err != nil {
-		t.Fatalf("ListMembers (unlimited) failed: %v", err)
-	}
-	if len(unlimited.Members) != 25 || unlimited.Limit != 0 {
-		t.Errorf("expected all 25 members (unlimited), got %d, limit=%d", len(unlimited.Members), unlimited.Limit)
+	// A negative offset is rejected before SQL: PostgreSQL and MySQL refuse
+	// a negative OFFSET, which used to surface as a 500.
+	if _, err := a.Services().Org.ListMembers(ctx, api.ListMembersInput{OrgID: org.ID, ActorID: owner.User.ID, Offset: -1}); err == nil {
+		t.Error("ListMembers accepted a negative offset")
 	}
 }
 

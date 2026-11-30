@@ -27,7 +27,7 @@ enabled mode. See the [Admin guide](../guides/admin.mdx).
 
 ### Admin login
 
-POST /auth/admin/login
+POST /auth/admin/login · `routes.AdminLogin`
 
 Same body as [Login](./auth.mdx) (`{ "email": "...", "password": "..." }`).
 Only `role: admin` accounts pass when app permissions are disabled; only
@@ -57,7 +57,7 @@ Complete with `POST /auth/2fa/verify` (`{challengeId, code}`).
 
 ### List users
 
-GET /admin/users
+GET /admin/users · `routes.AdminListUsers`
 
 Paginated user list with filters. Invalid `role` values and unparsable dates are ignored, not errors.
 
@@ -66,7 +66,7 @@ Paginated user list with filters. Invalid `role` values and unparsable dates are
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `email` | string | none | Optional | Exact match |
 | `search` | string | none | Optional | Matches name or email |
 | `role` | string | none | Optional | `admin` or `user` |
@@ -84,13 +84,13 @@ Paginated user list with filters. Invalid `role` values and unparsable dates are
 { "users": [...], "limit": 20 }
 ```
 
-There is no `total`; use the count route below. A zero `offset` is omitted from this response; nonzero offsets are returned.
+There is no `total`; use the count route below.
 
 ---
 
 ### Count users
 
-GET /admin/users/count
+GET /admin/users/count · `routes.AdminCountUsers`
 
 Same filters as list; pagination is ignored. Sorting is validated when supplied, then ignored.
 
@@ -104,7 +104,7 @@ Same filters as list; pagination is ignored. Sorting is validated when supplied,
 
 ### Get user detail
 
-GET /admin/users/\{id\}
+GET /admin/users/\{userID\} · `routes.AdminGetUser`
 
 The user plus `activeSessionCount`, `hasPassword` (`false` for OAuth-only accounts; the hash is never returned), and linked providers.
 
@@ -112,7 +112,7 @@ The user plus `activeSessionCount`, `hasPassword` (`false` for OAuth-only accoun
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
+| `userID` | string | Required | The user UUID |
 
 **Response** (`200 OK`):
 
@@ -131,7 +131,7 @@ The user plus `activeSessionCount`, `hasPassword` (`false` for OAuth-only accoun
 
 ### Create a user
 
-POST /admin/users
+POST /admin/users · `routes.AdminCreateUser`
 
 Creates the user pre-verified. No session is issued. This password-based
 provisioning operation requires `AuthenticationConfig.EmailPassword: true`;
@@ -154,13 +154,13 @@ otherwise it returns `503 method_disabled`.
 
 ### Change role
 
-PATCH /admin/users/\{id\}/role
+PATCH /admin/users/\{userID\}/role · `routes.AdminUpdateUserRole`
 
 **Path params:**
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
+| `userID` | string | Required | The user UUID |
 
 **Request body**
 
@@ -180,7 +180,7 @@ PATCH /admin/users/\{id\}/role
 
 ### Ban
 
-PATCH /admin/users/\{id\}/ban
+POST /admin/users/\{userID\}/ban · `routes.AdminBanUser`
 
 Bans the user and revokes all their sessions. `isBanned` is checked on every request. No body.
 
@@ -188,7 +188,7 @@ Bans the user and revokes all their sessions. `isBanned` is checked on every req
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
+| `userID` | string | Required | The user UUID |
 
 **Response** (`200 OK`):
 
@@ -202,7 +202,7 @@ Bans the user and revokes all their sessions. `isBanned` is checked on every req
 
 ### Unban
 
-PATCH /admin/users/\{id\}/unban
+POST /admin/users/\{userID\}/unban · `routes.AdminUnbanUser`
 
 No body.
 
@@ -210,7 +210,7 @@ No body.
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
+| `userID` | string | Required | The user UUID |
 
 **Response** (`200 OK`):
 
@@ -224,7 +224,7 @@ No body.
 
 ### Delete
 
-DELETE /admin/users/\{id\}
+DELETE /admin/users/\{userID\} · `routes.AdminDeleteUser`
 
 Revokes all sessions, then deletes the row. Irreversible. No body.
 
@@ -232,7 +232,7 @@ Revokes all sessions, then deletes the row. Irreversible. No body.
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
+| `userID` | string | Required | The user UUID |
 
 **Response** (`200 OK`):
 
@@ -246,25 +246,25 @@ Revokes all sessions, then deletes the row. Irreversible. No body.
 
 ### List a user's sessions
 
-GET /admin/users/\{id\}/sessions
+GET /admin/users/\{userID\}/sessions · `routes.AdminListUserSessions`
 
 **Path params:**
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
+| `userID` | string | Required | The user UUID |
 
 **Query:**
 
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 
 **Response** (`200 OK`):
 
 ```json
-{ "sessions": [...], "total": 5 }
+{ "sessions": [...], "total": 5, "limit": 20, "offset": 0 }
 ```
 
 **Errors**: `user_not_found`.
@@ -273,7 +273,7 @@ GET /admin/users/\{id\}/sessions
 
 ### Revoke one session
 
-DELETE /admin/users/\{id\}/sessions/\{sessionId\}
+DELETE /admin/users/\{userID\}/sessions/\{sessionID\} · `routes.AdminRevokeUserSession`
 
 No body.
 
@@ -281,8 +281,8 @@ No body.
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
-| `sessionId` | string | Required | The session UUID |
+| `userID` | string | Required | The user UUID |
+| `sessionID` | string | Required | The session UUID |
 
 **Response** (`200 OK`):
 
@@ -296,7 +296,7 @@ No body.
 
 ### Revoke all sessions
 
-DELETE /admin/users/\{id\}/sessions
+DELETE /admin/users/\{userID\}/sessions · `routes.AdminRevokeAllUserSessions`
 
 No body.
 
@@ -304,7 +304,7 @@ No body.
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
+| `userID` | string | Required | The user UUID |
 
 **Response** (`200 OK`):
 
@@ -318,7 +318,7 @@ No body.
 
 ### List sessions
 
-GET /admin/sessions
+GET /admin/sessions · `routes.AdminListSessions`
 
 Active sessions platform-wide. Same base condition as user sessions (not revoked, not expired), plus filters.
 
@@ -327,7 +327,7 @@ Active sessions platform-wide. Same base condition as user sessions (not revoked
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `userId` | string | none | Optional | One user's sessions |
 | `ip` | string | none | Optional | Exact IP match |
 | `search` | string | none | Optional | Matches user email/name |
@@ -352,7 +352,7 @@ No total; use the count route.
 
 ### Count sessions
 
-GET /admin/sessions/count
+GET /admin/sessions/count · `routes.AdminCountSessions`
 
 Same params as list.
 
@@ -366,7 +366,7 @@ Same params as list.
 
 Bulk ban, unban, delete, revoke-sessions:
 
-POST /admin/users/bulk/ban, POST /admin/users/bulk/unban, POST /admin/users/bulk/delete, POST /admin/users/bulk/revoke-sessions
+POST /admin/users/bulk/ban · `routes.AdminBulkBanUsers`, POST /admin/users/bulk/unban · `routes.AdminBulkUnbanUsers`, POST /admin/users/bulk/delete · `routes.AdminBulkDeleteUsers`, POST /admin/users/bulk/revoke-sessions · `routes.AdminBulkRevokeUserSessions`
 
 Applies one action to many users, sequentially, not atomically. One user's failure does not stop or roll back the rest.
 
@@ -413,19 +413,21 @@ User audit rows with resolved actor/target emails. The per-user route overrides 
 
 ### List audit logs
 
-GET /admin/audit-logs
+GET /admin/audit-logs · `routes.AdminListAuditLogs`
 
 **Response** (`200 OK`):
 
 ```json
-{ "events": [...], "limit": 20, "offset": 0 }
+{ "events": [...], "limit": 50, "offset": 0 }
 ```
+
+`limit` is 1–200 and defaults to `50` here; see [paging](./index.mdx#paging).
 
 ---
 
 ### Count audit logs
 
-GET /admin/audit-logs/count
+GET /admin/audit-logs/count · `routes.AdminCountAuditLogs`
 
 **Response** (`200 OK`):
 
@@ -437,7 +439,7 @@ GET /admin/audit-logs/count
 
 ### List a user's audit logs
 
-GET /admin/users/\{id\}/audit-logs
+GET /admin/users/\{userID\}/audit-logs · `routes.AdminListUserAuditLogs`
 
 Scoped to one user; same query params.
 
@@ -445,25 +447,27 @@ Scoped to one user; same query params.
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID (overrides `target_user_id`/`targetEmail`) |
+| `userID` | string | Required | The user UUID (overrides `target_user_id`/`targetEmail`) |
 
 **Response** (`200 OK`):
 
 ```json
-{ "events": [...], "limit": 20, "offset": 0 }
+{ "events": [...], "limit": 50, "offset": 0 }
 ```
+
+`limit` is 1–200 and defaults to `50` here; see [paging](./index.mdx#paging).
 
 ---
 
 ### Count a user's audit logs
 
-GET /admin/users/\{id\}/audit-logs/count
+GET /admin/users/\{userID\}/audit-logs/count · `routes.AdminCountUserAuditLogs`
 
 **Path params:**
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
+| `userID` | string | Required | The user UUID |
 
 **Response** (`200 OK`):
 
@@ -475,7 +479,7 @@ GET /admin/users/\{id\}/audit-logs/count
 
 ### Overview
 
-GET /admin/stats
+GET /admin/stats · `routes.AdminGetStats`
 
 Platform-wide counts. No params.
 
@@ -496,7 +500,7 @@ Platform-wide counts. No params.
 
 ### Registration trend
 
-GET /admin/stats/registrations
+GET /admin/stats/registrations · `routes.AdminGetRegistrationTrend`
 
 **Query**
 
@@ -517,7 +521,7 @@ GET /admin/stats/registrations
 
 ### Login activity
 
-GET /admin/stats/logins
+GET /admin/stats/logins · `routes.AdminGetLoginActivity`
 
 **Query**
 
@@ -539,18 +543,18 @@ Counts `login.success` audit events, so it only returns data when audit logging 
 
 ## Organizations: requires organizations enabled
 
-Platform-wide org oversight regardless of the caller's own membership. These routes are not mounted when organizations are disabled; the host router determines the unmatched-route response. List routes share the pointer-limit semantics from [Organizations](./orgs.mdx) (omit for the default `20`; `0` = unlimited; else capped at `100`).
+Platform-wide org oversight regardless of the caller's own membership. These routes are not mounted when organizations are disabled; the host router determines the unmatched-route response. List routes follow the [paging rule](./index.mdx#paging).
 
 ### List organizations
 
-GET /admin/orgs
+GET /admin/orgs · `routes.AdminListOrgs`
 
 **Query:**
 
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Omit for the default page; `0` = unlimited; else capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `search` | string | none | Optional | Matches name or slug |
 | `createdAfter` | RFC3339 | none | Optional | Unparsable values ignored |
 | `createdBefore` | RFC3339 | none | Optional | Unparsable values ignored |
@@ -569,7 +573,7 @@ GET /admin/orgs
 
 ### Count organizations
 
-GET /admin/orgs/count
+GET /admin/orgs/count · `routes.AdminCountOrgs`
 
 **Response** (`200 OK`):
 
@@ -581,7 +585,7 @@ GET /admin/orgs/count
 
 ### Get organization
 
-GET /admin/orgs/\{orgID\}
+GET /admin/orgs/\{orgID\} · `routes.AdminGetOrg`
 
 Returns the org regardless of the caller's membership. Publishes `admin.org.viewed`.
 
@@ -599,7 +603,7 @@ Returns the org regardless of the caller's membership. Publishes `admin.org.view
 
 ### List org members
 
-GET /admin/orgs/\{orgID\}/members
+GET /admin/orgs/\{orgID\}/members · `routes.AdminListOrgMembers`
 
 Same params as the self-service members list, without the membership check. Publishes `admin.org.viewed`. Unlike the self-service list, each member's `user` is the full account (`domain.User`).
 
@@ -614,7 +618,7 @@ Same params as the self-service members list, without the membership check. Publ
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Omit for the default page; `0` = unlimited; else capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `search` | string | none | Optional | Matches name or email |
 | `role` | string | none | Optional | `owner`, `admin`, or `member`; anything else is `400 invalid_input` |
 | `orderBy` | string | `joined_at` | Optional | Or `role`, `name`, `email` |
@@ -632,7 +636,7 @@ Same params as the self-service members list, without the membership check. Publ
 
 ### Count org members
 
-GET /admin/orgs/\{orgID\}/members/count
+GET /admin/orgs/\{orgID\}/members/count · `routes.AdminCountOrgMembers`
 
 **Path params:**
 
@@ -650,7 +654,7 @@ GET /admin/orgs/\{orgID\}/members/count
 
 ### Add org member
 
-POST /admin/orgs/\{orgID\}/members
+POST /admin/orgs/\{orgID\}/members · `routes.AdminAddOrgMember`
 
 **Path params:**
 
@@ -677,7 +681,7 @@ POST /admin/orgs/\{orgID\}/members
 
 ### Delete organization
 
-DELETE /admin/orgs/\{orgID\}
+DELETE /admin/orgs/\{orgID\} · `routes.AdminDeleteOrg`
 
 No body.
 
@@ -699,7 +703,7 @@ No body.
 
 ### Remove org member
 
-DELETE /admin/orgs/\{orgID\}/members/\{userID\}
+DELETE /admin/orgs/\{orgID\}/members/\{userID\} · `routes.AdminRemoveOrgMember`
 
 Refuses to remove the last owner. No body.
 
@@ -722,7 +726,7 @@ Refuses to remove the last owner. No body.
 
 ### Change member role
 
-PATCH /admin/orgs/\{orgID\}/members/\{userID\}/role
+PATCH /admin/orgs/\{orgID\}/members/\{userID\}/role · `routes.AdminUpdateOrgMemberRole`
 
 **Path params:**
 
@@ -749,20 +753,20 @@ PATCH /admin/orgs/\{orgID\}/members/\{userID\}/role
 
 ### List a user's organizations
 
-GET /admin/users/\{id\}/orgs
+GET /admin/users/\{userID\}/orgs · `routes.AdminListUserOrgs`
 
 **Path params:**
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
+| `userID` | string | Required | The user UUID |
 
 **Query:**
 
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Omit for the default page; `0` = unlimited; else capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `search` | string | none | Optional | Matches name or slug |
 | `role` | string | none | Optional | `owner`, `admin`, or `member` |
 | `orderBy` | string | `name` | Optional | Or `created_at`, `member_count` |
@@ -780,13 +784,13 @@ GET /admin/users/\{id\}/orgs
 
 ### Count a user's organizations
 
-GET /admin/users/\{id\}/orgs/count
+GET /admin/users/\{userID\}/orgs/count · `routes.AdminCountUserOrgs`
 
 **Path params:**
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The user UUID |
+| `userID` | string | Required | The user UUID |
 
 **Response** (`200 OK`):
 
@@ -798,7 +802,7 @@ GET /admin/users/\{id\}/orgs/count
 
 ### Create invite
 
-POST /admin/invites
+POST /admin/invites · `routes.AdminCreateInvite`
 
 **Request body**
 
@@ -814,14 +818,14 @@ POST /admin/invites
 
 ### List invites
 
-GET /admin/invites
+GET /admin/invites · `routes.AdminListInvites`
 
 **Query:**
 
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
 | `offset` | int | `0` | Optional | |
-| `limit` | int | `20` | Optional | Capped at `100` |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `search` | string | none | Optional | Matches email |
 | `status` | string | none | Optional | `pending`, `accepted`, `revoked`, or `expired` |
 | `orderBy` | string | `created_at` | Optional | Or `expires_at`, `email`, `status` |
@@ -830,14 +834,14 @@ GET /admin/invites
 **Response** (`200 OK`):
 
 ```json
-{ "invites": [...] }
+{ "invites": [...], "limit": 20, "offset": 0 }
 ```
 
 ---
 
 ### Count invites
 
-GET /admin/invites/count
+GET /admin/invites/count · `routes.AdminCountInvites`
 
 **Response** (`200 OK`):
 
@@ -849,7 +853,7 @@ GET /admin/invites/count
 
 ### Revoke invite
 
-DELETE /admin/invites/\{id\}
+POST /admin/invites/\{inviteID\}/revoke · `routes.AdminRevokeInvite`
 
 Soft-cancels (`status: "revoked"`). The row stays visible in lists; redeeming it fails with `invite_already_used`. No body.
 Accepted invites cannot be revoked and return `invite_already_used`; revoking an already revoked invite succeeds without changing its code.
@@ -858,7 +862,7 @@ Accepted invites cannot be revoked and return `invite_already_used`; revoking an
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The invite UUID |
+| `inviteID` | string | Required | The invite UUID |
 
 **Response** (`200 OK`):
 
@@ -872,7 +876,7 @@ Accepted invites cannot be revoked and return `invite_already_used`; revoking an
 
 ### Resend invite
 
-POST /admin/invites/\{id\}/resend
+POST /admin/invites/\{inviteID\}/resend · `routes.AdminResendInvite`
 
 Only pending or expired invitations can be resent. Resend rotates the current code and renews expiry; accepted/revoked invitations or a concurrent code rotation return `invite_already_used`. A rejected resend sends no email.
 
@@ -882,7 +886,7 @@ Mails a fresh code; the old one stops working. No body.
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The invite UUID |
+| `inviteID` | string | Required | The invite UUID |
 
 **Response** (`200 OK`):
 
@@ -894,9 +898,9 @@ Mails a fresh code; the old one stops working. No body.
 
 ---
 
-### Hard-delete invite
+### Delete invite
 
-DELETE /admin/invites/\{id\}/hard
+POST /admin/invites/\{inviteID\}/delete · `routes.AdminDeleteInvite`
 
 Removes the row outright. No body.
 
@@ -904,7 +908,7 @@ Removes the row outright. No body.
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `id` | string | Required | The invite UUID |
+| `inviteID` | string | Required | The invite UUID |
 
 **Response** (`200 OK`):
 
@@ -918,7 +922,7 @@ Removes the row outright. No body.
 
 ### Bulk invite actions
 
-POST /admin/invites/bulk/send, POST /admin/invites/bulk/resend, POST /admin/invites/bulk/revoke, POST /admin/invites/bulk/delete
+POST /admin/invites/bulk/send · `routes.AdminBulkSendInvites`, POST /admin/invites/bulk/resend · `routes.AdminBulkResendInvites`, POST /admin/invites/bulk/revoke · `routes.AdminBulkRevokeInvites`, POST /admin/invites/bulk/delete · `routes.AdminBulkDeleteInvites`
 
 Send takes emails; the rest take invite IDs. Per-item results, not atomic.
 

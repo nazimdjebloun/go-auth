@@ -87,13 +87,7 @@ func validateAppMetadata(name, description string) error {
 }
 
 func appPage(limit, offset int) (int, error) {
-	if limit < 0 || limit > 100 || offset < 0 {
-		return 0, appInvalid("Limit must be 0..100 and offset nonnegative")
-	}
-	if limit == 0 {
-		limit = 20
-	}
-	return limit, nil
+	return PageLimit(offset, limit)
 }
 
 func (s *AppPermissionsService) current(ctx context.Context, userID string) (*domain.User, *domain.AppRole, error) {
