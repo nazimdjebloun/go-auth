@@ -349,7 +349,6 @@ func startAuditService(cfg *Config, sqlDB *sqlstore.DB) (*audit.Service, service
 		outbox,
 		cfg.logger,
 	)
-	auditSvc.AddInlineSink(audit.NewLoggerSink(cfg.logger))
 	for _, sink := range deliverySinks {
 		auditSvc.AddSink(sink)
 	}

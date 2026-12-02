@@ -304,6 +304,7 @@ audit: FailureOpen
 audit: LoggerSink
 audit: LoggerSink.Handle
 audit: LoggerSink.HandleBatch
+audit: LoggerSink.MaxBatchDeliveryTime
 audit: NewAccountDeletedEvent
 audit: NewAdminEvent
 audit: NewAdminLoginFailedEvent
@@ -354,7 +355,6 @@ audit: RecordStore
 audit: RecordStore.Cleanup
 audit: RecordStore.Insert
 audit: Service
-audit: Service.AddInlineSink
 audit: Service.AddSink
 audit: Service.DeliveryStats
 audit: Service.Record

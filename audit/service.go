@@ -170,9 +170,6 @@ type Service struct {
 	// sinks are external delivery sinks. When any are configured, one outbox
 	// row tracks fan-out of the event to the complete configured sink set.
 	sinks []EventSink
-	// inlineSinks are process-local sinks (the built-in logger), invoked at
-	// record time. They are not delivery obligations.
-	inlineSinks []EventSink
 
 	failureMode FailureMode
 	enqueueMode EnqueueFailureModeResolver
@@ -266,15 +263,6 @@ func (s *Service) AddSink(sink EventSink) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sinks = append(s.sinks, sink)
-}
-
-// AddInlineSink registers a process-local sink (the built-in logger). It is
-// invoked at record time, not via the outbox: it cannot fail in a way worth
-// a delivery obligation.
-func (s *Service) AddInlineSink(sink EventSink) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.inlineSinks = append(s.inlineSinks, sink)
 }
 
 func (s *Service) hasDeliverySinks() bool {

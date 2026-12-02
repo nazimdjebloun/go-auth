@@ -504,6 +504,7 @@ func (s *AuthService) Login(ctx context.Context, input api.LoginInput) (*api.Log
 	}
 	user, requiresVerification, aerr := s.authenticate(ctx, input)
 	if aerr != nil {
+		s.logLoginFailure("login failed", aerr, input.IP)
 		if s.audit != nil {
 			// The audit failure must not replace the domain error: a failed
 			// login has to answer credentials_invalid, not a 500 about
@@ -567,6 +568,19 @@ func (s *AuthService) Login(ctx context.Context, input api.LoginInput) (*api.Log
 	}, nil
 }
 
+// logLoginFailure writes the one log line for a refused login, with or
+// without audit. It names the error code and the IP, never the submitted
+// email: the address may not belong to any account, and the audit record
+// already keeps it where access is controlled.
+func (s *AuthService) logLoginFailure(msg string, err error, ip string) {
+	reason := domain.ErrInternal.Code
+	var ae *domain.AuthError
+	if errors.As(err, &ae) {
+		reason = ae.Code
+	}
+	s.log.Info(msg, "reason", reason, "ip", ip)
+}
+
 // AdminLogin authenticates a user and requires the admin role.
 // Non-admin users are rejected with generic credentials_invalid so the
 // endpoint never reveals whether an account is an admin.
@@ -574,6 +588,7 @@ func (s *AuthService) AdminLogin(ctx context.Context, input api.LoginInput) (*ap
 	ctx = sessioncontext.With(ctx, sessioncontext.Admin)
 	user, requiresVerification, aerr := s.authenticate(ctx, input)
 	if aerr != nil {
+		s.logLoginFailure("admin login failed", aerr, input.IP)
 		if s.audit != nil {
 			// Non-transactional site: the domain error wins, and fail-closed
 			// degrades to fail-open (nothing to roll back).
@@ -589,6 +604,9 @@ func (s *AuthService) AdminLogin(ctx context.Context, input api.LoginInput) (*ap
 		return nil, err
 	}
 	if !protected {
+		// The client sees credentials_invalid so the endpoint never reveals
+		// which accounts are administrators; the log may say why.
+		s.log.Info("admin login failed", "reason", "not_admin", "user_id", user.ID, "ip", input.IP)
 		if s.audit != nil {
 			if err := s.audit.Record(ctx, audit.NewAdminLoginFailedEvent(input.Email, net.ParseIP(input.IP), input.UserAgent)); err != nil {
 				s.log.Error("admin login-failed audit record error", "err", err)

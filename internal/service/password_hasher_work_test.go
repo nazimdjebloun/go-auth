@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"log/slog"
 	"testing"
 
 	"github.com/nazimdjebloun/go-auth/api"
@@ -75,7 +76,7 @@ func TestPasswordWorkOverloadPreservedAcrossCredentialServices(t *testing.T) {
 	}
 	user := seedPasswordUser(t, users, "work@example.com", stored)
 	password := &PasswordService{users: users, hasher: pipeline}
-	auth := &AuthService{users: users, hasher: pipeline}
+	auth := &AuthService{users: users, hasher: pipeline, log: slog.New(slog.DiscardHandler)}
 	two := &TwoFactorService{users: users, hasher: pipeline}
 	email := &EmailService{users: users, hasher: pipeline}
 	if err := l.Do(func() error {

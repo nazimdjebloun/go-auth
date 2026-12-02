@@ -6,7 +6,12 @@ import (
 	"time"
 )
 
-// LoggerSink writes audit events to a structured logger.
+// LoggerSink writes audit events to a structured logger, one "audit_event"
+// line per event. go-auth never installs it: pass it in AuditConfig.Sinks to
+// get audit events in the logs. Like every delivery sink it is fed from the
+// outbox after the event's transaction commits, at least once, so a line can
+// repeat and event_id identifies the repeat. Events recorded before an
+// account is resolved carry the submitted address in metadata.email.
 type LoggerSink struct {
 	log *slog.Logger
 }
@@ -58,6 +63,18 @@ func (s *LoggerSink) Handle(ctx context.Context, event Event) error {
 
 	s.log.InfoContext(ctx, "audit_event", attrs...)
 	return nil
+}
+
+// loggerSinkBatchBound is LoggerSink's declared worst case for one batch. A
+// log write is local and never retried; 30 seconds covers a slow writer and
+// stays under the one-minute ClaimLease floor, so any valid lease accepts
+// the sink.
+const loggerSinkBatchBound = 30 * time.Second
+
+// MaxBatchDeliveryTime reports loggerSinkBatchBound for any batch size, so
+// LoggerSink can be a delivery sink.
+func (s *LoggerSink) MaxBatchDeliveryTime(int) (time.Duration, bool) {
+	return loggerSinkBatchBound, true
 }
 
 // HandleBatch logs each audit event in order.

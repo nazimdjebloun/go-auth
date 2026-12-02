@@ -339,6 +339,17 @@ func TestValidateConfig_ClaimLeaseFloor(t *testing.T) {
 	}
 }
 
+// LoggerSink is opt-in through AuditConfig.Sinks, so startup must accept it
+// at every valid lease, including the floor, and any batch size.
+func TestValidateConfig_AcceptsLoggerSink(t *testing.T) {
+	sink := NewLoggerSink(nil)
+	for _, cfg := range []ServiceConfig{{}, {ClaimLease: minClaimLease}, {ClaimLease: minClaimLease, BatchSize: 10000}} {
+		if err := ValidateConfig(cfg, sink); err != nil {
+			t.Errorf("ValidateConfig(%+v, LoggerSink) = %v", cfg, err)
+		}
+	}
+}
+
 func TestValidateConfig_RetentionMustExceedOutboxLifetime(t *testing.T) {
 	// Retention shorter than the worst-case row lifetime would delete a
 	// record whose obligation still exists — the exact defect the clock

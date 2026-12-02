@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"reflect"
 	"testing"
 
@@ -32,7 +33,7 @@ func TestLoginDummyVerificationUsesPasswordPipeline(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			svc := &AuthService{users: users, hasher: pipeline}
+			svc := &AuthService{users: users, hasher: pipeline, log: slog.New(slog.DiscardHandler)}
 			const candidate = "WrongPassword1!"
 			for _, email := range []string{"missing@example.com", "passwordless@example.com"} {
 				_, err := svc.Login(context.Background(), api.LoginInput{Email: email, Password: candidate})
@@ -85,7 +86,7 @@ func TestLoginDummyVerificationUsesConfiguredAlgorithmAndParameters(t *testing.T
 				t.Fatal(err)
 			}
 			current.compared = nil
-			svc := &AuthService{users: testutil.NewMockUserRepo(), hasher: pipeline}
+			svc := &AuthService{users: testutil.NewMockUserRepo(), hasher: pipeline, log: slog.New(slog.DiscardHandler)}
 			_, err = svc.Login(context.Background(), api.LoginInput{Email: "missing@example.com", Password: "WrongPassword1!"})
 			if !errors.Is(err, domain.ErrCredentialsInvalid) {
 				t.Fatal(err)
@@ -100,7 +101,7 @@ func TestLoginDummyVerificationUsesConfiguredAlgorithmAndParameters(t *testing.T
 func TestLoginDummyVerificationUsesRegistry(t *testing.T) {
 	_, registry, current := newRecordingPasswordHasher(t, 0, nil)
 	const candidate = "WrongPassword1!"
-	svc := &AuthService{users: testutil.NewMockUserRepo(), hasher: registry}
+	svc := &AuthService{users: testutil.NewMockUserRepo(), hasher: registry, log: slog.New(slog.DiscardHandler)}
 	_, err := svc.Login(context.Background(), api.LoginInput{Email: "missing@example.com", Password: candidate})
 	if !errors.Is(err, domain.ErrCredentialsInvalid) {
 		t.Fatal(err)

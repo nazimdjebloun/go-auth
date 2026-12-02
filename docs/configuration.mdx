@@ -1177,7 +1177,7 @@ goauth.WithLogger(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `logger` | `*slog.Logger` | Optional | `slog.Default()` | Used throughout: sessions, CSRF, rate limiting, audit, admin actions. |
+| `logger` | `*slog.Logger` | Optional | `slog.Default()` | Used throughout: sessions, CSRF, rate limiting, audit, admin actions. Audit events themselves are not logged; see the [logger sink](./guides/audit-logs.mdx#built-in-logger-sink). |
 
 No validation errors: any non-nil logger is accepted as-is.
 

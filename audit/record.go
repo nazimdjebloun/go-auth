@@ -65,7 +65,6 @@ func (s *Service) Record(ctx context.Context, event Event) error {
 	// Storage is optional: a service built without a record store (tests,
 	// or the deprecated sink-only wiring) has nothing durable to do.
 	if s.recordStore == nil {
-		s.runInlineSinks(ctx, event)
 		return nil
 	}
 
@@ -89,11 +88,6 @@ func (s *Service) Record(ctx context.Context, event Event) error {
 			"event_type", string(event.Type), "error", recordErr)
 		return nil
 	}
-
-	// Process-local sinks (the built-in logger) run inline: they cannot
-	// fail in a way worth an outbox row, and they are not delivery
-	// obligations.
-	s.runInlineSinks(ctx, event)
 
 	// The delivery obligation — only when an external sink exists. No
 	// configured sink, no row: audit enabled with DB-only sinks costs
@@ -130,15 +124,4 @@ func (s *Service) Record(ctx context.Context, event Event) error {
 			"event_id", event.ID, "event_type", string(event.Type), "error", outboxErr)
 	}
 	return nil
-}
-
-// runInlineSinks invokes process-local sinks (the built-in logger). Their
-// failures are logged, never fatal: they have no delivery obligation.
-func (s *Service) runInlineSinks(ctx context.Context, event Event) {
-	for _, sink := range s.inlineSinks {
-		if err := sink.Handle(ctx, event); err != nil {
-			s.log.ErrorContext(ctx, "audit inline sink error",
-				"sink", sinkName(sink), "error", err)
-		}
-	}
 }

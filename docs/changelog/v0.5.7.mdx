@@ -479,3 +479,40 @@ as each change lands.
   |---|---|
   | `PATCH .../roles/{roleID}` with a stale `If-Match`: `412 authorization_conflict` | `412 revision_mismatch` |
   | `PUT .../members/{userID}/role` with a stale `expectedAssignmentRevision`: `409 org_authorization_conflict` | `412 revision_mismatch` |
+
+## Logging
+
+- Enabling audit no longer copies every audit event into the `WithLogger`
+  logger. Each event was logged twice, once as an `audit_event` line and once
+  by the service (`user registered`, `session created`), and the
+  `audit_event` line was written inside the transaction, before commit, so an
+  event that then rolled back was still logged with `success=true`. It also
+  wrote the `metadata.email` of every failed login at INFO. Each operation
+  now logs one line, after commit, whether audit is on or off; audit events
+  stay in `audit_log` and your configured sinks, as the audit guide already
+  said.
+
+  | Before (audit on, one login) | After |
+  |---|---|
+  | `audit_event event_type=session.created`, `session created`, `audit_event event_type=login.success`, `user logged in` | `session created`, `user logged in` |
+- A refused login is logged once, at INFO, with or without audit:
+  `login failed reason=<error code> ip=<ip>`, and `admin login failed` for
+  the admin context. The submitted email is not logged; it may not belong to
+  any account, and the audit record keeps it. A non-administrator who signs in
+  to the admin context with a correct password is logged with
+  `reason=not_admin` and their `user_id`, while the client still sees
+  `credentials_invalid`. Before, a failed login was only logged as an
+  `audit_event` line when audit was on, with the email, and not at all when
+  audit was off.
+- `audit.NewLoggerSink` is now an ordinary delivery sink: put it in
+  `AuditConfig.Sinks` to log audit events. It runs after commit through the
+  outbox, like the webhook sink, so it needs the `audit_outbox` table and
+  delivers at least once. Before, startup rejected it because it declared no
+  delivery bound. See [Built-in logger sink](../guides/audit-logs.mdx#built-in-logger-sink).
+
+  | Before | After |
+  |---|---|
+  | `audit_event` lines whenever audit is on | `goauth.WithAudit(goauth.AuditConfig{Enabled: true, Sinks: []audit.EventSink{audit.NewLoggerSink(logger)}})` |
+- `audit.Service.AddInlineSink` is removed. The built-in logger was its only
+  user, and an inline sink runs before the transaction commits. Register a
+  sink in `AuditConfig.Sinks`.
