@@ -17,7 +17,7 @@ func BrowserSession(logger *slog.Logger, adminLogin bool) func(http.Handler) htt
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			request, err := resolveBrowserSession(r, adminLogin)
 			if err != nil {
-				httperr.Write(w, http.StatusBadRequest, domain.ErrInvalidSessionContext.Code, domain.ErrInvalidSessionContext.Message, logger)
+				httperr.WriteError(w, domain.ErrInvalidSessionContext, logger)
 				return
 			}
 			r = request

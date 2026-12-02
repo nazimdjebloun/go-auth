@@ -156,7 +156,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	if h.services.RequireEmailVerification && !user.IsVerified {
@@ -193,7 +193,7 @@ func (h *Handler) GetCSRFToken(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ChangeName(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	var body struct {

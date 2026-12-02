@@ -3,6 +3,7 @@ package goauth
 import (
 	"net/http"
 
+	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/httperr"
 )
 
@@ -58,19 +59,19 @@ type routeErrorWriter struct {
 func (w *routeErrorWriter) WriteHeader(status int) {
 	switch status {
 	case http.StatusNotFound:
-		w.replace(status, "route_not_found", "No route matches this request")
+		w.replace(domain.ErrRouteNotFound)
 	case http.StatusMethodNotAllowed:
-		w.replace(status, "method_not_allowed", "This route does not accept the request method; see the Allow header")
+		w.replace(domain.ErrMethodNotAllowed)
 	default:
 		w.ResponseWriter.WriteHeader(status)
 	}
 }
 
-func (w *routeErrorWriter) replace(status int, code, message string) {
+func (w *routeErrorWriter) replace(err *domain.AuthError) {
 	w.replaced = true
 	// http.Error has already set a plain-text type and dropped Content-Length;
-	// httperr.Write sets the JSON type. Allow survives for 405.
-	httperr.Write(w.ResponseWriter, status, code, message, w.auth.cfg.logger)
+	// httperr.WriteError sets the JSON type. Allow survives for 405.
+	httperr.WriteError(w.ResponseWriter, err, w.auth.cfg.logger)
 }
 
 func (w *routeErrorWriter) Write(body []byte) (int, error) {

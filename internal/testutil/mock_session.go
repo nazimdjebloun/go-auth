@@ -2,6 +2,7 @@ package testutil
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 	"sync"
@@ -364,10 +365,10 @@ func (m *MockSessionRepo) UpdateRefreshToken(ctx context.Context, input storage.
 
 	// Collision guard
 	if input.NewRefreshHash == input.OldRefreshHash {
-		return nil, domain.NewError("internal_error", "Refresh token collision: new hash equals old hash")
+		return nil, errors.New("rotate session: new refresh hash equals the old one")
 	}
 	if input.NewRefreshHash == input.NewTokenHash {
-		return nil, domain.NewError("internal_error", "Token hash collision: refresh hash equals access token hash")
+		return nil, errors.New("rotate session: refresh hash equals the session token hash")
 	}
 
 	now := input.RotatedAt

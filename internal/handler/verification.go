@@ -69,7 +69,7 @@ func (h *Handler) ResendVerification(signedIn http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodySize))
 		if err != nil {
-			h.writeError(w, domain.NewError("invalid_json", decodeErrorMessage(err)))
+			h.writeError(w, domain.ErrInvalidJSON.WithMessage(decodeErrorMessage(err)))
 			return
 		}
 		var body struct {
@@ -77,7 +77,7 @@ func (h *Handler) ResendVerification(signedIn http.Handler) http.Handler {
 		}
 		if len(bytes.TrimSpace(raw)) > 0 {
 			if message := decodeStrictJSON(bytes.NewReader(raw), &body); message != "" {
-				h.writeError(w, domain.NewError("invalid_json", message))
+				h.writeError(w, domain.ErrInvalidJSON.WithMessage(message))
 				return
 			}
 		}
@@ -94,7 +94,7 @@ func (h *Handler) ResendVerification(signedIn http.Handler) http.Handler {
 func (h *Handler) ResendVerificationToAccount(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeError(w, domain.NewError("forbidden", "Not authenticated"))
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 

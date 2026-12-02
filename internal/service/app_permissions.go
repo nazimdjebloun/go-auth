@@ -69,7 +69,7 @@ func validateAppKey(key string) error {
 	return nil
 }
 
-func appInvalid(message string) error { return domain.NewError("invalid_input", message) }
+func appInvalid(message string) error { return domain.ErrInvalidInput.WithMessage(message) }
 
 func validateAppID(id string) error {
 	parsed, err := uuid.Parse(id)

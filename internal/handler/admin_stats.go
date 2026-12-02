@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
+	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -14,7 +15,7 @@ import (
 func (h *Handler) GetAdminStats(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	stats, err := h.services.Admin.GetStats(r.Context(), api.GetAdminStatsInput{
@@ -33,17 +34,17 @@ func (h *Handler) parseStatsRange(w http.ResponseWriter, r *http.Request) (from,
 	fromStr := r.URL.Query().Get("from")
 	toStr := r.URL.Query().Get("to")
 	if fromStr == "" || toStr == "" {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_input", "message": "from and to are required"})
+		h.writeError(w, domain.ErrInvalidInput.WithMessage("from and to are required"))
 		return time.Time{}, time.Time{}, false
 	}
 	from, err := time.Parse(time.RFC3339, fromStr)
 	if err != nil {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_input", "message": "from must be RFC3339"})
+		h.writeError(w, domain.ErrInvalidInput.WithMessage("from must be RFC3339"))
 		return time.Time{}, time.Time{}, false
 	}
 	to, err = time.Parse(time.RFC3339, toStr)
 	if err != nil {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_input", "message": "to must be RFC3339"})
+		h.writeError(w, domain.ErrInvalidInput.WithMessage("to must be RFC3339"))
 		return time.Time{}, time.Time{}, false
 	}
 	return from, to, true
@@ -54,7 +55,7 @@ func (h *Handler) parseStatsRange(w http.ResponseWriter, r *http.Request) (from,
 func (h *Handler) GetRegistrationTrend(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	from, to, ok := h.parseStatsRange(w, r)
@@ -77,7 +78,7 @@ func (h *Handler) GetRegistrationTrend(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetLoginActivity(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	from, to, ok := h.parseStatsRange(w, r)

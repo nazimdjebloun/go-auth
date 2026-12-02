@@ -71,16 +71,14 @@ func (p PasswordPolicy) Validate(password string) error {
 		return err
 	}
 	if !utf8.ValidString(password) {
-		return NewError("password_weak", "Password must be valid UTF-8")
+		return ErrPasswordWeak.WithMessage("Password must be valid UTF-8")
 	}
 	length := utf8.RuneCountInString(password)
 	if length < p.MinLength {
-		return NewError("password_weak",
-			fmt.Sprintf("Password must be at least %d characters", p.MinLength))
+		return ErrPasswordWeak.WithMessage(fmt.Sprintf("Password must be at least %d characters", p.MinLength))
 	}
 	if length > p.MaxLength {
-		return NewError("password_weak",
-			fmt.Sprintf("Password must be no more than %d characters", p.MaxLength))
+		return ErrPasswordWeak.WithMessage(fmt.Sprintf("Password must be no more than %d characters", p.MaxLength))
 	}
 
 	var hasLetter, hasUpper, hasDigit, hasSpecial bool
@@ -116,7 +114,7 @@ func (p PasswordPolicy) Validate(password string) error {
 
 	if len(missing) > 0 {
 		msg := fmt.Sprintf("Password must be at least %d characters with %s", p.MinLength, strings.Join(missing, ", "))
-		return NewError("password_weak", msg)
+		return ErrPasswordWeak.WithMessage(msg)
 	}
 
 	return nil

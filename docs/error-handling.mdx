@@ -93,7 +93,8 @@ is off, such as `POST /auth/login` with password sign-in disabled.
 | `role_not_found` | 404 | Target/configured role is missing or unavailable. |
 | `role_exists` | 409 | Role slug already exists. |
 | `role_in_use` | 409 | Role is assigned or is the configured default. |
-| `authorization_conflict` | 412 for If-Match writes; otherwise 409 | Expected definition/role/assignment revision is stale. |
+| `revision_mismatch` | 412 | A revision you sent is stale: the `If-Match` tag of a role write, or `expectedRoleRevision`/`expectedAssignmentRevision` of an assignment. Someone changed it since you read it; reload and retry. Also for organization roles and assignments. |
+| `authorization_conflict` | 409 | Authorization state changed while an operation that took no revision ran; retry. |
 | `role_protected` | 403 | Attempt to customize a built-in role. |
 
 Permission denials and delegation violations use `forbidden` (403). Privileged
@@ -125,9 +126,32 @@ if err != nil {
 }
 ```
 
+Every code has exactly one sentinel in the `domain` package, so its godoc is
+the full list of codes. Some errors carry a more specific message than their
+sentinel, such as which field was invalid; `errors.Is` still matches them,
+because it compares codes, and `AuthError.WithMessage` builds one in your own code:
+`domain.ErrInvalidInput.WithMessage("quantity must be positive")`.
+
 Use `errors.Is` for one specific outcome, such as `domain.ErrCredentialsInvalid`. `errors.Is` compares codes, so `domain.ErrCodeInvalid` matches a wrong code from any flow. Use `errors.As` when you need the code and message generically. This is also how the handlers map an error to a response; an error that is not a `*domain.AuthError` becomes `internal_error` (500). Prefer `errors.As` to a direct type assertion because it also finds an `*AuthError` inside a wrapped error.
 
 Login, session validation, and initial credential-token lookups distinguish an absent row from a backend failure. These backend read failures are wrapped with context while preserving the cause, so direct callers can use `errors.Is(err, context.Canceled)` or `errors.Is(err, context.DeadlineExceeded)`. Login lookup failures do not become `credentials_invalid`, and `Authenticate` backend failures do not become `session_expired`. Mounted handlers return the generic `internal_error` response for backend failures. Do not assume every service error is a `*domain.AuthError`, or expose a raw backend error to clients.
+
+### Answering an error from your own handler
+
+`auth.WriteError(w, err)` writes an error exactly as the built-in routes do:
+the envelope above, with the status this page lists for its code, the same
+`Content-Type` and `X-Content-Type-Options` headers, and the code found
+through wrapping. Any error that is not a `*domain.AuthError` is logged with
+the configured logger and answered as `500 internal_error` without its detail.
+`goauth.HTTPStatus(err)` returns only the status, for a handler that builds
+its own body.
+
+```go
+if err := auth.Account(actor).Password.ChangePassword(r.Context(), input); err != nil {
+    auth.WriteError(w, err) // password_invalid is 400, password_weak is 400, ...
+    return
+}
+```
 
 ## HTTP contract and redirect exception
 
@@ -266,7 +290,7 @@ for every address, known or not. A queue failure returns `internal_error`
 | `provider_not_found` | 404 | Unrecognized provider | The `{provider}` path segment does not match any registered `WithProvider`. |
 | `provider_in_use` | 409 | This provider is already linked to another account | The provider account belongs to a different user. |
 | `provider_already_linked` | 409 | This provider is already linked to your account | Linking the same provider account twice. |
-| `provider_not_linked` | 404 | This provider is not linked to your account | |
+| `provider_not_linked` | 404 | This provider is not linked to your account | Unlinking a provider the account never linked. |
 | `last_sign_in_method` | 400 | Cannot disconnect your last usable sign-in method | Prevents locking yourself out of an OAuth-only account. |
 | `oauth_state_invalid` | 400 | Invalid or expired OAuth state | The anti-CSRF state token on the callback didn't match, or belongs to another provider. |
 | `oauth_state_used` | 400 | OAuth state token already used | State tokens are single-use. |
@@ -291,7 +315,8 @@ Callback errors do not arrive as JSON. See [HTTP contract and redirect exception
 | `org_role_exists` | 409 | The org already has this role slug. |
 | `org_role_in_use` | 409 | A member or invitation references the role. |
 | `org_role_protected` | 403 | Built-in org roles cannot be edited or deleted. |
-| `org_authorization_conflict` | 412 for If-Match writes; otherwise 409 | A role/definition/assignment revision changed; refresh the resource before retrying the write. |
+| `revision_mismatch` | 412 | A revision you sent is stale; reload the role or assignment and retry. Same code as for application roles. |
+| `org_authorization_conflict` | 409 | Organization authorization state changed while an operation that took no revision ran, such as accepting an invitation; retry. |
 | `org_invite_role_changed` | 409 | The invitation's saved role changed or is disabled; an authorized inviter must delete and recreate it. Retrying or resending cannot refresh its saved revision. |
 
 Fixed-role and membership errors also apply:
@@ -313,7 +338,6 @@ Fixed-role and membership errors also apply:
 | `code_required` | 400 | Invite code is required | `POST /auth/orgs/invites/accept` without a `code`. |
 | `org_invite_expired` | 410 | Organization invite link has expired | |
 | `org_invite_email_mismatch` | 400 | Authenticated email does not match invite recipient | The invite was sent to a specific address; whoever accepts it must be logged in as that address. |
-| `org_metadata_too_large` | 400 | Organization metadata exceeds 16KB limit | |
 | `invalid_slug` | 400 | Slug must be 255 characters or less | |
 | `invalid_name` | 400 | Organization name is required | |
 | `invalid_org_role` | 400 | Invalid organization role | |

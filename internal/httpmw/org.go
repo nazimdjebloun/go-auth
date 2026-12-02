@@ -41,10 +41,7 @@ func OrgRole(ctx context.Context) domain.OrgRole {
 // from OrgService.requireRole) must see identical responses for identical
 // failures.
 func writeAuthError(w http.ResponseWriter, err *domain.AuthError) {
-	writeJSON(w, httperr.StatusFor(err.Code), map[string]string{
-		"error":   err.Code,
-		"message": err.Message,
-	}, nil)
+	httperr.WriteError(w, err, nil)
 }
 
 // RequireOrgMember permits only members of the requested organization.
@@ -56,13 +53,13 @@ func RequireOrgMember(orgs storage.OrgRepository, userKeyFn func(context.Context
 				orgID = r.URL.Query().Get("org_id")
 			}
 			if orgID == "" {
-				writeAuthError(w, domain.NewError("invalid_input", "orgID is required"))
+				writeAuthError(w, domain.ErrInvalidInput.WithMessage("orgID is required"))
 				return
 			}
 
 			userID := userKeyFn(r.Context())
 			if userID == "" {
-				writeAuthError(w, domain.NewError("unauthorized", "Authentication required"))
+				writeAuthError(w, domain.ErrUnauthorized)
 				return
 			}
 

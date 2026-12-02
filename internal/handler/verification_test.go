@@ -203,8 +203,10 @@ func TestResendVerification_Unauthenticated(t *testing.T) {
 	w := httptest.NewRecorder()
 	th.handler.ResendVerificationToAccount(w, req)
 
+	// No signed-in user is 401 unauthorized, as on every other handler; it
+	// was 403 forbidden with the message "Not authenticated".
 	res := w.Result()
-	if res.StatusCode != http.StatusForbidden {
-		t.Fatalf("expected 403, got %d", res.StatusCode)
+	if res.StatusCode != http.StatusUnauthorized || !strings.Contains(w.Body.String(), `"error":"unauthorized"`) {
+		t.Fatalf("expected 401 unauthorized, got %d %s", res.StatusCode, w.Body.String())
 	}
 }

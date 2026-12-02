@@ -113,6 +113,7 @@ var byCode = map[string]int{
 	"role_in_use":                         http.StatusConflict,
 	"role_protected":                      http.StatusForbidden,
 	"authorization_conflict":              http.StatusConflict,
+	"revision_mismatch":                   http.StatusPreconditionFailed,
 
 	// Organizations.
 	"org_not_found":                       http.StatusNotFound,
@@ -129,7 +130,6 @@ var byCode = map[string]int{
 	"org_invite_expired":                  http.StatusGone,
 	"org_invite_email_mismatch":           http.StatusBadRequest,
 	"org_invite_role_changed":             http.StatusConflict,
-	"org_metadata_too_large":              http.StatusBadRequest,
 	"org_permissions_not_initialized":     http.StatusServiceUnavailable,
 	"org_permissions_already_initialized": http.StatusConflict,
 	"org_permission_not_found":            http.StatusNotFound,

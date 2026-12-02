@@ -23,9 +23,18 @@ func (e *AuthError) Is(target error) bool {
 	return e.Code == t.Code
 }
 
-// NewError returns an AuthError with the given code and message.
+// NewError returns an AuthError with the given code and message. Every code
+// go-auth returns is declared once below, so library code uses a sentinel, or
+// a sentinel's WithMessage, rather than calling NewError with a code string.
 func NewError(code string, msg string) *AuthError {
 	return &AuthError{Code: code, Message: msg}
+}
+
+// WithMessage returns the error with the same code and a more specific
+// message, such as which field was invalid. errors.Is still matches the
+// sentinel it came from, because AuthError.Is compares codes.
+func (e *AuthError) WithMessage(msg string) *AuthError {
+	return &AuthError{Code: e.Code, Message: msg}
 }
 
 // Error codes follow one grammar, checked by internal/httperr's tests:
@@ -45,15 +54,35 @@ func NewError(code string, msg string) *AuthError {
 
 // ErrInternal and the following values are reusable API errors.
 var (
-	ErrHTTPDisabled                 = NewError("http_disabled", "Browser HTTP transport is disabled")
-	ErrPasswordWorkBusy             = NewError("password_work_busy", "Password processing is busy; try again later")
-	ErrEmailChangeUnavailable       = NewError("email_change_unavailable", "This email change is unavailable")
-	ErrEmailChangeInvalid           = NewError("email_change_invalid", "Invalid email change request or confirmation codes")
-	ErrEmailChangeExpired           = NewError("email_change_expired", "Email change request has expired")
-	ErrEmailChangeDisabled          = NewError("email_change_disabled", "Email changes are disabled")
-	ErrEmailFailed                  = NewError("email_failed", "Failed to send email")
-	ErrInvalidSessionContext        = NewError("invalid_session_context", "Invalid browser session context")
-	ErrInternal                     = NewError("internal_error", "Internal server error")
+	ErrHTTPDisabled           = NewError("http_disabled", "Browser HTTP transport is disabled")
+	ErrPasswordWorkBusy       = NewError("password_work_busy", "Password processing is busy; try again later")
+	ErrEmailChangeUnavailable = NewError("email_change_unavailable", "This email change is unavailable")
+	ErrEmailChangeInvalid     = NewError("email_change_invalid", "Invalid email change request or confirmation codes")
+	ErrEmailChangeExpired     = NewError("email_change_expired", "Email change request has expired")
+	ErrEmailChangeDisabled    = NewError("email_change_disabled", "Email changes are disabled")
+	ErrEmailFailed            = NewError("email_failed", "Failed to send email")
+	ErrInvalidSessionContext  = NewError("invalid_session_context", "Invalid browser session context")
+	ErrInternal               = NewError("internal_error", "Internal server error")
+	// ErrInvalidInput is a request value outside what the operation accepts;
+	// its WithMessage names the value.
+	ErrInvalidInput = NewError("invalid_input", "Invalid input")
+	// ErrInvalidJSON is a body that is not one JSON object with only the
+	// route's fields.
+	ErrInvalidJSON = NewError("invalid_json", "Invalid request body")
+	// ErrRouteNotFound and ErrMethodNotAllowed replace ServeMux's plain-text
+	// 404 and 405 under Auth.JSONErrors and Protect.
+	ErrRouteNotFound    = NewError("route_not_found", "No route matches this request")
+	ErrMethodNotAllowed = NewError("method_not_allowed", "This route does not accept the request method; see the Allow header")
+	// ErrRateLimitError means the rate-limit store failed; requests are
+	// refused rather than let through unlimited.
+	ErrRateLimitError = NewError("rate_limit_error", "Service temporarily unavailable")
+	// ErrCSRFOriginRequired and the next four are the browser request
+	// protection failures.
+	ErrCSRFOriginRequired           = NewError("csrf_origin_required", "CSRF Origin or Referer header is required")
+	ErrCSRFOriginDenied             = NewError("csrf_origin_denied", "Request origin is not allowed")
+	ErrCSRFTokenRequired            = NewError("csrf_token_required", "CSRF cookie and X-CSRF-Token header are required. GET /auth/csrf-token and send its token in the X-CSRF-Token header.")
+	ErrCSRFTokenMismatch            = NewError("csrf_token_mismatch", "X-CSRF-Token does not match the current CSRF token, which rotates on sign-in, sign-out and credential changes. Send the X-CSRF-Token value from the latest response, or GET /auth/csrf-token.")
+	ErrCSRFTokenInvalid             = NewError("csrf_token_invalid", "CSRF token is invalid for this browser or session. GET /auth/csrf-token for a new one.")
 	ErrAppPermissionsDisabled       = NewError("app_permissions_disabled", "Application permissions are disabled")
 	ErrOrganizationsDisabled        = NewError("organizations_disabled", "Organizations are disabled")
 	ErrOAuthDisabled                = NewError("oauth_disabled", "No OAuth provider is configured")
@@ -65,18 +94,26 @@ var (
 	ErrAppRoleExists                = NewError("role_exists", "Role slug already exists")
 	ErrAppRoleInUse                 = NewError("role_in_use", "Role is assigned to accounts or configured as the default")
 	ErrAppAuthorizationConflict     = NewError("authorization_conflict", "Authorization changed concurrently; refresh and retry")
-	ErrAppRoleProtected             = NewError("role_protected", "Built-in roles cannot be customized")
-	ErrEmailExists                  = NewError("email_exists", "An account with this email already exists")
-	ErrEmailAlreadyVerified         = NewError("email_already_verified", "Email is already verified")
-	ErrCredentialsInvalid           = NewError("credentials_invalid", "Invalid email or password")
-	ErrUserBanned                   = NewError("user_banned", "This account has been banned")
-	ErrUserAlreadyBanned            = NewError("user_already_banned", "User is already banned")
-	ErrUserNotBanned                = NewError("user_not_banned", "User is not banned")
-	ErrEmailNotVerified             = NewError("email_not_verified", "Please verify your email first")
-	ErrPasswordWeak                 = NewError("password_weak", "Password must be at least 8 characters")
-	ErrInvalidEmail                 = NewError("invalid_email", "Invalid email format")
-	ErrUserNotFound                 = NewError("user_not_found", "User not found")
-	ErrForbidden                    = NewError("forbidden", "You do not have permission")
+	// ErrRevisionMismatch means a revision the caller sent (If-Match, or an
+	// expected*Revision field) is no longer current: someone changed the role
+	// or assignment since the caller read it. Reload and retry. The
+	// authorization_conflict codes are for changes the caller stated no
+	// revision for.
+	ErrRevisionMismatch     = NewError("revision_mismatch", "This changed since you loaded it; reload and retry")
+	ErrAppRoleProtected     = NewError("role_protected", "Built-in roles cannot be customized")
+	ErrEmailExists          = NewError("email_exists", "An account with this email already exists")
+	ErrEmailAlreadyVerified = NewError("email_already_verified", "Email is already verified")
+	ErrCredentialsInvalid   = NewError("credentials_invalid", "Invalid email or password")
+	ErrUserBanned           = NewError("user_banned", "This account has been banned")
+	ErrUserAlreadyBanned    = NewError("user_already_banned", "User is already banned")
+	ErrUserNotBanned        = NewError("user_not_banned", "User is not banned")
+	ErrEmailNotVerified     = NewError("email_not_verified", "Please verify your email first")
+	ErrPasswordWeak         = NewError("password_weak", "Password must be at least 8 characters")
+	ErrInvalidEmail         = NewError("invalid_email", "Invalid email format")
+	ErrUserNotFound         = NewError("user_not_found", "User not found")
+	ErrForbidden            = NewError("forbidden", "You do not have permission")
+	// ErrUnauthorized is a request that needs a signed-in user and has none.
+	ErrUnauthorized = NewError("unauthorized", "Authentication required")
 
 	// ErrCodeInvalid and the next three are the one-time code errors of every
 	// flow that sends or shows a code.
@@ -104,10 +141,13 @@ var (
 	ErrProviderNotFound        = NewError("provider_not_found", "Unrecognized provider")
 	// ErrProviderInUse means the provider account belongs to another user;
 	// ErrProviderAlreadyLinked means it is already linked to the caller.
-	ErrProviderInUse          = NewError("provider_in_use", "This provider is already linked to another account")
-	ErrProviderAlreadyLinked  = NewError("provider_already_linked", "This provider is already linked to your account")
-	ErrProviderNotLinked      = NewError("provider_not_linked", "This provider is not linked to your account")
-	ErrLastSignInMethod       = NewError("last_sign_in_method", "Cannot disconnect your last usable sign-in method")
+	ErrProviderInUse         = NewError("provider_in_use", "This provider is already linked to another account")
+	ErrProviderAlreadyLinked = NewError("provider_already_linked", "This provider is already linked to your account")
+	ErrProviderNotLinked     = NewError("provider_not_linked", "This provider is not linked to your account")
+	ErrLastSignInMethod      = NewError("last_sign_in_method", "Cannot disconnect your last usable sign-in method")
+	// ErrProviderError means the OAuth provider rejected the exchange or its
+	// profile could not be read; the caller cannot fix it.
+	ErrProviderError          = NewError("provider_error", "Failed to authenticate with provider")
 	ErrOAuthStateInvalid      = NewError("oauth_state_invalid", "Invalid or expired OAuth state")
 	ErrOAuthStateExpired      = NewError("oauth_state_expired", "OAuth state token has expired")
 	ErrOAuthStateUsed         = NewError("oauth_state_used", "OAuth state token already used")
@@ -115,11 +155,14 @@ var (
 	ErrPasswordInvalid        = NewError("password_invalid", "Password is incorrect")
 	ErrPasswordNotSet         = NewError("password_not_set", "This account has no password")
 	ErrPasswordAlreadySet     = NewError("password_already_set", "User already has a password")
+	ErrPasswordMismatch       = NewError("password_mismatch", "Passwords do not match")
 	ErrPasswordUpdateConflict = NewError("password_update_conflict", "Password changed concurrently; retry the operation")
 	ErrOrgNotFound            = NewError("org_not_found", "Organization not found")
 	ErrAuditLogNotFound       = NewError("audit_log_not_found", "Audit log entry not found")
 	ErrOrgSlugExists          = NewError("org_slug_exists", "Organization slug already in use")
 	ErrOrgSlugReserved        = NewError("org_slug_reserved", "Organization slug is reserved")
+	ErrInvalidSlug            = NewError("invalid_slug", "Slug must be 255 characters or less")
+	ErrInvalidName            = NewError("invalid_name", "Organization name is required")
 	ErrOrgMemberNotFound      = NewError("org_member_not_found", "User is not a member of this organization")
 	ErrOrgMemberExists        = NewError("org_member_exists", "User is already a member of this organization")
 	// ErrOrgMemberConflict reports a lost optimistic-concurrency race on a
@@ -138,11 +181,10 @@ var (
 	ErrActiveOrgRequired      = NewError("active_org_required", "Select an active organization first")
 	ErrOrgInviteExpired       = NewError("org_invite_expired", "Organization invite link has expired")
 	ErrOrgInviteEmailMismatch = NewError("org_invite_email_mismatch", "Authenticated email does not match invite recipient")
-	ErrOrgMetadataTooLarge    = NewError("org_metadata_too_large", "Organization metadata exceeds 16KB limit")
 	ErrSignInMethodDisabled   = NewError("sign_in_method_disabled", "This authentication method is not available")
 	ErrEmailNotConfigured     = NewError("email_not_configured", "Email sender is not configured")
-	ErrInviteIDsRequired      = NewError("invalid_input", "inviteIds must not be empty")
 	ErrInvalidOrgRole         = NewError("invalid_org_role", "Invalid organization role")
+	ErrInvalidRole            = NewError("invalid_role", "Role must be 'user' or 'admin'")
 	ErrNameRequired           = NewError("name_required", "Name is required")
 
 	ErrTwoFactorRequired        = NewError("two_factor_required", "Sign in again and complete two-factor authentication")

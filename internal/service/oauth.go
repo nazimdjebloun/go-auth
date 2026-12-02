@@ -190,7 +190,7 @@ func (s *OAuthService) InitiateLink(ctx context.Context, input api.InitiateOAuth
 		return nil, err
 	}
 	if input.UserID == "" || input.SessionTokenHash == "" {
-		return nil, domain.NewError("unauthorized", "Authentication required")
+		return nil, domain.ErrUnauthorized
 	}
 
 	stateRaw := sessioncontext.Bind(sessioncontext.Current(ctx), generateStateToken())
@@ -260,14 +260,14 @@ func (s *OAuthService) Callback(ctx context.Context, input api.CompleteOAuthCall
 	var linkSessionID string
 	if stateToken.UserID != nil {
 		if input.SessionToken == "" || stateToken.Email == "" || subtle.ConstantTimeCompare([]byte(hashToken(input.SessionToken)), []byte(stateToken.Email)) != 1 {
-			return nil, domain.NewError("unauthorized", "Authentication required")
+			return nil, domain.ErrUnauthorized
 		}
 		session, user, validateErr := s.sessionSvc.ValidateWithUser(ctx, input.SessionToken)
 		if validateErr != nil && !isSessionValidationRejection(validateErr) {
 			return nil, fmt.Errorf("oauth callback: validate linking session: %w", validateErr)
 		}
 		if validateErr != nil || session == nil || user == nil || user.ID != *stateToken.UserID {
-			return nil, domain.NewError("unauthorized", "Authentication required")
+			return nil, domain.ErrUnauthorized
 		}
 		if user.IsBanned {
 			return nil, domain.ErrUserBanned
@@ -295,11 +295,11 @@ func (s *OAuthService) Callback(ctx context.Context, input api.CompleteOAuthCall
 	info, exchangeErr := p.Exchange(ctx, input.Code, codeVerifier)
 	if exchangeErr != nil {
 		s.log.Error("provider exchange failed", "err", exchangeErr, "provider", input.Provider)
-		return nil, domain.NewError("provider_error", "Failed to authenticate with provider")
+		return nil, domain.ErrProviderError
 	}
 	if info == nil || info.Provider != input.Provider || strings.TrimSpace(info.ProviderUserID) == "" {
 		s.log.Error("provider returned an invalid identity", "provider", input.Provider)
-		return nil, domain.NewError("provider_error", "Failed to authenticate with provider")
+		return nil, domain.ErrProviderError
 	}
 
 	// Normalize on a copy: providers may reuse profile values across calls.
@@ -440,7 +440,7 @@ func (s *OAuthService) registerOAuth(ctx context.Context, input api.CompleteOAut
 
 func (s *OAuthService) createOAuthAccount(ctx context.Context, input api.CompleteOAuthCallbackInput, info *port.OAuthProfile, invite *domain.Invite) (*domain.User, error) {
 	if err := validateEmail(info.Email); err != nil {
-		return nil, domain.NewError("provider_error", "Failed to authenticate with provider")
+		return nil, domain.ErrProviderError
 	}
 	existingUser, userErr := s.userRepo.GetByEmail(ctx, info.Email)
 	if userErr != nil {
@@ -530,6 +530,16 @@ func (s *OAuthService) Unlink(ctx context.Context, input api.UnlinkOAuthInput) e
 		if err != nil {
 			s.log.Error("failed to list provider accounts", "err", err, "user_id", input.UserID)
 			return domain.ErrInternal
+		}
+
+		// Unlinking a provider the user never linked is an error, not a no-op:
+		// the client's view is stale, and nothing happened to audit.
+		linked := false
+		for _, account := range accounts {
+			linked = linked || account.Provider == input.Provider
+		}
+		if !linked {
+			return domain.ErrProviderNotLinked
 		}
 
 		// Delete removes every identity for this provider. Multiple accounts

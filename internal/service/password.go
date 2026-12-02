@@ -431,7 +431,7 @@ func (s *PasswordService) RequestSetPassword(ctx context.Context, userID string)
 		if cleanupErr := discardUndeliveredToken(ctx, s.tokens, token.ID); cleanupErr != nil {
 			return errors.Join(err, cleanupErr)
 		}
-		return domain.NewError("email_failed", "Failed to send email")
+		return domain.ErrEmailFailed
 	}
 
 	return nil
@@ -451,7 +451,7 @@ func (s *PasswordService) ConfirmSetPassword(ctx context.Context, input api.Conf
 	}
 
 	if user.HasPassword() {
-		return domain.NewError("password_already_set", "User already has a password")
+		return domain.ErrPasswordAlreadySet
 	}
 
 	if err := s.config.PasswordPolicy.Validate(input.NewPassword); err != nil {
@@ -540,10 +540,10 @@ func (s *PasswordService) ChangePassword(ctx context.Context, input api.ChangePa
 	}
 
 	if !user.HasPassword() {
-		return domain.NewError("password_not_set", "No password set. Use set-password instead.")
+		return domain.ErrPasswordNotSet.WithMessage("No password set. Use set-password instead.")
 	}
 	if err := comparePassword(s.hasher, input.OldPassword, *user.PasswordHash, user.PasswordPepperVersion); err != nil {
-		return passwordCompareError(err, domain.NewError("password_invalid", "Current password is incorrect"))
+		return passwordCompareError(err, domain.ErrPasswordInvalid.WithMessage("Current password is incorrect"))
 	}
 
 	if err := s.config.PasswordPolicy.Validate(input.NewPassword); err != nil {

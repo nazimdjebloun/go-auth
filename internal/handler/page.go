@@ -18,15 +18,15 @@ func parsePage(r *http.Request) (offset, limit int, err error) {
 	query := r.URL.Query()
 	if raw := query.Get("offset"); raw != "" {
 		if offset, err = strconv.Atoi(raw); err != nil {
-			return 0, 0, domain.NewError("invalid_input", "offset must be a whole number")
+			return 0, 0, domain.ErrInvalidInput.WithMessage("offset must be a whole number")
 		}
 	}
 	if raw := query.Get("limit"); raw != "" {
 		if limit, err = strconv.Atoi(raw); err != nil {
-			return 0, 0, domain.NewError("invalid_input", "limit must be a whole number")
+			return 0, 0, domain.ErrInvalidInput.WithMessage("limit must be a whole number")
 		}
 		if limit == 0 {
-			return 0, 0, domain.NewError("invalid_input", "limit must be at least 1")
+			return 0, 0, domain.ErrInvalidInput.WithMessage("limit must be at least 1")
 		}
 	}
 	return offset, limit, nil

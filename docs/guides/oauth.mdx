@@ -123,6 +123,7 @@ Unlink removes **all** identities for the selected provider. Two linked Google i
 | Code | Status | Cause |
 |---|---|---|
 | `last_sign_in_method` | 400 | Account has no password and this is the only linked provider — set a password first ([Security → Set a password](./security.mdx#set-a-password-oauth-only-accounts)) |
+| `provider_not_linked` | 404 | The account has no link to this provider; nothing was changed |
 | `user_not_found` | 404 | Session's user no longer exists |
 | `internal_error` | 500 | Database failure |
 

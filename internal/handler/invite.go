@@ -21,7 +21,7 @@ func (h *Handler) LookupInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Code == "" {
-		h.writeError(w, domain.NewError("code_required", "Invite code is required"))
+		h.writeError(w, domain.ErrCodeRequired.WithMessage("Invite code is required"))
 		return
 	}
 
@@ -77,7 +77,7 @@ func (h *Handler) InviteRegister(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 
@@ -103,7 +103,7 @@ func (h *Handler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ListInvites(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	offset, limit, ok := h.pageQuery(w, r)
@@ -137,7 +137,7 @@ func (h *Handler) ListInvites(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) CountInvites(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	n, err := h.services.Invite.CountInvites(r.Context(), api.ListInvitesInput{
@@ -156,7 +156,7 @@ func (h *Handler) CountInvites(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) HardDeleteInvite(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	inviteID := r.PathValue("inviteID")
@@ -174,7 +174,7 @@ func (h *Handler) HardDeleteInvite(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) RevokeInvite(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	inviteID := r.PathValue("inviteID")
@@ -192,7 +192,7 @@ func (h *Handler) RevokeInvite(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ResendInvite(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	inviteID := r.PathValue("inviteID")
@@ -216,7 +216,7 @@ type bulkInviteIDsBody struct {
 func (h *Handler) BulkSendInvites(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	var body struct {
@@ -259,7 +259,7 @@ func (h *Handler) bulkInviteAction(
 ) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	var body bulkInviteIDsBody

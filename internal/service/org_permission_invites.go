@@ -52,7 +52,7 @@ func (s *OrgInviteService) createPermissionInvite(ctx context.Context, input api
 			return domain.ErrOrgRoleNotFound
 		}
 		if input.OrgRoleID != "" && role.Revision != input.ExpectedRoleRevision {
-			return domain.ErrOrgAuthorizationConflict
+			return domain.ErrRevisionMismatch
 		}
 		if err = s.orgPermissions.authorizeInviteRole(ctx, actor, role); err != nil {
 			return err

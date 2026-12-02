@@ -26,7 +26,7 @@ func (h *Handler) AdminListOrgs(w http.ResponseWriter, r *http.Request) {
 	}
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	offset, limit, ok := h.pageQuery(w, r)
@@ -94,7 +94,7 @@ func (h *Handler) AdminGetOrg(w http.ResponseWriter, r *http.Request) {
 	}
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	orgID := r.PathValue("orgID")
@@ -114,7 +114,7 @@ func (h *Handler) AdminListOrgMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	orgID := r.PathValue("orgID")
@@ -170,7 +170,7 @@ func (h *Handler) AdminAddOrgMember(w http.ResponseWriter, r *http.Request) {
 	}
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	orgID := r.PathValue("orgID")
@@ -203,7 +203,7 @@ func (h *Handler) AdminDeleteOrg(w http.ResponseWriter, r *http.Request) {
 	}
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	orgID := r.PathValue("orgID")
@@ -222,7 +222,7 @@ func (h *Handler) AdminRemoveOrgMember(w http.ResponseWriter, r *http.Request) {
 	}
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	orgID := r.PathValue("orgID")
@@ -242,7 +242,7 @@ func (h *Handler) AdminUpdateOrgMemberRole(w http.ResponseWriter, r *http.Reques
 	}
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	orgID := r.PathValue("orgID")
@@ -275,7 +275,7 @@ func (h *Handler) AdminListUserOrgs(w http.ResponseWriter, r *http.Request) {
 	}
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	userID := r.PathValue("userID")

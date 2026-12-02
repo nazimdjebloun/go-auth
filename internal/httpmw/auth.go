@@ -8,6 +8,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/httperr"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 )
 
@@ -146,10 +147,7 @@ func resolveSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 		logRejectedRequest(r, logger, slog.LevelDebug, "auth rejected", "missing session cookie")
 		// No cookie means the visitor never signed in (or signed out), not that a
 		// session expired: session_expired is reserved for a presented session.
-		writeJSON(w, http.StatusUnauthorized, map[string]string{
-			"error":   "unauthorized",
-			"message": "Sign in required",
-		}, logger)
+		httperr.WriteError(w, domain.ErrUnauthorized.WithMessage("Sign in required"), logger)
 		return nil, nil, ""
 	}
 
@@ -172,26 +170,17 @@ func resolveSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 				return nil, nil, ""
 			}
 			logRejectedRequest(r, logger, slog.LevelInfo, "auth rejected", "invalid session")
-			writeJSON(w, http.StatusUnauthorized, map[string]string{
-				"error":   "unauthorized",
-				"message": "Invalid session",
-			}, logger)
+			httperr.WriteError(w, domain.ErrUnauthorized.WithMessage("Invalid session"), logger)
 			return nil, nil, ""
 		}
 		refresh := presentedRefreshToken(r, cookies)
 		if refresh == "" {
 			if expired {
 				logRejectedRequest(r, logger, slog.LevelInfo, "auth rejected", "session expired without refresh cookie")
-				writeJSON(w, http.StatusUnauthorized, map[string]string{
-					"error":   "session_expired",
-					"message": "Session has expired",
-				}, logger)
+				httperr.WriteError(w, domain.ErrSessionExpired, logger)
 			} else {
 				logRejectedRequest(r, logger, slog.LevelInfo, "auth rejected", "invalid session")
-				writeJSON(w, http.StatusUnauthorized, map[string]string{
-					"error":   "unauthorized",
-					"message": "Invalid session",
-				}, logger)
+				httperr.WriteError(w, domain.ErrUnauthorized.WithMessage("Invalid session"), logger)
 			}
 			return nil, nil, ""
 		}
@@ -200,19 +189,13 @@ func resolveSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 
 	if user == nil {
 		logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "user not found", slog.String("user_id", session.UserID))
-		writeJSON(w, http.StatusUnauthorized, map[string]string{
-			"error":   "unauthorized",
-			"message": "User not found",
-		}, logger)
+		httperr.WriteError(w, domain.ErrUnauthorized.WithMessage("User not found"), logger)
 		return nil, nil, ""
 	}
 
 	if user.IsBanned {
 		logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "user banned", slog.String("user_id", user.ID))
-		writeJSON(w, http.StatusForbidden, map[string]string{
-			"error":   "user_banned",
-			"message": "This account has been banned",
-		}, logger)
+		httperr.WriteError(w, domain.ErrUserBanned, logger)
 		return nil, nil, ""
 	}
 
@@ -278,15 +261,9 @@ func refreshSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 		}
 		if sessionExpired || errors.Is(err, domain.ErrRefreshTokenExpired) || errors.Is(err, domain.ErrSessionExpired) ||
 			errors.Is(err, domain.ErrSessionLifetimeExceeded) {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{
-				"error":   "session_expired",
-				"message": "Session has expired",
-			}, logger)
+			httperr.WriteError(w, domain.ErrSessionExpired, logger)
 		} else {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{
-				"error":   "unauthorized",
-				"message": "Invalid session",
-			}, logger)
+			httperr.WriteError(w, domain.ErrUnauthorized.WithMessage("Invalid session"), logger)
 		}
 		return nil, nil, ""
 	}
@@ -300,18 +277,12 @@ func refreshSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 	}
 	if err != nil || user == nil {
 		logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "user not found after refresh", slog.String("user_id", session.UserID))
-		writeJSON(w, http.StatusUnauthorized, map[string]string{
-			"error":   "unauthorized",
-			"message": "User not found",
-		}, logger)
+		httperr.WriteError(w, domain.ErrUnauthorized.WithMessage("User not found"), logger)
 		return nil, nil, ""
 	}
 	if user.IsBanned {
 		logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "user banned", slog.String("user_id", user.ID))
-		writeJSON(w, http.StatusForbidden, map[string]string{
-			"error":   "user_banned",
-			"message": "This account has been banned",
-		}, logger)
+		httperr.WriteError(w, domain.ErrUserBanned, logger)
 		return nil, nil, ""
 	}
 	return session, user, rawToken
@@ -351,10 +322,7 @@ func RequireRole(role domain.Role, logger *slog.Logger) func(http.Handler) http.
 					attrs = append(attrs, slog.String("user_id", user.ID))
 				}
 				logRejectedRequest(r, logger, slog.LevelWarn, "auth rejected", "insufficient permissions", attrs...)
-				writeJSON(w, http.StatusForbidden, map[string]string{
-					"error":   "forbidden",
-					"message": "Insufficient permissions",
-				}, logger)
+				httperr.WriteError(w, domain.ErrForbidden.WithMessage("Insufficient permissions"), logger)
 				return
 			}
 			next.ServeHTTP(w, r)

@@ -287,7 +287,7 @@ func (s *TwoFactorService) send(ctx context.Context, user *domain.User, code str
 	}
 	if err := s.mailer.Send(ctx, user.Email, result.Subject, result.HTML, result.Text); err != nil {
 		s.log.Error("failed to send 2fa email", "err", err, "user_id", user.ID)
-		return domain.NewError("email_failed", "Failed to send two-factor code")
+		return domain.ErrEmailFailed.WithMessage("Failed to send two-factor code")
 	}
 	return nil
 }
@@ -704,10 +704,10 @@ func (s *TwoFactorService) authorizeChange(ctx context.Context, userID, password
 		return nil, domain.ErrEmailNotVerified
 	}
 	if !user.HasPassword() {
-		return nil, domain.NewError("password_not_set", "Set a password before changing two-factor settings")
+		return nil, domain.ErrPasswordNotSet.WithMessage("Set a password before changing two-factor settings")
 	}
 	if password == "" {
-		return nil, domain.NewError("password_required", "Password is required to change two-factor settings")
+		return nil, domain.ErrPasswordRequired.WithMessage("Password is required to change two-factor settings")
 	}
 	// password_invalid, not credentials_invalid: the caller is signed in, and
 	// a 401 would tell a client its session ended.

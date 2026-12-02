@@ -284,7 +284,7 @@ func (s *VerificationService) sendVerification(ctx context.Context, user *domain
 		if cleanupErr := discardUndeliveredToken(ctx, s.tokens, token.ID); cleanupErr != nil {
 			return nil, errors.Join(err, cleanupErr)
 		}
-		return nil, domain.NewError("email_failed", "Failed to send verification email")
+		return nil, domain.ErrEmailFailed.WithMessage("Failed to send verification email")
 	}
 
 	if s.audit != nil {

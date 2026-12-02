@@ -44,7 +44,10 @@ func TestOrgPermissionsHTTPManagementAndLiveAccess(t *testing.T) {
 	}
 	body := fmt.Sprintf(`{"roleId":%q,"expectedRoleRevision":1,"expectedAssignmentRevision":0}`, role.ID)
 	f.request(t, "PUT", base+"/authorization/members/"+reg.User.ID+"/role", body, f.token, 200)
-	f.request(t, "PUT", base+"/authorization/members/"+reg.User.ID+"/role", body, f.token, 409)
+	// The same expected revisions again are stale now: 412 revision_mismatch.
+	if w := f.request(t, "PUT", base+"/authorization/members/"+reg.User.ID+"/role", body, f.token, 412); !strings.Contains(w.Body.String(), `"error":"revision_mismatch"`) {
+		t.Fatal("stale assignment:", w.Body.String())
+	}
 	f.request(t, "PATCH", base, `{"name":"Delegated update"}`, reg.SessionToken, 200)
 	f.request(t, "GET", base+"/members", "", reg.SessionToken, 403)
 	f.request(t, "POST", base+"/authorization/roles", `{"slug":"forged","name":"Forged","actor":{"userId":"owner"}}`, f.token, 400)

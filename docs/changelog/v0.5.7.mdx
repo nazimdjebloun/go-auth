@@ -416,3 +416,54 @@ as each change lands.
   misconfiguration surfaces as `500 internal_error`, not as the user's fault.
 - `POST /auth/email/change/resend` with a `destination` other than `current`
   or `new` returns `invalid_input` instead of `email_change_invalid`.
+- `auth.WriteError(w, err)` answers an error the way go-auth's own routes do,
+  and `goauth.HTTPStatus(err)` returns the status alone. Before, the status of
+  each code lived in an internal package, so an application handler calling
+  `auth.Account(actor)` or `auth.AuthorizeOrg` mapped codes to statuses by
+  hand, and an unmapped code became whatever the application chose. A
+  non-go-auth error is logged and answered as `500 internal_error`. See
+  [Answering an error from your own handler](../error-handling.mdx#answering-an-error-from-your-own-handler).
+
+  | Before | After |
+  |---|---|
+  | `var ae *domain.AuthError; if errors.As(err, &ae) { switch ae.Code { case "org_forbidden": writeJSON(w, 403, ...) ... } }` | `auth.WriteError(w, err)` |
+- Every error code has exactly one `domain` sentinel, so the `domain` godoc
+  lists every code. New are `ErrUnauthorized`, `ErrInvalidInput`,
+  `ErrInvalidJSON`, `ErrInvalidName`, `ErrInvalidSlug`, `ErrInvalidRole`,
+  `ErrPasswordMismatch`, `ErrProviderError`, `ErrRouteNotFound`,
+  `ErrMethodNotAllowed`, `ErrRateLimitError` and the five `ErrCSRF*` values.
+  `AuthError.WithMessage` returns an error with the same code and a more
+  specific message, and `errors.Is` still matches the sentinel. Before, about
+  90 places built errors from code strings, and a test scanning the source
+  was all that kept them consistent; now go-auth cannot write a code that is
+  not a sentinel. `ErrInviteIDsRequired` is removed: it was a second sentinel
+  for `invalid_input`; use `errors.Is(err, domain.ErrInvalidInput)`.
+- A request that reaches a built-in handler without a signed-in user is
+  `401 unauthorized` with the message `Authentication required` everywhere.
+  `POST /auth/verify-email/resend` answered it with `403 forbidden`, and other
+  handlers said `Not authenticated`.
+- Internal failures no longer put their detail in the response: a session
+  rotation hash collision and organization invites without an expiry answered
+  `500 internal_error` with messages such as `Token hash collision: refresh
+  hash equals access token hash`. They now answer the generic message, and the
+  detail is logged.
+- `POST /auth/oauth/{provider}/unlink` for a configured provider the account
+  never linked returns `404 provider_not_linked`, as documented. It answered
+  `200`, changed nothing, and recorded an `oauth unlinked` audit event.
+- `org_metadata_too_large` and `domain.ErrOrgMetadataTooLarge` are removed. No
+  operation can set organization metadata, so the 16 KB limit could never be
+  reached.
+- A stale revision is `412 revision_mismatch`, for application and
+  organization roles alike. Before, it was `authorization_conflict` or
+  `org_authorization_conflict`, answered `412` on the `If-Match` routes and
+  `409` on role assignment, where the two revisions travel in the body; one
+  code had two statuses, so its status depended on the route. A revision the
+  caller sends is a precondition wherever it travels. The `authorization_conflict`
+  codes remain, always `409`, for concurrent changes to an operation that took
+  no revision, such as accepting an organization invitation. Go callers match
+  `domain.ErrRevisionMismatch`.
+
+  | Before | After |
+  |---|---|
+  | `PATCH .../roles/{roleID}` with a stale `If-Match`: `412 authorization_conflict` | `412 revision_mismatch` |
+  | `PUT .../members/{userID}/role` with a stale `expectedAssignmentRevision`: `409 org_authorization_conflict` | `412 revision_mismatch` |

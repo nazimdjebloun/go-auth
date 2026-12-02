@@ -190,7 +190,7 @@ func TestOrgPermissionsHTTPStaleInvitationRecovery(t *testing.T) {
 			w := f.requestRevision(t, "PATCH", base+"/authorization/roles/"+f.role.ID,
 				`{"name":"Stale write"}`, f.token, 412, 1,
 			)
-			if !strings.Contains(w.Body.String(), `"error":"org_authorization_conflict"`) {
+			if !strings.Contains(w.Body.String(), `"error":"revision_mismatch"`) {
 				t.Fatal("ordinary optimistic conflict changed its error code:", w.Body.String())
 			}
 			if !updated.IsEnabled {

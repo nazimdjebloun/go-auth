@@ -155,7 +155,7 @@ func (s *AdminService) BanUser(ctx context.Context, input api.BanUserInput) erro
 			return gerr
 		}
 		s.log.Warn("last usable admin ban blocked", "user_id", input.UserID)
-		return domain.NewError("last_admin", "Cannot ban the last admin")
+		return domain.ErrLastAdmin.WithMessage("Cannot ban the last admin")
 	}
 
 	s.log.Info("user banned", "user_id", input.UserID)
@@ -217,7 +217,7 @@ func (s *AdminService) UpdateUserRole(ctx context.Context, input api.UpdateUserR
 		return err
 	}
 	if input.Role != "user" && input.Role != "admin" {
-		return domain.NewError("invalid_role", "Role must be 'user' or 'admin'")
+		return domain.ErrInvalidRole
 	}
 
 	user, err := s.targetUser(ctx, input.UserID)
@@ -251,7 +251,7 @@ func (s *AdminService) UpdateUserRole(ctx context.Context, input api.UpdateUserR
 			return gerr
 		}
 		s.log.Warn("last usable admin demotion blocked", "user_id", input.UserID)
-		return domain.NewError("last_admin", "Cannot demote the last admin")
+		return domain.ErrLastAdmin.WithMessage("Cannot demote the last admin")
 	}
 	user.Role = domain.Role(input.Role)
 	user.UpdatedAt = time.Now().UTC()

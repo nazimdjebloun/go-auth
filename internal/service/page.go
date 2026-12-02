@@ -33,10 +33,10 @@ func AuditPageLimit(offset, limit int) (int, error) {
 
 func pageLimit(offset, limit, defaultLimit, maxLimit int) (int, error) {
 	if offset < 0 {
-		return 0, domain.NewError("invalid_input", "offset must be zero or more")
+		return 0, domain.ErrInvalidInput.WithMessage("offset must be zero or more")
 	}
 	if limit < 0 || limit > maxLimit {
-		return 0, domain.NewError("invalid_input", fmt.Sprintf("limit must be between 1 and %d", maxLimit))
+		return 0, domain.ErrInvalidInput.WithMessage(fmt.Sprintf("limit must be between 1 and %d", maxLimit))
 	}
 	if limit == 0 {
 		return defaultLimit, nil

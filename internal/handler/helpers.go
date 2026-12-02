@@ -2,7 +2,6 @@ package handler
 
 import (
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -124,16 +123,7 @@ func writeJSONTo(log *slog.Logger, w http.ResponseWriter, status int, v any) {
 // logged and answered as a generic 500 rather than leaking an unexpected
 // error's text to the client.
 func writeErrorTo(log *slog.Logger, w http.ResponseWriter, err error) {
-	var authErr *domain.AuthError
-	if errors.As(err, &authErr) {
-		httperr.Write(w, httperr.StatusFor(authErr.Code), authErr.Code, authErr.Message, log)
-		return
-	}
-	if log == nil {
-		log = slog.Default()
-	}
-	log.Error("writeError: non-AuthError reached the HTTP layer", "err", err)
-	httperr.Write(w, http.StatusInternalServerError, domain.ErrInternal.Code, domain.ErrInternal.Message, log)
+	httperr.WriteError(w, err, log)
 }
 
 // parseOrgRole reads the optional ?role= filter shared by every org listing.
@@ -154,10 +144,7 @@ func (h *Handler) parseOrgRole(w http.ResponseWriter, r *http.Request) (*domain.
 	}
 	role := domain.OrgRole(v)
 	if !role.IsValid() {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error":   "invalid_input",
-			"message": "role must be owner, admin, or member",
-		})
+		h.writeError(w, domain.ErrInvalidInput.WithMessage("role must be owner, admin, or member"))
 		return nil, false
 	}
 	return &role, true

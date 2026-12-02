@@ -81,45 +81,97 @@ func TestErrorCodeGrammarRejectsTheOldShapes(t *testing.T) {
 	}
 }
 
-// Some responses are written without domain.NewError: middleware writes the
-// envelope through Write, and a few handlers build it as a map. Those codes
-// need a status entry too, so clients and the docs see one list.
-func TestEveryEnvelopeCodeHasAStatus(t *testing.T) {
-	codes, _ := scanSourceCodes(t)
-	if len(codes) == 0 {
-		t.Fatal("found no envelope codes; the scan is broken")
+// Every code is declared once, as a domain sentinel, and has a status. A
+// code with no sentinel would have to be typed as a string somewhere; two
+// sentinels for one code are errors.Is-equal yet look distinct to Go callers.
+func TestEveryCodeIsOneSentinelWithAStatus(t *testing.T) {
+	sentinels := domainSentinels(t)
+	if len(sentinels) == 0 {
+		t.Fatal("found no sentinels in domain/errors.go; the parse is broken")
 	}
-	for code, where := range codes {
+	names := map[string][]string{}
+	for name, code := range sentinels {
+		names[code] = append(names[code], name)
+	}
+	for code, declared := range names {
+		if len(declared) > 1 {
+			t.Errorf("%q is declared by %d sentinels: %v", code, len(declared), declared)
+		}
 		if _, ok := byCode[code]; !ok {
-			t.Errorf("%s writes %q, which has no entry in byCode", where, code)
+			t.Errorf("%s (%q) has no entry in byCode, so it would answer 500", declared[0], code)
 		}
 	}
-}
-
-// A code in byCode that nothing returns is a dead promise to clients and a
-// wrong row in the docs' error table.
-func TestEveryStatusEntryIsReturnedSomewhere(t *testing.T) {
-	_, literals := scanSourceCodes(t)
 	for code := range byCode {
-		if !literals[code] {
-			t.Errorf("byCode[%q] is never returned by library code", code)
+		if len(names[code]) == 0 {
+			t.Errorf("byCode[%q] has no domain sentinel", code)
 		}
 	}
 }
 
-// scanSourceCodes parses the library's non-test Go files. It returns the
-// codes passed to Write or to a replace(status, code, message) helper, or set
-// as the "error" value of a map literal, with where each was found; and every
-// string literal outside this package, to tell which codes are in use.
-func scanSourceCodes(t *testing.T) (envelope map[string]string, literals map[string]bool) {
+// Only domain/errors.go calls NewError. Everything else uses a sentinel or
+// its WithMessage, so no code is ever typed as a string; httperr's writer
+// takes an *AuthError, so a response cannot carry one either.
+func TestNewErrorIsCalledOnlyInDomainErrors(t *testing.T) {
+	for _, file := range libraryFiles(t) {
+		ast.Inspect(file.ast, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			name := ""
+			switch fn := call.Fun.(type) {
+			case *ast.Ident:
+				name = fn.Name
+			case *ast.SelectorExpr:
+				name = fn.Sel.Name
+			}
+			if name == "NewError" && file.rel != filepath.Join("domain", "errors.go") {
+				t.Errorf("%s calls NewError; use a domain sentinel or its WithMessage", file.rel)
+			}
+			return true
+		})
+	}
+}
+
+// A sentinel nothing returns is a dead promise to clients and a wrong row in
+// the docs' error table.
+func TestEverySentinelIsReturnedSomewhere(t *testing.T) {
+	used := map[string]bool{}
+	for _, file := range libraryFiles(t) {
+		if file.rel == filepath.Join("domain", "errors.go") {
+			continue
+		}
+		ast.Inspect(file.ast, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.SelectorExpr:
+				used[n.Sel.Name] = true
+			case *ast.Ident:
+				used[n.Name] = true
+			}
+			return true
+		})
+	}
+	for name, code := range domainSentinels(t) {
+		if !used[name] {
+			t.Errorf("domain.%s (%q) is never used by library code", name, code)
+		}
+	}
+}
+
+type libraryFile struct {
+	rel string
+	ast *ast.File
+}
+
+// libraryFiles parses the module's non-test Go files.
+func libraryFiles(t *testing.T) []libraryFile {
 	t.Helper()
 	_, thisFile, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("could not determine test file path")
 	}
-	here := filepath.Dir(thisFile)
-	root := filepath.Join(here, "..", "..")
-	envelope, literals = map[string]string{}, map[string]bool{}
+	root := filepath.Join(filepath.Dir(thisFile), "..", "..")
+	var files []libraryFile
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -131,56 +183,54 @@ func scanSourceCodes(t *testing.T) (envelope map[string]string, literals map[str
 			}
 			return nil
 		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || filepath.Dir(path) == here {
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
-		fset := token.NewFileSet()
-		file, perr := parser.ParseFile(fset, path, nil, 0)
+		file, perr := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 		if perr != nil {
 			return perr
 		}
 		rel, _ := filepath.Rel(root, path)
-		ast.Inspect(file, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.BasicLit:
-				if s, ok := stringLit(n); ok {
-					literals[s] = true
-				}
-			case *ast.CallExpr:
-				name := ""
-				switch fn := n.Fun.(type) {
-				case *ast.Ident:
-					name = fn.Name
-				case *ast.SelectorExpr:
-					name = fn.Sel.Name
-				}
-				arg := -1
-				switch name {
-				case "Write":
-					arg = 2 // Write(w, status, code, message, logger)
-				case "replace":
-					arg = 1 // replace(status, code, message)
-				}
-				if arg >= 0 && len(n.Args) > arg {
-					if s, ok := stringLit(n.Args[arg]); ok {
-						envelope[s] = rel
-					}
-				}
-			case *ast.KeyValueExpr:
-				if key, ok := stringLit(n.Key); ok && key == "error" {
-					if s, ok := stringLit(n.Value); ok {
-						envelope[s] = rel
-					}
-				}
-			}
-			return true
-		})
+		files = append(files, libraryFile{rel: rel, ast: file})
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return envelope, literals
+	return files
+}
+
+// domainSentinels maps each package-level ErrX = NewError("code", ...) in
+// domain/errors.go to its code.
+func domainSentinels(t *testing.T) map[string]string {
+	t.Helper()
+	sentinels := map[string]string{}
+	for _, file := range libraryFiles(t) {
+		if file.rel != filepath.Join("domain", "errors.go") {
+			continue
+		}
+		for _, decl := range file.ast.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.VAR {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				vs := spec.(*ast.ValueSpec)
+				for i, value := range vs.Values {
+					call, ok := value.(*ast.CallExpr)
+					if !ok || len(call.Args) == 0 {
+						continue
+					}
+					if fn, ok := call.Fun.(*ast.Ident); ok && fn.Name == "NewError" {
+						if code, ok := stringLit(call.Args[0]); ok {
+							sentinels[vs.Names[i].Name] = code
+						}
+					}
+				}
+			}
+		}
+	}
+	return sentinels
 }
 
 func stringLit(e ast.Expr) (string, bool) {

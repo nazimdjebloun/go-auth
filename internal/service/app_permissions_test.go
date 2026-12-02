@@ -355,7 +355,7 @@ func TestAppRoleDelegationAndSingleAssignment(t *testing.T) {
 	}
 	f.assign(t, actor, base)
 	f.allowed(t, actor, "goauth.app.sessions.revoke", false)
-	if _, err := f.s.SetUserRole(ctx, api.SetAppUserRoleInput{Actor: f.admin, UserID: actor.UserID, RoleID: revoker.ID, ExpectedRoleRevision: revoker.Revision, ExpectedAssignmentRevision: 1}); !errors.Is(err, domain.ErrAppAuthorizationConflict) {
+	if _, err := f.s.SetUserRole(ctx, api.SetAppUserRoleInput{Actor: f.admin, UserID: actor.UserID, RoleID: revoker.ID, ExpectedRoleRevision: revoker.Revision, ExpectedAssignmentRevision: 1}); !errors.Is(err, domain.ErrRevisionMismatch) {
 		t.Fatalf("stale assignment accepted: %v", err)
 	}
 	root, _ := f.users.GetByID(ctx, f.admin.UserID)
@@ -385,7 +385,7 @@ func TestAppConcurrentRoleReplacementHasOneWinner(t *testing.T) {
 	for err := range results {
 		if err == nil {
 			winners++
-		} else if !errors.Is(err, domain.ErrAppAuthorizationConflict) {
+		} else if !errors.Is(err, domain.ErrRevisionMismatch) {
 			t.Fatalf("replacement failed without a revision conflict: %v", err)
 		}
 	}

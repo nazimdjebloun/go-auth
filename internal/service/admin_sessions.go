@@ -139,7 +139,7 @@ func (s *AdminService) RevokeUserSession(ctx context.Context, input api.AdminRev
 		return domain.ErrInternal
 	}
 	if !revoked {
-		return domain.NewError("session_not_found", "Session not found")
+		return domain.ErrSessionNotFound
 	}
 
 	s.log.Info("user session revoked by admin", "user_id", input.UserID, "session_id", input.SessionID)

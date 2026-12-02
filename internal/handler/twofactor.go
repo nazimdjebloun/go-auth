@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/api"
+	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -78,7 +79,7 @@ func (h *Handler) ResendTwoFactor(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Enable2FA(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	currentSession := httpmw.Session(r.Context())
@@ -118,7 +119,7 @@ func (h *Handler) Enable2FA(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Disable2FA(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 
@@ -154,7 +155,7 @@ func (h *Handler) RequestTwoFactorSettingsChallenge(w http.ResponseWriter, r *ht
 	user := httpmw.User(r.Context())
 	session := httpmw.Session(r.Context())
 	if user == nil || session == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Authentication required"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	var body struct {

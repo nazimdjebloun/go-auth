@@ -85,8 +85,8 @@ func TestAppSameRoleAssignmentIsNoOp(t *testing.T) {
 				input api.SetAppUserRoleInput
 				want  error
 			}{
-				{name: "stale_assignment", input: api.SetAppUserRoleInput{Actor: f.admin, UserID: target.UserID, RoleID: role.ID, ExpectedRoleRevision: role.Revision}, want: domain.ErrAppAuthorizationConflict},
-				{name: "stale_role", input: api.SetAppUserRoleInput{Actor: f.admin, UserID: target.UserID, RoleID: role.ID, ExpectedAssignmentRevision: before.AppRoleAssignmentRevision}, want: domain.ErrAppAuthorizationConflict},
+				{name: "stale_assignment", input: api.SetAppUserRoleInput{Actor: f.admin, UserID: target.UserID, RoleID: role.ID, ExpectedRoleRevision: role.Revision}, want: domain.ErrRevisionMismatch},
+				{name: "stale_role", input: api.SetAppUserRoleInput{Actor: f.admin, UserID: target.UserID, RoleID: role.ID, ExpectedAssignmentRevision: before.AppRoleAssignmentRevision}, want: domain.ErrRevisionMismatch},
 				{name: "unauthorized", input: api.SetAppUserRoleInput{Actor: target, UserID: target.UserID, RoleID: role.ID, ExpectedRoleRevision: role.Revision, ExpectedAssignmentRevision: before.AppRoleAssignmentRevision}, want: domain.ErrForbidden},
 			} {
 				if slug == "admin" && tt.name == "unauthorized" {

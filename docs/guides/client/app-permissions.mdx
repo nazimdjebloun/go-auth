@@ -32,7 +32,7 @@ const setGrants = (role: Role, permissionKeys: string[]) => request(
 );
 ```
 
-Permission lists contain retained undeclared rows with `isDeclared:false`. Show those grants as inactive and removable; do not offer them for new grants. Disabled definitions deny checks, including full-access roles. Definition metadata is read-only in the UI. Explicit role edits use current revisions; a stale tag returns 412, and malformed/missing tags return 400. Do not send `expectedRevision` in a metadata/grant body.
+Permission lists contain retained undeclared rows with `isDeclared:false`. Show those grants as inactive and removable; do not offer them for new grants. Disabled definitions deny checks, including full-access roles. Definition metadata is read-only in the UI. Explicit role edits use current revisions; a stale tag returns `412 revision_mismatch`, and malformed/missing tags return 400. Do not send `expectedRevision` in a metadata/grant body.
 
 Built-in platform_admin grant sets are read-only. User grant sets are editable, while their names, slugs, identity and deletion remain protected. User may receive developer business permissions only; its library allow-list is empty, so every `goauth.*` key is forbidden. Custom role creation/update/delete and account/member role assignment remain available with their normal delegation checks.
 

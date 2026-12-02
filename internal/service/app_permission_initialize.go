@@ -139,7 +139,7 @@ func (s *AppPermissionsService) AssignCreatedRole(ctx context.Context, actor api
 		return domain.ErrAppRoleNotFound
 	}
 	if role.Revision != revision {
-		return domain.ErrAppAuthorizationConflict
+		return domain.ErrRevisionMismatch
 	}
 	_, actorRole, err := s.current(ctx, actor.UserID)
 	if err != nil {

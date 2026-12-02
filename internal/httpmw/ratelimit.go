@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/httperr"
 	"github.com/nazimdjebloun/go-auth/internal/ratelimitpolicy"
 	"github.com/nazimdjebloun/go-auth/internal/routepattern"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
@@ -257,10 +259,7 @@ func rateLimit(cfg *ratelimitpolicy.Config, declared string) func(http.Handler) 
 					"ip", clientIP,
 				)
 				w.Header().Set("Retry-After", "60")
-				writeJSON(w, http.StatusTooManyRequests, map[string]string{
-					"error":   "rate_limit_error",
-					"message": "Service temporarily unavailable",
-				}, cfg.Logger)
+				httperr.WriteError(w, domain.ErrRateLimitError, cfg.Logger)
 				return
 			}
 
@@ -269,10 +268,7 @@ func rateLimit(cfg *ratelimitpolicy.Config, declared string) func(http.Handler) 
 
 			if !result.Allowed {
 				w.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds(result.ResetAt)))
-				writeJSON(w, http.StatusTooManyRequests, map[string]string{
-					"error":   "rate_limit_exceeded",
-					"message": "Too many requests, please try again later",
-				}, cfg.Logger)
+				httperr.WriteError(w, domain.ErrRateLimitExceeded, cfg.Logger)
 				return
 			}
 

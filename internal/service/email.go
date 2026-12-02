@@ -311,7 +311,7 @@ func (s *EmailService) ConfirmEmailChange(ctx context.Context, input api.Confirm
 // ResendEmailChange preserves the lifetime and total failed-guess budget.
 func (s *EmailService) ResendEmailChange(ctx context.Context, input api.ResendEmailChangeInput) (*api.EmailChangeResult, error) {
 	if input.Destination != "current" && input.Destination != "new" {
-		return nil, domain.NewError("invalid_input", "destination must be current or new")
+		return nil, domain.ErrInvalidInput.WithMessage("destination must be current or new")
 	}
 	code, err := s.code()
 	if err != nil {

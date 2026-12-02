@@ -108,7 +108,7 @@ func (h *Handler) UpdateAppRole(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := h.services.AppPermissions.UpdateRole(r.Context(), api.UpdateAppRoleInput{Actor: appRequestActor(r), RoleID: r.PathValue("roleID"), ExpectedRevision: revision, Name: body.Name, Description: body.Description, IsEnabled: body.IsEnabled})
 	if err != nil {
-		h.writeRevisionError(w, err)
+		h.writeError(w, err)
 		return
 	}
 	h.writeJSON(w, http.StatusOK, result)
@@ -128,12 +128,12 @@ func (h *Handler) SetAppRolePermissions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if body.PermissionKeys == nil {
-		h.writeError(w, domain.NewError("invalid_input", "permissionKeys must be an array; use [] to clear grants"))
+		h.writeError(w, domain.ErrInvalidInput.WithMessage("permissionKeys must be an array; use [] to clear grants"))
 		return
 	}
 	result, err := h.services.AppPermissions.SetRolePermissions(r.Context(), api.SetAppRolePermissionsInput{Actor: appRequestActor(r), RoleID: r.PathValue("roleID"), ExpectedRevision: revision, PermissionKeys: *body.PermissionKeys})
 	if err != nil {
-		h.writeRevisionError(w, err)
+		h.writeError(w, err)
 		return
 	}
 	h.writeJSON(w, http.StatusOK, result)
@@ -146,7 +146,7 @@ func (h *Handler) DeleteAppRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.services.AppPermissions.DeleteRole(r.Context(), api.DeleteAppRoleInput{Actor: appRequestActor(r), RoleID: r.PathValue("roleID"), ExpectedRevision: revision}); err != nil {
-		h.writeRevisionError(w, err)
+		h.writeError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

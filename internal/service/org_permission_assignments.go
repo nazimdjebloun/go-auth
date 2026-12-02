@@ -33,7 +33,7 @@ func (s *OrgPermissionsService) SetMemberRole(ctx context.Context, input api.Set
 			return err
 		}
 		if revision != input.ExpectedAssignmentRevision {
-			return domain.ErrOrgAuthorizationConflict
+			return domain.ErrRevisionMismatch
 		}
 		if old == nil {
 			old, err = s.roles.RoleBySlug(ctx, input.Actor.OrgID, string(target.Role))
@@ -49,7 +49,7 @@ func (s *OrgPermissionsService) SetMemberRole(ctx context.Context, input api.Set
 			return domain.ErrOrgRoleNotFound
 		}
 		if role.Revision != input.ExpectedRoleRevision {
-			return domain.ErrOrgAuthorizationConflict
+			return domain.ErrRevisionMismatch
 		}
 		_, actorRole, err := s.current(ctx, input.Actor)
 		if err != nil {
@@ -89,7 +89,7 @@ func (s *OrgPermissionsService) SetMemberRole(ctx context.Context, input api.Set
 			return err
 		}
 		if !changed {
-			return domain.ErrOrgAuthorizationConflict
+			return domain.ErrRevisionMismatch
 		}
 		result = &api.OrgMemberRoleResult{Role: *role, AssignmentRevision: revision + 1}
 		return s.record(ctx, input.Actor, audit.EventOrgMemberRoleChanged, map[string]any{"userId": input.UserID, "oldRoleId": old.ID, "roleId": role.ID, "assignmentRevision": revision + 1})

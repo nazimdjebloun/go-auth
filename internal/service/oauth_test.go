@@ -360,6 +360,38 @@ func TestOAuthUnlink_PasswordHolderMayUnlinkLast(t *testing.T) {
 	}
 }
 
+// Unlinking a configured provider the user never linked used to succeed as a
+// no-op and record an unlink audit event for it.
+func TestOAuthUnlink_ProviderNotLinked(t *testing.T) {
+	users := testutil.NewMockUserRepo()
+	tokens := testutil.NewMockTokenRepo()
+	providerRepo := testutil.NewMockProviderAccountRepo()
+	svc, _ := newTestOAuthService(
+		map[string]port.OAuthProvider{
+			"test":  &stubOAuthProvider{name: "test", profile: oauthTestProfile("test", "pu-1", "oauth@example.com")},
+			"other": &stubOAuthProvider{name: "other", profile: oauthTestProfile("other", "pu-2", "oauth@example.com")},
+		},
+		providerRepo, users, tokens,
+	)
+	ctx := context.Background()
+	seedOAuthState(t, tokens, "state-1", "raw-state-1")
+	if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{
+		Provider: "test", Code: "code", State: "raw-state-1", BrowserState: "raw-state-1",
+	}); err != nil {
+		t.Fatalf("register failed: %v", err)
+	}
+	user, _ := users.GetByEmail(ctx, "oauth@example.com")
+
+	err := svc.Unlink(ctx, api.UnlinkOAuthInput{UserID: user.ID, Provider: "other"})
+	if !errors.Is(err, domain.ErrProviderNotLinked) {
+		t.Fatalf("unlinking a provider that was never linked: %v, want provider_not_linked", err)
+	}
+	accounts, err := providerRepo.ListByUserID(ctx, user.ID)
+	if err != nil || len(accounts) != 1 || accounts[0].Provider != "test" {
+		t.Fatalf("linked providers after the refused unlink: %+v %v", accounts, err)
+	}
+}
+
 func TestOAuthUnlink_UnknownUser(t *testing.T) {
 	users := testutil.NewMockUserRepo()
 	tokens := testutil.NewMockTokenRepo()

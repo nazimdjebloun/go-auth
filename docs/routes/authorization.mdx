@@ -35,8 +35,9 @@ require one strong revision tag in `If-Match`, for example `If-Match: "3"`, from
 that resource's `revision`. Do not send `expectedRevision` in JSON or the query
 string; these former transports are rejected. Missing/malformed headers return
 `400 invalid_input`; weak tags, wildcards and tag lists are unsupported. Stale
-preconditions return 412 with the existing authorization conflict code. Other
-business conflicts still return 409. Role assignment retains the two JSON fields
+revisions return `412 revision_mismatch`, as do stale revisions in the
+assignment fields below; reload and retry. Other concurrent changes return
+`409 authorization_conflict`. Role assignment retains the two JSON fields
 `expectedRoleRevision` and `expectedAssignmentRevision`, because it checks two
 separate records. Direct Go service inputs retain `ExpectedRevision`.
 

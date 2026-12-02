@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -805,10 +806,10 @@ func (m *mockSessionRepo) UpdateRefreshToken(_ context.Context, input storage.Up
 	defer m.mu.Unlock()
 
 	if input.NewRefreshHash == input.OldRefreshHash {
-		return nil, domain.NewError("internal_error", "Refresh token collision: new hash equals old hash")
+		return nil, errors.New("rotate session: new refresh hash equals the old one")
 	}
 	if input.NewRefreshHash == input.NewTokenHash {
-		return nil, domain.NewError("internal_error", "Token hash collision: refresh hash equals access token hash")
+		return nil, errors.New("rotate session: refresh hash equals the session token hash")
 	}
 
 	now := input.RotatedAt

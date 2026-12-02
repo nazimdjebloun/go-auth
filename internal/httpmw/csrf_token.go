@@ -198,7 +198,7 @@ func csrfError(w http.ResponseWriter, c *CSRFTokenConfig, err error) {
 		logger = c.Logger
 	}
 	logger.Error("goauth: CSRF protection failed", "err", err)
-	httperr.Write(w, http.StatusInternalServerError, "internal_error", "Internal server error", logger)
+	httperr.WriteError(w, domain.ErrInternal, logger)
 }
 
 // CSRFToken requires a signed, browser/session-bound cookie and matching
@@ -215,7 +215,7 @@ func CSRFToken(config *CSRFTokenConfig) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			request, err := resolveBrowserSession(r, false)
 			if err != nil {
-				httperr.Write(w, 400, domain.ErrInvalidSessionContext.Code, domain.ErrInvalidSessionContext.Message, nil)
+				httperr.WriteError(w, domain.ErrInvalidSessionContext, nil)
 				return
 			}
 			r = request
@@ -228,11 +228,11 @@ func CSRFToken(config *CSRFTokenConfig) func(http.Handler) http.Handler {
 			if !safe {
 				cookie, err := r.Cookie(cfg.cookieName())
 				if err != nil || cookie.Value == "" || r.Header.Get(CSRFHeaderName) == "" {
-					httperr.Write(w, 403, "csrf_token_required", "CSRF cookie and X-CSRF-Token header are required. GET /auth/csrf-token and send its token in the X-CSRF-Token header.", cfg.Logger)
+					httperr.WriteError(w, domain.ErrCSRFTokenRequired, cfg.Logger)
 					return
 				}
 				if subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(r.Header.Get(CSRFHeaderName))) != 1 {
-					httperr.Write(w, 403, "csrf_token_mismatch", "X-CSRF-Token does not match the current CSRF token, which rotates on sign-in, sign-out and credential changes. Send the X-CSRF-Token value from the latest response, or GET /auth/csrf-token.", cfg.Logger)
+					httperr.WriteError(w, domain.ErrCSRFTokenMismatch, cfg.Logger)
 					return
 				}
 			}
@@ -255,7 +255,7 @@ func CSRFToken(config *CSRFTokenConfig) func(http.Handler) http.Handler {
 			}
 			if !safe {
 				if binding == "" || !cfg.verify(active, binding) {
-					httperr.Write(w, 403, "csrf_token_invalid", "CSRF token is invalid for this browser or session. GET /auth/csrf-token for a new one.", cfg.Logger)
+					httperr.WriteError(w, domain.ErrCSRFTokenInvalid, cfg.Logger)
 					return
 				}
 			} else {

@@ -14,8 +14,7 @@ var ErrHTTPDisabled = domain.ErrHTTPDisabled
 
 func (a *Auth) denyHTTP() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		httperr.Write(w, http.StatusServiceUnavailable,
-			ErrHTTPDisabled.Code, ErrHTTPDisabled.Message, a.cfg.logger)
+		httperr.WriteError(w, ErrHTTPDisabled, a.cfg.logger)
 	})
 }
 

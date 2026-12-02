@@ -22,7 +22,7 @@ func (s *OAuthService) finalizeLink(ctx context.Context, input api.CompleteOAuth
 			return fmt.Errorf("oauth link: lock user: %w", err)
 		}
 		if user == nil {
-			return domain.NewError("unauthorized", "Authentication required")
+			return domain.ErrUnauthorized
 		}
 		if user.IsBanned {
 			return domain.ErrUserBanned
@@ -37,10 +37,10 @@ func (s *OAuthService) finalizeLink(ctx context.Context, input api.CompleteOAuth
 		tokenHash := hashToken(input.SessionToken)
 		if session == nil || session.UserID != user.ID || !sessioncontext.Matches(ctx, input.SessionToken) ||
 			subtle.ConstantTimeCompare([]byte(session.TokenHash), []byte(tokenHash)) != 1 {
-			return domain.NewError("unauthorized", "Authentication required")
+			return domain.ErrUnauthorized
 		}
 		if err := s.sessionSvc.checkSession(session); err != nil {
-			return domain.NewError("unauthorized", "Authentication required")
+			return domain.ErrUnauthorized
 		}
 		claimed, err := s.tokenRepo.GetByID(ctx, state.ID)
 		if err != nil {

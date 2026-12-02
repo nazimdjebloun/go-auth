@@ -27,7 +27,7 @@ func parseSortDirection(query url.Values, fallback api.SortDirection) (api.SortD
 	case api.SortAscending, api.SortDescending:
 		return api.SortDirection(raw), nil
 	default:
-		return "", domain.NewError("invalid_input", "orderDirection must be asc or desc")
+		return "", domain.ErrInvalidInput.WithMessage("orderDirection must be asc or desc")
 	}
 }
 
@@ -38,7 +38,7 @@ func parseUserSort(query url.Values) (api.UserSortField, api.SortDirection, erro
 		case api.UserSortCreatedAt, api.UserSortUpdatedAt:
 			orderBy = api.UserSortField(raw)
 		default:
-			return "", "", domain.NewError("invalid_input", "orderBy must be created_at or updated_at")
+			return "", "", domain.ErrInvalidInput.WithMessage("orderBy must be created_at or updated_at")
 		}
 	}
 	direction, err := parseSortDirection(query, api.SortDescending)
@@ -52,7 +52,7 @@ func parseSessionSort(query url.Values) (api.SessionSortField, api.SortDirection
 		case api.SessionSortCreatedAt, api.SessionSortExpiresAt, api.SessionSortLastActiveAt:
 			orderBy = api.SessionSortField(raw)
 		default:
-			return "", "", domain.NewError("invalid_input", "orderBy must be created_at, expires_at, or last_active_at")
+			return "", "", domain.ErrInvalidInput.WithMessage("orderBy must be created_at, expires_at, or last_active_at")
 		}
 	}
 	direction, err := parseSortDirection(query, api.SortDescending)
@@ -66,7 +66,7 @@ func parseInviteSort(query url.Values) (api.InviteSortField, api.SortDirection, 
 		case api.InviteSortCreatedAt, api.InviteSortExpiresAt, api.InviteSortEmail, api.InviteSortStatus:
 			orderBy = api.InviteSortField(raw)
 		default:
-			return "", "", domain.NewError("invalid_input", "orderBy must be created_at, expires_at, email, or status")
+			return "", "", domain.ErrInvalidInput.WithMessage("orderBy must be created_at, expires_at, email, or status")
 		}
 	}
 	direction, err := parseSortDirection(query, api.SortDescending)
@@ -80,7 +80,7 @@ func parseOrgMemberSort(query url.Values) (api.OrgMemberSortField, api.SortDirec
 		case api.OrgMemberSortJoinedAt, api.OrgMemberSortRole, api.OrgMemberSortName, api.OrgMemberSortEmail:
 			orderBy = api.OrgMemberSortField(raw)
 		default:
-			return "", "", domain.NewError("invalid_input", "orderBy must be joined_at, role, name, or email")
+			return "", "", domain.ErrInvalidInput.WithMessage("orderBy must be joined_at, role, name, or email")
 		}
 	}
 	direction, err := parseSortDirection(query, api.SortAscending)
@@ -94,7 +94,7 @@ func parseUserOrgSort(query url.Values) (api.UserOrgSortField, api.SortDirection
 		case api.UserOrgSortName, api.UserOrgSortCreatedAt, api.UserOrgSortMemberCount:
 			orderBy = api.UserOrgSortField(raw)
 		default:
-			return "", "", domain.NewError("invalid_input", "orderBy must be name, created_at, or member_count")
+			return "", "", domain.ErrInvalidInput.WithMessage("orderBy must be name, created_at, or member_count")
 		}
 	}
 	direction, err := parseSortDirection(query, api.SortAscending)
@@ -108,7 +108,7 @@ func parseOrgSort(query url.Values) (api.OrgSortField, api.SortDirection, error)
 		case api.OrgSortName, api.OrgSortCreatedAt, api.OrgSortMemberCount:
 			orderBy = api.OrgSortField(raw)
 		default:
-			return "", "", domain.NewError("invalid_input", "orderBy must be name, created_at, or member_count")
+			return "", "", domain.ErrInvalidInput.WithMessage("orderBy must be name, created_at, or member_count")
 		}
 	}
 	direction, err := parseSortDirection(query, api.SortAscending)
@@ -122,7 +122,7 @@ func parseOrgInviteSort(query url.Values) (api.OrgInviteSortField, api.SortDirec
 		case api.OrgInviteSortCreatedAt, api.OrgInviteSortExpiresAt, api.OrgInviteSortEmail, api.OrgInviteSortRole:
 			orderBy = api.OrgInviteSortField(raw)
 		default:
-			return "", "", domain.NewError("invalid_input", "orderBy must be created_at, expires_at, email, or role")
+			return "", "", domain.ErrInvalidInput.WithMessage("orderBy must be created_at, expires_at, email, or role")
 		}
 	}
 	direction, err := parseSortDirection(query, api.SortDescending)

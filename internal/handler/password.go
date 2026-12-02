@@ -55,7 +55,7 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	currentSession := httpmw.Session(r.Context())
@@ -93,7 +93,7 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) SetPasswordRequest(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 
@@ -135,7 +135,7 @@ func (h *Handler) SetPasswordConfirm(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 
@@ -163,7 +163,7 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) RequestDeleteAccount(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 
@@ -179,7 +179,7 @@ func (h *Handler) RequestDeleteAccount(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ConfirmDeleteAccount(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 

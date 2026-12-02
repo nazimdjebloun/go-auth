@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/httperr"
 )
 
@@ -67,7 +68,7 @@ func OriginCheck(allowedOrigins []string, allowMissing bool, trustedIPs []string
 				}
 				// Debug: normal non-browser/strict-mode traffic, high volume, deliberately below default log level to avoid flooding — raise handler level to Debug to see these.
 				logRejectedRequest(r, logger, slog.LevelDebug, "csrf rejected", "missing origin and referer")
-				httperr.Write(w, http.StatusForbidden, "csrf_origin_required", "CSRF Origin or Referer header is required", logger)
+				httperr.WriteError(w, domain.ErrCSRFOriginRequired, logger)
 				return
 			}
 
@@ -78,7 +79,7 @@ func OriginCheck(allowedOrigins []string, allowMissing bool, trustedIPs []string
 					return
 				}
 				logRejectedRequest(r, logger, slog.LevelWarn, "csrf rejected", "origin not allowed", slog.String("origin", origin))
-				httperr.Write(w, http.StatusForbidden, "csrf_origin_denied", "Request origin is not allowed", logger)
+				httperr.WriteError(w, domain.ErrCSRFOriginDenied, logger)
 				return
 			}
 
@@ -92,7 +93,7 @@ func OriginCheck(allowedOrigins []string, allowMissing bool, trustedIPs []string
 			}
 
 			logRejectedRequest(r, logger, slog.LevelWarn, "csrf rejected", "referer not allowed", slog.String("referer", referer))
-			httperr.Write(w, http.StatusForbidden, "csrf_origin_denied", "Request origin is not allowed", logger)
+			httperr.WriteError(w, domain.ErrCSRFOriginDenied, logger)
 		})
 	}
 }

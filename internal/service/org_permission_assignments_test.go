@@ -77,7 +77,7 @@ func TestOrgPermissionsFixedRoleAssignmentRevision(t *testing.T) {
 				t.Fatalf("implicit assignment audit: %+v", capture.events)
 			}
 			_, err = f.s.SetMemberRole(t.Context(), api.SetOrgMemberRoleInput{Actor: f.owner, UserID: target.UserID, RoleID: custom.ID, ExpectedRoleRevision: custom.Revision, ExpectedAssignmentRevision: before.AssignmentRevision})
-			if !errors.Is(err, domain.ErrOrgAuthorizationConflict) {
+			if !errors.Is(err, domain.ErrRevisionMismatch) {
 				t.Fatalf("stale assignment overwrote ownership: %v", err)
 			}
 			assertAssignment(domain.OrgRoleOwner, 1)

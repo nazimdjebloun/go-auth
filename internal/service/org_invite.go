@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -133,7 +134,7 @@ func (s *OrgInviteService) CreateOrgInvite(ctx context.Context, input api.Create
 	}
 
 	if s.inviteTTL <= 0 {
-		return nil, domain.NewError("internal_error", "Organization invites are not configured")
+		return nil, errors.New("create org invite: organization invites are not configured (invite TTL is zero)")
 	}
 
 	actor, err := s.orgs.GetMembership(ctx, input.OrgID, input.InvitedBy)

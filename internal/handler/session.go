@@ -77,7 +77,7 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	currentSession := httpmw.Session(r.Context())
@@ -99,7 +99,7 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		h.log.Error("failed to list sessions", "err", err, "user_id", user.ID)
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error", "message": "Internal server error"})
+		h.writeError(w, domain.ErrInternal)
 		return
 	}
 	currentSessionID := ""
@@ -119,7 +119,7 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	sessionID := r.PathValue("sessionID")
@@ -130,11 +130,11 @@ func (h *Handler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		h.log.Error("failed to revoke session", "err", err, "user_id", user.ID, "session_id", sessionID)
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error", "message": "Internal server error"})
+		h.writeError(w, domain.ErrInternal)
 		return
 	}
 	if !revoked {
-		h.writeError(w, domain.NewError("session_not_found", "Session not found"))
+		h.writeError(w, domain.ErrSessionNotFound)
 		return
 	}
 	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Session revoked"})
@@ -144,7 +144,7 @@ func (h *Handler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) RevokeManySessions(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 
@@ -165,7 +165,7 @@ func (h *Handler) RevokeManySessions(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		h.log.Error("failed to revoke sessions", "err", err, "user_id", user.ID)
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error", "message": "Internal server error"})
+		h.writeError(w, domain.ErrInternal)
 		return
 	}
 	h.writeJSON(w, http.StatusOK, map[string]any{"revoked": revoked})
@@ -175,7 +175,7 @@ func (h *Handler) RevokeManySessions(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) RevokeAllSessions(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	currentSession := httpmw.Session(r.Context())
@@ -186,13 +186,13 @@ func (h *Handler) RevokeAllSessions(w http.ResponseWriter, r *http.Request) {
 			ExceptSessionID: currentSession.ID,
 		}); err != nil {
 			h.log.Error("failed to revoke sessions", "err", err, "user_id", user.ID)
-			h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error", "message": "Internal server error"})
+			h.writeError(w, domain.ErrInternal)
 			return
 		}
 	} else {
 		if err := h.services.Session.RevokeAll(r.Context(), user.ID); err != nil {
 			h.log.Error("failed to revoke all sessions", "err", err, "user_id", user.ID)
-			h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal_error", "message": "Internal server error"})
+			h.writeError(w, domain.ErrInternal)
 			return
 		}
 	}

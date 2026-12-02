@@ -32,7 +32,7 @@ const setGrants = (role: Role, permissionKeys: string[]) => request(
 );
 ```
 
-Permission lists contain retained undeclared rows with `isDeclared:false`. Show those grants as inactive and removable; do not offer them for new grants. Disabled definitions deny checks, including full-access roles. Definition metadata is read-only in the UI. Explicit role edits use current revisions; a stale tag returns 412, and malformed/missing tags return 400. Do not send `expectedRevision` in a metadata/grant body.
+Permission lists contain retained undeclared rows with `isDeclared:false`. Show those grants as inactive and removable; do not offer them for new grants. Disabled definitions deny checks, including full-access roles. Definition metadata is read-only in the UI. Explicit role edits use current revisions; a stale tag returns `412 revision_mismatch`, and malformed/missing tags return 400. Do not send `expectedRevision` in a metadata/grant body.
 
 Built-in owner grant sets are read-only. Admin/member grant sets are editable, while their names, slugs, identity and deletion remain protected. Member may receive developer business permissions plus exactly `goauth.org.organization.read` and `goauth.org.members.read`; every other `goauth.*` key is forbidden. Organization deletion is owner-only and cannot be granted to admin, member or custom roles. Ownership transfer has no delegable permission key. Admins cannot edit their own shared admin role or grant permissions they do not hold. Custom role creation/update/delete and account/member role assignment remain available with their normal delegation checks.
 

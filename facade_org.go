@@ -66,7 +66,7 @@ func (a *Auth) orgScopeHandler(next OrgHandlerFunc) http.Handler {
 					"valid_role", role.IsValid(),
 				)
 			}
-			httperr.Write(w, http.StatusInternalServerError, domain.ErrInternal.Code, domain.ErrInternal.Message, a.cfg.logger)
+			httperr.WriteError(w, domain.ErrInternal, a.cfg.logger)
 			return
 		}
 

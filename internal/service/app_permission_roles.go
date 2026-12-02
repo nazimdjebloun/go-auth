@@ -30,7 +30,7 @@ func (s *AppPermissionsService) customRole(ctx context.Context, id string, expec
 		return nil, domain.ErrAppRoleProtected
 	}
 	if role.Revision != expected {
-		return nil, domain.ErrAppAuthorizationConflict
+		return nil, domain.ErrRevisionMismatch
 	}
 	return role, nil
 }
@@ -173,7 +173,7 @@ func (s *AppPermissionsService) UpdateRole(ctx context.Context, input api.Update
 			return err
 		}
 		if !changed {
-			return domain.ErrAppAuthorizationConflict
+			return domain.ErrRevisionMismatch
 		}
 		role.Revision++
 		role.PermissionKeys = keys
@@ -302,7 +302,7 @@ func (s *AppPermissionsService) SetUserRole(ctx context.Context, input api.SetAp
 			return false, domain.ErrUserNotFound
 		}
 		if target.AppRoleAssignmentRevision != input.ExpectedAssignmentRevision {
-			return false, domain.ErrAppAuthorizationConflict
+			return false, domain.ErrRevisionMismatch
 		}
 		role, err := s.roles.RoleByID(ctx, input.RoleID)
 		if err != nil {
@@ -312,7 +312,7 @@ func (s *AppPermissionsService) SetUserRole(ctx context.Context, input api.SetAp
 			return false, domain.ErrAppRoleNotFound
 		}
 		if role.Revision != input.ExpectedRoleRevision {
-			return false, domain.ErrAppAuthorizationConflict
+			return false, domain.ErrRevisionMismatch
 		}
 		_, actorRole, err := s.current(ctx, input.Actor.UserID)
 		if err != nil {
@@ -364,7 +364,7 @@ func (s *AppPermissionsService) SetUserRole(ctx context.Context, input api.SetAp
 				return false, err
 			}
 			if !changed {
-				return false, domain.ErrAppAuthorizationConflict
+				return false, domain.ErrRevisionMismatch
 			}
 			revision++
 			if err := s.record(ctx, input.Actor, audit.EventAppUserRoleChanged, map[string]any{"userId": target.ID, "oldRoleId": target.AppRoleID, "roleId": role.ID, "assignmentRevision": revision}); err != nil {
@@ -421,7 +421,7 @@ func (s *AppPermissionsService) grantRole(ctx context.Context, id string, expect
 		return nil, domain.ErrAppRoleProtected
 	}
 	if role.Revision != expected {
-		return nil, domain.ErrAppAuthorizationConflict
+		return nil, domain.ErrRevisionMismatch
 	}
 	return role, nil
 }

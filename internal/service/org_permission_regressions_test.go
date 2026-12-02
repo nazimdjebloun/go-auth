@@ -176,7 +176,7 @@ func TestOrgPermissionsConcurrentDisabledFixedRoleAndGranularAssignment(t *testi
 	if err := <-fixedResult; err != nil {
 		t.Fatal("fixed-role write:", err)
 	}
-	if err := <-granularResult; err != nil && !errors.Is(err, domain.ErrOrgAuthorizationConflict) {
+	if err := <-granularResult; err != nil && !errors.Is(err, domain.ErrRevisionMismatch) {
 		t.Fatal("granular assignment:", err)
 	}
 	access, err := f.s.ListEffectivePermissions(t.Context(), api.ListOrgEffectivePermissionsInput{Actor: member})

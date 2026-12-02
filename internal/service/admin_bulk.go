@@ -17,10 +17,10 @@ const maxBulkUserIDs = 100
 
 func validateBulkUserActionInput(input api.BulkUserActionInput) error {
 	if len(input.UserIDs) == 0 {
-		return domain.NewError("invalid_input", "userIds must not be empty")
+		return domain.ErrInvalidInput.WithMessage("userIds must not be empty")
 	}
 	if len(input.UserIDs) > maxBulkUserIDs {
-		return domain.NewError("invalid_input", fmt.Sprintf("at most %d userIds per bulk request", maxBulkUserIDs))
+		return domain.ErrInvalidInput.WithMessage(fmt.Sprintf("at most %d userIds per bulk request", maxBulkUserIDs))
 	}
 	return nil
 }

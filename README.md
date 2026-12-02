@@ -340,7 +340,7 @@ Notable recent changes:
   writers and the CLI `permissions seed/update` commands were removed.
 - Permission/role HTTP updates, grant replacement and deletion require
   `If-Match: "<revision>"`; the former `expectedRevision` body/query transports
-  are rejected and stale tags return 412. See the [app](docs/routes/authorization.mdx)
+  are rejected and stale tags return `412 revision_mismatch`. See the [app](docs/routes/authorization.mdx)
   and [org](docs/routes/org-authorization.mdx) route references.
 - `DatabaseConfig` no longer accepts both a URL and a borrowed handle; remove the
   unused source.

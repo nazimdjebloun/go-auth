@@ -22,7 +22,7 @@ if err := auth.Mount(mux); err != nil {
 auth.HandleFunc(mux, "POST /widgets/{id}/publish", func(w http.ResponseWriter, r *http.Request) {
     actor, ok := middleware.Actor(r.Context())
     if !ok {
-        http.Error(w, "unauthorized", http.StatusUnauthorized)
+        auth.WriteError(w, domain.ErrUnauthorized)
         return
     }
     widgetID := r.PathValue("id")
@@ -37,8 +37,16 @@ server := &http.Server{Addr: ":8080", Handler: auth.JSONErrors(mux)}
 
 `auth.JSONErrors(mux)` is optional. ServeMux answers a path no route matches with a plain-text `404 page not found`, and a known path with the wrong method with a plain-text `405 Method Not Allowed`. Under `/auth/` and `/admin/`, the wrapper turns those into the JSON envelope, `404 {"error":"route_not_found",...}` and `405 {"error":"method_not_allowed",...}`, keeping the `Allow` header and adding the CORS headers so a cross-origin client can read them. It registers no routes, so your own routes and sub-routers under those prefixes keep answering, and so do redirects, `OPTIONS` requests and every path outside the prefixes. A root `/` catch-all on the mux answers every otherwise unmatched request itself, so ServeMux generates no 404 or 405 for the wrapper to convert. go-auth does not register `/auth/` or `/admin/` catch-alls of its own: one would conflict with an application's `/admin/` section and panic at startup.
 
-Import `github.com/nazimdjebloun/go-auth/middleware` for context access.
+Import `github.com/nazimdjebloun/go-auth/middleware` for context access and
+`github.com/nazimdjebloun/go-auth/domain` for the error values.
 `Protect` establishes identity; it cannot infer ownership of application data.
+
+`auth.WriteError(w, err)` answers an error the way go-auth's own routes do:
+the `{"error", "message"}` envelope with the status of the error's code, so a
+`code_expired` from `auth.Account(actor)` is a `410` in your route too. Any
+other error is logged and answered as `500 internal_error`, without its
+detail. `goauth.HTTPStatus(err)` returns just the status. See
+[Error Handling](../error-handling.mdx#handling-errors-programmatically).
 
 ### Other routers and pattern mismatches
 

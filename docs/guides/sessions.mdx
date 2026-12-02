@@ -74,7 +74,7 @@ func myLoginHandler(a *goauth.Auth) http.HandlerFunc {
 			Password: r.FormValue("password"),
 		})
 		if err != nil {
-			// handle err
+			a.WriteError(w, err) // the status and body POST /auth/login would send
 			return
 		}
 
@@ -224,10 +224,14 @@ curl https://api.myapp.com/auth/me -b cookies.txt -c cookies.txt
 ```go
 actor, ok := middleware.Actor(r.Context())
 if !ok {
-    http.Error(w, "unauthorized", http.StatusUnauthorized)
+    auth.WriteError(w, domain.ErrUnauthorized)
     return
 }
 user, err := auth.Account(actor).Profile.Get(r.Context())
+if err != nil {
+    auth.WriteError(w, err)
+    return
+}
 ```
 
 Inside a handler registered with `Handle`, `HandleFunc` or `RequireAuth`, `middleware.User(r.Context())` returns the user record authentication already loaded for this request, without another lookup.

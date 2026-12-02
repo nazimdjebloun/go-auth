@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/api"
+	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -17,7 +18,7 @@ type bulkUserIDsBody struct {
 func (h *Handler) BulkBanUsers(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	var body bulkUserIDsBody
@@ -36,7 +37,7 @@ func (h *Handler) BulkBanUsers(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) BulkUnbanUsers(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	var body bulkUserIDsBody
@@ -55,7 +56,7 @@ func (h *Handler) BulkUnbanUsers(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) BulkDeleteUsers(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	var body bulkUserIDsBody
@@ -74,7 +75,7 @@ func (h *Handler) BulkDeleteUsers(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) BulkRevokeUserSessions(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	var body bulkUserIDsBody

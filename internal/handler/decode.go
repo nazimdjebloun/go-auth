@@ -21,7 +21,7 @@ import (
 func (h *Handler) decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodySize)
 	if message := decodeStrictJSON(r.Body, v); message != "" {
-		h.writeError(w, domain.NewError("invalid_json", message))
+		h.writeError(w, domain.ErrInvalidJSON.WithMessage(message))
 		return false
 	}
 	return true

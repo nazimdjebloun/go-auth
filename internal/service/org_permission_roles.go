@@ -30,7 +30,7 @@ func (s *OrgPermissionsService) customRole(ctx context.Context, orgID, id string
 		return nil, domain.ErrOrgRoleProtected
 	}
 	if role.Revision != expected {
-		return nil, domain.ErrOrgAuthorizationConflict
+		return nil, domain.ErrRevisionMismatch
 	}
 	return role, nil
 }
@@ -172,7 +172,7 @@ func (s *OrgPermissionsService) UpdateRole(ctx context.Context, input api.Update
 			return err
 		}
 		if !changed {
-			return domain.ErrOrgAuthorizationConflict
+			return domain.ErrRevisionMismatch
 		}
 		role.Revision++
 		role.PermissionKeys = keys
@@ -297,7 +297,7 @@ func (s *OrgPermissionsService) grantRole(ctx context.Context, orgID, id string,
 		return nil, domain.ErrOrgRoleProtected
 	}
 	if role.Revision != expected {
-		return nil, domain.ErrOrgAuthorizationConflict
+		return nil, domain.ErrRevisionMismatch
 	}
 	return role, nil
 }

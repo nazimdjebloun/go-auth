@@ -106,7 +106,8 @@ A password response with `step: "two_factor"` is a pending challenge, not an aut
 | `401`, or `403 user_banned` | Clear cached identity and protected data through the shared wrapper. |
 | Ordinary `403 forbidden` / `org_forbidden` | Explain the denial and refresh current access; keep unrelated signed-in state. |
 | `403 two_factor_required` | Start a new sign-in flow and complete its second factor. |
-| `409 authorization_conflict` / `org_authorization_conflict` | Reload the affected record and let the operator review it before submitting again. |
+| `412 revision_mismatch` | Someone changed the role or assignment since it was loaded. Reload it and let the operator review it before submitting again. |
+| `409 authorization_conflict` / `org_authorization_conflict` | Retry; if it repeats, reload current access. |
 | `429 rate_limit_exceeded` | Show the `Retry-After` delay; stop repeated submissions. |
 | Used, expired, or revoked credential | Restart the relevant recovery or sign-in flow; do not keep replaying it. |
 

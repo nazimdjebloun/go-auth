@@ -3,6 +3,7 @@ package sqlstore
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -484,10 +485,10 @@ func (r *SessionRepository) UpdateRefreshToken(ctx context.Context, input storag
 	// the new hash, so rotation writes the same hash back) or token-type
 	// confusion (NewRefreshHash == NewTokenHash).
 	if input.NewRefreshHash == input.OldRefreshHash {
-		return nil, domain.NewError("internal_error", "Refresh token collision: new hash equals old hash")
+		return nil, errors.New("rotate session: new refresh hash equals the old one")
 	}
 	if input.NewRefreshHash == input.NewTokenHash {
-		return nil, domain.NewError("internal_error", "Token hash collision: refresh hash equals access token hash")
+		return nil, errors.New("rotate session: refresh hash equals the session token hash")
 	}
 
 	var maxLifetimeCut time.Time
@@ -573,7 +574,7 @@ func (r *SessionRepository) classifyRefreshFailure(ctx context.Context, input st
 			"max_lifetime_cut", maxLifetimeCut,
 			"idle_cut", idleCut,
 		)
-		return nil, domain.NewError("internal_error", "Session rotation failed due to internal state conflict")
+		return nil, errors.New("rotate session: the guarded update matched no row although the session was still valid")
 	}
 
 	// Old hash not current — check previous hash

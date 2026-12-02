@@ -26,7 +26,7 @@ func (h *Handler) decodeEmailJSON(w http.ResponseWriter, r *http.Request, v any,
 	d := json.NewDecoder(r.Body)
 	token, err := d.Token()
 	if err != nil || token != json.Delim('{') {
-		h.writeError(w, domain.NewError("invalid_json", "Expected one JSON object"))
+		h.writeError(w, domain.ErrInvalidJSON.WithMessage("Expected one JSON object"))
 		return false
 	}
 	values := map[string]json.RawMessage{}
@@ -37,37 +37,37 @@ func (h *Handler) decodeEmailJSON(w http.ResponseWriter, r *http.Request, v any,
 	for d.More() {
 		t, err := d.Token()
 		if err != nil {
-			h.writeError(w, domain.NewError("invalid_json", "Invalid request body"))
+			h.writeError(w, domain.ErrInvalidJSON)
 			return false
 		}
 		key, ok := t.(string)
 		if !ok || !keys[key] {
-			h.writeError(w, domain.NewError("invalid_json", fmt.Sprintf("Unknown field %q", key)))
+			h.writeError(w, domain.ErrInvalidJSON.WithMessage(fmt.Sprintf("Unknown field %q", key)))
 			return false
 		}
 		if values[key] != nil {
-			h.writeError(w, domain.NewError("invalid_json", fmt.Sprintf("Duplicate field %q", key)))
+			h.writeError(w, domain.ErrInvalidJSON.WithMessage(fmt.Sprintf("Duplicate field %q", key)))
 			return false
 		}
 		var value string
 		var raw json.RawMessage
 		if err := d.Decode(&raw); err != nil || string(raw) == "null" || json.Unmarshal(raw, &value) != nil {
-			h.writeError(w, domain.NewError("invalid_json", "Fields must be strings"))
+			h.writeError(w, domain.ErrInvalidJSON.WithMessage("Fields must be strings"))
 			return false
 		}
 		values[key] = raw
 	}
 	if _, err := d.Token(); err != nil {
-		h.writeError(w, domain.NewError("invalid_json", "Invalid request body"))
+		h.writeError(w, domain.ErrInvalidJSON)
 		return false
 	}
 	if err := d.Decode(new(any)); err != io.EOF {
-		h.writeError(w, domain.NewError("invalid_json", "Expected one JSON object"))
+		h.writeError(w, domain.ErrInvalidJSON.WithMessage("Expected one JSON object"))
 		return false
 	}
 	raw, err := json.Marshal(values)
 	if err != nil || json.Unmarshal(raw, v) != nil {
-		h.writeError(w, domain.NewError("invalid_json", "Invalid request body"))
+		h.writeError(w, domain.ErrInvalidJSON)
 		return false
 	}
 	return true

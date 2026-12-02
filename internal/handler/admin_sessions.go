@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
+	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -16,7 +17,7 @@ import (
 func (h *Handler) AdminListSessions(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
-		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "Not authenticated"})
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 	offset, limit, ok := h.pageQuery(w, r)

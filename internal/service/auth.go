@@ -754,7 +754,7 @@ func (s *AuthService) DeleteAccount(ctx context.Context, input api.DeleteAccount
 	}
 
 	if !user.HasPassword() {
-		return domain.NewError("password_not_set", "This account has no password; delete it with an emailed code")
+		return domain.ErrPasswordNotSet.WithMessage("This account has no password; delete it with an emailed code")
 	}
 	verified := *user
 	user = &verified
@@ -803,7 +803,7 @@ func (s *AuthService) RequestDeleteAccount(ctx context.Context, userID string) e
 	}
 
 	if user.HasPassword() {
-		return domain.NewError("password_required", "This account has a password; delete it with DELETE /auth/account and the password")
+		return domain.ErrPasswordRequired.WithMessage("This account has a password; delete it with DELETE /auth/account and the password")
 	}
 
 	if s.mailer == nil {
@@ -877,7 +877,7 @@ func (s *AuthService) RequestDeleteAccount(ctx context.Context, userID string) e
 		if cleanupErr := discardUndeliveredToken(ctx, s.tokens, token.ID); cleanupErr != nil {
 			return errors.Join(err, cleanupErr)
 		}
-		return domain.NewError("email_failed", "Failed to send deletion email")
+		return domain.ErrEmailFailed.WithMessage("Failed to send deletion email")
 	}
 
 	return nil

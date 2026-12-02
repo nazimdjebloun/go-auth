@@ -350,7 +350,7 @@ func TestOrgPermissionsAuditRollbackAndConcurrentAssignments(t *testing.T) {
 	for err := range results {
 		if err == nil {
 			success++
-		} else if errors.Is(err, domain.ErrOrgAuthorizationConflict) {
+		} else if errors.Is(err, domain.ErrRevisionMismatch) {
 			conflicts++
 		} else {
 			t.Fatal(err)
@@ -447,7 +447,7 @@ func TestOrgPermissionsCRUDAndOwnershipLifecycle(t *testing.T) {
 	p := f.permission(t, "org.projects.read")
 	role := f.role(t, "reader", p.Key)
 
-	if _, err := f.s.UpdateRole(t.Context(), api.UpdateOrgRoleInput{Actor: f.owner, RoleID: role.ID, ExpectedRevision: 99}); !errors.Is(err, domain.ErrOrgAuthorizationConflict) {
+	if _, err := f.s.UpdateRole(t.Context(), api.UpdateOrgRoleInput{Actor: f.owner, RoleID: role.ID, ExpectedRevision: 99}); !errors.Is(err, domain.ErrRevisionMismatch) {
 		t.Fatalf("stale role update: %v", err)
 	}
 	f.assign(t, member, role)

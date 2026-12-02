@@ -102,10 +102,10 @@ func (s *OrgService) CreateOrg(ctx context.Context, input api.CreateOrgInput) (*
 		return nil, domain.ErrOrgSlugReserved
 	}
 	if len([]byte(input.Slug)) > 255 {
-		return nil, domain.NewError("invalid_slug", "Slug must be 255 characters or less")
+		return nil, domain.ErrInvalidSlug
 	}
 	if input.Name == "" {
-		return nil, domain.NewError("invalid_name", "Organization name is required")
+		return nil, domain.ErrInvalidName
 	}
 
 	var org *domain.Organization

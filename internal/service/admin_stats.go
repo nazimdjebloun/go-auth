@@ -68,13 +68,13 @@ func (s *AdminService) GetStats(ctx context.Context, input api.GetAdminStatsInpu
 
 func validateStatsRangeInput(input api.GetRegistrationTrendInput) error {
 	if input.From.IsZero() || input.To.IsZero() {
-		return domain.NewError("invalid_input", "from and to are required")
+		return domain.ErrInvalidInput.WithMessage("from and to are required")
 	}
 	if input.To.Before(input.From) {
-		return domain.NewError("invalid_input", "to must not be before from")
+		return domain.ErrInvalidInput.WithMessage("to must not be before from")
 	}
 	if input.To.Sub(input.From) > maxStatsRangeDays*24*time.Hour {
-		return domain.NewError("invalid_input", fmt.Sprintf("date range must not exceed %d days", maxStatsRangeDays))
+		return domain.ErrInvalidInput.WithMessage(fmt.Sprintf("date range must not exceed %d days", maxStatsRangeDays))
 	}
 	return nil
 }

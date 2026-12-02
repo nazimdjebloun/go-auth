@@ -1,13 +1,11 @@
 package handler
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/nazimdjebloun/go-auth/domain"
-	"github.com/nazimdjebloun/go-auth/internal/httperr"
 )
 
 // expectedRevision accepts one strong, positive decimal revision tag. Wildcards,
@@ -24,18 +22,6 @@ func (h *Handler) expectedRevision(w http.ResponseWriter, r *http.Request) (uint
 			}
 		}
 	}
-	h.writeError(w, domain.NewError("invalid_input", `If-Match must contain one quoted positive revision, for example "1"; expectedRevision query parameters are not accepted`))
+	h.writeError(w, domain.ErrInvalidInput.WithMessage(`If-Match must contain one quoted positive revision, for example "1"; expectedRevision query parameters are not accepted`))
 	return 0, false
-}
-
-// Service conflicts remain transport-neutral. An HTTP If-Match mismatch is a
-// failed precondition, retaining the existing machine-readable conflict code.
-func (h *Handler) writeRevisionError(w http.ResponseWriter, err error) {
-	for _, conflict := range []*domain.AuthError{domain.ErrAppAuthorizationConflict, domain.ErrOrgAuthorizationConflict} {
-		if errors.Is(err, conflict) {
-			httperr.Write(w, http.StatusPreconditionFailed, conflict.Code, conflict.Message, h.log)
-			return
-		}
-	}
-	h.writeError(w, err)
 }

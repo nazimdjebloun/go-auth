@@ -81,7 +81,7 @@ func (h *OAuthHandlers) InitiateLink(w http.ResponseWriter, r *http.Request) {
 	user := httpmw.User(r.Context())
 	session := httpmw.Session(r.Context())
 	if user == nil || session == nil {
-		h.writeError(w, domain.NewError("unauthorized", "Authentication required"))
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 
@@ -274,7 +274,7 @@ func (h *OAuthHandlers) Unlink(w http.ResponseWriter, r *http.Request) {
 	}
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeError(w, domain.NewError("unauthorized", "Authentication required"))
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 
@@ -301,7 +301,7 @@ func (h *OAuthHandlers) ListConnected(w http.ResponseWriter, r *http.Request) {
 	}
 	user := httpmw.User(r.Context())
 	if user == nil {
-		h.writeError(w, domain.NewError("unauthorized", "Authentication required"))
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
 

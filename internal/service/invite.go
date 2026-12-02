@@ -235,7 +235,7 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 	input.Name = strings.TrimSpace(input.Name)
 
 	if input.Password != input.ConfirmPassword {
-		return nil, domain.NewError("password_mismatch", "Passwords do not match")
+		return nil, domain.ErrPasswordMismatch
 	}
 
 	if err := s.config.PasswordPolicy.Validate(input.Password); err != nil {
@@ -659,10 +659,10 @@ func inviteFailure(id, email string, err error) api.BulkInviteFailure {
 
 func validateBulkIDs(ids []string) error {
 	if len(ids) == 0 {
-		return domain.ErrInviteIDsRequired
+		return domain.ErrInvalidInput.WithMessage("inviteIds must not be empty")
 	}
 	if len(ids) > maxBulkInviteIDs {
-		return domain.NewError("invalid_input", fmt.Sprintf("at most %d inviteIds per bulk request", maxBulkInviteIDs))
+		return domain.ErrInvalidInput.WithMessage(fmt.Sprintf("at most %d inviteIds per bulk request", maxBulkInviteIDs))
 	}
 	return nil
 }
@@ -759,10 +759,10 @@ func (s *InviteService) BulkSendInvites(ctx context.Context, input api.BulkSendI
 		return nil, err
 	}
 	if len(input.Emails) == 0 {
-		return nil, domain.NewError("invalid_input", "emails must not be empty")
+		return nil, domain.ErrInvalidInput.WithMessage("emails must not be empty")
 	}
 	if len(input.Emails) > maxBulkInviteEmails {
-		return nil, domain.NewError("invalid_input", fmt.Sprintf("at most %d emails per bulk request", maxBulkInviteEmails))
+		return nil, domain.ErrInvalidInput.WithMessage(fmt.Sprintf("at most %d emails per bulk request", maxBulkInviteEmails))
 	}
 	return runBulkEmail(ctx, input.Emails, func(c context.Context, email string) error {
 		_, err := s.CreateInvite(c, api.CreateInviteInput{Email: email, AdminID: input.ActorID, ActorSessionID: input.ActorSessionID})
@@ -778,10 +778,10 @@ func (s *InviteService) BulkResendInvites(ctx context.Context, input api.BulkInv
 		return nil, err
 	}
 	if len(input.InviteIDs) == 0 {
-		return nil, domain.ErrInviteIDsRequired
+		return nil, domain.ErrInvalidInput.WithMessage("inviteIds must not be empty")
 	}
 	if len(input.InviteIDs) > maxBulkInviteEmails {
-		return nil, domain.NewError("invalid_input", fmt.Sprintf("at most %d inviteIds per bulk resend", maxBulkInviteEmails))
+		return nil, domain.ErrInvalidInput.WithMessage(fmt.Sprintf("at most %d inviteIds per bulk resend", maxBulkInviteEmails))
 	}
 	out := runBulkEmail(ctx, input.InviteIDs, func(c context.Context, id string) error {
 		return s.ResendInviteEmail(c, api.ResendInviteEmailInput{
