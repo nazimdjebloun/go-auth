@@ -138,8 +138,8 @@ func TestCompleteInviteRegistration_DuplicateEmail(t *testing.T) {
 		Password:        "Passw0rd!",
 		ConfirmPassword: "Passw0rd!",
 	})
-	if authErrCode(err) != "email_already_exists" {
-		t.Fatalf("code = %q, want email_already_exists", authErrCode(err))
+	if authErrCode(err) != "email_exists" {
+		t.Fatalf("code = %q, want email_exists", authErrCode(err))
 	}
 }
 
@@ -314,8 +314,8 @@ func TestCreateInvite_EmailAlreadyRegistered(t *testing.T) {
 	_, err := svc.CreateInvite(context.Background(), api.CreateInviteInput{
 		Email: "taken@example.com", AdminID: adminID,
 	})
-	if authErrCode(err) != "email_already_exists" {
-		t.Fatalf("code = %q, want email_already_exists", authErrCode(err))
+	if authErrCode(err) != "email_exists" {
+		t.Fatalf("code = %q, want email_exists", authErrCode(err))
 	}
 }
 
@@ -331,8 +331,8 @@ func TestCreateInvite_DuplicatePendingInviteRejected(t *testing.T) {
 	_, err := svc.CreateInvite(context.Background(), api.CreateInviteInput{
 		Email: "dup@example.com", AdminID: adminID,
 	})
-	if authErrCode(err) != "invite_already_exists" {
-		t.Fatalf("code = %q, want invite_already_exists", authErrCode(err))
+	if authErrCode(err) != "invite_exists" {
+		t.Fatalf("code = %q, want invite_exists", authErrCode(err))
 	}
 }
 
@@ -350,7 +350,7 @@ func TestCreateInvite_ExpiredInviteDoesNotBlockReinvite(t *testing.T) {
 	_, err := svc.CreateInvite(context.Background(), api.CreateInviteInput{
 		Email: "again@example.com", AdminID: adminID,
 	})
-	if authErrCode(err) == "invite_already_exists" {
+	if authErrCode(err) == "invite_exists" {
 		t.Fatal("an expired invite must not block a re-invite")
 	}
 	if authErrCode(err) != "email_not_configured" {
@@ -452,8 +452,8 @@ func TestBulkSendInvites_SendsEachAndReportsRejections(t *testing.T) {
 			t.Error("a bulk-send failure must name the email it came from")
 		}
 	}
-	if !codes["email_already_exists"] || !codes["invite_already_exists"] {
-		t.Errorf("codes = %v, want both email_already_exists and invite_already_exists", codes)
+	if !codes["email_exists"] || !codes["invite_exists"] {
+		t.Errorf("codes = %v, want both email_exists and invite_exists", codes)
 	}
 	if mailer.SentCount() != 2 {
 		t.Errorf("SentCount = %d, want 2 (rejected addresses must not be emailed)", mailer.SentCount())

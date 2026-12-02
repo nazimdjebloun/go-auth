@@ -21,7 +21,7 @@ Conventions used on every page:
 - Tokens travel in cookies (`goauth_session`, `goauth_refresh` by default), never in bodies. State-changing requests need `Origin` and `X-CSRF-Token`; see [Security](../security.mdx).
 - <a id="paging"></a>**Paging.** Every list takes `offset` (zero or more, default `0`) and `limit` (1–100, default `20`; audit logs 1–200, default `50`), and answers with its items plus the `limit` and `offset` it used. Anything else, including `limit=0`, a negative number or a non-number, is `400 invalid_input`; nothing is clamped, and there is no unlimited page. A list's `/count` route counts every match and ignores `offset` and `limit`.
 - Some route groups are conditional: `POST /auth/register` needs `EmailPassword`; invite routes need `InviteSignup`; OAuth routes need authentication `OAuth` plus a registered provider; org routes (both self-service and admin) need organizations enabled. Unmounted groups are not 404 fallthroughs: the paths simply do not exist.
-- An unknown path or a wrong method under `/auth/` or `/admin/` gets ServeMux's plain-text 404 or 405, or the JSON `not_found` / `method_not_allowed` envelope when the server wraps the mux with `auth.JSONErrors(mux)`. See [Application routes](../guides/application-routes.mdx).
+- An unknown path or a wrong method under `/auth/` or `/admin/` gets ServeMux's plain-text 404 or 405, or the JSON `route_not_found` / `method_not_allowed` envelope when the server wraps the mux with `auth.JSONErrors(mux)`. See [Application routes](../guides/application-routes.mdx).
 
 ## Naming a route in Go
 

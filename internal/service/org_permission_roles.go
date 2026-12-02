@@ -27,7 +27,7 @@ func (s *OrgPermissionsService) customRole(ctx context.Context, orgID, id string
 		return nil, domain.ErrOrgRoleNotFound
 	}
 	if role.SystemKey != nil {
-		return nil, domain.ErrProtectedOrgRole
+		return nil, domain.ErrOrgRoleProtected
 	}
 	if role.Revision != expected {
 		return nil, domain.ErrOrgAuthorizationConflict
@@ -294,7 +294,7 @@ func (s *OrgPermissionsService) grantRole(ctx context.Context, orgID, id string,
 		return nil, domain.ErrOrgRoleNotFound
 	}
 	if role.SystemKey != nil && *role.SystemKey != "admin" && *role.SystemKey != "member" {
-		return nil, domain.ErrProtectedOrgRole
+		return nil, domain.ErrOrgRoleProtected
 	}
 	if role.Revision != expected {
 		return nil, domain.ErrOrgAuthorizationConflict

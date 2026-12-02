@@ -45,7 +45,7 @@ The state cookie uses `SameSite=None; Secure` when secure cookies are enabled so
 **Outcomes:**
 
 - Missing `code`/`state`: `302` to `{BaseURL}/auth/callback?error=invalid_request&provider={provider}`.
-- Failure: `302` to `{BaseURL}/auth/callback?error={code}&provider={provider}`, where `{code}` is the `error` code (e.g. `state_used`, `state_expired`).
+- Failure: `302` to `{BaseURL}/auth/callback?error={code}&provider={provider}`, where `{code}` is the `error` code (e.g. `oauth_state_used`, `oauth_state_expired`).
 - Link flow (caller already had a session): `302` to `{BaseURL}/auth/callback?step=linked`. No new session is issued.
 - Verification required: `302` to `{BaseURL}/auth/callback` with `step=verify_email`, `provider`, and `verificationDelivery=sent|not_sent|failed`. A failed verification-email attempt keeps the account/provider link and the verification step; it does not become an OAuth authentication error or issue a session. See [delivery outcomes](../guides/authentication-outcomes.mdx#verification-delivery-after-signup).
 - 2FA required by global, per-account or admin policy: `302` to `{BaseURL}/auth/callback` with `step=two_factor`, `provider`, `challengeId`, and `expiresAt` query parameters, plus an HttpOnly challenge binding cookie. No session is issued. Submit the email code and challenge ID to `POST /auth/2fa/verify` using the same browser cookie jar. The binding credential never appears in the redirect URL.
@@ -96,7 +96,7 @@ Removes the provider link. Blocked when it is the account's last usable login me
 { "message": "Provider unlinked" }
 ```
 
-**Errors:** `provider_not_found`, `cannot_unlink_last_provider` (last login method; set a password first).
+**Errors:** `provider_not_found`, `last_sign_in_method` (last login method; set a password first).
 
 ### List connected providers
 

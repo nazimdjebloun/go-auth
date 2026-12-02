@@ -65,7 +65,7 @@ func NewEmailService(tx storage.TxManager, users emailUsers, sessions emailSessi
 
 func (s *EmailService) actor(ctx context.Context, actor api.Actor) (*domain.User, error) {
 	if actor.UserID == "" || actor.SessionID == "" {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 	u, err := s.users.GetByIDForUpdate(ctx, actor.UserID)
 	if err != nil {
@@ -79,13 +79,13 @@ func (s *EmailService) actor(ctx context.Context, actor api.Actor) (*domain.User
 		return nil, err
 	}
 	if session == nil {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 	if err := s.sessionSvc.checkSession(session); err != nil {
 		return nil, err
 	}
 	if session.UserID != u.ID {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 	required, err := s.twoFactor.EnforceContext(ctx, u)
 	if err != nil {
@@ -151,18 +151,20 @@ func (s *EmailService) RequestEmailChange(ctx context.Context, input api.Request
 		return nil, domain.ErrInvalidEmail
 	}
 	if input.Actor.UserID == "" || input.Actor.SessionID == "" {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 	expected, err := s.users.GetByID(ctx, input.Actor.UserID)
 	if err != nil {
 		return nil, fmt.Errorf("email change lookup: %w: %w", domain.ErrInternal, err)
 	}
 	if expected == nil {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 	if expected.HasPassword() && !s.config.PasswordAuthenticationDisabled {
 		if err := comparePassword(s.hasher, input.Password, *expected.PasswordHash, expected.PasswordPepperVersion); err != nil {
-			return nil, passwordCompareError(err, domain.ErrInvalidCredentials)
+			// A signed-in user mistyping the password: 400, not a 401 that
+			// would tell the client its session ended.
+			return nil, passwordCompareError(err, domain.ErrPasswordInvalid)
 		}
 	}
 	currentCode, err := s.code()
@@ -180,7 +182,7 @@ func (s *EmailService) RequestEmailChange(ctx context.Context, input api.Request
 			return err
 		}
 		if s.identity(u) != s.identity(expected) {
-			return domain.ErrInvalidCredentials
+			return domain.ErrCredentialsInvalid
 		}
 		if u.Email == input.NewEmail {
 			return domain.ErrEmailChangeUnavailable
@@ -309,7 +311,7 @@ func (s *EmailService) ConfirmEmailChange(ctx context.Context, input api.Confirm
 // ResendEmailChange preserves the lifetime and total failed-guess budget.
 func (s *EmailService) ResendEmailChange(ctx context.Context, input api.ResendEmailChangeInput) (*api.EmailChangeResult, error) {
 	if input.Destination != "current" && input.Destination != "new" {
-		return nil, domain.ErrEmailChangeInvalid
+		return nil, domain.NewError("invalid_input", "destination must be current or new")
 	}
 	code, err := s.code()
 	if err != nil {

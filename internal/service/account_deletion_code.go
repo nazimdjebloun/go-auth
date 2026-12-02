@@ -27,7 +27,7 @@ func (d *AccountDeletion) deleteWithCode(
 			return err
 		}
 		if !claimed {
-			return domain.ErrDeleteCodeInvalid
+			return domain.ErrCodeInvalid
 		}
 		return d.DeleteUserAndRecord(txCtx, userID, record)
 	})

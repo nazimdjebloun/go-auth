@@ -125,7 +125,7 @@ func (d *AccountDeletion) DeleteUserAndRecord(ctx context.Context, userID string
 			if user == nil {
 				return domain.ErrUserNotFound
 			}
-			return domain.ErrCannotDeleteLastAdmin
+			return domain.ErrLastAdmin
 		}
 		if record != nil {
 			return record(txCtx)

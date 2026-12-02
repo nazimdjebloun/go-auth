@@ -410,8 +410,8 @@ func TestResetPassword_InvalidCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "reset_token_invalid" {
-		t.Fatalf("expected reset_token_invalid, got %s", authErrCode(err))
+	if authErrCode(err) != "code_invalid" {
+		t.Fatalf("expected code_invalid, got %s", authErrCode(err))
 	}
 }
 
@@ -446,8 +446,8 @@ func TestResetPassword_ExpiredCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "reset_token_expired" {
-		t.Fatalf("expected reset_token_expired, got %s", authErrCode(err))
+	if authErrCode(err) != "code_expired" {
+		t.Fatalf("expected code_expired, got %s", authErrCode(err))
 	}
 }
 
@@ -487,8 +487,8 @@ func TestResetPassword_AlreadyUsedCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for reused code")
 	}
-	if authErrCode(err) != "reset_token_already_used" {
-		t.Fatalf("expected reset_token_already_used, got %s", authErrCode(err))
+	if authErrCode(err) != "code_used" {
+		t.Fatalf("expected code_used, got %s", authErrCode(err))
 	}
 }
 
@@ -651,8 +651,8 @@ func TestChangePassword_WrongOldPassword(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "wrong_password" {
-		t.Fatalf("expected wrong_password, got %s", authErrCode(err))
+	if authErrCode(err) != "password_invalid" {
+		t.Fatalf("expected password_invalid, got %s", authErrCode(err))
 	}
 }
 
@@ -678,8 +678,8 @@ func TestChangePassword_NoPasswordSet(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "no_password" {
-		t.Fatalf("expected no_password, got %s", authErrCode(err))
+	if authErrCode(err) != "password_not_set" {
+		t.Fatalf("expected password_not_set, got %s", authErrCode(err))
 	}
 }
 
@@ -854,8 +854,8 @@ func TestRequestSetPassword_AlreadyHasPassword(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "already_set" {
-		t.Fatalf("expected already_set, got %s", authErrCode(err))
+	if authErrCode(err) != "password_already_set" {
+		t.Fatalf("expected password_already_set, got %s", authErrCode(err))
 	}
 }
 
@@ -934,8 +934,8 @@ func TestConfirmSetPassword_InvalidCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "invalid_code" {
-		t.Fatalf("expected invalid_code, got %s", authErrCode(err))
+	if authErrCode(err) != "code_invalid" {
+		t.Fatalf("expected code_invalid, got %s", authErrCode(err))
 	}
 }
 
@@ -964,8 +964,8 @@ func TestConfirmSetPassword_AlreadyHasPassword(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "already_set" {
-		t.Fatalf("expected already_set, got %s", authErrCode(err))
+	if authErrCode(err) != "password_already_set" {
+		t.Fatalf("expected password_already_set, got %s", authErrCode(err))
 	}
 }
 
@@ -1066,8 +1066,8 @@ func TestConfirmSetPassword_StalePepperReturnsExpired(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "reset_token_expired" {
-		t.Fatalf("expected reset_token_expired, got %s", authErrCode(err))
+	if authErrCode(err) != "code_expired" {
+		t.Fatalf("expected code_expired, got %s", authErrCode(err))
 	}
 }
 
@@ -1221,8 +1221,8 @@ func TestPasswordPolicyErrorMessages(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error")
 	}
-	if authErrCode(err) != "weak_password" {
-		t.Fatalf("expected weak_password code, got %s", authErrCode(err))
+	if authErrCode(err) != "password_weak" {
+		t.Fatalf("expected password_weak code, got %s", authErrCode(err))
 	}
 	if authErrMessage(err) != "Password must be at least 8 characters" {
 		t.Fatalf("unexpected message: %s", authErrMessage(err))

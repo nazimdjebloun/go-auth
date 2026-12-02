@@ -41,11 +41,11 @@ func TestHTTPBackendSecurityContract(t *testing.T) {
 		code               string
 	}{
 		{"malformed JSON", "{", "http://localhost:8080", true, http.StatusBadRequest, "invalid_json"},
-		{"missing CSRF", `{"email":"http@example.com","password":"Passw0rd!"}`, "http://localhost:8080", false, http.StatusForbidden, "csrf_token_missing"},
+		{"missing CSRF", `{"email":"http@example.com","password":"Passw0rd!"}`, "http://localhost:8080", false, http.StatusForbidden, "csrf_token_required"},
 		{"foreign origin", `{"email":"http@example.com","password":"Passw0rd!"}`, "https://attacker.example", true, http.StatusForbidden, "csrf_origin_denied"},
-		{"unknown account", `{"email":"missing@example.com","password":"Passw0rd!"}`, "http://localhost:8080", true, http.StatusUnauthorized, "invalid_credentials"},
-		{"wrong password", `{"email":"http@example.com","password":"Wrongpass1!"}`, "http://localhost:8080", true, http.StatusUnauthorized, "invalid_credentials"},
-		{"SQL metacharacters", `{"email":"http@example.com","password":"' OR 1=1; --"}`, "http://localhost:8080", true, http.StatusUnauthorized, "invalid_credentials"},
+		{"unknown account", `{"email":"missing@example.com","password":"Passw0rd!"}`, "http://localhost:8080", true, http.StatusUnauthorized, "credentials_invalid"},
+		{"wrong password", `{"email":"http@example.com","password":"Wrongpass1!"}`, "http://localhost:8080", true, http.StatusUnauthorized, "credentials_invalid"},
+		{"SQL metacharacters", `{"email":"http@example.com","password":"' OR 1=1; --"}`, "http://localhost:8080", true, http.StatusUnauthorized, "credentials_invalid"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPost, "/auth/login", strings.NewReader(tc.body))

@@ -33,7 +33,7 @@ goauth.WithSecurity(goauth.SecurityConfig{
 })
 ```
 
-Supplying a password policy replaces the default (`MinLength: 8, RequireDigit: true`). Repeat every requirement you need. Password length is measured in UTF-8 bytes and the maximum is 72 bytes. Violations return `400 weak_password`.
+Supplying a password policy replaces the default (`MinLength: 8, RequireDigit: true`). Repeat every requirement you need. Password length is measured in UTF-8 bytes and the maximum is 72 bytes. Violations return `400 password_weak`.
 
 Protect custom browser routes with the same two checks:
 
@@ -68,9 +68,9 @@ Requires the current password even though the caller is already authenticated �
 
 | Code | Status | Cause |
 |---|---|---|
-| `no_password` | 400 | Account has no password yet (OAuth-only) — use [Set a password](#set-a-password-oauth-only-accounts) instead |
-| `wrong_password` | 400 | `oldPassword` didn't match |
-| `weak_password` | 400 | `newPassword` fails `PasswordPolicy` |
+| `password_not_set` | 400 | Account has no password yet (OAuth-only) — use [Set a password](#set-a-password-oauth-only-accounts) instead |
+| `password_invalid` | 400 | `oldPassword` didn't match |
+| `password_weak` | 400 | `newPassword` fails `PasswordPolicy` |
 | `user_not_found` | 404 | Session's user no longer exists |
 | `internal_error` | 500 | Database failure |
 
@@ -127,7 +127,7 @@ Auth required. Emails an 8-character code, valid for 10 minutes. Always returns 
 
 | Code | Status | Cause |
 |---|---|---|
-| `already_set` | 400 | Account already has a password — use [Change password](#change-password) instead |
+| `password_already_set` | 400 | Account already has a password — use [Change password](#change-password) instead |
 | `user_not_found` | 404 | Session's user no longer exists |
 
 #### curl
@@ -173,11 +173,11 @@ See [Client → Set password](./client/security.mdx#set-password-oauth-only-acco
 
 | Code | Status | Cause |
 |---|---|---|
-| `already_set` | 400 | Account already has a password |
-| `invalid_code` | 400 | Code doesn't match, is the wrong type, or `userId` doesn't match the token's user |
+| `password_already_set` | 400 | Account already has a password |
+| `code_invalid` | 400 | Code doesn't match, is the wrong type, or `userId` doesn't match the token's user |
 | `code_used` | 400 | Code was already redeemed |
-| `reset_token_expired` | 410 | Past the 10-minute window |
-| `weak_password` | 400 | Fails `PasswordPolicy` |
+| `code_expired` | 410 | Past the 10-minute window |
+| `password_weak` | 400 | Fails `PasswordPolicy` |
 
 #### curl
 
@@ -275,10 +275,10 @@ When the worker processes a new reset, it invalidates any earlier unused token f
 
 | Code | Status | Cause |
 |---|---|---|
-| `reset_token_invalid` | 400 | Code doesn't match, or matches a token of the wrong type |
-| `reset_token_already_used` | 410 | Already redeemed |
-| `reset_token_expired` | 410 | Past `SessionConfig.TokenTTL` (default 1h) |
-| `weak_password` | 400 | Fails `PasswordPolicy` |
+| `code_invalid` | 400 | Code doesn't match, or matches a token of the wrong type |
+| `code_used` | 410 | Already redeemed |
+| `code_expired` | 410 | Past `SessionConfig.TokenTTL` (default 1h) |
+| `password_weak` | 400 | Fails `PasswordPolicy` |
 | `user_not_found` | 404 | The user behind the token no longer exists |
 
 #### curl
@@ -342,7 +342,7 @@ Branch on `codeSent`, not on the status code — it is the same flag `POST /auth
 | Code | Status | Cause |
 |---|---|---|
 | `user_not_found` | 404 | Session's user no longer exists |
-| `already_verified` | 400 | Email is already verified |
+| `email_already_verified` | 400 | Email is already verified |
 | `email_failed` | 500 | The mailer rejected the send |
 
 #### curl
@@ -403,7 +403,9 @@ curl -X POST https://api.myapp.com/auth/verify-email/resend \
 #### Programmatic (Go)
 
 ```go
-auth.Services().Verify.SendVerificationByEmail(ctx, "ada@example.com") // ErrVerificationEmailSent acknowledges queue acceptance; other errors are surfaced by the handler
+err := auth.Services().Verify.SendVerificationByEmail(ctx, "ada@example.com")
+// nil: the request was queued, whether or not the address has an account.
+// An error means it was not queued, such as email_not_configured.
 ```
 
 ---

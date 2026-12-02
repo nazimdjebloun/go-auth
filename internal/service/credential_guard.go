@@ -18,7 +18,7 @@ func lockPasswordIdentity(ctx context.Context, users storage.UserAuthenticationL
 	if current == nil || !current.HasPassword() || !expected.HasPassword() ||
 		*current.PasswordHash != *expected.PasswordHash ||
 		passwordPepperVersionValue(current.PasswordPepperVersion) != passwordPepperVersionValue(expected.PasswordPepperVersion) {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 	if current.IsBanned {
 		return nil, domain.ErrUserBanned
@@ -28,7 +28,7 @@ func lockPasswordIdentity(ctx context.Context, users storage.UserAuthenticationL
 	if current.Role != expected.Role || current.Email != expected.Email ||
 		current.IsVerified != expected.IsVerified || current.TwoFactorEnabled != expected.TwoFactorEnabled ||
 		current.AppRoleAssignmentRevision != expected.AppRoleAssignmentRevision || !sameAppRoleID(current.AppRoleID, expected.AppRoleID) {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 	return current, nil
 }

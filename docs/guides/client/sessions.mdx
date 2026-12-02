@@ -51,7 +51,8 @@ const errorMessages: Record<string, string> = {
   unauthorized: "Please sign in",
   session_not_found: "Session not found",
   invalid_input: "Invalid session IDs",
-  invalid_refresh: "Refresh token is invalid or expired",
+  refresh_token_invalid: "Please sign in again",
+  refresh_token_expired: "Your session has expired, please log in again",
 };
 
 export function getSessionErrorMessage(err: { error?: string; message?: string }): string {

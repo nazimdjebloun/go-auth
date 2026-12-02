@@ -58,7 +58,7 @@ func TestPasswordPolicyHasherSpecificInputBounds(t *testing.T) {
 			defer closeAuth(t, a)
 			result, err := a.Register(t.Context(), api.RegisterInput{Email: "bounds@example.test", Name: "Bounds", Password: password})
 			if name == "bcrypt" {
-				if result != nil || !errors.Is(err, domain.ErrWeakPassword) {
+				if result != nil || !errors.Is(err, domain.ErrPasswordWeak) {
 					t.Fatalf("bcrypt overflow must be a password-policy error: %v", err)
 				}
 				return

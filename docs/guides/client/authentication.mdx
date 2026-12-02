@@ -96,18 +96,18 @@ Map error codes to user-facing messages:
 ```ts
 // lib/auth-errors.ts
 const errorMessages: Record<string, string> = {
-  invalid_credentials: "Wrong email or password",
-  email_already_exists: "An account with this email already exists",
-  weak_password: "Password is too weak",
+  credentials_invalid: "Wrong email or password",
+  email_exists: "An account with this email already exists",
+  password_weak: "Password is too weak",
   name_required: "Name is required",
   user_banned: "This account has been suspended",
-  method_disabled: "This registration method is not available",
+  sign_in_method_disabled: "This sign-in method is not available",
   forbidden: "Registration is invite-only",
-  code_invalid: "Invalid verification code",
-  code_already_used: "This code has already been used",
-  code_expired: "This code has expired",
-  two_factor_code_invalid: "Invalid two-factor code",
-  two_factor_code_expired: "Two-factor code has expired",
+  // Verification and two-factor codes share these.
+  code_invalid: "That code is not right",
+  code_used: "This code has already been used",
+  code_expired: "This code has expired; request a new one",
+  challenge_invalid: "Sign in again to get a new code",
   two_factor_already_enforced: "Two-factor is already required",
   rate_limit_exceeded: "Too many attempts, please try again later",
 };

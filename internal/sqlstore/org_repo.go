@@ -548,7 +548,7 @@ func (r *OrgRepository) TryDecrementOrgOwnerCount(ctx context.Context, orgID str
 		return err
 	}
 	if rows == 0 {
-		return domain.ErrCannotRemoveLastOwner
+		return domain.ErrOrgLastOwner
 	}
 	return nil
 }

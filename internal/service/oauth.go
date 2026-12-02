@@ -134,7 +134,7 @@ func (s *OAuthService) Initiate(ctx context.Context, providerName string) (*api.
 
 func (s *OAuthService) initiate(ctx context.Context, providerName, inviteHash string) (*api.OAuthInitiation, error) {
 	if s.config.OAuthAuthenticationDisabled {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	p, err := s.getProvider(providerName)
 	if err != nil {
@@ -183,7 +183,7 @@ func (s *OAuthService) initiate(ctx context.Context, providerName, inviteHash st
 // rows never represent an email address.
 func (s *OAuthService) InitiateLink(ctx context.Context, input api.InitiateOAuthLinkInput) (*api.OAuthInitiation, error) {
 	if s.config.OAuthAuthenticationDisabled {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	p, err := s.getProvider(input.Provider)
 	if err != nil {
@@ -225,14 +225,14 @@ func (s *OAuthService) InitiateLink(ctx context.Context, input api.InitiateOAuth
 // Callback completes an OAuth login or account link.
 func (s *OAuthService) Callback(ctx context.Context, input api.CompleteOAuthCallbackInput) (*api.OAuthCallbackResult, error) {
 	if s.config.OAuthAuthenticationDisabled {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	p, err := s.getProvider(input.Provider)
 	if err != nil {
 		return nil, err
 	}
 	if input.State == "" || subtle.ConstantTimeCompare([]byte(input.State), []byte(input.BrowserState)) != 1 {
-		return nil, domain.NewError("invalid_state", "Invalid or expired OAuth state")
+		return nil, domain.ErrOAuthStateInvalid
 	}
 
 	stateHash := hashToken(input.State)
@@ -241,21 +241,21 @@ func (s *OAuthService) Callback(ctx context.Context, input api.CompleteOAuthCall
 		return nil, fmt.Errorf("oauth callback: look up state: %w", repoErr)
 	}
 	if stateToken == nil || stateToken.Type != domain.TokenOAuthState {
-		return nil, domain.NewError("invalid_state", "Invalid or expired OAuth state")
+		return nil, domain.ErrOAuthStateInvalid
 	}
 
 	// A verified state hash carries the context through provider callbacks,
 	// which cannot carry our browser request header.
 	ctx = sessioncontext.With(ctx, sessioncontext.Of(input.State))
 	if stateToken.ContextHash != "" && stateToken.ContextHash != hashToken(input.Provider) {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrOAuthStateInvalid
 	}
 	if stateToken.UsedAt != nil {
 		return nil, domain.ErrOAuthStateUsed
 	}
 
 	if time.Now().UTC().After(stateToken.ExpiresAt) {
-		return nil, domain.NewError("state_expired", "OAuth state token has expired")
+		return nil, domain.ErrOAuthStateExpired
 	}
 	var linkSessionID string
 	if stateToken.UserID != nil {
@@ -310,11 +310,11 @@ func (s *OAuthService) Callback(ctx context.Context, input api.CompleteOAuthCall
 	var invite *domain.Invite
 	if stateToken.EncryptedPayload != "" {
 		if sessioncontext.Current(ctx) == sessioncontext.Admin || s.encryptor == nil {
-			return nil, domain.ErrInvalidCredentials
+			return nil, domain.ErrCredentialsInvalid
 		}
 		inviteHash, err := s.encryptor.Decrypt(stateToken.EncryptedPayload)
 		if err != nil {
-			return nil, domain.ErrInvalidCredentials
+			return nil, domain.ErrCredentialsInvalid
 		}
 		invite, err = s.pendingInvite(ctx, inviteHash)
 		if err != nil {
@@ -335,9 +335,9 @@ func (s *OAuthService) Callback(ctx context.Context, input api.CompleteOAuthCall
 	if userID != nil {
 		if existing != nil {
 			if existing.UserID == *userID {
-				return nil, domain.NewError("already_linked", "This provider is already linked to your account")
+				return nil, domain.ErrProviderAlreadyLinked
 			}
-			return nil, domain.ErrProviderAccountExists
+			return nil, domain.ErrProviderInUse
 		}
 
 		linkErr := s.finalizeLink(ctx, input, stateToken, linkSessionID, info)
@@ -371,7 +371,7 @@ func (s *OAuthService) Callback(ctx context.Context, input api.CompleteOAuthCall
 				return nil, err
 			}
 			if !protected {
-				return nil, domain.ErrInvalidCredentials
+				return nil, domain.ErrCredentialsInvalid
 			}
 		}
 
@@ -399,10 +399,10 @@ func (s *OAuthService) Callback(ctx context.Context, input api.CompleteOAuthCall
 	}
 
 	if sessioncontext.Current(ctx) == sessioncontext.Admin {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 	if !s.config.OAuth {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	if invite != nil {
 		if !info.EmailVerified {
@@ -447,7 +447,7 @@ func (s *OAuthService) createOAuthAccount(ctx context.Context, input api.Complet
 		return nil, fmt.Errorf("oauth callback: look up email: %w", userErr)
 	}
 	if existingUser != nil {
-		return nil, domain.ErrEmailAlreadyExists
+		return nil, domain.ErrEmailExists
 	}
 
 	now := time.Now().UTC()
@@ -472,7 +472,7 @@ func (s *OAuthService) createOAuthAccount(ctx context.Context, input api.Complet
 	if err := s.txManager.WithTx(ctx, func(txCtx context.Context) error {
 		if err := s.userRepo.Create(txCtx, newUser); err != nil {
 			if errors.Is(err, storage.ErrDuplicateKey) {
-				return domain.ErrEmailAlreadyExists
+				return domain.ErrEmailExists
 			}
 			s.log.Error("failed to create user", "err", err, "email", info.Email)
 			return domain.ErrInternal
@@ -483,7 +483,7 @@ func (s *OAuthService) createOAuthAccount(ctx context.Context, input api.Complet
 				return err
 			}
 			if !claimed {
-				return domain.ErrInviteAlreadyUsed
+				return domain.ErrInviteUsed
 			}
 		}
 		if s.config.AppPermissions != nil {
@@ -542,7 +542,7 @@ func (s *OAuthService) Unlink(ctx context.Context, input api.UnlinkOAuthInput) e
 			}
 		}
 		if !hasRemainingMethod {
-			return domain.ErrCannotUnlinkLastProvider
+			return domain.ErrLastSignInMethod
 		}
 
 		if err := s.providerRepo.Delete(txCtx, input.UserID, input.Provider); err != nil {
@@ -615,7 +615,7 @@ func (s *OAuthService) createProviderAccount(ctx context.Context, userID string,
 	}
 	if err := s.providerRepo.Create(ctx, pa); err != nil {
 		if errors.Is(err, storage.ErrDuplicateKey) {
-			return nil, domain.ErrProviderAccountExists
+			return nil, domain.ErrProviderInUse
 		}
 		s.log.Error("failed to store provider account", "err", err, "user_id", userID, "provider", info.Provider)
 		return nil, domain.ErrInternal
@@ -646,7 +646,7 @@ func (s *OAuthService) completeOAuthLogin(ctx context.Context, user *domain.User
 				return err
 			}
 			if !admin {
-				return domain.ErrInvalidCredentials
+				return domain.ErrCredentialsInvalid
 			}
 		}
 		if s.config.RequireEmailVerification && !current.IsVerified {

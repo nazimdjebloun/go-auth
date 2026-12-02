@@ -69,7 +69,7 @@ func TestBrowserSessionContexts_TwoFactorLineages(t *testing.T) {
 		}
 	}
 	// A matching binding cookie and correct code still cannot cross contexts.
-	if _, err := svc.Verify(app, api.VerifyTwoFactorInput{ChallengeID: second.ID, BindingToken: second.BindingToken, Code: adminCode}); err != domain.ErrTwoFactorCodeInvalid {
+	if _, err := svc.Verify(app, api.VerifyTwoFactorInput{ChallengeID: second.ID, BindingToken: second.BindingToken, Code: adminCode}); err != domain.ErrCodeInvalid {
 		t.Fatalf("wrong-context verify: %v", err)
 	}
 	if _, err := svc.Resend(app, api.ResendTwoFactorInput{ChallengeID: second.ID, BindingToken: second.BindingToken}); err == nil {

@@ -637,3 +637,14 @@ func TestEmailChangeCodesAreDistinctAndActuallyRotate(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A destination other than current or new is a malformed request, not a
+// failed confirmation of the pending change.
+func TestEmailChangeResendRejectsAnUnknownDestination(t *testing.T) {
+	f := newEmailFixture(t)
+	r := f.request(t)
+	_, err := f.svc.ResendEmailChange(t.Context(), api.ResendEmailChangeInput{Actor: f.actor, RequestID: r.RequestID, Destination: "both"})
+	if authErrCode(err) != "invalid_input" {
+		t.Fatalf("got %v, want invalid_input", err)
+	}
+}

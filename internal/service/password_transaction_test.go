@@ -305,8 +305,8 @@ func TestForgotPassword_PasswordlessAccountDoesNotReceiveUnusableResetLink(t *te
 	if after != before {
 		t.Fatalf("reset token rows = %d, want %d after dummy rollback", after, before)
 	}
-	if err := svc.ResetPassword(ctx, api.ResetPasswordInput{Code: f.code, NewPassword: "NewPass1!"}); !errors.Is(err, domain.ErrResetTokenInvalid) {
-		t.Fatalf("ResetPassword for passwordless account = %v, want reset_token_invalid", err)
+	if err := svc.ResetPassword(ctx, api.ResetPasswordInput{Code: f.code, NewPassword: "NewPass1!"}); !errors.Is(err, domain.ErrCodeInvalid) {
+		t.Fatalf("ResetPassword for passwordless account = %v, want code_invalid", err)
 	}
 }
 
@@ -398,10 +398,10 @@ func TestResetPassword_ConcurrentUseCommitsExactlyOnce(t *testing.T) {
 		switch {
 		case err == nil:
 			successes++
-		case errors.Is(err, domain.ErrResetTokenInvalid):
+		case errors.Is(err, domain.ErrCodeInvalid):
 			invalid++
 		default:
-			t.Fatalf("concurrent reset error = %v, want nil or reset_token_invalid", err)
+			t.Fatalf("concurrent reset error = %v, want nil or code_invalid", err)
 		}
 	}
 	if successes != 1 || invalid != 1 {

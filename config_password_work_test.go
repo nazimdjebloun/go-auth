@@ -27,7 +27,7 @@ func (h *passwordWorkTestHasher) Hash(password string) (string, error) {
 
 func (*passwordWorkTestHasher) Compare(password, stored string) error {
 	if stored != "worktest$"+password {
-		return domain.ErrInvalidCredentials
+		return domain.ErrCredentialsInvalid
 	}
 	return nil
 }

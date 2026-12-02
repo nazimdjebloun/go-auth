@@ -113,7 +113,7 @@ func (s *AdminService) BanUser(ctx context.Context, input api.BanUserInput) erro
 	}
 
 	if user.IsBanned {
-		return domain.NewError("already_banned", "User is already banned")
+		return domain.ErrUserAlreadyBanned
 	}
 
 	now := time.Now().UTC()
@@ -177,7 +177,7 @@ func (s *AdminService) UnbanUser(ctx context.Context, input api.UnbanUserInput) 
 	}
 
 	if !user.IsBanned {
-		return domain.NewError("not_banned", "User is not banned")
+		return domain.ErrUserNotBanned
 	}
 
 	now := time.Now().UTC()
@@ -307,7 +307,7 @@ func (s *AdminService) DeleteUser(ctx context.Context, input api.DeleteUserInput
 // CreateUser creates a user.
 func (s *AdminService) CreateUser(ctx context.Context, input api.CreateUserInput) (*domain.User, error) {
 	if s.config.PasswordAuthenticationDisabled {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	if s.config.AppPermissions != nil && ctx.Value(appManagementContextKey{}) == nil {
 		return runAppMutation(ctx, s.config.AppPermissions, appActor(input.ActorID, input.ActorSessionID), "goauth.app.users.create", func(txCtx context.Context) (*domain.User, error) { return s.CreateUser(txCtx, input) })
@@ -363,7 +363,7 @@ func (s *AdminService) CreateUser(ctx context.Context, input api.CreateUserInput
 	}
 	if err := s.users.Create(ctx, user); err != nil {
 		if errors.Is(err, storage.ErrDuplicateKey) {
-			return nil, domain.ErrEmailAlreadyExists
+			return nil, domain.ErrEmailExists
 		}
 		s.log.Error("failed to create user", "err", err, "email", input.Email)
 		return nil, domain.ErrInternal

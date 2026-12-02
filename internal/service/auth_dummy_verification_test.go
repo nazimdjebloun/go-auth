@@ -36,8 +36,8 @@ func TestLoginDummyVerificationUsesPasswordPipeline(t *testing.T) {
 			const candidate = "WrongPassword1!"
 			for _, email := range []string{"missing@example.com", "passwordless@example.com"} {
 				_, err := svc.Login(context.Background(), api.LoginInput{Email: email, Password: candidate})
-				if !errors.Is(err, domain.ErrInvalidCredentials) {
-					t.Fatalf("Login(%q) = %v, want invalid_credentials", email, err)
+				if !errors.Is(err, domain.ErrCredentialsInvalid) {
+					t.Fatalf("Login(%q) = %v, want credentials_invalid", email, err)
 				}
 			}
 			want := candidate
@@ -87,7 +87,7 @@ func TestLoginDummyVerificationUsesConfiguredAlgorithmAndParameters(t *testing.T
 			current.compared = nil
 			svc := &AuthService{users: testutil.NewMockUserRepo(), hasher: pipeline}
 			_, err = svc.Login(context.Background(), api.LoginInput{Email: "missing@example.com", Password: "WrongPassword1!"})
-			if !errors.Is(err, domain.ErrInvalidCredentials) {
+			if !errors.Is(err, domain.ErrCredentialsInvalid) {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(current.compared, []string{reg.DummyHash()}) {
@@ -102,7 +102,7 @@ func TestLoginDummyVerificationUsesRegistry(t *testing.T) {
 	const candidate = "WrongPassword1!"
 	svc := &AuthService{users: testutil.NewMockUserRepo(), hasher: registry}
 	_, err := svc.Login(context.Background(), api.LoginInput{Email: "missing@example.com", Password: candidate})
-	if !errors.Is(err, domain.ErrInvalidCredentials) {
+	if !errors.Is(err, domain.ErrCredentialsInvalid) {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(current.compareInputs, []string{candidate}) {

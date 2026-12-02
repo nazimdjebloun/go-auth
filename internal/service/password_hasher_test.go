@@ -27,7 +27,7 @@ func (h *recordingPasswordHasher) Hash(password string) (string, error) {
 func (h *recordingPasswordHasher) Compare(password, stored string) error {
 	h.compareInputs = append(h.compareInputs, password)
 	if stored != "$test$v=1$fixed$"+password {
-		return domain.ErrInvalidCredentials
+		return domain.ErrCredentialsInvalid
 	}
 	return nil
 }
@@ -59,8 +59,8 @@ func TestPasswordHasherInputLimitAppliesAfterMonotonicPepperSelection(t *testing
 		t.Fatal(err)
 	}
 	password := strings.Repeat("a", 99) + "1"
-	if _, _, err := hashPassword(pipeline, password); !errors.Is(err, domain.ErrWeakPassword) {
-		t.Fatalf("unpeppered bcrypt overflow must fail as weak_password: %v", err)
+	if _, _, err := hashPassword(pipeline, password); !errors.Is(err, domain.ErrPasswordWeak) {
+		t.Fatalf("unpeppered bcrypt overflow must fail as password_weak: %v", err)
 	}
 	version := uint32(2)
 	stored, selected, err := hashPasswordAtLeast(pipeline, password, &version)

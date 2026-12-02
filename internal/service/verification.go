@@ -80,19 +80,19 @@ func (s *VerificationService) VerifyEmail(ctx context.Context, code string) (*do
 		return nil, fmt.Errorf("verify email: lookup: %w", err)
 	}
 	if token == nil {
-		return nil, domain.ErrVerificationCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 
 	if token.Type != domain.TokenVerifyEmail {
-		return nil, domain.ErrVerificationCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 
 	if token.UsedAt != nil {
-		return nil, domain.ErrVerificationCodeUsed
+		return nil, domain.ErrCodeUsed
 	}
 
 	if time.Now().UTC().After(token.ExpiresAt) {
-		return nil, domain.ErrVerificationCodeExpired
+		return nil, domain.ErrCodeExpired
 	}
 
 	// Found by its hash, the code verifies under the pepper that found it, so
@@ -100,11 +100,11 @@ func (s *VerificationService) VerifyEmail(ctx context.Context, code string) (*do
 	// whatever Secret.RotatedAt says. The comparison stays as a check on the
 	// lookup.
 	if !s.config.verifyCode(code, token.TokenHash) {
-		return nil, domain.ErrVerificationCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 
 	if token.UserID == nil {
-		return nil, domain.ErrVerificationCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 
 	// Not attempt-capped, and it cannot be with this lookup: VerifyEmail
@@ -139,14 +139,14 @@ func (s *VerificationService) VerifyEmail(ctx context.Context, code string) (*do
 			return consumeErr
 		}
 		if !consumed {
-			return domain.ErrVerificationCodeUsed
+			return domain.ErrCodeUsed
 		}
 		updated, updateErr := verifyUserEmail(txCtx, s.users, user, token.Email, now)
 		if updateErr != nil {
 			return updateErr
 		}
 		if !updated {
-			return domain.ErrVerificationCodeInvalid
+			return domain.ErrCodeInvalid
 		}
 		// Inside the transaction: the record commits with the verification
 		// it describes (record-iff-commit). Recording after commit would
@@ -307,25 +307,23 @@ func (s *VerificationService) ResendVerification(ctx context.Context, userID str
 	}
 
 	if user.IsVerified {
-		return nil, domain.NewError("already_verified", "Email is already verified")
+		return nil, domain.ErrEmailAlreadyVerified
 	}
 
 	return s.SendVerification(ctx, user)
 }
 
 // SendVerificationByEmail queues a public request without looking up an account.
-// The result never reports whether a message will actually be delivered.
-func (s *VerificationService) SendVerificationByEmail(ctx context.Context, email string) (*api.VerificationResult, error) {
+// A nil error means the request was queued; it never reports whether the
+// address has an account or a message will actually be delivered.
+func (s *VerificationService) SendVerificationByEmail(ctx context.Context, email string) error {
 	if s.mailer == nil {
-		return nil, domain.ErrEmailNotConfigured
+		return domain.ErrEmailNotConfigured
 	}
 	if s.recovery == nil {
-		return nil, domain.ErrInternal
+		return domain.ErrInternal
 	}
-	if err := enqueueRecovery(ctx, s.recovery, storage.RecoveryVerification, email, s.log); err != nil {
-		return nil, err
-	}
-	return nil, domain.ErrVerificationEmailSent
+	return enqueueRecovery(ctx, s.recovery, storage.RecoveryVerification, email, s.log)
 }
 
 func (s *VerificationService) processVerificationByEmail(ctx context.Context, email string, retry bool) (*api.VerificationResult, error) {
@@ -333,12 +331,10 @@ func (s *VerificationService) processVerificationByEmail(ctx context.Context, em
 	if err != nil {
 		return nil, err
 	}
-	if user == nil {
-		return nil, domain.ErrVerificationEmailSent
-	}
-
-	if user.IsVerified {
-		return nil, domain.ErrVerificationEmailSent
+	// No account, or one already verified: nothing to send, and the public
+	// request already got the same answer either way.
+	if user == nil || user.IsVerified {
+		return nil, nil
 	}
 
 	return s.sendVerification(ctx, user, retry)
@@ -346,8 +342,5 @@ func (s *VerificationService) processVerificationByEmail(ctx context.Context, em
 
 func (s *VerificationService) sendVerificationByEmail(ctx context.Context, email string, retry bool) error {
 	_, err := s.processVerificationByEmail(ctx, email, retry)
-	if errors.Is(err, domain.ErrVerificationEmailSent) {
-		return nil
-	}
 	return err
 }

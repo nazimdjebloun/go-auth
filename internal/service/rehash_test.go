@@ -237,7 +237,7 @@ func TestRehashOnLogin_AlreadyCurrentFormatNoOp(t *testing.T) {
 
 // TestRehashOnLogin_UnknownPrefixFailsClosedAtLogin: a corrupted row fails
 // login without panicking or falling back to the current hasher. The public
-// result stays invalid_credentials so the damaged row is not enumerable.
+// result stays credentials_invalid so the damaged row is not enumerable.
 func TestRehashOnLogin_UnknownPrefixFailsClosedAtLogin(t *testing.T) {
 	svc := newRehashLoginService(t, argonFakeHasher{}, hasher.New(12))
 	seedPasswordUser(t, svc.users, "corrupt@example.com", "$scrypt$N:2:1$salt$hash")
@@ -249,8 +249,8 @@ func TestRehashOnLogin_UnknownPrefixFailsClosedAtLogin(t *testing.T) {
 	if aerr == nil {
 		t.Fatal("corrupted hash should fail login")
 	}
-	if !errors.Is(aerr, domain.ErrInvalidCredentials) {
-		t.Fatalf("expected invalid_credentials, got %v", aerr)
+	if !errors.Is(aerr, domain.ErrCredentialsInvalid) {
+		t.Fatalf("expected credentials_invalid, got %v", aerr)
 	}
 	// The account still exists and its row is untouched.
 	after, err := svc.users.GetByEmail(context.Background(), "corrupt@example.com")

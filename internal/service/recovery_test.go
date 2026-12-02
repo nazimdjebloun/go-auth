@@ -50,9 +50,8 @@ func TestPublicRecoveryQueuesWithoutLookupOrDelivery(t *testing.T) {
 		if err := password.ForgotPassword(ctx, api.ForgotPasswordInput{Email: email}); err != nil {
 			t.Fatal(err)
 		}
-		result, err := verify.SendVerificationByEmail(ctx, email)
-		if result != nil || !errors.Is(err, domain.ErrVerificationEmailSent) {
-			t.Fatalf("public verification result=%v err=%v", result, err)
+		if err := verify.SendVerificationByEmail(ctx, email); err != nil {
+			t.Fatalf("public verification: %v", err)
 		}
 	}
 	if len(mailer.Calls) != 0 {
@@ -123,7 +122,7 @@ func TestPublicRecoveryFailsClosedWithoutQueue(t *testing.T) {
 	if !errors.Is(password.ForgotPassword(ctx, api.ForgotPasswordInput{Email: "password-transaction@example.com"}), domain.ErrInternal) {
 		t.Fatal("missing queue must not fall back to synchronous recovery")
 	}
-	if _, err := verify.SendVerificationByEmail(ctx, "password-transaction@example.com"); !errors.Is(err, domain.ErrInternal) {
+	if err := verify.SendVerificationByEmail(ctx, "password-transaction@example.com"); !errors.Is(err, domain.ErrInternal) {
 		t.Fatal("missing queue must fail verification recovery closed")
 	}
 	if len(mailer.Calls) != 0 {
@@ -188,7 +187,7 @@ func TestRecoveryVerificationRetriesAfterRenderFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if _, err := verify.SendVerificationByEmail(ctx, "password-transaction@example.com"); !errors.Is(err, domain.ErrVerificationEmailSent) {
+	if err := verify.SendVerificationByEmail(ctx, "password-transaction@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	templates := verify.templates

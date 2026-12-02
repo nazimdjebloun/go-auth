@@ -247,7 +247,7 @@ func validateAdminPassword(policy domain.PasswordPolicy, password string) error 
 		return err
 	}
 	if len(password) > hasher.BcryptMaxPasswordBytes {
-		return domain.NewError("weak_password", "Admin password exceeds bcrypt's 72-byte input limit")
+		return domain.NewError("password_weak", "Admin password exceeds bcrypt's 72-byte input limit")
 	}
 	return nil
 }

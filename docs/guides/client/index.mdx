@@ -50,7 +50,7 @@ async function getCSRFToken(baseUrl: string, force = false): Promise<string> {
 }
 
 const csrfErrors = new Set([
-  "csrf_token_missing", "csrf_token_invalid", "csrf_token_mismatch",
+  "csrf_token_required", "csrf_token_invalid", "csrf_token_mismatch",
 ])
 
 let onUnauthorized: (() => void) | null = null

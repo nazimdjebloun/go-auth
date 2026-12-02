@@ -29,7 +29,7 @@ func TestRegistryProbeHonorsCustomInputLimit(t *testing.T) {
 	if _, err := r.Hash("abcdefgh"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Hash("abcdefghi"); !errors.Is(err, domain.ErrWeakPassword) {
+	if _, err := r.Hash("abcdefghi"); !errors.Is(err, domain.ErrPasswordWeak) {
 		t.Fatalf("overflow: %v", err)
 	}
 	if _, err := New(&limitedHasher{BcryptHasher: hasher.New(4), limit: -1}); err == nil {

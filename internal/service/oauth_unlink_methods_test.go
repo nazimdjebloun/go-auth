@@ -47,7 +47,7 @@ func TestOAuthUnlinkCountsMethodsRemainingAfterProviderDeletion(t *testing.T) {
 				t.Fatal(lookupErr)
 			}
 			if name == "passwordless same provider" {
-				if !errors.Is(err, domain.ErrCannotUnlinkLastProvider) || len(accounts) != 2 {
+				if !errors.Is(err, domain.ErrLastSignInMethod) || len(accounts) != 2 {
 					t.Fatalf("last method deleted: accounts=%+v err=%v", accounts, err)
 				}
 			} else {

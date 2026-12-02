@@ -298,7 +298,7 @@ func isNilHasher(h port.Hasher) bool {
 // replaced. Saturation returns domain.ErrPasswordWorkBusy without invoking it.
 func (r *Registry) Hash(password string) (string, error) {
 	if limit := r.MaxPasswordBytes(); limit > 0 && len(password) > limit {
-		return "", domain.NewError("weak_password", fmt.Sprintf("Password exceeds the selected hasher's %d-byte input limit", limit))
+		return "", domain.NewError("password_weak", fmt.Sprintf("Password exceeds the selected hasher's %d-byte input limit", limit))
 	}
 	var hash string
 	err := r.workLimiter.Do(func() error {

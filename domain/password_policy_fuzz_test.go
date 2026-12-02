@@ -10,7 +10,7 @@ import (
 // FuzzPasswordPolicyValidate probes every rule boundary against arbitrary
 // (password, policy) pairs. The oracle recomputes the policy's own stated
 // rules, so divergences — a too-short or over-limit password accepted with a
-// nil error, a required class ignored, or a non-weak_password error escaping —
+// nil error, a required class ignored, or a non-password_weak error escaping —
 // surface as failures. It also keeps an eye on the byte-vs-rune question the
 // implementation documents: length uses Unicode code points. Algorithm-specific
 // byte constraints are checked by the hashing pipeline, not by this policy.
@@ -75,13 +75,19 @@ func FuzzPasswordPolicyValidate(f *testing.F) {
 		if err == nil && !satisfied {
 			t.Errorf("Validate(%q, %+v) accepted a password that violates the policy", password, p)
 		}
+		if resolved.ValidateConfig() != nil {
+			if _, isAuthError := err.(*AuthError); err == nil || isAuthError {
+				t.Fatalf("Validate(%q, %+v) with an impossible policy returned %v, want the configuration error", password, p, err)
+			}
+			return
+		}
 		if err != nil {
 			ae, isAuthError := err.(*AuthError)
 			if !isAuthError {
 				t.Fatalf("Validate(%q, %+v) returned %T, want *AuthError", password, p, err)
 			}
-			if ae.Code != "weak_password" {
-				t.Errorf("Validate(%q, %+v) returned code %q, want weak_password", password, p, ae.Code)
+			if ae.Code != "password_weak" {
+				t.Errorf("Validate(%q, %+v) returned code %q, want password_weak", password, p, ae.Code)
 			}
 			if ae.Message == "" {
 				t.Errorf("Validate(%q, %+v) returned an empty message", password, p)

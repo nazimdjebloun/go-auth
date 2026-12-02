@@ -46,7 +46,7 @@ the HttpOnly binding cookie; session cookies are issued only after verification.
 try {
   await oauthApi.unlink("github");
 } catch (err) {
-  if (err.error === "cannot_unlink_last_provider") {
+  if (err.error === "last_sign_in_method") {
     // prompt the user to set a password first — see the Security client
   }
 }

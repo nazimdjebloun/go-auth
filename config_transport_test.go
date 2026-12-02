@@ -241,7 +241,7 @@ func TestServiceOnlyKeepsTwoFactorAndBinding(t *testing.T) {
 		t.Fatalf("MFA or binding policy changed: %+v %v", registered, err)
 	}
 	proof := api.VerifyTwoFactorInput{ChallengeID: registered.TwoFactorChallenge, Code: mailer.last(t)}
-	if _, err := a.Services().TwoFactor.Verify(t.Context(), proof); !errors.Is(err, domain.ErrTwoFactorCodeInvalid) {
+	if _, err := a.Services().TwoFactor.Verify(t.Context(), proof); !errors.Is(err, domain.ErrCodeInvalid) {
 		t.Fatalf("unbound challenge verified: %v", err)
 	}
 	proof.BindingToken = registered.BindingToken()

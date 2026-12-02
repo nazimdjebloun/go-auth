@@ -359,7 +359,7 @@ func TestAppRoleDelegationAndSingleAssignment(t *testing.T) {
 		t.Fatalf("stale assignment accepted: %v", err)
 	}
 	root, _ := f.users.GetByID(ctx, f.admin.UserID)
-	if _, err := f.s.SetUserRole(ctx, api.SetAppUserRoleInput{Actor: f.admin, UserID: root.ID, RoleID: base.ID, ExpectedRoleRevision: base.Revision, ExpectedAssignmentRevision: root.AppRoleAssignmentRevision}); !errors.Is(err, domain.ErrCannotDeleteLastAdmin) {
+	if _, err := f.s.SetUserRole(ctx, api.SetAppUserRoleInput{Actor: f.admin, UserID: root.ID, RoleID: base.ID, ExpectedRoleRevision: base.Revision, ExpectedAssignmentRevision: root.AppRoleAssignmentRevision}); !errors.Is(err, domain.ErrLastAdmin) {
 		t.Fatalf("last admin demoted: %v", err)
 	}
 }
@@ -404,13 +404,13 @@ func TestAppProtectedRolesAndDefaultCannotBeChanged(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := f.s.UpdateRole(ctx, api.UpdateAppRoleInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision, IsEnabled: &disabled}); !errors.Is(err, domain.ErrProtectedAppRole) {
+			if _, err := f.s.UpdateRole(ctx, api.UpdateAppRoleInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision, IsEnabled: &disabled}); !errors.Is(err, domain.ErrAppRoleProtected) {
 				t.Fatalf("protected role updated: %v", err)
 			}
-			if _, err := f.s.SetRolePermissions(ctx, api.SetAppRolePermissionsInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision}); (slug == "admin" && !errors.Is(err, domain.ErrProtectedAppRole)) || (slug == "user" && err != nil) {
+			if _, err := f.s.SetRolePermissions(ctx, api.SetAppRolePermissionsInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision}); (slug == "admin" && !errors.Is(err, domain.ErrAppRoleProtected)) || (slug == "user" && err != nil) {
 				t.Fatalf("protected grants updated: %v", err)
 			}
-			if err := f.s.DeleteRole(ctx, api.DeleteAppRoleInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision}); !errors.Is(err, domain.ErrProtectedAppRole) {
+			if err := f.s.DeleteRole(ctx, api.DeleteAppRoleInput{Actor: f.admin, RoleID: r.ID, ExpectedRevision: r.Revision}); !errors.Is(err, domain.ErrAppRoleProtected) {
 				t.Fatalf("protected role deleted: %v", err)
 			}
 		})

@@ -83,8 +83,8 @@ func TestInviteRevocationCannotBeOverwrittenByResendOrExpiryRead(t *testing.T) {
 				if err := svc.ResendInviteEmail(ctx, api.ResendInviteEmailInput{
 					InviteID: invite.ID,
 					ActorID:  f.userID,
-				}); !errors.Is(err, domain.ErrInviteAlreadyUsed) {
-					t.Fatalf("resend error=%v, want invite_already_used", err)
+				}); !errors.Is(err, domain.ErrInviteUsed) {
+					t.Fatalf("resend error=%v, want invite_used", err)
 				}
 				if len(mail.Calls) != 0 {
 					t.Fatal("lost resend sent a new invitation")

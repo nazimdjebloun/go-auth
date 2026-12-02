@@ -75,7 +75,7 @@ func (s *OrgInviteService) createPermissionInvite(ctx context.Context, input api
 		return nil, err
 	}
 	if err = s.sendOrgInviteEmail(ctx, invite); err != nil {
-		return nil, domain.ErrInviteEmailFailed
+		return nil, domain.ErrEmailFailed
 	}
 	return invite, nil
 }
@@ -242,7 +242,7 @@ func (s *OrgInviteService) resendPermissionInvite(ctx context.Context, input api
 		return err
 	}
 	if err = s.sendOrgInviteEmail(ctx, invite); err != nil {
-		return domain.ErrInviteEmailFailed
+		return domain.ErrEmailFailed
 	}
 	return nil
 }

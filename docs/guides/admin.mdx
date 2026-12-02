@@ -117,7 +117,7 @@ If `DisableAdminTwoFactor` is true and neither global nor per-user 2FA is requir
 | Code | Status | Cause |
 |---|---|---|
 | `invalid_json` | 400 | Malformed body |
-| `invalid_credentials` | 401 | Wrong password, unknown email, an OAuth-only account with no password, **or** correct credentials for a non-admin user — all indistinguishable on purpose |
+| `credentials_invalid` | 401 | Wrong password, unknown email, an OAuth-only account with no password, **or** correct credentials for a non-admin user — all indistinguishable on purpose |
 | `user_banned` | 403 | Account is banned |
 | `email_not_configured` | 500 | No mailer configured — see the callout above |
 | `internal_error` | 500 | Session creation failure |
@@ -161,7 +161,7 @@ result, err := auth.Services().Auth.AdminLogin(ctx, api.LoginInput{
     UserAgent: r.UserAgent(),
 })
 if err != nil {
-    // wraps a *domain.AuthError — invalid_credentials covers "not an admin" too
+    // wraps a *domain.AuthError — credentials_invalid covers "not an admin" too
     return
 }
 if result.RequiresTwoFactor {
@@ -376,7 +376,7 @@ const detail = await apiRequest("GET", `/admin/users/${userId}`);
 
 ### Create a user — `POST /admin/users`
 
-Creates the user **pre-verified** — `isVerified: true` from the moment it's created, no email round-trip. There's no session issued; this is admin provisioning, not a login. Password authentication must be enabled; otherwise this password-based account-creation operation returns `503 method_disabled`.
+Creates the user **pre-verified** — `isVerified: true` from the moment it's created, no email round-trip. There's no session issued; this is admin provisioning, not a login. Password authentication must be enabled; otherwise this password-based account-creation operation returns `503 sign_in_method_disabled`.
 
 **Request body**
 
@@ -395,8 +395,8 @@ Creates the user **pre-verified** — `isVerified: true` from the moment it's cr
 |---|---|---|
 | `invalid_json` | 400 | Malformed body |
 | `name_required` | 400 | Blank name |
-| `weak_password` | 400 | Fails `PasswordPolicy` |
-| `email_already_exists` | 409 | An account with that email already exists |
+| `password_weak` | 400 | Fails `PasswordPolicy` |
+| `email_exists` | 409 | An account with that email already exists |
 | `internal_error` | 500 | Hashing or database failure |
 
 #### curl
@@ -505,8 +505,8 @@ Banning revokes every one of that user's sessions immediately, in the same reque
 | Code | Status | Cause |
 |---|---|---|
 | `user_not_found` | 404 | No user with that ID |
-| `already_banned` | 400 | Ban called on an already-banned user |
-| `not_banned` | 400 | Unban called on a user who isn't banned |
+| `user_already_banned` | 400 | Ban called on an already-banned user |
+| `user_not_banned` | 400 | Unban called on a user who isn't banned |
 | `last_admin` | 400 | Ban would target the only remaining admin |
 
 #### curl
@@ -1072,7 +1072,7 @@ Every org `{userID}` belongs to, filterable by the membership role. The self-ser
 **Response**: `{ "orgs": [...], "limit": 20, "offset": 0 }` — no total; use `GET /admin/users/{userID}/orgs/count` below.
 
 <Callout type="info" title="The role filter is what makes this an offboarding tool">
-  `role=owner` answers the question you actually have before deleting an account: *which orgs would this leave ownerless?* `DELETE /admin/users/{userID}` won't tell you, and `cannot_remove_last_owner` only surfaces the problem one org at a time, after you've already started. Check this first, hand ownership over with `PATCH /admin/orgs/{orgID}/members/{userID}/role`, then delete.
+  `role=owner` answers the question you actually have before deleting an account: *which orgs would this leave ownerless?* `DELETE /admin/users/{userID}` won't tell you, and `org_last_owner` only surfaces the problem one org at a time, after you've already started. Check this first, hand ownership over with `PATCH /admin/orgs/{orgID}/members/{userID}/role`, then delete.
 </Callout>
 
 #### curl
@@ -1279,7 +1279,7 @@ The raw invite code is emailed directly to `email` — it's never included in th
 
 | Code | Status | Cause |
 |---|---|---|
-| `method_disabled` | 503 | `InviteSignup` is `false` |
+| `sign_in_method_disabled` | 503 | `InviteSignup` is `false` |
 | `invalid_json` | 400 | Malformed body or invalid email |
 | `email_failed` | 500 | No mailer configured, or send failure |
 
@@ -1371,7 +1371,7 @@ const { count } = await apiRequest("GET", "/admin/invites/count?status=pending")
 
 ### Revoke an invite — `POST /admin/invites/{inviteID}/revoke`
 
-Soft-cancels it — sets `status: "revoked"`. The row still exists, so it still shows up in [List invites](#list-invites--get-admininvites); an attempt to redeem it fails with `invite_already_used` instead of `invite_not_found`.
+Soft-cancels it — sets `status: "revoked"`. The row still exists, so it still shows up in [List invites](#list-invites--get-admininvites); an attempt to redeem it fails with `invite_used` instead of `invite_not_found`.
 
 **Response**: `{ "message": "Invite revoked" }`
 
@@ -1406,7 +1406,7 @@ await apiRequest("POST", `/admin/invites/${inviteId}/revoke`);
 
 ### Resend an invite — `POST /admin/invites/{inviteID}/resend`
 
-Only pending or expired invites can be resent. Accepted/revoked invites and a lost code-rotation race return `invite_already_used` without sending email. Resend cannot undo revocation or acceptance.
+Only pending or expired invites can be resent. Accepted/revoked invites and a lost code-rotation race return `invite_used` without sending email. Resend cannot undo revocation or acceptance.
 
 Generates a **new** code and pushes `expiresAt` out by another `InviteTTL` — the previously emailed code stops working once this succeeds, so this is "issue a fresh one," not "re-send the same email."
 

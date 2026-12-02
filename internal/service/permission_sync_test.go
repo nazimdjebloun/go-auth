@@ -299,7 +299,7 @@ func TestPermissionProtectedIdentityAndMemberBoundaries(t *testing.T) {
 		if _, err := f.db.ExecContext(ctx, `UPDATE app_roles SET is_enabled=false WHERE id=$1`, root.ID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.s.grantRole(ctx, root.ID, root.Revision); !errors.Is(err, domain.ErrProtectedAppRole) {
+		if _, err := f.s.grantRole(ctx, root.ID, root.Revision); !errors.Is(err, domain.ErrAppRoleProtected) {
 			t.Fatalf("disabled protected admin editable: %v", err)
 		}
 	})
@@ -313,7 +313,7 @@ func TestPermissionProtectedIdentityAndMemberBoundaries(t *testing.T) {
 		if _, err := f.db.ExecContext(ctx, `UPDATE org_roles SET is_enabled=false WHERE id=$1`, owner.ID); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.s.grantRole(ctx, f.owner.OrgID, owner.ID, owner.Revision); !errors.Is(err, domain.ErrProtectedOrgRole) {
+		if _, err := f.s.grantRole(ctx, f.owner.OrgID, owner.ID, owner.Revision); !errors.Is(err, domain.ErrOrgRoleProtected) {
 			t.Fatalf("disabled owner editable: %v", err)
 		}
 		if _, err := f.db.ExecContext(ctx, `UPDATE org_roles SET is_enabled=true WHERE id=$1`, owner.ID); err != nil {

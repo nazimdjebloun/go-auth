@@ -27,7 +27,7 @@ func (s *AppPermissionsService) customRole(ctx context.Context, id string, expec
 		return nil, domain.ErrAppRoleNotFound
 	}
 	if role.SystemKey != nil {
-		return nil, domain.ErrProtectedAppRole
+		return nil, domain.ErrAppRoleProtected
 	}
 	if role.Revision != expected {
 		return nil, domain.ErrAppAuthorizationConflict
@@ -352,7 +352,7 @@ func (s *AppPermissionsService) SetUserRole(ctx context.Context, input api.SetAp
 				return false, err
 			}
 			if n <= 1 {
-				return false, domain.ErrCannotDeleteLastAdmin
+				return false, domain.ErrLastAdmin
 			}
 		}
 		role.PermissionKeys = keys
@@ -418,7 +418,7 @@ func (s *AppPermissionsService) grantRole(ctx context.Context, id string, expect
 		return nil, domain.ErrAppRoleNotFound
 	}
 	if role.SystemKey != nil && *role.SystemKey != "user" {
-		return nil, domain.ErrProtectedAppRole
+		return nil, domain.ErrAppRoleProtected
 	}
 	if role.Revision != expected {
 		return nil, domain.ErrAppAuthorizationConflict

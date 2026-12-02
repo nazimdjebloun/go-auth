@@ -1867,11 +1867,11 @@ func TestTwoFactor_ConcurrentGuesses_NeverExceedCap(t *testing.T) {
 
 // TestRegister_ConcurrentSameEmail_OneWinsOneGetsEmailAlreadyExists exercises
 // the race that motivated sqlstore's unique-constraint translation
-// (storage.ErrDuplicateKey -> domain.ErrEmailAlreadyExists): two requests for
+// (storage.ErrDuplicateKey -> domain.ErrEmailExists): two requests for
 // the same email both pass the GetByEmail existence check before either
 // Create lands. Before that translation existed, the loser of the race got
 // a generic 500 internal_error instead of the correct 409
-// email_already_exists — this asserts the fix against the real SQLite
+// email_exists — this asserts the fix against the real SQLite
 // repository, not a mock.
 func TestRegister_ConcurrentSameEmail_OneWinsOneGetsEmailAlreadyExists(t *testing.T) {
 	const n = 10
@@ -1900,7 +1900,7 @@ func TestRegister_ConcurrentSameEmail_OneWinsOneGetsEmailAlreadyExists(t *testin
 			switch {
 			case err == nil:
 				atomic.AddInt32(&succeeded, 1)
-			case errors.Is(err, domain.ErrEmailAlreadyExists):
+			case errors.Is(err, domain.ErrEmailExists):
 				atomic.AddInt32(&duplicates, 1)
 			default:
 				t.Errorf("unexpected error: %v", err)
@@ -1914,7 +1914,7 @@ func TestRegister_ConcurrentSameEmail_OneWinsOneGetsEmailAlreadyExists(t *testin
 		t.Errorf("expected exactly 1 successful registration out of %d concurrent attempts, got %d", n, succeeded)
 	}
 	if duplicates != int32(n)-1 {
-		t.Errorf("expected %d losers to get email_already_exists, got %d (other=%d)", n-1, duplicates, other)
+		t.Errorf("expected %d losers to get email_exists, got %d (other=%d)", n-1, duplicates, other)
 	}
 	if other != 0 {
 		t.Errorf("expected zero unexpected errors, got %d", other)

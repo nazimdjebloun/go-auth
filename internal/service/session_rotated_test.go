@@ -47,8 +47,8 @@ func newRotatedFixture(t *testing.T, grace time.Duration) rotatedFixture {
 func TestRotatedSessionResolvesLostRaceInsideGraceWindow(t *testing.T) {
 	f := newRotatedFixture(t, 5*time.Second)
 	// The loser's own refresh attempt reports the race...
-	if _, err := f.svc.RefreshSession(t.Context(), f.old); !errors.Is(err, domain.ErrTokenAlreadyRotated) {
-		t.Fatalf("lost race = %v, want ErrTokenAlreadyRotated", err)
+	if _, err := f.svc.RefreshSession(t.Context(), f.old); !errors.Is(err, domain.ErrRefreshTokenUsed) {
+		t.Fatalf("lost race = %v, want ErrRefreshTokenUsed", err)
 	}
 	// ...and resolves to the session the winner rotated, with its owner.
 	session, user, err := f.svc.RotatedSession(t.Context(), f.old)
@@ -75,15 +75,15 @@ func TestRotatedSessionRejectsOutsideTheGraceWindow(t *testing.T) {
 		setup func(*testing.T, rotatedFixture)
 		want  error
 	}{
-		{name: "grace disabled", grace: 0, token: func(f rotatedFixture) string { return f.old }, want: domain.ErrInvalidRefreshToken},
-		{name: "unknown token", grace: 5 * time.Second, token: func(rotatedFixture) string { return "unknown-refresh-token-value-000000" }, want: domain.ErrInvalidRefreshToken},
-		{name: "current token is not a rotated one", grace: 5 * time.Second, token: func(f rotatedFixture) string { return f.rotated.RefreshToken }, want: domain.ErrInvalidRefreshToken},
+		{name: "grace disabled", grace: 0, token: func(f rotatedFixture) string { return f.old }, want: domain.ErrRefreshTokenInvalid},
+		{name: "unknown token", grace: 5 * time.Second, token: func(rotatedFixture) string { return "unknown-refresh-token-value-000000" }, want: domain.ErrRefreshTokenInvalid},
+		{name: "current token is not a rotated one", grace: 5 * time.Second, token: func(f rotatedFixture) string { return f.rotated.RefreshToken }, want: domain.ErrRefreshTokenInvalid},
 		{
 			name: "window passed", grace: 5 * time.Second, token: func(f rotatedFixture) string { return f.old },
 			setup: func(_ *testing.T, f rotatedFixture) {
 				f.svc.now = func() time.Time { return f.rotated.Session.RefreshRotatedAt.Add(5 * time.Second) }
 			},
-			want: domain.ErrInvalidRefreshToken,
+			want: domain.ErrRefreshTokenInvalid,
 		},
 		{
 			name: "rotated session idle", grace: 5 * time.Second, token: func(f rotatedFixture) string { return f.old },
@@ -100,7 +100,7 @@ func TestRotatedSessionRejectsOutsideTheGraceWindow(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			want: domain.ErrInvalidRefreshToken,
+			want: domain.ErrRefreshTokenInvalid,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -119,7 +119,7 @@ func TestRotatedSessionRejectsOutsideTheGraceWindow(t *testing.T) {
 func TestRotatedSessionKeepsSessionContextsApart(t *testing.T) {
 	f := newRotatedFixture(t, 5*time.Second)
 	admin := sessioncontext.With(context.Background(), sessioncontext.Admin)
-	if _, _, err := f.svc.RotatedSession(admin, f.old); !errors.Is(err, domain.ErrInvalidRefreshToken) {
+	if _, _, err := f.svc.RotatedSession(admin, f.old); !errors.Is(err, domain.ErrRefreshTokenInvalid) {
 		t.Fatalf("app token resolved in the admin context: %v", err)
 	}
 }

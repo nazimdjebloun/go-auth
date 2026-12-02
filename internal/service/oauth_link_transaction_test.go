@@ -137,9 +137,9 @@ func TestOAuthLinkRechecksAuthorityAfterExchange(t *testing.T) {
 				case "unverify":
 					want = "email_not_verified"
 				case "expire state":
-					want = "state_expired"
+					want = "oauth_state_expired"
 				case "delete state":
-					want = "invalid_state"
+					want = "oauth_state_invalid"
 				}
 				if authErrCode(got.err) != want {
 					t.Fatalf("error=%v, want %s", got.err, want)

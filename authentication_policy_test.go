@@ -71,7 +71,7 @@ func TestAuthenticationMethodsAndClosedSignupForExistingAccounts(t *testing.T) {
 	if _, err = b.Login(ctx, api.LoginInput{Email: registered.User.Email, Password: "Passw0rd!"}); err != nil {
 		t.Fatalf("closed signup blocked existing login: %v", err)
 	}
-	if _, err = b.Register(ctx, api.RegisterInput{Email: "new@example.com", Password: "Passw0rd!", Name: "New"}); !errors.Is(err, domain.ErrMethodDisabled) {
+	if _, err = b.Register(ctx, api.RegisterInput{Email: "new@example.com", Password: "Passw0rd!", Name: "New"}); !errors.Is(err, domain.ErrSignInMethodDisabled) {
 		t.Fatalf("closed signup: %v", err)
 	}
 	disabled := closed.clone()
@@ -82,7 +82,7 @@ func TestAuthenticationMethodsAndClosedSignupForExistingAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer closeAuth(t, c)
-	if _, err = c.Login(ctx, api.LoginInput{Email: registered.User.Email, Password: "Passw0rd!"}); !errors.Is(err, domain.ErrMethodDisabled) {
+	if _, err = c.Login(ctx, api.LoginInput{Email: registered.User.Email, Password: "Passw0rd!"}); !errors.Is(err, domain.ErrSignInMethodDisabled) {
 		t.Fatalf("existing password login ignored policy: %v", err)
 	}
 	for _, tc := range []struct {
@@ -96,7 +96,7 @@ func TestAuthenticationMethodsAndClosedSignupForExistingAccounts(t *testing.T) {
 		{"change", func() error { return c.Trusted().Password.ChangePassword(ctx, api.ChangePasswordInput{}) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := tc.call(); !errors.Is(err, domain.ErrMethodDisabled) {
+			if err := tc.call(); !errors.Is(err, domain.ErrSignInMethodDisabled) {
 				t.Fatalf("got %v", err)
 			}
 		})

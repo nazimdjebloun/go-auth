@@ -114,7 +114,7 @@ Public resend responses remain account-independent. See
 }
 ```
 
-**Errors:** `weak_password` (`400`), `email_already_exists` (`409`), `name_required` (blank name).
+**Errors:** `password_weak` (`400`), `email_exists` (`409`), `name_required` (blank name).
 
 ### Login
 
@@ -151,7 +151,7 @@ Authenticates with email and password. `Auth:` Public.
 }
 ```
 
-**Errors:** `invalid_credentials` (`401`) for wrong password, unknown email, or OAuth-only account. All three look identical on purpose.
+**Errors:** `credentials_invalid` (`401`) for wrong password, unknown email, or OAuth-only account. All three look identical on purpose.
 
 ### Logout
 
@@ -224,7 +224,7 @@ Changes the caller's display name. `Auth:` Session.
 { "message": "Name updated" }
 ```
 
-**Errors:** `validation_error` (blank name).
+**Errors:** `name_required` (blank name).
 
 ### Forgot password
 
@@ -267,7 +267,7 @@ Consumes the reset code and sets the new password. Every session for the user is
 { "message": "Password reset successfully" }
 ```
 
-**Errors:** `reset_token_invalid` (including a token for an account that no longer has a password), `reset_token_expired` (`410`), `reset_token_already_used` (`410`), `user_not_found` (`404`, account deleted after the code was issued), `password_update_conflict` (concurrent use; retry), `weak_password`.
+**Errors:** `code_invalid` (including a token for an account that no longer has a password), `code_expired` (`410`), `code_used` (`410`), `user_not_found` (`404`, account deleted after the code was issued), `password_update_conflict` (concurrent use; retry), `password_weak`.
 
 ### Change password
 
@@ -290,7 +290,7 @@ Changes the password for a logged-in user; the old password is required. Keeps t
 { "message": "Password changed successfully" }
 ```
 
-**Errors:** `wrong_password`, `no_password` (OAuth-only account; use set-password instead), `weak_password`.
+**Errors:** `password_invalid`, `password_not_set` (OAuth-only account; use set-password instead), `password_weak`.
 
 ### Request set-password code
 
@@ -306,7 +306,7 @@ Mails a set-password code to an OAuth-only account (one with no password yet). `
 
 The response's wording says “link”, but the default email template sends an eight-character code. Collect that code and the account's user ID for confirmation; the library does not generate a set-password URL.
 
-**Errors:** `already_set` (account already has a password).
+**Errors:** `password_already_set` (account already has a password).
 
 ### Confirm set-password
 
@@ -334,7 +334,7 @@ rejected as `code_used`; the password and code remain unchanged by that attempt.
 { "message": "Password set successfully" }
 ```
 
-**Errors:** `invalid_code`, `code_used`, `reset_token_expired` (`410`), `weak_password`.
+**Errors:** `code_invalid`, `code_used`, `code_expired` (`410`), `password_weak`.
 
 ### Verify email
 
@@ -357,7 +357,7 @@ Verifies the email with the code from the registration or resend email. This doe
 }
 ```
 
-**Errors:** `code_invalid`, `code_already_used`, `code_expired` (`410`), `user_not_found` (`404`).
+**Errors:** `code_invalid`, `code_used`, `code_expired` (`410`), `user_not_found` (`404`).
 
 ### Resend verification
 
@@ -409,7 +409,7 @@ concurrent password or authentication-state change rejects the stale request.
 { "message": "Account deleted successfully" }
 ```
 
-**Errors:** `wrong_password`, `invalid_credentials` (`401`, credential or
+**Errors:** `password_invalid`, `credentials_invalid` (`401`, credential or
 authentication state changed before deletion), `user_banned` (`403`).
 
 ### Request account deletion code
@@ -424,7 +424,7 @@ Mails a deletion code for accounts without a password. Accounts with a password 
 { "message": "Deletion code sent to your email" }
 ```
 
-**Errors:** `password_account` (account has a password; use `DELETE /auth/account` instead), `email_failed` (`500`).
+**Errors:** `password_required` (account has a password; use `DELETE /auth/account` instead), `email_failed` (`500`).
 
 ### Confirm account deletion
 
@@ -444,7 +444,7 @@ Consumes the deletion code. The user ID comes from the session, never the body. 
 { "message": "Account deleted successfully" }
 ```
 
-**Errors:** `delete_code_invalid`, `delete_code_expired` (`410`), `delete_code_already_used` (`410`).
+**Errors:** `code_invalid`, `code_expired` (`410`), `code_used` (`410`).
 
 ### Look up an invite
 
@@ -466,7 +466,7 @@ The code is sent in the body, never in the URL: a query string is written to acc
 { "email": "invitee@example.com" }
 ```
 
-**Errors:** `missing_token` (`400`, no `code`), `invite_not_found` (`404`), `invite_already_used` (`410`), `invite_expired` (`410`), `invite_revoked` (`403`).
+**Errors:** `code_required` (`400`, no `code`), `invite_not_found` (`404`), `invite_used` (`410`), `invite_expired` (`410`), `invite_revoked` (`403`).
 
 ### Register from invite
 
@@ -497,7 +497,7 @@ Completes registration from an invite code, creating the account and a session i
 
 With `RequireEmail2FA` on, the gated 2FA shape is returned instead (see Login).
 
-**Errors:** `password_mismatch` (`password` and `confirmPassword` differ), `name_required`, `weak_password`, `invite_not_found`, `invite_already_used`, `invite_expired`.
+**Errors:** `password_mismatch` (`password` and `confirmPassword` differ), `name_required`, `password_weak`, `invite_not_found`, `invite_used`, `invite_expired`.
 
 ### Verify 2FA code
 
@@ -524,13 +524,13 @@ Completes any gated flow (login, admin login, register, invite register). Needs 
 }
 ```
 
-**Errors:** `two_factor_code_invalid` (wrong code, unknown challenge, or binding mismatch; all identical on purpose), `two_factor_code_already_used`, `two_factor_code_expired` (`410`).
+**Errors:** `code_invalid` (wrong code, unknown challenge, or binding mismatch; all identical on purpose), `code_used`, `code_expired` (`410`).
 
 ### Resend 2FA code
 
 POST /auth/2fa/resend · `routes.ResendTwoFactor`
 
-Refreshes the code on the same challenge; `challengeId` does not change. Unknown or mismatched challenge IDs answer the same `200` with `challenge_not_found` instead, so callers cannot probe for real IDs. `Auth:` Public with cookie.
+Refreshes the code on the same challenge; `challengeId` does not change. An unknown, finished or binding-mismatched challenge answers `400 challenge_invalid`; sign in again for a new one. `Auth:` Public with cookie.
 
 **Request body:**
 
@@ -596,7 +596,7 @@ Opts the caller into 2FA. `keepOtherSessions` defaults to `false` (omitted revok
 
 Alternatively submit `{ "challengeId": "...", "code": "123456", "keepOtherSessions": false }` after requesting an `enable` confirmation.
 
-**Errors:** `two_factor_code_invalid` (invalid, expired, wrong-session or wrong-action proof), `two_factor_password_required` (no password or confirmation supplied), `invalid_credentials` (wrong password), `two_factor_already_enforced` (`RequireEmail2FA` is on; toggling is rejected).
+**Errors:** `code_invalid` (invalid, expired, wrong-session or wrong-action proof), `password_required` (no password or confirmation supplied), `password_not_set` (the account has no password), `password_invalid` (wrong password), `two_factor_already_enforced` (`RequireEmail2FA` is on; toggling is rejected).
 
 ### Disable 2FA
 
@@ -618,7 +618,7 @@ Opts the caller out. No session revocation. `Auth:` Session.
 
 Alternatively submit `{ "challengeId": "...", "code": "123456" }` after requesting a `disable` confirmation. Mandatory global/admin policy cannot be overridden by changing the personal setting.
 
-**Errors:** `two_factor_code_invalid`, `two_factor_password_required`, `invalid_credentials`, `two_factor_already_enforced`.
+**Errors:** `code_invalid`, `password_required`, `password_not_set`, `password_invalid`, `two_factor_already_enforced`.
 
 ## Next
 

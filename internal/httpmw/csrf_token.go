@@ -228,7 +228,7 @@ func CSRFToken(config *CSRFTokenConfig) func(http.Handler) http.Handler {
 			if !safe {
 				cookie, err := r.Cookie(cfg.cookieName())
 				if err != nil || cookie.Value == "" || r.Header.Get(CSRFHeaderName) == "" {
-					httperr.Write(w, 403, "csrf_token_missing", "CSRF cookie and X-CSRF-Token header are required. GET /auth/csrf-token and send its token in the X-CSRF-Token header.", cfg.Logger)
+					httperr.Write(w, 403, "csrf_token_required", "CSRF cookie and X-CSRF-Token header are required. GET /auth/csrf-token and send its token in the X-CSRF-Token header.", cfg.Logger)
 					return
 				}
 				if subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(r.Header.Get(CSRFHeaderName))) != 1 {

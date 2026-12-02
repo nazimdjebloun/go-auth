@@ -46,7 +46,7 @@ func TestOAuthCallback_PreservesSessionContext(t *testing.T) {
 			if scope == sessioncontext.Admin {
 				tampered = strings.TrimPrefix(initiation.State, "ga-admin.")
 			}
-			if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", State: tampered, BrowserState: tampered}); authErrCode(err) != "invalid_state" {
+			if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", State: tampered, BrowserState: tampered}); authErrCode(err) != "oauth_state_invalid" {
 				t.Fatalf("modified state label accepted: %v", err)
 			}
 			// Provider callbacks have no selector header; verified state restores it.
@@ -64,7 +64,7 @@ func TestOAuthCallback_PreservesSessionContext(t *testing.T) {
 			if _, err := svc.sessionSvc.Validate(sessioncontext.With(ctx, other), result.SessionToken); err == nil {
 				t.Fatal("credential accepted in the other context")
 			}
-			if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", State: initiation.State, BrowserState: initiation.State}); authErrCode(err) != "state_used" {
+			if _, err := svc.Callback(ctx, api.CompleteOAuthCallbackInput{Provider: "test", State: initiation.State, BrowserState: initiation.State}); authErrCode(err) != "oauth_state_used" {
 				t.Fatalf("state replay accepted: %v", err)
 			}
 		})

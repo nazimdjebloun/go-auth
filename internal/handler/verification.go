@@ -119,10 +119,9 @@ func (h *Handler) ResendVerificationToAccount(w http.ResponseWriter, r *http.Req
 
 func (h *Handler) resendVerificationByAddress(w http.ResponseWriter, r *http.Request, email string) {
 	// The public operation enqueues before account lookup. Queue failures are
-	// account-independent infrastructure errors; the generic success sentinel
-	// carries no account or delivery information.
-	_, err := h.services.Verify.SendVerificationByEmail(r.Context(), email)
-	if !errors.Is(err, domain.ErrVerificationEmailSent) {
+	// account-independent infrastructure errors; success carries no account
+	// or delivery information.
+	if err := h.services.Verify.SendVerificationByEmail(r.Context(), email); err != nil {
 		h.writeError(w, err)
 		return
 	}

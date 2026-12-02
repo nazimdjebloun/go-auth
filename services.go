@@ -108,8 +108,8 @@ type SessionOperations interface {
 // VerifyOperations consumes verification codes or queues account-independent recovery.
 type VerifyOperations interface {
 	VerifyEmail(ctx context.Context, code string) (*domain.User, error)
-	// SendVerificationByEmail returns the generic acknowledgement sentinel after enqueueing.
-	SendVerificationByEmail(ctx context.Context, email string) (*api.VerificationResult, error)
+	// SendVerificationByEmail returns nil once the request is queued, whether or not the address has an account.
+	SendVerificationByEmail(ctx context.Context, email string) error
 }
 
 // InviteOperations inspects or consumes signup invitation credentials.

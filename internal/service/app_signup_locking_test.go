@@ -230,9 +230,9 @@ func TestAppSignupInviteDuplicatePreservesClaimError(t *testing.T) {
 			_, err = svc.CompleteInviteRegistration(t.Context(), api.CompleteInviteRegistrationInput{
 				Code: raw, Name: "Signup", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!",
 			})
-			want := domain.ErrEmailAlreadyExists
+			want := domain.ErrEmailExists
 			if consumed {
-				want = domain.ErrInviteAlreadyUsed
+				want = domain.ErrInviteUsed
 			}
 			if !errors.Is(err, want) {
 				t.Fatalf("expected %v, got %v", want, err)
@@ -276,7 +276,7 @@ func TestAppSignupInviteClaimFailureRollsBack(t *testing.T) {
 	_, err := svc.CompleteInviteRegistration(t.Context(), api.CompleteInviteRegistrationInput{
 		Code: raw, Name: "Signup", Password: "Passw0rd!", ConfirmPassword: "Passw0rd!",
 	})
-	if !errors.Is(err, domain.ErrInviteAlreadyUsed) {
+	if !errors.Is(err, domain.ErrInviteUsed) {
 		t.Fatalf("invalid claim: %v", err)
 	}
 	user, err := f.users.GetByEmail(t.Context(), snapshot.Email)

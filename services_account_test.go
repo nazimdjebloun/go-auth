@@ -293,10 +293,10 @@ func TestAccountPasswordAndTwoFactorProofsRemainRequired(t *testing.T) {
 		t.Fatal(err)
 	}
 	account := f.a.Account(actor)
-	if err := account.Password.ChangePassword(t.Context(), api.ChangeOwnPasswordInput{OldPassword: "wrong", NewPassword: "New-Password-123!"}); !errors.Is(err, domain.NewError("wrong_password", "")) {
+	if err := account.Password.ChangePassword(t.Context(), api.ChangeOwnPasswordInput{OldPassword: "wrong", NewPassword: "New-Password-123!"}); !errors.Is(err, domain.ErrPasswordInvalid) {
 		t.Fatalf("password proof: %v", err)
 	}
-	if err := account.TwoFactor.Enable(t.Context(), api.EnableOwnTwoFactorInput{Password: "wrong"}); !errors.Is(err, domain.ErrInvalidCredentials) {
+	if err := account.TwoFactor.Enable(t.Context(), api.EnableOwnTwoFactorInput{Password: "wrong"}); !errors.Is(err, domain.ErrPasswordInvalid) {
 		t.Fatalf("MFA settings proof: %v", err)
 	}
 	other, err := f.a.Trusted().Session.Create(t.Context(), api.CreateSessionInput{UserID: actor.UserID})
@@ -375,7 +375,7 @@ func TestAccountCredentialProofs(t *testing.T) {
 	if _, err := account.Session.RevokeMany(t.Context(), nil); !errors.Is(err, domain.NewError("invalid_input", "")) {
 		t.Fatalf("empty revocation batch: %v", err)
 	}
-	if err := account.Profile.DeleteAccount(t.Context(), "wrong"); !errors.Is(err, domain.NewError("wrong_password", "")) {
+	if err := account.Profile.DeleteAccount(t.Context(), "wrong"); !errors.Is(err, domain.ErrPasswordInvalid) {
 		t.Fatalf("deletion password proof: %v", err)
 	}
 	if err := account.TwoFactor.Enable(t.Context(), api.EnableOwnTwoFactorInput{Password: validTestPassword()}); err != nil {

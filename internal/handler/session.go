@@ -15,7 +15,7 @@ import (
 func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie(h.cookies.ForRequest(r).RefreshName)
 	if err != nil || cookie.Value == "" {
-		h.writeError(w, domain.NewError("invalid_refresh", "No refresh token provided"))
+		h.writeError(w, domain.ErrRefreshTokenRequired)
 		return
 	}
 
@@ -23,7 +23,7 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	var session *domain.Session
 	var user *domain.User
 	refreshResult, err := h.services.Session.RefreshSession(r.Context(), cookie.Value)
-	raced := errors.Is(err, domain.ErrTokenAlreadyRotated)
+	raced := errors.Is(err, domain.ErrRefreshTokenUsed)
 	if raced {
 		// A concurrent refresh rotated this token inside the grace window and
 		// its response carries the new cookies. Answer with that session and
@@ -56,7 +56,7 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if user == nil {
-			h.writeError(w, domain.ErrInvalidCredentials)
+			h.writeError(w, domain.ErrCredentialsInvalid)
 			return
 		}
 		if !user.IsVerified {

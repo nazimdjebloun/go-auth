@@ -208,14 +208,14 @@ func TestOrgPermissionsDelegationAndOwnerInvariants(t *testing.T) {
 	if _, err = f.s.SetMemberRole(t.Context(), api.SetOrgMemberRoleInput{Actor: actor, UserID: target.UserID, RoleID: ownerRole.ID, ExpectedRoleRevision: 1}); !errors.Is(err, domain.ErrOrgForbidden) {
 		t.Fatalf("owner escalation: %v", err)
 	}
-	if _, err = f.s.UpdateRole(t.Context(), api.UpdateOrgRoleInput{Actor: f.owner, RoleID: ownerRole.ID, ExpectedRevision: 1}); !errors.Is(err, domain.ErrProtectedOrgRole) {
+	if _, err = f.s.UpdateRole(t.Context(), api.UpdateOrgRoleInput{Actor: f.owner, RoleID: ownerRole.ID, ExpectedRevision: 1}); !errors.Is(err, domain.ErrOrgRoleProtected) {
 		t.Fatalf("protected owner edit: %v", err)
 	}
 	memberRole, err := f.repo.RoleBySlug(t.Context(), f.owner.OrgID, "member")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = f.s.SetMemberRole(t.Context(), api.SetOrgMemberRoleInput{Actor: f.owner, UserID: f.owner.UserID, RoleID: memberRole.ID, ExpectedRoleRevision: 1}); !errors.Is(err, domain.ErrCannotRemoveLastOwner) {
+	if _, err = f.s.SetMemberRole(t.Context(), api.SetOrgMemberRoleInput{Actor: f.owner, UserID: f.owner.UserID, RoleID: memberRole.ID, ExpectedRoleRevision: 1}); !errors.Is(err, domain.ErrOrgLastOwner) {
 		t.Fatalf("last owner demotion: %v", err)
 	}
 	if err = f.org.UpdateMemberRole(t.Context(), api.UpdateMemberRoleInput{OrgID: f.owner.OrgID, ActorID: actor.UserID, UserID: target.UserID, NewRole: domain.OrgRoleAdmin}); !errors.Is(err, domain.ErrOrgForbidden) {

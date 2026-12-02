@@ -71,7 +71,7 @@ func NewPasswordService(
 // queue fails closed instead of falling back to account-dependent SMTP work.
 func (s *PasswordService) ForgotPassword(ctx context.Context, input api.ForgotPasswordInput) error {
 	if s.config.PasswordAuthenticationDisabled {
-		return domain.ErrMethodDisabled
+		return domain.ErrSignInMethodDisabled
 	}
 	if s.mailer == nil {
 		return domain.ErrEmailNotConfigured
@@ -84,7 +84,7 @@ func (s *PasswordService) ForgotPassword(ctx context.Context, input api.ForgotPa
 
 func (s *PasswordService) sendPasswordReset(ctx context.Context, input api.ForgotPasswordInput) error {
 	if s.config.PasswordAuthenticationDisabled {
-		return domain.ErrMethodDisabled
+		return domain.ErrSignInMethodDisabled
 	}
 	input.Email = strings.TrimSpace(strings.ToLower(input.Email))
 	if s.mailer == nil {
@@ -235,7 +235,7 @@ func (s *PasswordService) writePasswordResetToken(
 // ResetPassword changes a password using a valid reset code.
 func (s *PasswordService) ResetPassword(ctx context.Context, input api.ResetPasswordInput) error {
 	if s.config.PasswordAuthenticationDisabled {
-		return domain.ErrMethodDisabled
+		return domain.ErrSignInMethodDisabled
 	}
 	if err := s.config.PasswordPolicy.Validate(input.NewPassword); err != nil {
 		return err
@@ -246,23 +246,23 @@ func (s *PasswordService) ResetPassword(ctx context.Context, input api.ResetPass
 		return fmt.Errorf("reset password: lookup: %w", err)
 	}
 	if token == nil {
-		return domain.ErrResetTokenInvalid
+		return domain.ErrCodeInvalid
 	}
 
 	if token.Type != domain.TokenResetPass {
-		return domain.ErrResetTokenInvalid
+		return domain.ErrCodeInvalid
 	}
 
 	if token.UsedAt != nil {
-		return domain.ErrResetTokenAlreadyUsed
+		return domain.ErrCodeUsed
 	}
 
 	if time.Now().UTC().After(token.ExpiresAt) {
-		return domain.ErrResetTokenExpired
+		return domain.ErrCodeExpired
 	}
 
 	if token.UserID == nil {
-		return domain.ErrResetTokenInvalid
+		return domain.ErrCodeInvalid
 	}
 
 	user, err := s.users.GetByID(ctx, *token.UserID)
@@ -273,7 +273,7 @@ func (s *PasswordService) ResetPassword(ctx context.Context, input api.ResetPass
 		return domain.ErrUserNotFound
 	}
 	if !user.HasPassword() {
-		return domain.ErrResetTokenInvalid
+		return domain.ErrCodeInvalid
 	}
 
 	hash, pepperVersion, err := hashPasswordAtLeast(s.hasher, input.NewPassword, user.PasswordPepperVersion)
@@ -291,7 +291,7 @@ func (s *PasswordService) ResetPassword(ctx context.Context, input api.ResetPass
 			return err
 		}
 		if current == nil || current.Email != token.Email {
-			return domain.ErrResetTokenInvalid
+			return domain.ErrCodeInvalid
 		}
 		now = time.Now().UTC()
 		// Reassert every security predicate while claiming the token. The
@@ -346,9 +346,9 @@ func (s *PasswordService) ResetPassword(ctx context.Context, input api.ResetPass
 		switch {
 		case errors.Is(err, errResetTokenStateChanged):
 			if !token.ExpiresAt.After(now) {
-				return domain.ErrResetTokenExpired
+				return domain.ErrCodeExpired
 			}
-			return domain.ErrResetTokenInvalid
+			return domain.ErrCodeInvalid
 		case errors.Is(err, domain.ErrPasswordUpdateConflict):
 			return domain.ErrPasswordUpdateConflict
 		default:
@@ -364,7 +364,7 @@ func (s *PasswordService) ResetPassword(ctx context.Context, input api.ResetPass
 // RequestSetPassword sends a password-setup code.
 func (s *PasswordService) RequestSetPassword(ctx context.Context, userID string) error {
 	if s.config.PasswordAuthenticationDisabled {
-		return domain.ErrMethodDisabled
+		return domain.ErrSignInMethodDisabled
 	}
 	user, err := s.users.GetByID(ctx, userID)
 	if err != nil {
@@ -440,7 +440,7 @@ func (s *PasswordService) RequestSetPassword(ctx context.Context, userID string)
 // ConfirmSetPassword sets a password using a valid code.
 func (s *PasswordService) ConfirmSetPassword(ctx context.Context, input api.ConfirmSetPasswordInput) error {
 	if s.config.PasswordAuthenticationDisabled {
-		return domain.ErrMethodDisabled
+		return domain.ErrSignInMethodDisabled
 	}
 	user, err := s.users.GetByID(ctx, input.UserID)
 	if err != nil {
@@ -451,7 +451,7 @@ func (s *PasswordService) ConfirmSetPassword(ctx context.Context, input api.Conf
 	}
 
 	if user.HasPassword() {
-		return domain.NewError("already_set", "User already has a password")
+		return domain.NewError("password_already_set", "User already has a password")
 	}
 
 	if err := s.config.PasswordPolicy.Validate(input.NewPassword); err != nil {
@@ -474,32 +474,32 @@ func (s *PasswordService) ConfirmSetPassword(ctx context.Context, input api.Conf
 		return fmt.Errorf("confirm set password: lookup: %w", err)
 	}
 	if token == nil {
-		return domain.ErrInvalidSetPasswordCode
+		return domain.ErrCodeInvalid
 	}
 
 	if token.Type != domain.TokenSetPass {
-		return domain.ErrInvalidSetPasswordCode
+		return domain.ErrCodeInvalid
 	}
 
 	if token.UsedAt != nil {
-		return domain.ErrSetPasswordCodeUsed
+		return domain.ErrCodeUsed
 	}
 
 	if time.Now().UTC().After(token.ExpiresAt) {
-		return domain.ErrResetTokenExpired
+		return domain.ErrCodeExpired
 	}
 
 	if !s.config.verifyCode(input.Code, token.TokenHash) {
 		// A code from before a secret rotation that no known pepper verifies
 		// was hashed under a retired one: expired, not invalid.
 		if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
-			return domain.ErrResetTokenExpired
+			return domain.ErrCodeExpired
 		}
-		return domain.ErrInvalidSetPasswordCode
+		return domain.ErrCodeInvalid
 	}
 
 	if token.UserID == nil || *token.UserID != input.UserID {
-		return domain.ErrInvalidSetPasswordCode
+		return domain.ErrCodeInvalid
 	}
 
 	hash, pepperVersion, err := hashPassword(s.hasher, input.NewPassword)
@@ -519,7 +519,7 @@ func (s *PasswordService) ConfirmSetPassword(ctx context.Context, input api.Conf
 	if !claimed {
 		// The code was consumed or another credential write won after the
 		// pre-check. The repository rolled back this attempt.
-		return domain.ErrSetPasswordCodeUsed
+		return domain.ErrCodeUsed
 	}
 
 	s.log.Info("password set via code", "user_id", input.UserID)
@@ -529,7 +529,7 @@ func (s *PasswordService) ConfirmSetPassword(ctx context.Context, input api.Conf
 // ChangePassword changes a user's password.
 func (s *PasswordService) ChangePassword(ctx context.Context, input api.ChangePasswordInput) error {
 	if s.config.PasswordAuthenticationDisabled {
-		return domain.ErrMethodDisabled
+		return domain.ErrSignInMethodDisabled
 	}
 	user, err := s.users.GetByID(ctx, input.UserID)
 	if err != nil {
@@ -540,10 +540,10 @@ func (s *PasswordService) ChangePassword(ctx context.Context, input api.ChangePa
 	}
 
 	if !user.HasPassword() {
-		return domain.NewError("no_password", "No password set. Use set-password instead.")
+		return domain.NewError("password_not_set", "No password set. Use set-password instead.")
 	}
 	if err := comparePassword(s.hasher, input.OldPassword, *user.PasswordHash, user.PasswordPepperVersion); err != nil {
-		return passwordCompareError(err, domain.NewError("wrong_password", "Current password is incorrect"))
+		return passwordCompareError(err, domain.NewError("password_invalid", "Current password is incorrect"))
 	}
 
 	if err := s.config.PasswordPolicy.Validate(input.NewPassword); err != nil {

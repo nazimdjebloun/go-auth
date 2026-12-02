@@ -28,6 +28,21 @@ func NewError(code string, msg string) *AuthError {
 	return &AuthError{Code: code, Message: msg}
 }
 
+// Error codes follow one grammar, checked by internal/httperr's tests:
+//
+//   - <subject>_<state>, such as session_expired, code_used or role_in_use.
+//     Organization-scoped codes start with org_, so org_forbidden and
+//     org_role_not_found are distinct from forbidden and role_not_found.
+//   - invalid_<field> for a malformed request value: invalid_input,
+//     invalid_json, invalid_email.
+//   - last_<thing> for a change that would remove the last one: last_admin,
+//     org_last_owner, last_sign_in_method.
+//
+// One meaning has one code. Every emailed or entered one-time code (email
+// verification, password reset, set password, account deletion, two-factor)
+// fails with the same code_* errors; the caller already knows which flow it
+// called.
+
 // ErrInternal and the following values are reusable API errors.
 var (
 	ErrHTTPDisabled                 = NewError("http_disabled", "Browser HTTP transport is disabled")
@@ -50,91 +65,91 @@ var (
 	ErrAppRoleExists                = NewError("role_exists", "Role slug already exists")
 	ErrAppRoleInUse                 = NewError("role_in_use", "Role is assigned to accounts or configured as the default")
 	ErrAppAuthorizationConflict     = NewError("authorization_conflict", "Authorization changed concurrently; refresh and retry")
-	ErrProtectedAppRole             = NewError("protected_role", "Built-in roles cannot be customized")
-	ErrEmailAlreadyExists           = NewError("email_already_exists", "An account with this email already exists")
-	ErrInvalidCredentials           = NewError("invalid_credentials", "Invalid email or password")
+	ErrAppRoleProtected             = NewError("role_protected", "Built-in roles cannot be customized")
+	ErrEmailExists                  = NewError("email_exists", "An account with this email already exists")
+	ErrEmailAlreadyVerified         = NewError("email_already_verified", "Email is already verified")
+	ErrCredentialsInvalid           = NewError("credentials_invalid", "Invalid email or password")
 	ErrUserBanned                   = NewError("user_banned", "This account has been banned")
+	ErrUserAlreadyBanned            = NewError("user_already_banned", "User is already banned")
+	ErrUserNotBanned                = NewError("user_not_banned", "User is not banned")
 	ErrEmailNotVerified             = NewError("email_not_verified", "Please verify your email first")
-	ErrWeakPassword                 = NewError("weak_password", "Password must be at least 8 characters")
+	ErrPasswordWeak                 = NewError("password_weak", "Password must be at least 8 characters")
 	ErrInvalidEmail                 = NewError("invalid_email", "Invalid email format")
 	ErrUserNotFound                 = NewError("user_not_found", "User not found")
 	ErrForbidden                    = NewError("forbidden", "You do not have permission")
-	ErrResetTokenExpired            = NewError("reset_token_expired", "Password reset token has expired")
-	ErrResetTokenInvalid            = NewError("reset_token_invalid", "Invalid password reset token")
-	ErrResetTokenAlreadyUsed        = NewError("reset_token_already_used", "Password reset token has already been used")
-	ErrInviteNotFound               = NewError("invite_not_found", "Invite not found")
-	ErrInviteExpired                = NewError("invite_expired", "This invite has expired")
-	ErrInviteAlreadyUsed            = NewError("invite_already_used", "This invite has already been used")
-	ErrInviteRevoked                = NewError("invite_revoked", "This invite has been revoked")
-	ErrInviteAlreadyExists          = NewError("invite_already_exists", "A pending invite for this email already exists")
-	ErrRateLimitExceeded            = NewError("rate_limit_exceeded", "Too many requests, please try again later")
-	ErrAccountAlreadyExists         = NewError("account_already_exists", "An account with this email already exists")
-	ErrSessionNotFound              = NewError("session_not_found", "Session not found")
-	ErrSessionExpired               = NewError("session_expired", "Session has expired")
-	ErrSessionRevoked               = NewError("session_revoked", "Session has been revoked")
-	ErrInvalidRefreshToken          = NewError("invalid_refresh_token", "Refresh token is invalid")
-	ErrRefreshExpired               = NewError("refresh_expired", "Refresh token has expired")
-	ErrTokenAlreadyRotated          = NewError("token_already_rotated", "This refresh token has already been rotated — use the new one")
-	ErrMaxLifetimeExceeded          = NewError("max_lifetime_exceeded", "Session lifetime exceeded, please re-authenticate")
-	ErrProviderNotFound             = NewError("provider_not_found", "Unrecognized provider")
-	ErrProviderAccountExists        = NewError("provider_already_linked", "This provider is already linked to another account")
-	ErrProviderAccountNotFound      = NewError("provider_not_linked", "This provider is not linked to your account")
-	ErrCannotUnlinkLastProvider     = NewError("cannot_unlink_last_provider", "Cannot disconnect your last usable sign-in method")
-	ErrDeleteCodeInvalid            = NewError("delete_code_invalid", "Invalid deletion code")
-	ErrDeleteCodeExpired            = NewError("delete_code_expired", "Deletion code has expired")
-	ErrDeleteCodeAlreadyUsed        = NewError("delete_code_already_used", "Deletion code has already been used")
-	ErrPasswordRequired             = NewError("password_required", "Password is required to delete account")
-	ErrPasswordUpdateConflict       = NewError("password_update_conflict", "Password changed concurrently; retry the operation")
-	ErrOrgNotFound                  = NewError("org_not_found", "Organization not found")
-	ErrAuditLogNotFound             = NewError("audit_log_not_found", "Audit log entry not found")
-	ErrOrgSlugExists                = NewError("org_slug_exists", "Organization slug already in use")
-	ErrOrgSlugReserved              = NewError("org_slug_reserved", "Organization slug is reserved")
-	ErrOrgMemberNotFound            = NewError("org_member_not_found", "User is not a member of this organization")
-	ErrOrgMemberExists              = NewError("org_member_exists", "User is already a member of this organization")
+
+	// ErrCodeInvalid and the next three are the one-time code errors of every
+	// flow that sends or shows a code.
+	ErrCodeInvalid  = NewError("code_invalid", "The code is invalid")
+	ErrCodeExpired  = NewError("code_expired", "The code has expired; request a new one")
+	ErrCodeUsed     = NewError("code_used", "The code has already been used")
+	ErrCodeRequired = NewError("code_required", "A code is required")
+
+	ErrInviteNotFound       = NewError("invite_not_found", "Invite not found")
+	ErrInviteExpired        = NewError("invite_expired", "This invite has expired")
+	ErrInviteUsed           = NewError("invite_used", "This invite has already been used")
+	ErrInviteRevoked        = NewError("invite_revoked", "This invite has been revoked")
+	ErrInviteExists         = NewError("invite_exists", "A pending invite for this email already exists")
+	ErrRateLimitExceeded    = NewError("rate_limit_exceeded", "Too many requests, please try again later")
+	ErrSessionNotFound      = NewError("session_not_found", "Session not found")
+	ErrSessionExpired       = NewError("session_expired", "Session has expired")
+	ErrSessionRevoked       = NewError("session_revoked", "Session has been revoked")
+	ErrRefreshTokenRequired = NewError("refresh_token_required", "No refresh token provided")
+	ErrRefreshTokenInvalid  = NewError("refresh_token_invalid", "Refresh token is invalid")
+	ErrRefreshTokenExpired  = NewError("refresh_token_expired", "Refresh token has expired")
+	ErrRefreshTokenUsed     = NewError("refresh_token_used", "This refresh token has already been rotated — use the new one")
+	// ErrSessionLifetimeExceeded reports a session past its absolute lifetime,
+	// which refreshing cannot extend.
+	ErrSessionLifetimeExceeded = NewError("session_lifetime_exceeded", "Session lifetime exceeded, please re-authenticate")
+	ErrProviderNotFound        = NewError("provider_not_found", "Unrecognized provider")
+	// ErrProviderInUse means the provider account belongs to another user;
+	// ErrProviderAlreadyLinked means it is already linked to the caller.
+	ErrProviderInUse          = NewError("provider_in_use", "This provider is already linked to another account")
+	ErrProviderAlreadyLinked  = NewError("provider_already_linked", "This provider is already linked to your account")
+	ErrProviderNotLinked      = NewError("provider_not_linked", "This provider is not linked to your account")
+	ErrLastSignInMethod       = NewError("last_sign_in_method", "Cannot disconnect your last usable sign-in method")
+	ErrOAuthStateInvalid      = NewError("oauth_state_invalid", "Invalid or expired OAuth state")
+	ErrOAuthStateExpired      = NewError("oauth_state_expired", "OAuth state token has expired")
+	ErrOAuthStateUsed         = NewError("oauth_state_used", "OAuth state token already used")
+	ErrPasswordRequired       = NewError("password_required", "Password is required")
+	ErrPasswordInvalid        = NewError("password_invalid", "Password is incorrect")
+	ErrPasswordNotSet         = NewError("password_not_set", "This account has no password")
+	ErrPasswordAlreadySet     = NewError("password_already_set", "User already has a password")
+	ErrPasswordUpdateConflict = NewError("password_update_conflict", "Password changed concurrently; retry the operation")
+	ErrOrgNotFound            = NewError("org_not_found", "Organization not found")
+	ErrAuditLogNotFound       = NewError("audit_log_not_found", "Audit log entry not found")
+	ErrOrgSlugExists          = NewError("org_slug_exists", "Organization slug already in use")
+	ErrOrgSlugReserved        = NewError("org_slug_reserved", "Organization slug is reserved")
+	ErrOrgMemberNotFound      = NewError("org_member_not_found", "User is not a member of this organization")
+	ErrOrgMemberExists        = NewError("org_member_exists", "User is already a member of this organization")
 	// ErrOrgMemberConflict reports a lost optimistic-concurrency race on a
 	// membership row: it was removed or its role changed between the read
 	// and the guarded write. Counters were rolled back with the write, so
 	// refetching and retrying is safe.
-	ErrOrgMemberConflict     = NewError("org_member_conflict", "Organization membership changed concurrently; retry the operation")
-	ErrCannotRemoveLastOwner = NewError("cannot_remove_last_owner", "Cannot remove or demote the last owner of an organization")
-	// ErrCannotDeleteLastAdmin reports that deleting this account would
-	// leave zero usable (non-banned) administrators. Same public code the
-	// admin ban/demote paths already return ("last_admin"), so clients get
-	// one shape for the invariant across all admin-mutation endpoints.
-	ErrCannotDeleteLastAdmin   = NewError("last_admin", "Cannot delete the last usable admin")
-	ErrOrgLimitReached         = NewError("org_limit_reached", "Maximum organization limit reached for user")
-	ErrOrgMemberLimitReached   = NewError("org_member_limit_reached", "Organization member limit reached")
-	ErrOrgForbidden            = NewError("org_forbidden", "Insufficient organization permissions")
-	ErrNoActiveOrg             = NewError("no_active_org", "Select an active organization first")
-	ErrOrgInviteExpired        = NewError("org_invite_expired", "Organization invite link has expired")
-	ErrOrgInviteEmailMismatch  = NewError("org_invite_email_mismatch", "Authenticated email does not match invite recipient")
-	ErrOrgMetadataTooLarge     = NewError("org_metadata_too_large", "Organization metadata exceeds 16KB limit")
-	ErrMethodDisabled          = NewError("method_disabled", "This authentication method is not available")
-	ErrPasswordAlreadySet      = NewError("already_set", "User already has a password")
-	ErrInvalidSetPasswordCode  = NewError("invalid_code", "Invalid set password code")
-	ErrSetPasswordCodeUsed     = NewError("code_used", "Set password code has already been used")
-	ErrEmailNotConfigured      = NewError("email_not_configured", "Email sender is not configured")
-	ErrInviteEmailFailed       = NewError("email_failed", "Failed to send invite email")
-	ErrVerificationEmailSent   = NewError("email_not_found", "If an account exists, a verification email will be sent")
-	ErrVerificationCodeInvalid = NewError("code_invalid", "Invalid verification code")
-	ErrVerificationCodeUsed    = NewError("code_already_used", "This code has already been used")
-	ErrVerificationCodeExpired = NewError("code_expired", "Verification code has expired")
-	ErrInviteIDsRequired       = NewError("invalid_input", "inviteIds must not be empty")
-	ErrInvalidOrgRole          = NewError("invalid_role", "Invalid organization role")
-	ErrNameRequired            = NewError("name_required", "Name is required")
-	ErrOAuthStateUsed          = NewError("state_used", "OAuth state token already used")
+	ErrOrgMemberConflict = NewError("org_member_conflict", "Organization membership changed concurrently; retry the operation")
+	ErrOrgLastOwner      = NewError("org_last_owner", "Cannot remove or demote the last owner of an organization")
+	// ErrLastAdmin reports that a change would leave zero usable
+	// (non-banned) administrators. Deleting, banning and demoting an
+	// administrator all return it.
+	ErrLastAdmin              = NewError("last_admin", "Cannot delete the last usable admin")
+	ErrOrgLimitReached        = NewError("org_limit_reached", "Maximum organization limit reached for user")
+	ErrOrgMemberLimitReached  = NewError("org_member_limit_reached", "Organization member limit reached")
+	ErrOrgForbidden           = NewError("org_forbidden", "Insufficient organization permissions")
+	ErrActiveOrgRequired      = NewError("active_org_required", "Select an active organization first")
+	ErrOrgInviteExpired       = NewError("org_invite_expired", "Organization invite link has expired")
+	ErrOrgInviteEmailMismatch = NewError("org_invite_email_mismatch", "Authenticated email does not match invite recipient")
+	ErrOrgMetadataTooLarge    = NewError("org_metadata_too_large", "Organization metadata exceeds 16KB limit")
+	ErrSignInMethodDisabled   = NewError("sign_in_method_disabled", "This authentication method is not available")
+	ErrEmailNotConfigured     = NewError("email_not_configured", "Email sender is not configured")
+	ErrInviteIDsRequired      = NewError("invalid_input", "inviteIds must not be empty")
+	ErrInvalidOrgRole         = NewError("invalid_org_role", "Invalid organization role")
+	ErrNameRequired           = NewError("name_required", "Name is required")
 
-	ErrTwoFactorCodeInvalid     = NewError("two_factor_code_invalid", "Invalid two-factor code")
 	ErrTwoFactorRequired        = NewError("two_factor_required", "Sign in again and complete two-factor authentication")
-	ErrTwoFactorCodeExpired     = NewError("two_factor_code_expired", "Two-factor code has expired")
-	ErrTwoFactorCodeAlreadyUsed = NewError("two_factor_code_already_used", "This two-factor code has already been used")
 	ErrTwoFactorAlreadyEnforced = NewError("two_factor_already_enforced", "Two-factor authentication is required and cannot be changed")
-	// ErrTwoFactorPasswordRequired is distinct because ErrPasswordRequired is specific to
-	// account deletion, and generalizing it would change that response body.
-	// The code must differ too, not just the variable — "password_required" is
-	// ErrPasswordRequired's code, and a shared code means a client matching on
-	// err.Code can't tell the two apart even though the messages differ.
-	ErrTwoFactorPasswordRequired = NewError("two_factor_password_required", "Password is required to change two-factor settings")
+	// ErrChallengeInvalid reports a two-factor challenge that is unknown,
+	// gone, or not bound to this browser. Sign in again for a new one.
+	ErrChallengeInvalid = NewError("challenge_invalid", "This sign-in challenge is invalid or has ended; sign in again")
 )
 
 // ErrOrgPermissionsDisabled and the following errors describe organization-local
@@ -147,7 +162,7 @@ var (
 	ErrOrgRoleNotFound              = NewError("org_role_not_found", "Organization role not found")
 	ErrOrgRoleExists                = NewError("org_role_exists", "Organization role already exists")
 	ErrOrgRoleInUse                 = NewError("org_role_in_use", "Organization role is assigned to members or invitations")
-	ErrProtectedOrgRole             = NewError("protected_org_role", "Built-in organization roles cannot be changed")
+	ErrOrgRoleProtected             = NewError("org_role_protected", "Built-in organization roles cannot be changed")
 	ErrOrgAuthorizationConflict     = NewError("org_authorization_conflict", "Organization authorization changed; refresh and retry")
 	ErrOrgInviteRoleChanged         = NewError(
 		"org_invite_role_changed",

@@ -552,10 +552,10 @@ func (r *SessionRepository) classifyRefreshFailure(ctx context.Context, input st
 			return nil, domain.ErrSessionRevoked
 		}
 		if !now.Before(session.RefreshExpiresAt) {
-			return nil, domain.ErrRefreshExpired
+			return nil, domain.ErrRefreshTokenExpired
 		}
 		if input.MaxLifetime > 0 && !now.Before(session.CreatedAt.Add(input.MaxLifetime)) {
-			return nil, domain.ErrMaxLifetimeExceeded
+			return nil, domain.ErrSessionLifetimeExceeded
 		}
 		if input.IdleTTL > 0 && !session.LastActiveAt.After(idleCut) {
 			return nil, domain.ErrSessionExpired
@@ -590,7 +590,7 @@ func (r *SessionRepository) classifyRefreshFailure(ctx context.Context, input st
 				"user_id", prev.UserID,
 				"session_id", prev.ID,
 			)
-			return nil, domain.ErrTokenAlreadyRotated
+			return nil, domain.ErrRefreshTokenUsed
 		}
 
 		r.log.Warn("refresh token reuse theft suspected",
@@ -603,7 +603,7 @@ func (r *SessionRepository) classifyRefreshFailure(ctx context.Context, input st
 		return nil, &storage.ErrRefreshTokenReused{UserID: prev.UserID, SessionID: prev.ID}
 	}
 
-	return nil, domain.ErrInvalidRefreshToken
+	return nil, domain.ErrRefreshTokenInvalid
 }
 
 // UpdateActiveOrgRoleForUser updates the active organization role in matching sessions.

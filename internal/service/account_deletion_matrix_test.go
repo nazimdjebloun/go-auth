@@ -89,8 +89,8 @@ func TestAccountDeletion_RollbackMatrix(t *testing.T) {
 		owners      int
 		want        error
 	}{
-		{name: "last owner", owners: 1, want: domain.ErrCannotRemoveLastOwner},
-		{name: "last usable admin", owners: 2, setup: `UPDATE users SET role='admin' WHERE id='00000000-0000-4000-8000-000000000010'`, want: domain.ErrCannotDeleteLastAdmin},
+		{name: "last owner", owners: 1, want: domain.ErrOrgLastOwner},
+		{name: "last usable admin", owners: 2, setup: `UPDATE users SET role='admin' WHERE id='00000000-0000-4000-8000-000000000010'`, want: domain.ErrLastAdmin},
 		{name: "counter write", owners: 2, setup: `CREATE TRIGGER fail_delete BEFORE UPDATE OF member_count ON organizations BEGIN SELECT RAISE(ABORT,'injected rollback'); END`},
 		{name: "session delete", owners: 2, setup: `CREATE TRIGGER fail_delete BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT,'injected rollback'); END`},
 		{name: "user delete after counters and sessions", owners: 2, setup: `CREATE TRIGGER fail_delete BEFORE DELETE ON users BEGIN SELECT RAISE(ABORT,'injected rollback'); END`},

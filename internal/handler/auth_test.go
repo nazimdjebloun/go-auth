@@ -552,8 +552,8 @@ func TestAdminLogin_NonAdmin_Rejected(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&resp); err != nil {
 		t.Fatal(err)
 	}
-	if resp["error"] != "invalid_credentials" {
-		t.Errorf("expected error invalid_credentials, got %v", resp["error"])
+	if resp["error"] != "credentials_invalid" {
+		t.Errorf("expected error credentials_invalid, got %v", resp["error"])
 	}
 
 	for _, c := range res.Cookies() {
@@ -582,8 +582,8 @@ func TestAdminLogin_WrongPassword(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&resp); err != nil {
 		t.Fatal(err)
 	}
-	if resp["error"] != "invalid_credentials" {
-		t.Errorf("expected error invalid_credentials, got %v", resp["error"])
+	if resp["error"] != "credentials_invalid" {
+		t.Errorf("expected error credentials_invalid, got %v", resp["error"])
 	}
 }
 

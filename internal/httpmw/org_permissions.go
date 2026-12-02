@@ -51,7 +51,7 @@ func requireOrgPermission(checker OrgPermissionChecker, key permission.OrgPermis
 			}
 			if active {
 				if session == nil || session.ActiveOrgID == nil {
-					writeAppAuthorizationError(w, domain.ErrNoActiveOrg)
+					writeAppAuthorizationError(w, domain.ErrActiveOrgRequired)
 					return
 				}
 				actor.OrgID = *session.ActiveOrgID

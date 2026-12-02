@@ -33,8 +33,8 @@ func TestJSONErrorsAnswersRouterErrorsInTheEnvelope(t *testing.T) {
 	}
 
 	t.Run("unknown path", func(t *testing.T) {
-		envelope(t, serve("GET", "/auth/nope", ""), http.StatusNotFound, "not_found")
-		envelope(t, serve("DELETE", "/admin/nope/7", ""), http.StatusNotFound, "not_found")
+		envelope(t, serve("GET", "/auth/nope", ""), http.StatusNotFound, "route_not_found")
+		envelope(t, serve("DELETE", "/admin/nope/7", ""), http.StatusNotFound, "route_not_found")
 	})
 	t.Run("wrong method keeps Allow", func(t *testing.T) {
 		w := serve("GET", "/auth/login", "")
@@ -45,7 +45,7 @@ func TestJSONErrorsAnswersRouterErrorsInTheEnvelope(t *testing.T) {
 	})
 	t.Run("cross-origin clients can read it", func(t *testing.T) {
 		w := serve("GET", "/auth/nope", "http://localhost")
-		envelope(t, w, http.StatusNotFound, "not_found")
+		envelope(t, w, http.StatusNotFound, "route_not_found")
 		if w.Header().Get("Access-Control-Allow-Origin") != "http://localhost" {
 			t.Fatalf("CORS headers missing: %v", w.Header())
 		}

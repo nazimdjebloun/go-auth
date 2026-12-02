@@ -476,8 +476,8 @@ func TestVerifyEmail_AlreadyUsed(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "code_already_used" && authErrCode(err) != "code_expired" {
-		t.Fatalf("expected code_already_used or code_expired, got %s", authErrCode(err))
+	if authErrCode(err) != "code_used" && authErrCode(err) != "code_expired" {
+		t.Fatalf("expected code_used or code_expired, got %s", authErrCode(err))
 	}
 }
 
@@ -505,8 +505,8 @@ func TestVerifyEmail_ConcurrentClaimLosesWithoutUpdatingUser(t *testing.T) {
 	if verified != nil {
 		t.Fatalf("expected no verified user after losing token claim, got %+v", verified)
 	}
-	if authErrCode(err) != "code_already_used" {
-		t.Fatalf("expected code_already_used, got %s", authErrCode(err))
+	if authErrCode(err) != "code_used" {
+		t.Fatalf("expected code_used, got %s", authErrCode(err))
 	}
 	stored, getErr := users.GetByID(context.Background(), user.ID)
 	if getErr != nil {
@@ -674,7 +674,7 @@ func TestResendVerification_AlreadyVerified(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "already_verified" {
-		t.Fatalf("expected already_verified, got %s", authErrCode(err))
+	if authErrCode(err) != "email_already_verified" {
+		t.Fatalf("expected email_already_verified, got %s", authErrCode(err))
 	}
 }

@@ -136,7 +136,7 @@ func TestOAuthCallback_RejectsStateWithoutBrowserBinding(t *testing.T) {
 		SessionToken: "",
 		IP:           "",
 		UserAgent:    "",
-	}); authErrCode(err) != "invalid_state" {
+	}); authErrCode(err) != "oauth_state_invalid" {
 		t.Fatalf("missing browser binding: %v", err)
 	}
 	state, err := tokens.GetByID(context.Background(), "state-1")
@@ -311,8 +311,8 @@ func TestOAuthUnlink_LastProviderRefusedThenAllowed(t *testing.T) {
 	if err := svc.Unlink(ctx, api.UnlinkOAuthInput{
 		UserID:   user.ID,
 		Provider: "github",
-	}); authErrCode(err) != "cannot_unlink_last_provider" {
-		t.Fatalf("unlink of the last provider: code = %q, want cannot_unlink_last_provider", authErrCode(err))
+	}); authErrCode(err) != "last_sign_in_method" {
+		t.Fatalf("unlink of the last provider: code = %q, want last_sign_in_method", authErrCode(err))
 	}
 
 	accounts, _ := providerRepo.ListByUserID(ctx, user.ID)

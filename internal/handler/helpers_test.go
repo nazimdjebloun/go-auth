@@ -818,10 +818,10 @@ func (m *mockSessionRepo) UpdateRefreshToken(_ context.Context, input storage.Up
 			return nil, domain.ErrSessionRevoked
 		}
 		if now.After(s.RefreshExpiresAt) {
-			return nil, domain.ErrRefreshExpired
+			return nil, domain.ErrRefreshTokenExpired
 		}
 		if input.MaxLifetime > 0 && now.After(s.CreatedAt.Add(input.MaxLifetime)) {
-			return nil, domain.ErrMaxLifetimeExceeded
+			return nil, domain.ErrSessionLifetimeExceeded
 		}
 
 		delete(m.byRefreshHash, s.RefreshTokenHash)
@@ -840,7 +840,7 @@ func (m *mockSessionRepo) UpdateRefreshToken(_ context.Context, input storage.Up
 	for _, prev := range m.byID {
 		if prev.PreviousRefreshHash == input.OldRefreshHash {
 			if prev.RefreshRotatedAt != nil && now.Sub(*prev.RefreshRotatedAt) < input.GraceWindow {
-				return nil, domain.ErrTokenAlreadyRotated
+				return nil, domain.ErrRefreshTokenUsed
 			}
 			delete(m.byID, prev.ID)
 			delete(m.sessions, prev.TokenHash)
@@ -849,7 +849,7 @@ func (m *mockSessionRepo) UpdateRefreshToken(_ context.Context, input storage.Up
 		}
 	}
 
-	return nil, domain.ErrInvalidRefreshToken
+	return nil, domain.ErrRefreshTokenInvalid
 }
 
 func (m *mockSessionRepo) UpdateActiveOrgRoleForUser(_ context.Context, _, _ string, _ domain.OrgRole) error {
@@ -1065,7 +1065,7 @@ func (m *mockHasher) Hash(password string) (string, error) {
 func (m *mockHasher) Compare(password, hash string) error {
 	sum := sha256.Sum256([]byte(password))
 	if hex.EncodeToString(sum[:]) != hash {
-		return domain.ErrInvalidCredentials
+		return domain.ErrCredentialsInvalid
 	}
 	return nil
 }
@@ -1481,7 +1481,7 @@ func (m *mockOrgRepo) TryDecrementOrgOwnerCount(_ context.Context, orgID string)
 		}
 	}
 	if count < 1 {
-		return domain.ErrCannotRemoveLastOwner
+		return domain.ErrOrgLastOwner
 	}
 	return nil
 }

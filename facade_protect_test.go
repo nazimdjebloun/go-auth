@@ -243,7 +243,7 @@ func TestProtectRejectsMismatchedRoute(t *testing.T) {
 	for range 2 {
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, httptest.NewRequest("GET", "/widget/one", strings.NewReader("")))
-		if w.Code != 404 || w.Header().Get("Content-Type") != "application/json" || !strings.Contains(w.Body.String(), `"error":"not_found"`) {
+		if w.Code != 404 || w.Header().Get("Content-Type") != "application/json" || !strings.Contains(w.Body.String(), `"error":"route_not_found"`) {
 			t.Fatalf("mismatch: %d %q %s", w.Code, w.Header().Get("Content-Type"), w.Body)
 		}
 	}

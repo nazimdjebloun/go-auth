@@ -35,7 +35,7 @@
 - Organization membership checks return `org_member_not_found` rather than a
   permission error when exposing membership would permit probing.
 - Organization role failures return `org_forbidden`.
-- A revoked signup invite redeems as `invite_already_used`, not
+- A revoked signup invite redeems as `invite_used`, not
   `invite_revoked`.
 - The module path is `github.com/nazimdjebloun/go-auth`; implementation-only
   packages belong under `internal/`.

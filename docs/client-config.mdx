@@ -81,7 +81,7 @@ async function getCSRFToken(force = false): Promise<string> {
 }
 
 const csrfErrors = new Set([
-  "csrf_token_missing", "csrf_token_invalid", "csrf_token_mismatch",
+  "csrf_token_required", "csrf_token_invalid", "csrf_token_mismatch",
 ])
 
 let onUnauthorized: (() => void) | null = null
@@ -680,7 +680,7 @@ All API errors follow the same shape:
 
 ```json
 {
-  "error": "invalid_credentials",
+  "error": "credentials_invalid",
   "message": "Wrong email or password"
 }
 ```

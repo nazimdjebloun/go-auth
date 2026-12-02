@@ -487,7 +487,7 @@ func (m *MockOrgRepo) TryDecrementOrgOwnerCount(ctx context.Context, orgID strin
 		}
 	}
 	if count < 1 {
-		return domain.ErrCannotRemoveLastOwner
+		return domain.ErrOrgLastOwner
 	}
 	return nil
 }

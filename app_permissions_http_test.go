@@ -498,7 +498,7 @@ func TestAppPermissionsHTTPPromotionRequiresFreshAssurance(t *testing.T) {
 	if err != nil || login.RequiresTwoFactor || login.Session == nil {
 		t.Fatalf("delegated login imposed admin MFA: %+v %v", login, err)
 	}
-	if result, err := f.a.Services().Auth.AdminLogin(ctx, api.LoginInput{Email: account.User.Email, Password: "Passw0rd!"}); !errors.Is(err, domain.ErrInvalidCredentials) || result != nil {
+	if result, err := f.a.Services().Auth.AdminLogin(ctx, api.LoginInput{Email: account.User.Email, Password: "Passw0rd!"}); !errors.Is(err, domain.ErrCredentialsInvalid) || result != nil {
 		t.Fatalf("delegated role accepted at admin login: %+v %v", result, err)
 	}
 	adminRole, err := permissions.GetUserRole(ctx, api.GetAppUserRoleInput{Actor: f.admin, UserID: f.admin.UserID})
@@ -567,7 +567,7 @@ func TestAppPermissionsHTTPDelegatedRoleMFASettings(t *testing.T) {
 			if err != nil || login.RequiresTwoFactor != required || (login.Session != nil) == required {
 				t.Fatalf("delegated password login MFA: %+v %v", login, err)
 			}
-			if result, err := f.a.Services().Auth.AdminLogin(ctx, input); !errors.Is(err, domain.ErrInvalidCredentials) || result != nil {
+			if result, err := f.a.Services().Auth.AdminLogin(ctx, input); !errors.Is(err, domain.ErrCredentialsInvalid) || result != nil {
 				t.Fatalf("delegated role accepted at admin login: %+v %v", result, err)
 			}
 			// Seed a first-factor session to check live route and direct-call policy.

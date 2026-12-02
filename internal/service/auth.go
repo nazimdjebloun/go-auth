@@ -225,7 +225,7 @@ func (s *AuthService) createAuditedLoginSession(
 // Register creates a user account.
 func (s *AuthService) Register(ctx context.Context, input api.RegisterInput) (*api.RegisterResult, error) {
 	if s.config.PasswordAuthenticationDisabled || !s.config.EmailPassword {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	if s.config.InviteOnly {
 		return nil, domain.ErrForbidden
@@ -248,7 +248,7 @@ func (s *AuthService) Register(ctx context.Context, input api.RegisterInput) (*a
 		return nil, fmt.Errorf("register: look up email: %w", err)
 	}
 	if existing != nil {
-		return nil, domain.ErrEmailAlreadyExists
+		return nil, domain.ErrEmailExists
 	}
 
 	hash, pepperVersion, err := hashPassword(s.hasher, input.Password)
@@ -282,7 +282,7 @@ func (s *AuthService) Register(ctx context.Context, input api.RegisterInput) (*a
 				// created this email between the check and this Create. The
 				// unique constraint is the real backstop; this just makes the
 				// loser's response match what GetByEmail would have found.
-				return domain.ErrEmailAlreadyExists
+				return domain.ErrEmailExists
 			}
 			s.log.Error("failed to create user", "err", err, "email", input.Email)
 			return domain.ErrInternal
@@ -335,7 +335,7 @@ func (s *AuthService) Register(ctx context.Context, input api.RegisterInput) (*a
 
 	sessResult, err := s.createAuditedLoginSession(ctx, user, input.IP, input.UserAgent, nil)
 	if err != nil {
-		if errors.Is(err, domain.ErrInvalidCredentials) || errors.Is(err, domain.ErrUserBanned) {
+		if errors.Is(err, domain.ErrCredentialsInvalid) || errors.Is(err, domain.ErrUserBanned) {
 			return nil, err
 		}
 		s.log.Error("failed to create session", "err", err, "user_id", user.ID)
@@ -355,7 +355,7 @@ func (s *AuthService) Register(ctx context.Context, input api.RegisterInput) (*a
 // when the user must verify their email before a session can be issued.
 func (s *AuthService) authenticate(ctx context.Context, input api.LoginInput) (*domain.User, bool, error) {
 	if s.config.PasswordAuthenticationDisabled {
-		return nil, false, domain.ErrMethodDisabled
+		return nil, false, domain.ErrSignInMethodDisabled
 	}
 	input.Email = strings.TrimSpace(strings.ToLower(input.Email))
 
@@ -386,7 +386,7 @@ func (s *AuthService) authenticate(ctx context.Context, input api.LoginInput) (*
 			return nil, false, domain.ErrPasswordWorkBusy
 		}
 		// Unknown formats fail closed inside the registry, but the client
-		// still gets the same invalid_credentials response as every other
+		// still gets the same credentials_invalid response as every other
 		// failed comparison. Returning a distinct status here would turn a
 		// damaged row into an account-enumeration signal.
 		if errors.Is(err, registry.ErrUnsupportedHashFormat) {
@@ -396,7 +396,7 @@ func (s *AuthService) authenticate(ctx context.Context, input api.LoginInput) (*
 			s.log.Error("login refused: stored password pepper version unavailable",
 				"user_id", user.ID, "pepper_version", *user.PasswordPepperVersion)
 		}
-		return nil, false, domain.ErrInvalidCredentials
+		return nil, false, domain.ErrCredentialsInvalid
 	}
 
 	if user.IsBanned {
@@ -463,7 +463,7 @@ func (s *AuthService) rehashIfNeeded(ctx context.Context, user *domain.User, pas
 // Argon2id deployments burn their configured KDF rather than a fixed stand-in.
 func (s *AuthService) burnDummyPasswordVerification(password string) error {
 	err := s.hasher.Compare(password, s.dummyHashForTiming())
-	return passwordCompareError(err, domain.ErrInvalidCredentials)
+	return passwordCompareError(err, domain.ErrCredentialsInvalid)
 }
 
 // dummyHashForTiming returns a hash in the current hasher's format for the
@@ -506,7 +506,7 @@ func (s *AuthService) Login(ctx context.Context, input api.LoginInput) (*api.Log
 	if aerr != nil {
 		if s.audit != nil {
 			// The audit failure must not replace the domain error: a failed
-			// login has to answer invalid_credentials, not a 500 about
+			// login has to answer credentials_invalid, not a 500 about
 			// audit storage. This is a non-transactional site, so the
 			// record autocommits and fail-closed degrades to fail-open
 			// (nothing to roll back) — Record cannot fail here in any mode.
@@ -546,7 +546,7 @@ func (s *AuthService) Login(ctx context.Context, input api.LoginInput) (*api.Log
 		return audit.NewLoginEvent(user.ID, sessionID, net.ParseIP(input.IP), input.UserAgent, true)
 	})
 	if err != nil {
-		if errors.Is(err, domain.ErrInvalidCredentials) || errors.Is(err, domain.ErrUserBanned) {
+		if errors.Is(err, domain.ErrCredentialsInvalid) || errors.Is(err, domain.ErrUserBanned) {
 			return nil, err
 		}
 		s.log.Error("failed to create session", "err", err, "user_id", user.ID)
@@ -568,7 +568,7 @@ func (s *AuthService) Login(ctx context.Context, input api.LoginInput) (*api.Log
 }
 
 // AdminLogin authenticates a user and requires the admin role.
-// Non-admin users are rejected with generic invalid_credentials so the
+// Non-admin users are rejected with generic credentials_invalid so the
 // endpoint never reveals whether an account is an admin.
 func (s *AuthService) AdminLogin(ctx context.Context, input api.LoginInput) (*api.LoginResult, error) {
 	ctx = sessioncontext.With(ctx, sessioncontext.Admin)
@@ -594,7 +594,7 @@ func (s *AuthService) AdminLogin(ctx context.Context, input api.LoginInput) (*ap
 				s.log.Error("admin login-failed audit record error", "err", err)
 			}
 		}
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 
 	if requiresVerification {
@@ -625,7 +625,7 @@ func (s *AuthService) AdminLogin(ctx context.Context, input api.LoginInput) (*ap
 		return audit.NewAdminLoginSuccessEvent(user.ID, sessionID, net.ParseIP(input.IP), input.UserAgent)
 	})
 	if err != nil {
-		if errors.Is(err, domain.ErrInvalidCredentials) || errors.Is(err, domain.ErrUserBanned) {
+		if errors.Is(err, domain.ErrCredentialsInvalid) || errors.Is(err, domain.ErrUserBanned) {
 			return nil, err
 		}
 		s.log.Error("failed to create session", "err", err, "user_id", user.ID)
@@ -697,7 +697,7 @@ func isSessionValidationRejection(err error) bool {
 	return errors.Is(err, domain.ErrSessionNotFound) ||
 		errors.Is(err, domain.ErrSessionExpired) ||
 		errors.Is(err, domain.ErrSessionRevoked) ||
-		errors.Is(err, domain.ErrMaxLifetimeExceeded)
+		errors.Is(err, domain.ErrSessionLifetimeExceeded)
 }
 
 // Logout ends a session.
@@ -728,7 +728,7 @@ func (s *AuthService) ChangeName(ctx context.Context, input api.ChangeNameInput)
 		return domain.ErrUserNotFound
 	}
 	if input.Name == "" {
-		return domain.NewError("validation_error", "Name cannot be empty")
+		return domain.ErrNameRequired
 	}
 	if err := updateUserName(ctx, s.users, user, input.Name, time.Now().UTC()); err != nil {
 		s.log.Error("failed to update name", "err", err, "user_id", input.UserID)
@@ -754,12 +754,12 @@ func (s *AuthService) DeleteAccount(ctx context.Context, input api.DeleteAccount
 	}
 
 	if !user.HasPassword() {
-		return domain.ErrPasswordRequired
+		return domain.NewError("password_not_set", "This account has no password; delete it with an emailed code")
 	}
 	verified := *user
 	user = &verified
 	if err := comparePassword(s.hasher, input.Password, *user.PasswordHash, user.PasswordPepperVersion); err != nil {
-		return passwordCompareError(err, domain.NewError("wrong_password", "Password is incorrect"))
+		return passwordCompareError(err, domain.ErrPasswordInvalid)
 	}
 
 	// Account deletion requires the coordinator: one transaction unwinding
@@ -803,7 +803,7 @@ func (s *AuthService) RequestDeleteAccount(ctx context.Context, userID string) e
 	}
 
 	if user.HasPassword() {
-		return domain.NewError("password_account", "Use DELETE /auth/account with password to delete your account")
+		return domain.NewError("password_required", "This account has a password; delete it with DELETE /auth/account and the password")
 	}
 
 	if s.mailer == nil {
@@ -907,19 +907,19 @@ func (s *AuthService) ConfirmDeleteAccount(ctx context.Context, input api.Confir
 		return fmt.Errorf("confirm delete account: lookup: %w", err)
 	}
 	if token == nil {
-		return domain.ErrDeleteCodeInvalid
+		return domain.ErrCodeInvalid
 	}
 
 	if token.Type != domain.TokenDeleteAccount {
-		return domain.ErrDeleteCodeInvalid
+		return domain.ErrCodeInvalid
 	}
 
 	if token.UsedAt != nil {
-		return domain.ErrDeleteCodeAlreadyUsed
+		return domain.ErrCodeUsed
 	}
 
 	if time.Now().UTC().After(token.ExpiresAt) {
-		return domain.ErrDeleteCodeExpired
+		return domain.ErrCodeExpired
 	}
 
 	if !s.config.verifyCode(input.Code, token.TokenHash) {
@@ -927,13 +927,13 @@ func (s *AuthService) ConfirmDeleteAccount(ctx context.Context, input api.Confir
 		// was hashed under a retired one: expired (request a new code), not
 		// invalid (retype it).
 		if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
-			return domain.ErrDeleteCodeExpired
+			return domain.ErrCodeExpired
 		}
-		return domain.ErrDeleteCodeInvalid
+		return domain.ErrCodeInvalid
 	}
 
 	if token.UserID == nil || *token.UserID != input.UserID {
-		return domain.ErrDeleteCodeInvalid
+		return domain.ErrCodeInvalid
 	}
 
 	// Claim the validated code and delete atomically. Do not write the token

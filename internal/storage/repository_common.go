@@ -12,6 +12,6 @@ import (
 // sqlstore: service depends on port and domain only, and checking
 // errors.Is(err, ErrDuplicateKey) lets it react to the race without
 // importing sqlstore or knowing which driver produced the error. Callers
-// translate it to the appropriate domain sentinel (domain.ErrEmailAlreadyExists,
-// domain.ErrOrgSlugExists, domain.ErrProviderAccountExists, ...).
+// translate it to the appropriate domain sentinel (domain.ErrEmailExists,
+// domain.ErrOrgSlugExists, domain.ErrProviderInUse, ...).
 var ErrDuplicateKey = errors.New("port: duplicate key")

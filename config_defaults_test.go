@@ -482,7 +482,7 @@ func TestCSRFToken_Mandatory(t *testing.T) {
 	w := httptest.NewRecorder()
 	h, _ := a.Handler("POST /auth/login")
 	h.ServeHTTP(w, req)
-	if w.Code != 403 || !strings.Contains(w.Body.String(), "csrf_token_missing") {
+	if w.Code != 403 || !strings.Contains(w.Body.String(), "csrf_token_required") {
 		t.Fatalf("missing token accepted: %d %s", w.Code, w.Body.String())
 	}
 }

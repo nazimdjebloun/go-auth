@@ -95,7 +95,7 @@ func TestRegisterVerificationDeliveryPreservesCreatedAccount(t *testing.T) {
 			if failure != "none" && failure != "cleanup" && last != nil {
 				t.Fatal("failed delivery left an outstanding code")
 			}
-			if duplicate, err := svc.Register(t.Context(), input); duplicate != nil || !errors.Is(err, domain.ErrEmailAlreadyExists) {
+			if duplicate, err := svc.Register(t.Context(), input); duplicate != nil || !errors.Is(err, domain.ErrEmailExists) {
 				t.Fatalf("duplicate signup result=%v err=%v", duplicate, err)
 			}
 			login, err := svc.Login(t.Context(), api.LoginInput{Email: input.Email, Password: input.Password})

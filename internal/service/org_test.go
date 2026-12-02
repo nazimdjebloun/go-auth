@@ -747,8 +747,8 @@ func TestRemoveMember_CannotRemoveLastOwner(t *testing.T) {
 
 	// Self-removal (actorID == userID) skips the admin-role check.
 	err := svc.RemoveMember(ctx, api.RemoveMemberInput{OrgID: org.ID, UserID: "owner-1", ActorID: "owner-1"})
-	if err != domain.ErrCannotRemoveLastOwner {
-		t.Errorf("expected ErrCannotRemoveLastOwner, got %v", err)
+	if err != domain.ErrOrgLastOwner {
+		t.Errorf("expected ErrOrgLastOwner, got %v", err)
 	}
 }
 
@@ -817,8 +817,8 @@ func TestUpdateMemberRole_CannotDemoteLastOwner(t *testing.T) {
 	err := svc.UpdateMemberRole(ctx, api.UpdateMemberRoleInput{
 		OrgID: org.ID, UserID: "owner-1", NewRole: domain.OrgRoleMember, ActorID: "owner-1",
 	})
-	if err != domain.ErrCannotRemoveLastOwner {
-		t.Errorf("expected ErrCannotRemoveLastOwner, got %v", err)
+	if err != domain.ErrOrgLastOwner {
+		t.Errorf("expected ErrOrgLastOwner, got %v", err)
 	}
 }
 
@@ -859,8 +859,8 @@ func TestLeaveOrg_LastOwnerBlocked(t *testing.T) {
 	org, _ := svc.CreateOrg(ctx, api.CreateOrgInput{Name: "O", Slug: "acme", OwnerID: "owner-1"})
 
 	err := svc.LeaveOrg(ctx, api.LeaveOrgInput{OrgID: org.ID, UserID: "owner-1"})
-	if err != domain.ErrCannotRemoveLastOwner {
-		t.Errorf("expected ErrCannotRemoveLastOwner, got %v", err)
+	if err != domain.ErrOrgLastOwner {
+		t.Errorf("expected ErrOrgLastOwner, got %v", err)
 	}
 }
 

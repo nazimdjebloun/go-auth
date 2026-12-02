@@ -12,7 +12,7 @@ import (
 //
 //	http.ListenAndServe(":8080", auth.JSONErrors(mux))
 //
-// GET /auth/nope then answers 404 {"error":"not_found",...} and GET /auth/login
+// GET /auth/nope then answers 404 {"error":"route_not_found",...} and GET /auth/login
 // answers 405 {"error":"method_not_allowed",...}, keeping ServeMux's Allow
 // header. Only requests that no registered pattern matches are affected: your
 // own routes and sub-routers under those prefixes, ServeMux's canonical-path
@@ -58,7 +58,7 @@ type routeErrorWriter struct {
 func (w *routeErrorWriter) WriteHeader(status int) {
 	switch status {
 	case http.StatusNotFound:
-		w.replace(status, "not_found", "No route matches this request")
+		w.replace(status, "route_not_found", "No route matches this request")
 	case http.StatusMethodNotAllowed:
 		w.replace(status, "method_not_allowed", "This route does not accept the request method; see the Allow header")
 	default:

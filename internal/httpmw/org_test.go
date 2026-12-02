@@ -214,8 +214,8 @@ func TestRequireActiveOrg_NoSession(t *testing.T) {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
 	body := decodeErrorBody(t, rec)
-	if body["error"] != "no_active_org" {
-		t.Errorf("expected no_active_org, got %s", body["error"])
+	if body["error"] != "active_org_required" {
+		t.Errorf("expected active_org_required, got %s", body["error"])
 	}
 }
 
@@ -233,8 +233,8 @@ func TestRequireActiveOrg_SessionWithoutActiveOrg(t *testing.T) {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
 	body := decodeErrorBody(t, rec)
-	if body["error"] != "no_active_org" {
-		t.Errorf("expected no_active_org, got %s", body["error"])
+	if body["error"] != "active_org_required" {
+		t.Errorf("expected active_org_required, got %s", body["error"])
 	}
 }
 

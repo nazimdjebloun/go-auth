@@ -47,10 +47,10 @@ func TestAccountDeletionRechecksPasswordIdentity(t *testing.T) {
 			switch action {
 			case "change":
 				err = passwords.ChangePassword(ctx, api.ChangePasswordInput{UserID: f.userID, OldPassword: "OldPass1!", NewPassword: "OwnerNew2!"})
-				want = domain.ErrInvalidCredentials
+				want = domain.ErrCredentialsInvalid
 			case "reset":
 				err = passwords.ResetPassword(ctx, api.ResetPasswordInput{Code: f.code, NewPassword: "OwnerNew2!"})
-				want = domain.ErrInvalidCredentials
+				want = domain.ErrCredentialsInvalid
 			case "ban":
 				now := time.Now().UTC()
 				err = f.users.SetBanStatus(ctx, f.userID, true, &now, now)

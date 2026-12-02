@@ -22,7 +22,7 @@ func (h *OAuthHandlers) inviteBindingCookie(value string, maxAge int) *http.Cook
 // InitiateInvite starts invited provider signup without opening public signup.
 func (h *OAuthHandlers) InitiateInvite(w http.ResponseWriter, r *http.Request) {
 	if h.disabled() {
-		h.writeError(w, domain.ErrMethodDisabled)
+		h.writeError(w, domain.ErrSignInMethodDisabled)
 		return
 	}
 	var body struct {
@@ -43,7 +43,7 @@ func (h *OAuthHandlers) InitiateInvite(w http.ResponseWriter, r *http.Request) {
 // VerifyInviteEmail completes address proof before creating an OAuth account.
 func (h *OAuthHandlers) VerifyInviteEmail(w http.ResponseWriter, r *http.Request) {
 	if h.disabled() {
-		h.writeError(w, domain.ErrMethodDisabled)
+		h.writeError(w, domain.ErrSignInMethodDisabled)
 		return
 	}
 	var body struct {

@@ -49,11 +49,11 @@ func TestMiddlewareErrorEnvelope(t *testing.T) {
 		status  int
 		code    string
 	}{
-		{name: "origin missing", wrap: originMiddleware, status: 403, code: "csrf_headers_missing"},
+		{name: "origin missing", wrap: originMiddleware, status: 403, code: "csrf_origin_required"},
 		{name: "origin denied", wrap: originMiddleware, origin: "https://other.example", status: 403, code: "csrf_origin_denied"},
 		{name: "referer denied", wrap: originMiddleware, referer: "https://other.example/page", status: 403, code: "csrf_origin_denied"},
-		{name: "token cookie missing", wrap: tokenMiddleware(secret), header: signed, status: 403, code: "csrf_token_missing"},
-		{name: "token header missing", wrap: tokenMiddleware(secret), cookie: signed, status: 403, code: "csrf_token_missing"},
+		{name: "token cookie missing", wrap: tokenMiddleware(secret), header: signed, status: 403, code: "csrf_token_required"},
+		{name: "token header missing", wrap: tokenMiddleware(secret), cookie: signed, status: 403, code: "csrf_token_required"},
 		{name: "token invalid", wrap: tokenMiddleware(secret), cookie: "forged", header: "forged", status: 403, code: "csrf_token_invalid"},
 		{name: "token mismatch", wrap: tokenMiddleware(secret), cookie: signed, header: "different", status: 403, code: "csrf_token_mismatch"},
 		{name: "signing key missing", wrap: tokenMiddleware(nil), method: "GET", status: 500, code: "internal_error"},

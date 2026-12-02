@@ -55,7 +55,7 @@ The **Client** examples below call a small `apiRequest(baseUrl, method, path, bo
 
 ## Origin checking
 
-Routes behind go-auth's Origin check (the built-in routes, `Protect`, `Handle` and `RequireCSRF`) check state-changing requests (`POST`/`PUT`/`PATCH`/`DELETE`) before they reach a handler. A request with **neither** an `Origin` nor a `Referer` header gets a JSON `403` with error code `csrf_headers_missing` — which is why every `curl` example on this page below sets `-H "Origin: https://myapp.com"`. Without it, they 403 against any real deployment.
+Routes behind go-auth's Origin check (the built-in routes, `Protect`, `Handle` and `RequireCSRF`) check state-changing requests (`POST`/`PUT`/`PATCH`/`DELETE`) before they reach a handler. A request with **neither** an `Origin` nor a `Referer` header gets a JSON `403` with error code `csrf_origin_required` — which is why every `curl` example on this page below sets `-H "Origin: https://myapp.com"`. Without it, they 403 against any real deployment.
 
 <Callout type="warn" title="This is a plausibility check, not proof the request came from a browser">
   `Origin` is a browser signal, not a credential: a command-line client can send the same header. It protects a victim's browser from cross-site requests; it does not restrict direct API clients. CSRF tokens, rate limits, and application rules enforce the remaining controls.
@@ -152,9 +152,9 @@ Alongside this body, a binding cookie is set (`_2fa_challenge` by default) — s
 |---|---|---|
 | `invalid_json` | 400 | Malformed request body |
 | `name_required` | 400 | `name` was empty after trimming |
-| `weak_password` | 400 | Fails `PasswordPolicy` — the message names exactly what's missing, e.g. `Password must be at least 8 characters with an uppercase letter` |
-| `email_already_exists` | 409 | An account with that email already exists — including the loser of a race between two concurrent registrations for the same email |
-| `method_disabled` | 503 | `EmailPassword` is `false` |
+| `password_weak` | 400 | Fails `PasswordPolicy` — the message names exactly what's missing, e.g. `Password must be at least 8 characters with an uppercase letter` |
+| `email_exists` | 409 | An account with that email already exists — including the loser of a race between two concurrent registrations for the same email |
+| `sign_in_method_disabled` | 503 | `EmailPassword` is `false` |
 | `forbidden` | 403 | `AllowPublic` is `false` — registration is invite-only |
 | `internal_error` | 500 | Hashing or database failure |
 
@@ -262,7 +262,7 @@ Only relevant when `RequireEmailVerification: true`. Two ways in: a link with a 
 | Code | Status | Cause |
 |---|---|---|
 | `code_invalid` | 400 | Code doesn't match any token, or matches one of the wrong type |
-| `code_already_used` | 410 | Code was already redeemed |
+| `code_used` | 410 | Code was already redeemed |
 | `code_expired` | 410 | Past `VerificationCodeTTL` |
 | `user_not_found` | 404 | The user behind the token no longer exists |
 | `internal_error` | 500 | Database failure while marking the user verified or the token used |
@@ -324,9 +324,9 @@ Two-step: look up the invite to pre-fill the form, then complete registration wi
 
 | Code | Status | Cause |
 |---|---|---|
-| `missing_token` | 400 | `code` omitted |
+| `code_required` | 400 | `code` omitted |
 | `invite_not_found` | 404 | Code doesn't match any invite |
-| `invite_already_used` | 410 | Invite was already accepted |
+| `invite_used` | 410 | Invite was already accepted |
 | `invite_expired` | 410 | Invite has expired |
 | `invite_revoked` | 403 | Invite was revoked by an admin |
 
@@ -342,12 +342,12 @@ Two-step: look up the invite to pre-fill the form, then complete registration wi
 
 | Code | Status | Cause |
 |---|---|---|
-| `method_disabled` | 503 | `InviteSignup` is `false` |
+| `sign_in_method_disabled` | 503 | `InviteSignup` is `false` |
 | `invite_not_found` | 404 | Bad code |
-| `invite_already_used` / `invite_expired` | 410 | Invite no longer usable — a revoked invite also surfaces as `invite_already_used` |
+| `invite_used` / `invite_expired` | 410 | Invite no longer usable — a revoked invite also surfaces as `invite_used` |
 | `name_required` | 400 | Blank name |
 | `password_mismatch` | 400 | `password` doesn't match `confirmPassword` |
-| `weak_password` | 400 | Fails `PasswordPolicy` |
+| `password_weak` | 400 | Fails `PasswordPolicy` |
 
 #### curl
 
@@ -460,11 +460,11 @@ Same shape and same binding cookie as the register case above — see [Two-facto
 | Code | Status | Cause |
 |---|---|---|
 | `invalid_json` | 400 | Malformed body |
-| `invalid_credentials` | 401 | Wrong email/password, unknown email, or an account with no password (OAuth-only) — all three look identical on purpose |
+| `credentials_invalid` | 401 | Wrong email/password, unknown email, or an account with no password (OAuth-only) — all three look identical on purpose |
 | `user_banned` | 403 | Account is banned |
 | `internal_error` | 500 | Session creation failure |
 
-`invalid_credentials` for an email that doesn't exist at all runs comparisons against a startup-generated dummy hash in the currently configured hasher's format, so that request burns the same KDF work as a wrong-password one — see [Security](../security.mdx) for why that matters.
+`credentials_invalid` for an email that doesn't exist at all runs comparisons against a startup-generated dummy hash in the currently configured hasher's format, so that request burns the same KDF work as a wrong-password one — see [Security](../security.mdx) for why that matters.
 
 #### curl
 
@@ -549,9 +549,9 @@ Session and refresh cookies are set here, not on the original gated response —
 
 | Code | Status | Cause |
 |---|---|---|
-| `two_factor_code_invalid` | 400 | Wrong code, wrong/missing binding cookie, or the lineage already hit its 5-guess cap — all three look identical on purpose |
-| `two_factor_code_expired` | 410 | Past `TwoFactorConfig.CodeTTL` (default 5m) |
-| `two_factor_code_already_used` | 410 | This challenge already completed a login |
+| `code_invalid` | 400 | Wrong code, wrong/missing binding cookie, or the lineage already hit its 5-guess cap — all three look identical on purpose |
+| `code_expired` | 410 | Past `TwoFactorConfig.CodeTTL` (default 5m) |
+| `code_used` | 410 | This challenge already completed a login |
 
 #### curl
 
@@ -603,7 +603,7 @@ For a complete two-factor form with resend, see [Client → Two-factor](./client
 
 Body: `{ "challengeId": "..." }`. Refreshes the code on the same challenge — `challengeId` doesn't change, so the client doesn't need to update it. Capped at 3 resends per challenge; combined with the 5-guess attempt cap, this is what keeps the guess budget bounded rather than resettable on demand.
 
-An unknown or binding-mismatched `challengeId` gets the same generic `200` as a real resend (`challenge_not_found`, "If the challenge is valid, a new code has been sent") — the endpoint never confirms or denies which challenge IDs are real.
+An unknown, finished or binding-mismatched `challengeId` gets `400 challenge_invalid`: send the user back to sign in for a new challenge. Without the binding cookie every ID gets this answer, so the endpoint cannot be used to probe which challenge IDs are real.
 
 #### curl
 

@@ -99,6 +99,6 @@ func (a *Auth) reportPatternMismatch(pattern string, mux *http.ServeMux, next ht
 			logger.Error("goauth: Protect pattern does not match the request its router sent; register the same pattern on the router, or use Auth.Handle to write it once",
 				"pattern", pattern, "router_pattern", r.Pattern, "method", r.Method, "path", r.URL.Path)
 		}
-		httperr.Write(w, http.StatusNotFound, "not_found", "No route matches this request", a.cfg.logger)
+		httperr.Write(w, http.StatusNotFound, "route_not_found", "No route matches this request", a.cfg.logger)
 	})
 }

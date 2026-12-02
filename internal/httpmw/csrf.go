@@ -67,7 +67,7 @@ func OriginCheck(allowedOrigins []string, allowMissing bool, trustedIPs []string
 				}
 				// Debug: normal non-browser/strict-mode traffic, high volume, deliberately below default log level to avoid flooding — raise handler level to Debug to see these.
 				logRejectedRequest(r, logger, slog.LevelDebug, "csrf rejected", "missing origin and referer")
-				httperr.Write(w, http.StatusForbidden, "csrf_headers_missing", "CSRF Origin or Referer header is required", logger)
+				httperr.Write(w, http.StatusForbidden, "csrf_origin_required", "CSRF Origin or Referer header is required", logger)
 				return
 			}
 

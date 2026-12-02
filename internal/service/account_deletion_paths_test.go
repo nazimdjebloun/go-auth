@@ -31,22 +31,22 @@ func TestAccountDeletion_CodeClaimAndRollback(t *testing.T) {
 				deletionExec(t, f, `UPDATE organization_members SET role='member' WHERE user_id='00000000-0000-4000-8000-000000000090'`)
 				deletionExec(t, f, `UPDATE organizations SET owner_count=1`)
 				wantOwners = 1
-				want = domain.ErrCannotRemoveLastOwner
+				want = domain.ErrOrgLastOwner
 			case "last admin":
 				deletionExec(t, f, `UPDATE users SET role='admin' WHERE id=$1`, f.userID)
-				want = domain.ErrCannotDeleteLastAdmin
+				want = domain.ErrLastAdmin
 			case "late failure":
 				deletionExec(t, f, `CREATE TRIGGER fail_delete BEFORE DELETE ON users BEGIN SELECT RAISE(ABORT,'late delete failure'); END`)
 				want = domain.ErrInternal
 			case "used code":
 				deletionExec(t, f, `UPDATE verification_tokens SET used_at=$1`, time.Now().UTC())
-				want = domain.ErrDeleteCodeAlreadyUsed
+				want = domain.ErrCodeUsed
 			case "expired code":
 				deletionExec(t, f, `UPDATE verification_tokens SET expires_at=$1`, time.Now().UTC().Add(-time.Hour))
-				want = domain.ErrDeleteCodeExpired
+				want = domain.ErrCodeExpired
 			case "wrong code":
 				code = "WRONG123"
-				want = domain.ErrDeleteCodeInvalid
+				want = domain.ErrCodeInvalid
 			}
 			svc := NewAuthService(f.db, f.users, f.sessions, f.tokens, f.hasher, nil, nil, cfg, nil, nil, nil)
 			svc.AttachAccountDeletion(deletionCoordinator(f))
@@ -103,7 +103,7 @@ func TestAccountDeletion_PasswordAndAdminPaths(t *testing.T) {
 				svc.AttachAccountDeletion(deletionCoordinator(f))
 				err = svc.DeleteUser(context.Background(), api.DeleteUserInput{ActorID: "00000000-0000-4000-8000-000000000090", UserID: f.userID})
 			}
-			if !errors.Is(err, domain.ErrCannotRemoveLastOwner) {
+			if !errors.Is(err, domain.ErrOrgLastOwner) {
 				t.Fatalf("got %v", err)
 			}
 			assertDeletionRolledBack(t, f, 1)

@@ -202,7 +202,7 @@ for i in $(seq 1 6); do
 done
 ```
 
-With a fresh login bucket and an allowed origin, the first five responses come back `401 invalid_credentials`; the sixth is `429` with `Retry-After` and `X-RateLimit-Remaining: 0`. curl maintains the HttpOnly cookies in its jar; the CSRF token comes from bootstrap JSON. No browser JavaScript reads authentication or CSRF cookies.
+With a fresh login bucket and an allowed origin, the first five responses come back `401 credentials_invalid`; the sixth is `429` with `Retry-After` and `X-RateLimit-Remaining: 0`. curl maintains the HttpOnly cookies in its jar; the CSRF token comes from bootstrap JSON. No browser JavaScript reads authentication or CSRF cookies.
 
 ---
 

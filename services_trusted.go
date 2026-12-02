@@ -90,9 +90,9 @@ type TrustedVerifyOperations interface {
 	VerifyEmail(ctx context.Context, code string) (*domain.User, error)
 	SendVerification(ctx context.Context, user *domain.User) (*api.VerificationResult, error)
 	ResendVerification(ctx context.Context, userID string) (*api.VerificationResult, error)
-	// SendVerificationByEmail durably queues a public request and returns the
-	// generic email_not_found sentinel; its result never reports actual delivery.
-	SendVerificationByEmail(ctx context.Context, email string) (*api.VerificationResult, error)
+	// SendVerificationByEmail durably queues a public request. A nil error
+	// never reports whether the address has an account or mail was delivered.
+	SendVerificationByEmail(ctx context.Context, email string) error
 }
 
 var _ TrustedVerifyOperations = (*service.VerificationService)(nil)

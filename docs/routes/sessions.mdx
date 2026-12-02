@@ -35,7 +35,7 @@ session can still finish verification and log out.
 
 POST /auth/refresh · `routes.RefreshSession`
 
-Rotates both tokens using the refresh cookie and sets the new cookies only while the session is within its idle timeout and optional maximum lifetime. No body: the refresh token is read from the cookie, not the JSON. A service-level refresh failure clears both cookies; a missing or empty refresh cookie returns `401 invalid_refresh` without clearing cookies. `Auth:` refresh cookie.
+Rotates both tokens using the refresh cookie and sets the new cookies only while the session is within its idle timeout and optional maximum lifetime. No body: the refresh token is read from the cookie, not the JSON. A service-level refresh failure clears both cookies; a missing or empty refresh cookie returns `401 refresh_token_required` without clearing cookies. `Auth:` refresh cookie.
 
 **Response `200 OK`:**
 
@@ -54,7 +54,7 @@ It does not include a `session` object. Show the verification screen instead of
 rendering protected content. Refresh retains the session for verification;
 protected routes continue to enforce the current policy.
 
-**Errors:** `invalid_refresh` (no refresh cookie was sent).
+**Errors:** `refresh_token_required` (no refresh cookie was sent).
 
 ### List sessions
 

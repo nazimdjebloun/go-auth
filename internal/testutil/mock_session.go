@@ -377,10 +377,10 @@ func (m *MockSessionRepo) UpdateRefreshToken(ctx context.Context, input storage.
 			return nil, domain.ErrSessionRevoked
 		}
 		if now.After(s.RefreshExpiresAt) {
-			return nil, domain.ErrRefreshExpired
+			return nil, domain.ErrRefreshTokenExpired
 		}
 		if input.MaxLifetime > 0 && now.After(s.CreatedAt.Add(input.MaxLifetime)) {
-			return nil, domain.ErrMaxLifetimeExceeded
+			return nil, domain.ErrSessionLifetimeExceeded
 		}
 
 		// Rotate
@@ -401,7 +401,7 @@ func (m *MockSessionRepo) UpdateRefreshToken(ctx context.Context, input storage.
 	for _, prev := range m.byID {
 		if prev.PreviousRefreshHash == input.OldRefreshHash {
 			if prev.RefreshRotatedAt != nil && now.Sub(*prev.RefreshRotatedAt) < input.GraceWindow {
-				return nil, domain.ErrTokenAlreadyRotated
+				return nil, domain.ErrRefreshTokenUsed
 			}
 			delete(m.byID, prev.ID)
 			delete(m.sessions, prev.TokenHash)
@@ -410,7 +410,7 @@ func (m *MockSessionRepo) UpdateRefreshToken(ctx context.Context, input storage.
 		}
 	}
 
-	return nil, domain.ErrInvalidRefreshToken
+	return nil, domain.ErrRefreshTokenInvalid
 }
 
 // UpdateActiveOrgRoleForUser changes the active organization role in matching sessions.

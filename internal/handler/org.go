@@ -441,7 +441,7 @@ func (h *Handler) AcceptOrgInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Code == "" {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_code", "message": "Invite code is required"})
+		h.writeError(w, domain.NewError("code_required", "Invite code is required"))
 		return
 	}
 

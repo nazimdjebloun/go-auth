@@ -70,7 +70,10 @@ func TestEmailChangeHTTPContract(t *testing.T) {
 		}
 	}
 	f.request(t, "POST", "/auth/email/change/request", `{"newEmail":"not-email","password":"Passw0rd!"}`, created.SessionToken, 400)
-	f.request(t, "POST", "/auth/email/change/request", `{"newEmail":"new@example.com","password":"wrong"}`, created.SessionToken, 401)
+	// A wrong password is the signed-in user's typo, not an ended session.
+	if w := f.request(t, "POST", "/auth/email/change/request", `{"newEmail":"new@example.com","password":"wrong"}`, created.SessionToken, 400); !strings.Contains(w.Body.String(), `"password_invalid"`) {
+		t.Fatalf("wrong password: %s", w.Body.String())
+	}
 	for _, test := range []struct {
 		name, origin string
 		token        bool

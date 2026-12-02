@@ -419,7 +419,7 @@ or, from `/leave`:
 | Code | Status | Cause |
 |---|---|---|
 | `org_member_not_found` | 404 | That user isn't a member |
-| `cannot_remove_last_owner` | 400 | Target is the org's only Owner — removing (or leaving as) the last Owner is blocked so an org can never end up with zero owners |
+| `org_last_owner` | 400 | Target is the org's only Owner — removing (or leaving as) the last Owner is blocked so an org can never end up with zero owners |
 
 ---
 
@@ -470,7 +470,7 @@ Auth: org admin — except granting or revoking `owner`, which requires the call
 | `invalid_role` | 400 | `role` isn't `owner`/`admin`/`member` |
 | `org_member_not_found` | 404 | Target isn't a member |
 | `org_forbidden` | 403 | Caller is an Admin (not Owner) trying to grant or revoke `owner` |
-| `cannot_remove_last_owner` | 400 | Target is the sole Owner and the new role isn't `owner` |
+| `org_last_owner` | 400 | Target is the sole Owner and the new role isn't `owner` |
 
 ---
 
@@ -541,7 +541,7 @@ auth.HandleOrg(mux, "GET /projects/{projectID}", getProject,
     goauth.ActiveOrgRole(domain.OrgRoleMember))
 ```
 
-`HandleOrg` applies the complete browser chain of `Auth.Handle`, including the route's preflight, and runs the guard after authentication. It returns `no_active_org` (400) if the session has no active org and `org_forbidden` (403) if its role is below the required role. For a route that names the tenant in an `{orgID}` path segment, use `goauth.OrgRole(role)` with the same handler signature instead. With granular org permissions enabled, use `goauth.OrgPermission(key)` or `goauth.ActiveOrgPermission(key)` for live permission enforcement.
+`HandleOrg` applies the complete browser chain of `Auth.Handle`, including the route's preflight, and runs the guard after authentication. It returns `active_org_required` (400) if the session has no active org and `org_forbidden` (403) if its role is below the required role. For a route that names the tenant in an `{orgID}` path segment, use `goauth.OrgRole(role)` with the same handler signature instead. With granular org permissions enabled, use `goauth.OrgPermission(key)` or `goauth.ActiveOrgPermission(key)` for live permission enforcement.
 
 <Callout type="warning" title="Org authorization does not rewrite your SQL">
   `OrgScope` makes the tenant binding an explicit handler and repository argument, but go-auth cannot inject `org_id` into queries issued by your application. Every read, update, and delete of tenant-owned data must include `scope.OrgID` in its predicate. Filtering only by a caller-controlled resource ID can expose another tenant's row, even when this middleware authorized the request itself.
@@ -697,8 +697,8 @@ Auth: any authenticated user — the invited person has to already have (or just
 
 | Code | Status | Cause |
 |---|---|---|
-| `invalid_code` | 400 | `code` was empty |
-| `org_invite_expired` | 400 | Code doesn't match any invite, or matches one that's already been claimed or has expired — all three collapse to this one code |
+| `code_required` | 400 | `code` was empty |
+| `org_invite_expired` | 410 | Code doesn't match any invite, or matches one that's already been claimed or has expired — all three collapse to this one code |
 | `org_invite_email_mismatch` | 400 | The authenticated caller's email doesn't match the invite's — log in (or sign up) as the invited address first |
 
 ---

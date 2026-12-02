@@ -266,12 +266,12 @@ Rotates both the session token and refresh token. The refresh token comes from t
 
 | Code | Status | Cause |
 |---|---|---|
-| `invalid_refresh` | 401 | No refresh cookie |
-| `invalid_refresh_token` | 401 | Unknown refresh token, for example after sign-out or revocation |
-| `refresh_expired` | 401 | The refresh deadline (`refreshExpiresAt`) has passed |
+| `refresh_token_required` | 401 | No refresh cookie |
+| `refresh_token_invalid` | 401 | Unknown refresh token, for example after sign-out or revocation |
+| `refresh_token_expired` | 401 | The refresh deadline (`refreshExpiresAt`) has passed |
 | `session_expired` | 401 | The session timed out from inactivity, so it cannot be refreshed |
 | `session_revoked` | 401 | A refresh token was reused after its grace window; the session is revoked as suspected theft |
-| `max_lifetime_exceeded` | 401 | `MaxLifetime` since sign-in has passed |
+| `session_lifetime_exceeded` | 401 | `MaxLifetime` since sign-in has passed |
 
 ---
 

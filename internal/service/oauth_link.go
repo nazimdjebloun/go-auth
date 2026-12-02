@@ -49,10 +49,10 @@ func (s *OAuthService) finalizeLink(ctx context.Context, input api.CompleteOAuth
 		if claimed == nil || claimed.Type != domain.TokenOAuthState || claimed.UserID == nil ||
 			*claimed.UserID != user.ID || claimed.UsedAt == nil || claimed.TokenHash != state.TokenHash ||
 			claimed.Email != tokenHash || (claimed.ContextHash != "" && claimed.ContextHash != hashToken(input.Provider)) {
-			return domain.NewError("invalid_state", "Invalid or expired OAuth state")
+			return domain.ErrOAuthStateInvalid
 		}
 		if !time.Now().UTC().Before(claimed.ExpiresAt) {
-			return domain.NewError("state_expired", "OAuth state token has expired")
+			return domain.ErrOAuthStateExpired
 		}
 		_, err = s.createProviderAccount(ctx, user.ID, profile)
 		return err

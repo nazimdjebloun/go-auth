@@ -154,7 +154,7 @@ type BanUserInput struct {
 
 // BulkActionFailure reports why one user in a bulk request didn't succeed —
 // Code is the same stable AuthError code a single-user call would return
-// (e.g. "last_admin", "already_banned"), safe to match on.
+// (e.g. "last_admin", "user_already_banned"), safe to match on.
 type BulkActionFailure struct {
 	UserID  string `json:"userId"`
 	Code    string `json:"code"`

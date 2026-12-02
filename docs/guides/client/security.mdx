@@ -51,10 +51,12 @@ export const securityApi = {
 ```ts
 // lib/security-errors.ts
 const errorMessages: Record<string, string> = {
-  wrong_password: "Current password is incorrect",
-  weak_password: "Password doesn't meet requirements",
-  no_password: "No password set — use set-password instead",
-  invalid_code: "Invalid or expired code",
+  password_invalid: "Current password is incorrect",
+  password_weak: "Password doesn't meet requirements",
+  password_not_set: "No password set — use set-password instead",
+  password_already_set: "You already have a password",
+  code_invalid: "Invalid code",
+  code_used: "This code has already been used",
   code_expired: "Code has expired — request a new one",
   user_not_found: "User not found",
   email_not_verified: "Email not verified",

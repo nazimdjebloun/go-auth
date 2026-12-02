@@ -84,8 +84,8 @@ func TestRegisterDuplicateEmail(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for duplicate email, got nil")
 	}
-	if authErrCode(err) != "email_already_exists" {
-		t.Fatalf("Expected email_already_exists, got %s", authErrCode(err))
+	if authErrCode(err) != "email_exists" {
+		t.Fatalf("Expected email_exists, got %s", authErrCode(err))
 	}
 }
 
@@ -285,8 +285,8 @@ func TestLogin_OAuthOnlyUsesSameDummyVerificationAsUnknownEmail(t *testing.T) {
 		}
 
 		_, err := svc.Login(context.Background(), input)
-		if authErrCode(err) != "invalid_credentials" {
-			t.Fatalf("Login(%q) error = %v, want invalid_credentials", input.Email, err)
+		if authErrCode(err) != "credentials_invalid" {
+			t.Fatalf("Login(%q) error = %v, want credentials_invalid", input.Email, err)
 		}
 	}
 
@@ -412,8 +412,8 @@ func TestLoginUnverifiedUser_WrongPasswordDoesNotDiscloseAccount(t *testing.T) {
 	if result != nil {
 		t.Fatalf("expected no account data, got %+v", result)
 	}
-	if authErrCode(err) != "invalid_credentials" {
-		t.Fatalf("expected invalid_credentials, got %s", authErrCode(err))
+	if authErrCode(err) != "credentials_invalid" {
+		t.Fatalf("expected credentials_invalid, got %s", authErrCode(err))
 	}
 }
 
@@ -444,7 +444,7 @@ func TestLogout(t *testing.T) {
 	}
 }
 
-func TestDeleteAccount_PasswordRequired(t *testing.T) {
+func TestDeleteAccount_PasswordlessAccountHasNoPassword(t *testing.T) {
 	users := testutil.NewMockUserRepo()
 	sessions := testutil.NewMockSessionRepo()
 	tokens := testutil.NewMockTokenRepo()
@@ -471,8 +471,8 @@ func TestDeleteAccount_PasswordRequired(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for OAuth-only user, got nil")
 	}
-	if authErrCode(err) != "password_required" {
-		t.Fatalf("Expected password_required, got %s", authErrCode(err))
+	if authErrCode(err) != "password_not_set" {
+		t.Fatalf("Expected password_not_set, got %s", authErrCode(err))
 	}
 }
 
@@ -537,8 +537,8 @@ func TestRequestDeleteAccount_PasswordUser(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for password user, got nil")
 	}
-	if authErrCode(err) != "password_account" {
-		t.Fatalf("Expected password_account, got %s", authErrCode(err))
+	if authErrCode(err) != "password_required" {
+		t.Fatalf("Expected password_required, got %s", authErrCode(err))
 	}
 }
 
@@ -633,8 +633,8 @@ func TestConfirmDeleteAccount_InvalidCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for invalid code, got nil")
 	}
-	if authErrCode(err) != "delete_code_invalid" {
-		t.Fatalf("Expected delete_code_invalid, got %s", authErrCode(err))
+	if authErrCode(err) != "code_invalid" {
+		t.Fatalf("Expected code_invalid, got %s", authErrCode(err))
 	}
 }
 
@@ -677,8 +677,8 @@ func TestConfirmDeleteAccount_ExpiredCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for expired code, got nil")
 	}
-	if authErrCode(err) != "delete_code_expired" {
-		t.Fatalf("Expected delete_code_expired, got %s", authErrCode(err))
+	if authErrCode(err) != "code_expired" {
+		t.Fatalf("Expected code_expired, got %s", authErrCode(err))
 	}
 }
 
@@ -744,10 +744,10 @@ func TestConfirmDeleteAccount_CodeReuse(t *testing.T) {
 	// User-scoped HMAC comparison (see ConfirmDeleteAccount): the old code is
 	// checked against the new user's own token lineage, not looked up
 	// globally by hash, so a code minted for one user and replayed against
-	// another is simply unknown — delete_code_invalid, not
-	// delete_code_already_used. Same-user reuse still reports already_used.
-	if authErrCode(err2) != "delete_code_invalid" {
-		t.Fatalf("Expected delete_code_invalid, got %s", authErrCode(err2))
+	// another is simply unknown — code_invalid, not
+	// code_used. Same-user reuse still reports already_used.
+	if authErrCode(err2) != "code_invalid" {
+		t.Fatalf("Expected code_invalid, got %s", authErrCode(err2))
 	}
 }
 
@@ -791,8 +791,8 @@ func TestConfirmDeleteAccount_StalePepperReturnsExpired(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for rotation-stale code, got nil")
 	}
-	if authErrCode(err) != "delete_code_expired" {
-		t.Fatalf("Expected delete_code_expired, got %s", authErrCode(err))
+	if authErrCode(err) != "code_expired" {
+		t.Fatalf("Expected code_expired, got %s", authErrCode(err))
 	}
 }
 
@@ -957,8 +957,8 @@ func TestAdminLogin_NonAdmin_GenericError(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for non-admin user, got nil")
 	}
-	if authErrCode(err) != "invalid_credentials" {
-		t.Fatalf("Expected invalid_credentials, got %s", authErrCode(err))
+	if authErrCode(err) != "credentials_invalid" {
+		t.Fatalf("Expected credentials_invalid, got %s", authErrCode(err))
 	}
 	if result != nil {
 		t.Fatal("Expected nil result for non-admin user")
@@ -976,8 +976,8 @@ func TestAdminLogin_WrongPassword(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for wrong password, got nil")
 	}
-	if authErrCode(err) != "invalid_credentials" {
-		t.Fatalf("Expected invalid_credentials, got %s", authErrCode(err))
+	if authErrCode(err) != "credentials_invalid" {
+		t.Fatalf("Expected credentials_invalid, got %s", authErrCode(err))
 	}
 }
 
@@ -1003,8 +1003,8 @@ func TestAdminLogin_BannedAdmin(t *testing.T) {
 	if result != nil {
 		t.Fatalf("expected no account data, got %+v", result)
 	}
-	if authErrCode(err) != "invalid_credentials" {
-		t.Fatalf("Expected invalid_credentials for wrong password, got %s", authErrCode(err))
+	if authErrCode(err) != "credentials_invalid" {
+		t.Fatalf("Expected credentials_invalid for wrong password, got %s", authErrCode(err))
 	}
 }
 
@@ -1018,8 +1018,8 @@ func TestAdminLogin_NonexistentUser(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for nonexistent user, got nil")
 	}
-	if authErrCode(err) != "invalid_credentials" {
-		t.Fatalf("Expected invalid_credentials, got %s", authErrCode(err))
+	if authErrCode(err) != "credentials_invalid" {
+		t.Fatalf("Expected credentials_invalid, got %s", authErrCode(err))
 	}
 }
 

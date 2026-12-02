@@ -302,3 +302,117 @@ as each change lands.
   `GET /auth/sessions` and `GET /auth/oauth/providers` are rate-limited, on
   `RateLimitConfig.Default` unless `Routes` names them. A count runs its list's
   full query, yet these had no limiter at all.
+
+## Errors
+
+- Error codes follow one grammar, and one meaning has one code. A code is
+  `<subject>_<state>` (`session_expired`, `role_in_use`), `invalid_<field>`
+  for a malformed request value (`invalid_json`), or `last_<thing>` for a
+  change that would remove the last one (`last_admin`); organization codes
+  start with `org_`. Before, the same failure had a different spelling in
+  each flow, word order flipped (`invalid_state` beside `code_invalid`), and
+  some codes named no subject (`already_set`, `not_banned`). A test now
+  rejects a code outside the grammar, a code with no HTTP status and a status
+  entry nothing returns. See [How codes are named](../error-handling.mdx#how-codes-are-named).
+- Every one-time code (email verification, password reset, set password,
+  account deletion, two-factor) fails with `code_required`, `code_invalid`,
+  `code_expired` or `code_used`, and Go callers match `domain.ErrCodeInvalid`,
+  `ErrCodeExpired`, `ErrCodeUsed` and `ErrCodeRequired`. The client already
+  knows which flow it called. Expired and used are `410` in every flow: a
+  used set-password code was `400`, an expired organization invite was `400`,
+  and an expired set-password code reported `reset_token_expired`.
+
+  | Before | After |
+  |---|---|
+  | `code_invalid`, `reset_token_invalid`, `delete_code_invalid`, `two_factor_code_invalid`, `invalid_code` | `code_invalid` |
+  | `code_expired`, `reset_token_expired`, `delete_code_expired`, `two_factor_code_expired` | `code_expired` |
+  | `code_already_used`, `reset_token_already_used`, `delete_code_already_used`, `two_factor_code_already_used`, `code_used` (400) | `code_used` (410) |
+  | `missing_token` (invite lookup), `invalid_code` (org invite accept, empty code) | `code_required` |
+  | `org_invite_expired` (400) | `org_invite_expired` (410) |
+- Other codes are renamed:
+
+  | Before | After |
+  |---|---|
+  | `invalid_credentials` | `credentials_invalid` |
+  | `wrong_password` | `password_invalid` |
+  | `weak_password` | `password_weak` |
+  | `no_password` | `password_not_set` |
+  | `already_set` | `password_already_set` |
+  | `password_account`, `two_factor_password_required` | `password_required` |
+  | `email_already_exists`, `account_already_exists` | `email_exists` |
+  | `already_verified` | `email_already_verified` |
+  | `invite_already_used` | `invite_used` |
+  | `invite_already_exists` | `invite_exists` |
+  | `provider_already_linked` (linked to another account) | `provider_in_use` |
+  | `already_linked` (linked to your account) | `provider_already_linked` |
+  | `cannot_unlink_last_provider` | `last_sign_in_method` |
+  | `invalid_state`, `state_expired`, `state_used` | `oauth_state_invalid`, `oauth_state_expired`, `oauth_state_used` |
+  | `invalid_refresh` | `refresh_token_required` |
+  | `invalid_refresh_token`, `refresh_expired`, `token_already_rotated` | `refresh_token_invalid`, `refresh_token_expired`, `refresh_token_used` |
+  | `max_lifetime_exceeded` | `session_lifetime_exceeded` |
+  | `already_banned`, `not_banned` | `user_already_banned`, `user_not_banned` |
+  | `cannot_remove_last_owner` | `org_last_owner` |
+  | `protected_role`, `protected_org_role` | `role_protected`, `org_role_protected` |
+  | `invalid_role` (organization role) | `invalid_org_role` |
+  | `no_active_org` | `active_org_required` |
+  | `validation_error` (empty name) | `name_required` |
+  | `method_disabled` | `sign_in_method_disabled` |
+  | `csrf_headers_missing`, `csrf_token_missing` | `csrf_origin_required`, `csrf_token_required` |
+  | `not_found` (`Protect`, `auth.JSONErrors`) | `route_not_found` |
+
+  `provider_already_linked` now means the provider is linked to *your*
+  account; the other-account case is `provider_in_use`. A client that showed
+  "belongs to another account" for `provider_already_linked` must switch to
+  `provider_in_use`. OAuth callback redirects carry the new codes in their
+  `error` query parameter.
+- The `domain` sentinels follow their codes. `ErrResetToken*`,
+  `ErrDeleteCode*`, `ErrVerificationCode*`, `ErrTwoFactorCode*`,
+  `ErrInvalidSetPasswordCode` and `ErrSetPasswordCodeUsed` become the four
+  `ErrCode*` values. `ErrInvalidCredentials` is `ErrCredentialsInvalid`,
+  `ErrWeakPassword` is `ErrPasswordWeak`, `ErrEmailAlreadyExists` is
+  `ErrEmailExists`, `ErrInviteAlreadyUsed`/`ErrInviteAlreadyExists` are
+  `ErrInviteUsed`/`ErrInviteExists`, `ErrInvalidRefreshToken`,
+  `ErrRefreshExpired` and `ErrTokenAlreadyRotated` are `ErrRefreshToken{Invalid,Expired,Used}`,
+  `ErrMaxLifetimeExceeded` is `ErrSessionLifetimeExceeded`,
+  `ErrProviderAccountExists` is `ErrProviderInUse`, `ErrProviderAccountNotFound`
+  is `ErrProviderNotLinked`, `ErrCannotUnlinkLastProvider` is
+  `ErrLastSignInMethod`, `ErrCannotRemoveLastOwner` is `ErrOrgLastOwner`,
+  `ErrCannotDeleteLastAdmin` is `ErrLastAdmin`, `ErrNoActiveOrg` is
+  `ErrActiveOrgRequired`, `ErrProtectedAppRole`/`ErrProtectedOrgRole` are
+  `ErrAppRoleProtected`/`ErrOrgRoleProtected`, and `ErrMethodDisabled` is
+  `ErrSignInMethodDisabled`. `ErrInviteEmailFailed` is `ErrEmailFailed`, the
+  error it already matched. `ErrAccountAlreadyExists`,
+  `ErrTwoFactorPasswordRequired` and `ErrVerificationEmailSent` are removed.
+  New sentinels cover codes that had none: `ErrProviderAlreadyLinked`,
+  `ErrOAuthStateInvalid`, `ErrOAuthStateExpired`, `ErrRefreshTokenRequired`,
+  `ErrUserAlreadyBanned`, `ErrUserNotBanned`, `ErrEmailAlreadyVerified`,
+  `ErrPasswordInvalid`, `ErrPasswordNotSet` and `ErrChallengeInvalid`.
+- No success status carries an error. `POST /auth/2fa/resend` with an
+  unknown, finished or unbound challenge answered `200` with
+  `{"error":"challenge_not_found"}`, so a client checking the status saw
+  success and one checking for `error` saw failure; it now answers
+  `400 challenge_invalid`, telling the user to sign in again. The binding
+  cookie is checked first, so without it every ID gets the same answer.
+  `SendVerificationByEmail` on `Services().Verify` and `Trusted().Verify`
+  returned the
+  `email_not_found` sentinel as its success value; it now returns only an
+  `error`, `nil` once the request is queued.
+
+  | Before | After |
+  |---|---|
+  | `_, err := v.SendVerificationByEmail(ctx, email); errors.Is(err, domain.ErrVerificationEmailSent)` | `err := v.SendVerificationByEmail(ctx, email); err == nil` |
+- A signed-in user who mistypes their password to change two-factor settings
+  or request an email change gets `400 password_invalid`, as change password
+  and account deletion already did. Before, it was `401 invalid_credentials`,
+  which tells a client the session ended. Two-factor settings on an account
+  with no password return `password_not_set` instead of
+  `two_factor_password_required`, and `DELETE /auth/account` with a password
+  on an account that has none returns `password_not_set` instead of
+  `password_required`.
+- An OAuth callback whose state belongs to another provider returns
+  `oauth_state_invalid` instead of `invalid_credentials`.
+- `PasswordPolicy.Validate` returns the `ValidateConfig` error for an
+  impossible policy instead of a `weak_password` error, so the server
+  misconfiguration surfaces as `500 internal_error`, not as the user's fault.
+- `POST /auth/email/change/resend` with a `destination` other than `current`
+  or `new` returns `invalid_input` instead of `email_change_invalid`.

@@ -61,21 +61,25 @@ func (p PasswordPolicy) ValidateConfig() error {
 // exported and consumer-settable via WithSecurity) can't hit the typed-nil
 // trap: a nil *AuthError boxed into a non-nil error interface would make
 // `err != nil` true even on success.
+//
+// A password the policy rejects is a password_weak *AuthError. An impossible
+// policy is the ValidateConfig error instead: the server is misconfigured, and
+// no password the user could choose would pass.
 func (p PasswordPolicy) Validate(password string) error {
 	p = p.WithDefaults()
-	if p.ValidateConfig() != nil {
-		return NewError("weak_password", "Password policy has invalid length settings")
+	if err := p.ValidateConfig(); err != nil {
+		return err
 	}
 	if !utf8.ValidString(password) {
-		return NewError("weak_password", "Password must be valid UTF-8")
+		return NewError("password_weak", "Password must be valid UTF-8")
 	}
 	length := utf8.RuneCountInString(password)
 	if length < p.MinLength {
-		return NewError("weak_password",
+		return NewError("password_weak",
 			fmt.Sprintf("Password must be at least %d characters", p.MinLength))
 	}
 	if length > p.MaxLength {
-		return NewError("weak_password",
+		return NewError("password_weak",
 			fmt.Sprintf("Password must be no more than %d characters", p.MaxLength))
 	}
 
@@ -112,7 +116,7 @@ func (p PasswordPolicy) Validate(password string) error {
 
 	if len(missing) > 0 {
 		msg := fmt.Sprintf("Password must be at least %d characters with %s", p.MinLength, strings.Join(missing, ", "))
-		return NewError("weak_password", msg)
+		return NewError("password_weak", msg)
 	}
 
 	return nil

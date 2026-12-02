@@ -19,7 +19,7 @@ func settingsTokenType(action api.TwoFactorAction) (domain.TokenType, error) {
 	case api.TwoFactorDisable:
 		return domain.TokenTwoFactorDisable, nil
 	default:
-		return "", domain.ErrTwoFactorCodeInvalid
+		return "", domain.ErrCodeInvalid
 	}
 }
 
@@ -30,7 +30,7 @@ func (s *TwoFactorService) AttachSettingsSessions(sessions storage.SessionIdenti
 
 func (s *TwoFactorService) settingsSession(ctx context.Context, userID, sessionID string) (*domain.Session, error) {
 	if s.sessionSvc == nil || s.settingsSessions == nil || sessionID == "" {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 	session, err := s.settingsSessions.GetByID(ctx, sessionID)
 	if err != nil {
@@ -40,7 +40,7 @@ func (s *TwoFactorService) settingsSession(ctx context.Context, userID, sessionI
 		return nil, err
 	}
 	if session.UserID != userID || !sessioncontext.Matches(ctx, session.TokenHash) {
-		return nil, domain.ErrInvalidCredentials
+		return nil, domain.ErrCredentialsInvalid
 	}
 	return session, nil
 }
@@ -144,24 +144,24 @@ func (s *TwoFactorService) authorizeSettingChange(ctx context.Context, userID, p
 		return nil, err
 	}
 	if token == nil || token.Type != kind || token.UserID == nil || *token.UserID != userID || token.ContextHash != hashToken(session.ID) || token.Email != user.Email || token.UsedAt != nil || !token.ExpiresAt.After(s.now().UTC()) {
-		return nil, domain.ErrTwoFactorCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	if !s.config.verifyCode(code, token.TokenHash) {
 		// Hashed under a retired pepper: rejected without counting an attempt.
 		if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
-			return nil, domain.ErrTwoFactorCodeInvalid
+			return nil, domain.ErrCodeInvalid
 		}
 		if _, err := s.tokens.IncrementAttempts(ctx, token.ID, maxAttemptsPerChallenge); err != nil {
 			return nil, err
 		}
-		return nil, domain.ErrTwoFactorCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	claimed, err := s.tokens.ConsumeIfValidUnderCap(ctx, storage.ConsumeTokenInput{ID: token.ID, TokenHash: token.TokenHash, UserID: user.ID, Type: kind, UsedAt: s.now().UTC()}, maxAttemptsPerChallenge)
 	if err != nil {
 		return nil, err
 	}
 	if !claimed {
-		return nil, domain.ErrTwoFactorCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	return user, nil
 }
@@ -171,7 +171,7 @@ func (s *TwoFactorService) settingsTransaction(ctx context.Context, change func(
 	var proofErr error
 	err := s.withTx(ctx, func(txCtx context.Context) error {
 		err := change(txCtx)
-		if errors.Is(err, domain.ErrTwoFactorCodeInvalid) {
+		if errors.Is(err, domain.ErrCodeInvalid) {
 			proofErr = err
 			return nil
 		}

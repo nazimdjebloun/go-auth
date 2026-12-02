@@ -22,7 +22,7 @@ func (m *MockHasher) Hash(password string) (string, error) {
 func (m *MockHasher) Compare(password, hash string) error {
 	sum := sha256.Sum256([]byte(password))
 	if hex.EncodeToString(sum[:]) != hash {
-		return domain.ErrInvalidCredentials
+		return domain.ErrCredentialsInvalid
 	}
 	return nil
 }

@@ -175,15 +175,15 @@ const errorMessages: Record<string, string> = {
   org_member_not_found: "User is not a member of this organization",
   org_member_exists: "User is already a member",
   org_member_conflict: "Membership changed — please retry",
-  cannot_remove_last_owner: "Can't remove or demote the last owner",
+  org_last_owner: "Can't remove or demote the last owner",
   org_limit_reached: "You've reached the maximum number of organizations",
   org_member_limit_reached: "This organization has reached its member limit",
   org_forbidden: "You don't have permission to do that",
-  no_active_org: "Select an active organization first",
+  active_org_required: "Select an active organization first",
   org_invite_expired: "This invitation has expired",
   org_invite_email_mismatch: "Your email doesn't match this invitation",
   org_metadata_too_large: "Organization metadata exceeds 16KB limit",
-  invalid_code: "Invalid invite code",
+  code_required: "Enter the invite code",
 };
 
 export function getOrgErrorMessage(err: { error?: string; message?: string }): string {

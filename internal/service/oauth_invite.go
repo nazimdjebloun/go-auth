@@ -19,7 +19,7 @@ func (s *OAuthService) AttachInvites(invites storage.InviteRepository) { s.invit
 
 func (s *OAuthService) pendingInvite(ctx context.Context, codeHash string) (*domain.Invite, error) {
 	if !s.config.InviteSignup || !s.config.OAuth || s.config.OAuthAuthenticationDisabled {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	if s.invites == nil {
 		return nil, domain.ErrInternal
@@ -32,7 +32,7 @@ func (s *OAuthService) pendingInvite(ctx context.Context, codeHash string) (*dom
 		return nil, domain.ErrInviteNotFound
 	}
 	if invite.Status != domain.InvitePending {
-		return nil, domain.ErrInviteAlreadyUsed
+		return nil, domain.ErrInviteUsed
 	}
 	if !invite.ExpiresAt.After(time.Now().UTC()) {
 		return nil, domain.ErrInviteExpired
@@ -108,30 +108,30 @@ func (s *OAuthService) VerifyInviteEmail(ctx context.Context, input api.VerifyOA
 		return nil, domain.ErrInvalidSessionContext
 	}
 	if s.config.OAuthAuthenticationDisabled || !s.config.OAuth || !s.config.InviteSignup {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	if s.twoFactorSvc == nil || s.encryptor == nil {
 		return nil, domain.ErrInternal
 	}
 	if !s.twoFactorSvc.checkBinding("oauth-invite."+input.ChallengeID, input.BindingToken) {
-		return nil, domain.ErrVerificationCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	token, err := s.tokenRepo.GetByID(ctx, input.ChallengeID)
 	if err != nil {
 		return nil, err
 	}
 	if token == nil || token.Type != domain.TokenInviteVerify || token.UserID != nil || token.UsedAt != nil || !token.ExpiresAt.After(time.Now().UTC()) {
-		return nil, domain.ErrVerificationCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	if !s.twoFactorSvc.config.verifyCode(input.Code, token.TokenHash) {
 		// Hashed under a retired pepper: rejected without counting an attempt.
 		if stalePepper(token.CreatedAt, s.twoFactorSvc.config.SecretRotatedAt) {
-			return nil, domain.ErrVerificationCodeInvalid
+			return nil, domain.ErrCodeInvalid
 		}
 		if _, err := s.tokenRepo.IncrementAttempts(ctx, token.ID, maxAttemptsPerChallenge); err != nil {
 			return nil, err
 		}
-		return nil, domain.ErrVerificationCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	invite, err := s.pendingInvite(ctx, token.ContextHash)
 	if err != nil {
@@ -139,14 +139,14 @@ func (s *OAuthService) VerifyInviteEmail(ctx context.Context, input api.VerifyOA
 	}
 	data, err := s.encryptor.Decrypt(token.EncryptedPayload)
 	if err != nil {
-		return nil, domain.ErrVerificationCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	var info port.OAuthProfile
 	if err := json.Unmarshal([]byte(data), &info); err != nil {
-		return nil, domain.ErrVerificationCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	if info.Email != token.Email || token.Email != invite.Email {
-		return nil, domain.ErrVerificationCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	if _, err := s.getProvider(info.Provider); err != nil {
 		return nil, err
@@ -159,7 +159,7 @@ func (s *OAuthService) VerifyInviteEmail(ctx context.Context, input api.VerifyOA
 			return err
 		}
 		if !claimed {
-			return domain.ErrVerificationCodeInvalid
+			return domain.ErrCodeInvalid
 		}
 		user, err = s.createOAuthAccount(txCtx, api.CompleteOAuthCallbackInput{Provider: info.Provider, IP: input.IP, UserAgent: input.UserAgent}, &info, invite)
 		return err

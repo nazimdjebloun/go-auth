@@ -78,7 +78,7 @@ func (s *InviteService) GetInviteByToken(ctx context.Context, rawToken string) (
 
 	if invite.Status != domain.InvitePending {
 		if invite.Status == domain.InviteAccepted {
-			return nil, domain.ErrInviteAlreadyUsed
+			return nil, domain.ErrInviteUsed
 		}
 		if invite.Status == domain.InviteRevoked {
 			return nil, domain.ErrInviteRevoked
@@ -102,7 +102,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 		return nil, err
 	}
 	if !s.config.InviteSignup {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	input.Email = strings.TrimSpace(strings.ToLower(input.Email))
 	if err := validateEmail(input.Email); err != nil {
@@ -117,7 +117,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 		return nil, domain.ErrInternal
 	}
 	if existingUser != nil {
-		return nil, domain.ErrEmailAlreadyExists
+		return nil, domain.ErrEmailExists
 	}
 
 	// One live invite per address. Without this a re-pasted list in a bulk
@@ -127,7 +127,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 		return nil, domain.ErrInternal
 	} else if prev != nil && prev.Status == domain.InvitePending &&
 		time.Now().UTC().Before(prev.ExpiresAt) {
-		return nil, domain.ErrInviteAlreadyExists
+		return nil, domain.ErrInviteExists
 	}
 
 	if s.mailer == nil {
@@ -193,7 +193,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 	}
 	if err := s.mailer.Send(ctx, invite.Email, result.Subject, result.HTML, result.Text); err != nil {
 		s.log.Error("failed to send invite email", "err", err, "email", input.Email)
-		return nil, domain.ErrInviteEmailFailed
+		return nil, domain.ErrEmailFailed
 	}
 
 	invite.RawCode = ""
@@ -211,7 +211,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 // CompleteInviteRegistration registers a user from an invitation.
 func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input api.CompleteInviteRegistrationInput) (*api.CompleteInviteRegistrationResult, error) {
 	if !s.config.InviteSignup || !s.config.EmailPassword || s.config.PasswordAuthenticationDisabled {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	invite, err := s.invites.GetByCode(ctx, hashToken(input.Code))
 	if err != nil {
@@ -222,7 +222,7 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 	}
 
 	if invite.Status != domain.InvitePending {
-		return nil, domain.ErrInviteAlreadyUsed
+		return nil, domain.ErrInviteUsed
 	}
 
 	if time.Now().UTC().After(invite.ExpiresAt) {
@@ -268,7 +268,7 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 	createAccount := func(txCtx context.Context) error {
 		if err := s.users.Create(txCtx, user); err != nil {
 			if errors.Is(err, storage.ErrDuplicateKey) {
-				return domain.ErrEmailAlreadyExists
+				return domain.ErrEmailExists
 			}
 			return err
 		}
@@ -289,8 +289,8 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 		if !claimed {
 			// Lost the race: accepted, revoked, or expired between the
 			// lookup above and this claim. A revoked invite redeems as
-			// invite_already_used by convention, not invite_revoked.
-			return domain.ErrInviteAlreadyUsed
+			// invite_used by convention, not invite_revoked.
+			return domain.ErrInviteUsed
 		}
 		if s.config.AppPermissions != nil {
 			if err := s.config.AppPermissions.AssignBaseline(txCtx, user); err != nil {
@@ -324,20 +324,20 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 		err = s.txManager.WithTx(ctx, register)
 	}
 	if err != nil {
-		if s.config.AppPermissions != nil && errors.Is(err, domain.ErrEmailAlreadyExists) {
+		if s.config.AppPermissions != nil && errors.Is(err, domain.ErrEmailExists) {
 			// Another redemption may win the email insert before this transaction
-			// reaches its claim. After rollback, preserve invite_already_used for
-			// a consumed/rotated invitation, and email_already_exists otherwise.
+			// reaches its claim. After rollback, preserve invite_used for
+			// a consumed/rotated invitation, and email_exists otherwise.
 			current, lookupErr := s.invites.GetByID(ctx, invite.ID)
 			if lookupErr != nil {
 				return nil, fmt.Errorf("complete invite registration: recheck after duplicate: %w", lookupErr)
 			}
 			if current == nil {
-				return nil, domain.ErrInviteAlreadyUsed
+				return nil, domain.ErrInviteUsed
 			}
 			consumedOrRotated := current.Status != domain.InvitePending || current.Code != invite.Code
 			if consumedOrRotated || !current.ExpiresAt.After(time.Now().UTC()) {
-				return nil, domain.ErrInviteAlreadyUsed
+				return nil, domain.ErrInviteUsed
 			}
 		}
 		var authErr *domain.AuthError
@@ -381,7 +381,7 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 		return err
 	})
 	if err != nil {
-		if errors.Is(err, domain.ErrInvalidCredentials) || errors.Is(err, domain.ErrUserBanned) {
+		if errors.Is(err, domain.ErrCredentialsInvalid) || errors.Is(err, domain.ErrUserBanned) {
 			return nil, err
 		}
 		s.log.Error("failed to create session", "err", err, "user_id", user.ID)
@@ -508,7 +508,7 @@ func (s *InviteService) RevokeInvite(ctx context.Context, input api.RevokeInvite
 			return err
 		}
 		if !changed {
-			return domain.ErrInviteAlreadyUsed
+			return domain.ErrInviteUsed
 		}
 		if s.audit != nil {
 			return s.audit.Record(txCtx, audit.NewInviteEvent(audit.EventAdminInviteRevoked, input.ActorID, invite.ID, invite.Email))
@@ -542,7 +542,7 @@ func (s *InviteService) ResendInviteEmail(ctx context.Context, input api.ResendI
 	snapshot := *invite
 	invite = &snapshot
 	if invite.Status != domain.InvitePending && invite.Status != domain.InviteExpired {
-		return domain.ErrInviteAlreadyUsed
+		return domain.ErrInviteUsed
 	}
 
 	if s.mailer == nil {
@@ -563,7 +563,7 @@ func (s *InviteService) ResendInviteEmail(ctx context.Context, input api.ResendI
 			return err
 		}
 		if !changed {
-			return domain.ErrInviteAlreadyUsed
+			return domain.ErrInviteUsed
 		}
 		if s.config.AppPermissions != nil && s.audit != nil {
 			return s.audit.Record(ctx, audit.NewInviteEvent(audit.EventAdminInviteResent, input.ActorID, invite.ID, invite.Email))
@@ -602,7 +602,7 @@ func (s *InviteService) ResendInviteEmail(ctx context.Context, input api.ResendI
 		return domain.ErrInternal
 	}
 	if !changed {
-		return domain.ErrInviteAlreadyUsed
+		return domain.ErrInviteUsed
 	}
 
 	url := s.config.BaseURL + "/invite?token=" + raw
@@ -617,7 +617,7 @@ func (s *InviteService) ResendInviteEmail(ctx context.Context, input api.ResendI
 	}
 	if err := s.mailer.Send(ctx, invite.Email, result.Subject, result.HTML, result.Text); err != nil {
 		s.log.Error("failed to send invite email", "err", err, "invite_id", input.InviteID)
-		return domain.ErrInviteEmailFailed
+		return domain.ErrEmailFailed
 	}
 
 	if s.audit != nil && s.config.AppPermissions == nil {

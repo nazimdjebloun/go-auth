@@ -340,7 +340,7 @@ func TestOAuthCallback_WithoutBrowserCookieRejectsState(t *testing.T) {
 	req.SetPathValue("provider", "test")
 	w := httptest.NewRecorder()
 	th.oauthHandlers.Callback(w, req)
-	if w.Code != http.StatusFound || !strings.Contains(w.Header().Get("Location"), "error=invalid_state") {
+	if w.Code != http.StatusFound || !strings.Contains(w.Header().Get("Location"), "error=oauth_state_invalid") {
 		t.Fatalf("unbound callback: status=%d location=%q", w.Code, w.Header().Get("Location"))
 	}
 	state, err := th.tokenRepo.GetByID(context.Background(), th.sid)
@@ -627,8 +627,8 @@ func TestOAuthCallback_StateAlreadyUsed(t *testing.T) {
 		t.Fatalf("expected 302, got %d", res.StatusCode)
 	}
 	loc := res.Header.Get("Location")
-	if !strings.Contains(loc, "error=state_used") {
-		t.Errorf("expected state_used, got %s", loc)
+	if !strings.Contains(loc, "error=oauth_state_used") {
+		t.Errorf("expected oauth_state_used, got %s", loc)
 	}
 }
 
@@ -648,8 +648,8 @@ func TestOAuthCallback_StateExpired(t *testing.T) {
 		t.Fatalf("expected 302, got %d", res.StatusCode)
 	}
 	loc := res.Header.Get("Location")
-	if !strings.Contains(loc, "error=state_expired") {
-		t.Errorf("expected state_expired, got %s", loc)
+	if !strings.Contains(loc, "error=oauth_state_expired") {
+		t.Errorf("expected oauth_state_expired, got %s", loc)
 	}
 }
 

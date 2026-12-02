@@ -27,7 +27,7 @@ func (h *prefixedTestHasher) Hash(password string) (string, error) {
 
 func (*prefixedTestHasher) Compare(password, stored string) error {
 	if stored != prefixedTestHash(password) {
-		return domain.ErrInvalidCredentials
+		return domain.ErrCredentialsInvalid
 	}
 	return nil
 }

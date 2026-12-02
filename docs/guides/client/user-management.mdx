@@ -67,14 +67,14 @@ Map error codes to user-facing messages:
 ```ts
 // lib/auth-errors.ts
 const errorMessages: Record<string, string> = {
-  wrong_password: "Incorrect password",
-  validation_error: "Name cannot be empty",
+  password_invalid: "Incorrect password",
+  name_required: "Name cannot be empty",
   two_factor_already_enforced: "Two-factor is already required",
-  password_required: "Password is required to delete your account",
-  password_account: "Use password deletion instead",
-  delete_code_invalid: "Invalid deletion code",
-  delete_code_already_used: "This code has already been used",
-  delete_code_expired: "This code has expired",
+  password_required: "Enter your password to delete your account",
+  password_not_set: "Your account has no password; delete it with an emailed code",
+  code_invalid: "Invalid deletion code",
+  code_used: "This code has already been used",
+  code_expired: "This code has expired",
   email_not_configured: "Email is not configured",
   rate_limit_exceeded: "Too many attempts, please try again later",
 };

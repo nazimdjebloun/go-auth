@@ -45,7 +45,7 @@ func TestConfirmSetPasswordRechecksTokenAfterHashing(t *testing.T) {
 					t.Fatal(err)
 				}
 			}}
-			if err := f.passwordService(hasher, f.sessions).ConfirmSetPassword(ctx, api.ConfirmSetPasswordInput{UserID: f.userID, Code: code, NewPassword: "NewPass2!"}); !errors.Is(err, domain.ErrSetPasswordCodeUsed) {
+			if err := f.passwordService(hasher, f.sessions).ConfirmSetPassword(ctx, api.ConfirmSetPasswordInput{UserID: f.userID, Code: code, NewPassword: "NewPass2!"}); !errors.Is(err, domain.ErrCodeUsed) {
 				t.Fatalf("stale proof accepted after KDF: %v", err)
 			}
 			user, err := f.users.GetByID(ctx, f.userID)

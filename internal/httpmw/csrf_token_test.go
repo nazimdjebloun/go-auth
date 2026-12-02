@@ -121,8 +121,8 @@ func TestCSRFToken_Validation(t *testing.T) {
 		code    string
 	}{
 		{"matching", cookies, token, 200, ""},
-		{"missing cookies", nil, token, 403, "csrf_token_missing"},
-		{"missing header", cookies, "", 403, "csrf_token_missing"},
+		{"missing cookies", nil, token, 403, "csrf_token_required"},
+		{"missing header", cookies, "", 403, "csrf_token_required"},
 		{"mismatch", cookies, "other", 403, "csrf_token_mismatch"},
 		{"missing browser binding", []*http.Cookie{csrfCookie(cookies, "_csrf")}, token, 403, "csrf_token_invalid"},
 		{"forged token", []*http.Cookie{csrfRequestCookie("_csrf", "forged.signature"), csrfCookie(cookies, "_goauth_browser")}, "forged.signature", 403, "csrf_token_invalid"},

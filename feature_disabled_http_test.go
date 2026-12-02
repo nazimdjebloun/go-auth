@@ -18,7 +18,7 @@ func TestDisabledSignInMethodAnswers503OverHTTP(t *testing.T) {
 	)
 	w := f.request(t, "POST", "/auth/login", `{"email":"a@example.com","password":"Passw0rd!"}`, "", http.StatusServiceUnavailable)
 	var body map[string]string
-	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body["error"] != "method_disabled" {
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body["error"] != "sign_in_method_disabled" {
 		t.Fatalf("%s", w.Body.String())
 	}
 }

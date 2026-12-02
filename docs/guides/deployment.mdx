@@ -90,7 +90,7 @@ Outside `EnvironmentDev`, API and frontend origins must use HTTPS and cookies mu
 ## Bootstrap and troubleshoot
 
 - Always send credentials to bootstrap and API calls. A bootstrap success does not prove a browser accepted cookies; the first mutation checks both channels.
-- `csrf_headers_missing` means neither origin header was available. Preserve browser origin through proxies; non-browser HTTP clients must send an allowed origin too.
+- `csrf_origin_required` means neither origin header was available. Preserve browser origin through proxies; non-browser HTTP clients must send an allowed origin too.
 - Token missing/mismatch/invalid errors can bootstrap and retry once. Repeated failure usually means cookies are blocked, scoped incorrectly, or sent to a different host.
 - A 401 remains an authentication failure; a 500 remains a backend failure. Neither is a reason to replay arbitrary writes.
 - All API replicas must share the same root secret, database, browser configuration, and public deployment policy.

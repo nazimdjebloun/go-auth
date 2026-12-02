@@ -61,7 +61,7 @@ func TestPasswordWorkOverloadHasSameLoginResultForEveryAccount(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Login(t.Context(), api.LoginInput{Email: "missing@example.com", Password: "WrongPass1!"}); !errors.Is(err, domain.ErrInvalidCredentials) {
+	if _, err := svc.Login(t.Context(), api.LoginInput{Email: "missing@example.com", Password: "WrongPass1!"}); !errors.Is(err, domain.ErrCredentialsInvalid) {
 		t.Fatalf("normal dummy verification = %v", err)
 	}
 }

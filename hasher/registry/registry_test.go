@@ -29,7 +29,7 @@ func (argonFakeHasher) Compare(password, stored string) error {
 	}
 	h, _ := argonFakeHasher{}.Hash(password)
 	if h != stored {
-		return domain.ErrInvalidCredentials
+		return domain.ErrCredentialsInvalid
 	}
 	return nil
 }
@@ -48,7 +48,7 @@ func (shaFakeHasher) Compare(password, stored string) error {
 	}
 	h, _ := shaFakeHasher{}.Hash(password)
 	if h != stored {
-		return domain.ErrInvalidCredentials
+		return domain.ErrCredentialsInvalid
 	}
 	return nil
 }
@@ -76,7 +76,7 @@ func (probeLessHasher) Compare(password, stored string) error {
 	if password == stored {
 		return nil
 	}
-	return domain.ErrInvalidCredentials
+	return domain.ErrCredentialsInvalid
 }
 
 func TestHasherRegistry_BcryptCurrent_HashAndVerify(t *testing.T) {
@@ -379,7 +379,7 @@ func (h parameterizedFakeHasher) Hash(password string) (string, error) {
 func (h parameterizedFakeHasher) Compare(password, stored string) error {
 	parts := strings.Split(stored, "$")
 	if len(parts) != 6 || parts[5] != password {
-		return domain.ErrInvalidCredentials
+		return domain.ErrCredentialsInvalid
 	}
 	return nil
 }

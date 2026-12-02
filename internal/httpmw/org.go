@@ -113,7 +113,7 @@ func RequireActiveOrg(minRole domain.OrgRole) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			session := Session(r.Context())
 			if session == nil || session.ActiveOrgID == nil || session.ActiveOrgRole == nil {
-				writeAuthError(w, domain.ErrNoActiveOrg)
+				writeAuthError(w, domain.ErrActiveOrgRequired)
 				return
 			}
 			role := domain.OrgRole(*session.ActiveOrgRole)

@@ -101,8 +101,8 @@ func TestLoginCredentialReplacementCannotIssueSessionOrChallenge(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := <-done; !errors.Is(err, domain.ErrInvalidCredentials) {
-				t.Fatalf("stale password login error = %v, want invalid_credentials", err)
+			if err := <-done; !errors.Is(err, domain.ErrCredentialsInvalid) {
+				t.Fatalf("stale password login error = %v, want credentials_invalid", err)
 			}
 			var count int
 			if err := f.db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM sessions WHERE user_id = $1", f.userID).Scan(&count); err != nil {

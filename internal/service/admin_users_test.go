@@ -115,8 +115,8 @@ func TestAdminBanUser_AlreadyBanned(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "already_banned" {
-		t.Fatalf("expected already_banned, got %s", authErrCode(err))
+	if authErrCode(err) != "user_already_banned" {
+		t.Fatalf("expected user_already_banned, got %s", authErrCode(err))
 	}
 }
 
@@ -193,8 +193,8 @@ func TestAdminUnbanUser_NotBanned(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "not_banned" {
-		t.Fatalf("expected not_banned, got %s", authErrCode(err))
+	if authErrCode(err) != "user_not_banned" {
+		t.Fatalf("expected user_not_banned, got %s", authErrCode(err))
 	}
 }
 
@@ -367,8 +367,8 @@ func TestAdminCreateUser_DuplicateEmail(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if authErrCode(err) != "email_already_exists" {
-		t.Fatalf("expected email_already_exists, got %s", authErrCode(err))
+	if authErrCode(err) != "email_exists" {
+		t.Fatalf("expected email_exists, got %s", authErrCode(err))
 	}
 }
 

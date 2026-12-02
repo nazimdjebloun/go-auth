@@ -74,7 +74,7 @@ func TestOAuthInvitationBindingPolicy(t *testing.T) {
 				}
 				return
 			}
-			if !errors.Is(err, domain.ErrVerificationCodeInvalid) || result != nil {
+			if !errors.Is(err, domain.ErrCodeInvalid) || result != nil {
 				t.Fatalf("invalid binding was accepted: result nil=%t err=%v", result == nil, err)
 			}
 			token, err := f.f.tokens.GetByID(t.Context(), proof.InviteChallengeID)

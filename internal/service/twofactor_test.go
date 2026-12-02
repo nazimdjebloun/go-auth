@@ -115,8 +115,8 @@ func TestVerify_StalePepperReturnsExpiredWithoutBurningAttempts(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for rotation-stale code, got nil")
 	}
-	if authErrCode(err) != "two_factor_code_expired" {
-		t.Fatalf("expected two_factor_code_expired, got %s", authErrCode(err))
+	if authErrCode(err) != "code_expired" {
+		t.Fatalf("expected code_expired, got %s", authErrCode(err))
 	}
 
 	stored, _ = tokens.GetByID(context.Background(), ch.ID)
@@ -151,8 +151,8 @@ func TestVerify_StalePepperWrongCodeAlsoExpired(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for rotation-stale lineage, got nil")
 	}
-	if authErrCode(err) != "two_factor_code_expired" {
-		t.Fatalf("expected two_factor_code_expired, got %s", authErrCode(err))
+	if authErrCode(err) != "code_expired" {
+		t.Fatalf("expected code_expired, got %s", authErrCode(err))
 	}
 }
 

@@ -136,7 +136,7 @@ func testSetPasswordOneWinner(t *testing.T, afterCommit bool) {
 		// A loser that read before commit can lose the token claim;
 		// one that reads after commit sees an existing password instead.
 		switch authCode(err) {
-		case "code_used", "already_set":
+		case "code_used", "password_already_set":
 			rejected++
 		default:
 			t.Fatalf("confirm %d returned unexpected error: %v", i, err)
@@ -145,8 +145,8 @@ func testSetPasswordOneWinner(t *testing.T, afterCommit bool) {
 	if succeeded != 1 || rejected != 1 {
 		t.Fatalf("want one success and one rejection, got successes=%d rejections=%d", succeeded, rejected)
 	}
-	if afterCommit && (winner != 0 || authCode(results[1]) != "already_set") {
-		t.Fatalf("post-commit confirm must return already_set; winner=%d error=%v", winner, results[1])
+	if afterCommit && (winner != 0 || authCode(results[1]) != "password_already_set") {
+		t.Fatalf("post-commit confirm must return password_already_set; winner=%d error=%v", winner, results[1])
 	}
 
 	// The code is stamped used exactly once.
@@ -169,8 +169,8 @@ func testSetPasswordOneWinner(t *testing.T, afterCommit bool) {
 			if err != nil {
 				t.Errorf("winner's password must authenticate: %v", err)
 			}
-		} else if authCode(err) != "invalid_credentials" {
-			t.Errorf("loser's password must return invalid_credentials, got %v", err)
+		} else if authCode(err) != "credentials_invalid" {
+			t.Errorf("loser's password must return credentials_invalid, got %v", err)
 		}
 	}
 }
@@ -180,7 +180,7 @@ func testSetPasswordOneWinner(t *testing.T, afterCommit bool) {
 // ---------------------------------------------------------------------------
 
 // TestInvite_ConcurrentComplete_OneWins races two completions of the same
-// invite code: the claim serializes them, the loser gets invite_already_used,
+// invite code: the claim serializes them, the loser gets invite_used,
 // and exactly one account is created.
 func TestInvite_ConcurrentComplete_OneWins(t *testing.T) {
 	db, closeDB := newTestDB(t)
@@ -225,7 +225,7 @@ func TestInvite_ConcurrentComplete_OneWins(t *testing.T) {
 			switch authCode(err) {
 			case "":
 				atomic.AddInt32(&succeeded, 1)
-			case "invite_already_used":
+			case "invite_used":
 				atomic.AddInt32(&alreadyUsed, 1)
 			default:
 				t.Errorf("unexpected error: %v", err)
@@ -239,7 +239,7 @@ func TestInvite_ConcurrentComplete_OneWins(t *testing.T) {
 		t.Errorf("expected exactly 1 successful redemption, got %d", succeeded)
 	}
 	if alreadyUsed != 1 || other != 0 {
-		t.Errorf("expected loser invite_already_used (other=%d), got alreadyUsed=%d", other, alreadyUsed)
+		t.Errorf("expected loser invite_used (other=%d), got alreadyUsed=%d", other, alreadyUsed)
 	}
 	var userCount int
 	if err := db.QueryRow(testdb.SQL(db, "SELECT COUNT(*) FROM users WHERE email = ?"), "invitee@example.com").Scan(&userCount); err != nil {
@@ -298,8 +298,8 @@ func TestInvite_DuplicateEmail_RollsBackClaim(t *testing.T) {
 	_, err := a.Services().Invite.CompleteInviteRegistration(ctx, api.CompleteInviteRegistrationInput{
 		Code: knownRaw, Name: "Late", Password: "Inv@lidPwd1", ConfirmPassword: "Inv@lidPwd1",
 	})
-	if authCode(err) != "email_already_exists" {
-		t.Fatalf("code = %q, want email_already_exists", authCode(err))
+	if authCode(err) != "email_exists" {
+		t.Fatalf("code = %q, want email_exists", authCode(err))
 	}
 	var status string
 	if err := db.QueryRow(testdb.SQL(db, "SELECT status FROM invites WHERE id = ?"), invite.ID).Scan(&status); err != nil {
@@ -969,7 +969,7 @@ func TestUnlink_ConcurrentLastProvider(t *testing.T) {
 			switch authCode(err) {
 			case "":
 				atomic.AddInt32(&succeeded, 1)
-			case "cannot_unlink_last_provider":
+			case "last_sign_in_method":
 				atomic.AddInt32(&refused, 1)
 			default:
 				t.Errorf("unexpected unlink error: %v", err)
@@ -982,7 +982,7 @@ func TestUnlink_ConcurrentLastProvider(t *testing.T) {
 		t.Fatalf("expected exactly 1 successful unlink, got %d", succeeded)
 	}
 	if refused != 1 {
-		t.Fatalf("expected the loser to get cannot_unlink_last_provider, got %d", refused)
+		t.Fatalf("expected the loser to get last_sign_in_method, got %d", refused)
 	}
 
 	remaining, err := a.Trusted().OAuth.ListConnected(ctx, userID)
@@ -1013,7 +1013,7 @@ func TestUnlink_ConcurrentLastProvider(t *testing.T) {
 
 // TestOAuth_ConcurrentSameEmail_OneWins races two OAuth registrations for
 // the same address through different providers: the unique email constraint
-// arbitrates, the loser gets email_already_exists, and no orphaned user row
+// arbitrates, the loser gets email_exists, and no orphaned user row
 // is left behind by a half-finished registration.
 func TestOAuth_ConcurrentSameEmail_OneWins(t *testing.T) {
 	db, closeDB := newTestDB(t)
@@ -1055,7 +1055,7 @@ func TestOAuth_ConcurrentSameEmail_OneWins(t *testing.T) {
 			switch authCode(err) {
 			case "":
 				atomic.AddInt32(&succeeded, 1)
-			case "email_already_exists":
+			case "email_exists":
 				atomic.AddInt32(&duplicates, 1)
 			default:
 				t.Errorf("unexpected error: %v", err)
@@ -1069,7 +1069,7 @@ func TestOAuth_ConcurrentSameEmail_OneWins(t *testing.T) {
 		t.Errorf("expected exactly 1 successful registration, got %d", succeeded)
 	}
 	if duplicates != 1 || other != 0 {
-		t.Errorf("expected the loser to get email_already_exists, got duplicates=%d other=%d", duplicates, other)
+		t.Errorf("expected the loser to get email_exists, got duplicates=%d other=%d", duplicates, other)
 	}
 	var userCount int
 	if err := db.QueryRow(testdb.SQL(db, "SELECT COUNT(*) FROM users WHERE email = ?"), "race@test.com").Scan(&userCount); err != nil {

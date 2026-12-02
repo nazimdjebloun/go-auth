@@ -71,7 +71,7 @@ func TestTwoFactorVerifyReassertsCodeAndExpiryAtClaim(t *testing.T) {
 				Code:         code,
 				IP:           "",
 				UserAgent:    "",
-			}); !errors.Is(err, domain.ErrTwoFactorCodeInvalid) || result != nil {
+			}); !errors.Is(err, domain.ErrCodeInvalid) || result != nil {
 				t.Fatalf("stale verification accepted: result=%+v err=%v", result, err)
 			}
 			token, err := f.tokens.GetByID(ctx, challenge.ID)

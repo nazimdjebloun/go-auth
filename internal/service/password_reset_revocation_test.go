@@ -32,7 +32,7 @@ func TestPasswordChangeRevokesOutstandingResetTokens(t *testing.T) {
 			if err := svc.ChangePassword(t.Context(), input); err != nil {
 				t.Fatal(err)
 			}
-			if err := svc.ResetPassword(t.Context(), api.ResetPasswordInput{Code: f.code, NewPassword: "StaleLink3!"}); !errors.Is(err, domain.ErrResetTokenInvalid) {
+			if err := svc.ResetPassword(t.Context(), api.ResetPasswordInput{Code: f.code, NewPassword: "StaleLink3!"}); !errors.Is(err, domain.ErrCodeInvalid) {
 				t.Fatalf("pre-change reset credential accepted: %v", err)
 			}
 			user, err := f.users.GetByID(t.Context(), f.userID)
@@ -111,7 +111,7 @@ func TestPasswordResetRevokesOtherOutstandingResetTokens(t *testing.T) {
 	if err := svc.ResetPassword(t.Context(), api.ResetPasswordInput{Code: f.code, NewPassword: "RecoveryNew2!"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.ResetPassword(t.Context(), api.ResetPasswordInput{Code: "other-reset", NewPassword: "StaleLink3!"}); !errors.Is(err, domain.ErrResetTokenInvalid) {
+	if err := svc.ResetPassword(t.Context(), api.ResetPasswordInput{Code: "other-reset", NewPassword: "StaleLink3!"}); !errors.Is(err, domain.ErrCodeInvalid) {
 		t.Fatalf("second reset credential survived replacement: %v", err)
 	}
 }

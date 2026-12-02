@@ -21,7 +21,7 @@ func (argonFakeHasher) Compare(password, stored string) error {
 	}
 	h, _ := argonFakeHasher{}.Hash(password)
 	if h != stored {
-		return domain.ErrInvalidCredentials
+		return domain.ErrCredentialsInvalid
 	}
 	return nil
 }

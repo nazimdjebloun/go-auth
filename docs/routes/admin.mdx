@@ -51,7 +51,7 @@ requirement; global/per-user requirements still apply.
 
 Complete with `POST /auth/2fa/verify` (`{challengeId, code}`).
 
-**Errors**: `invalid_credentials` (`401`).
+**Errors**: `credentials_invalid` (`401`).
 
 ## User management
 
@@ -135,7 +135,7 @@ POST /admin/users · `routes.AdminCreateUser`
 
 Creates the user pre-verified. No session is issued. This password-based
 provisioning operation requires `AuthenticationConfig.EmailPassword: true`;
-otherwise it returns `503 method_disabled`.
+otherwise it returns `503 sign_in_method_disabled`.
 
 **Request body**
 
@@ -148,7 +148,7 @@ otherwise it returns `503 method_disabled`.
 
 **Response** (`201 Created`): the user object.
 
-**Errors**: `name_required`, `weak_password`, `email_already_exists` (`409`).
+**Errors**: `name_required`, `password_weak`, `email_exists` (`409`).
 
 ---
 
@@ -196,7 +196,7 @@ Bans the user and revokes all their sessions. `isBanned` is checked on every req
 { "message": "User banned successfully" }
 ```
 
-**Errors**: `user_not_found`, `already_banned`, `last_admin` (cannot ban the last admin).
+**Errors**: `user_not_found`, `user_already_banned`, `last_admin` (cannot ban the last admin).
 
 ---
 
@@ -218,7 +218,7 @@ No body.
 { "message": "User unbanned successfully" }
 ```
 
-**Errors**: `user_not_found`, `not_banned`
+**Errors**: `user_not_found`, `user_not_banned`
 
 ---
 
@@ -385,7 +385,7 @@ Applies one action to many users, sequentially, not atomically. One user's failu
 }
 ```
 
-Per-item codes are the single-user action's codes (`already_banned`, `last_admin`, `user_not_found`, ...).
+Per-item codes are the single-user action's codes (`user_already_banned`, `last_admin`, `user_not_found`, ...).
 
 ## Audit logs
 
@@ -720,7 +720,7 @@ Refuses to remove the last owner. No body.
 { "message": "Member removed" }
 ```
 
-**Errors**: `org_member_not_found`, `cannot_remove_last_owner`.
+**Errors**: `org_member_not_found`, `org_last_owner`.
 
 ---
 
@@ -747,7 +747,7 @@ PATCH /admin/orgs/\{orgID\}/members/\{userID\}/role · `routes.AdminUpdateOrgMem
 { "message": "Role updated" }
 ```
 
-**Errors**: `org_member_not_found`, `invalid_role`, `cannot_remove_last_owner` (demoting the last owner). Platform administrators can grant or revoke `owner` without belonging to the organization, subject to the last-owner guard.
+**Errors**: `org_member_not_found`, `invalid_role`, `org_last_owner` (demoting the last owner). Platform administrators can grant or revoke `owner` without belonging to the organization, subject to the last-owner guard.
 
 ---
 
@@ -812,7 +812,7 @@ POST /admin/invites · `routes.AdminCreateInvite`
 
 **Response** (`201 Created`): the invite object.
 
-**Errors**: `method_disabled`, `email_failed`, `invite_already_exists`.
+**Errors**: `sign_in_method_disabled`, `email_failed`, `invite_exists`.
 
 ---
 
@@ -855,8 +855,8 @@ GET /admin/invites/count · `routes.AdminCountInvites`
 
 POST /admin/invites/\{inviteID\}/revoke · `routes.AdminRevokeInvite`
 
-Soft-cancels (`status: "revoked"`). The row stays visible in lists; redeeming it fails with `invite_already_used`. No body.
-Accepted invites cannot be revoked and return `invite_already_used`; revoking an already revoked invite succeeds without changing its code.
+Soft-cancels (`status: "revoked"`). The row stays visible in lists; redeeming it fails with `invite_used`. No body.
+Accepted invites cannot be revoked and return `invite_used`; revoking an already revoked invite succeeds without changing its code.
 
 **Path params:**
 
@@ -878,7 +878,7 @@ Accepted invites cannot be revoked and return `invite_already_used`; revoking an
 
 POST /admin/invites/\{inviteID\}/resend · `routes.AdminResendInvite`
 
-Only pending or expired invitations can be resent. Resend rotates the current code and renews expiry; accepted/revoked invitations or a concurrent code rotation return `invite_already_used`. A rejected resend sends no email.
+Only pending or expired invitations can be resent. Resend rotates the current code and renews expiry; accepted/revoked invitations or a concurrent code rotation return `invite_used`. A rejected resend sends no email.
 
 Mails a fresh code; the old one stops working. No body.
 
@@ -894,7 +894,7 @@ Mails a fresh code; the old one stops working. No body.
 { "message": "Invite resent" }
 ```
 
-**Errors**: `invite_not_found`, `invite_already_used`, `email_failed`.
+**Errors**: `invite_not_found`, `invite_used`, `email_failed`.
 
 ---
 

@@ -73,13 +73,13 @@ func TestAuthMiddleware_InfrastructureErrors(t *testing.T) {
 		// An unknown session token may have just been rotated by a concurrent
 		// request, so a presented refresh cookie is tried.
 		{"validate missing refreshes", fmt.Errorf("lookup: %w", domain.ErrSessionNotFound), nil, nil, 401, "unauthorized", 1, 1, 2, 0},
-		{"validate missing refresh invalid", fmt.Errorf("lookup: %w", domain.ErrSessionNotFound), domain.ErrInvalidRefreshToken, nil, 401, "unauthorized", 1, 0, 0, 2},
-		{"validate missing refresh expired", fmt.Errorf("lookup: %w", domain.ErrSessionNotFound), domain.ErrRefreshExpired, nil, 401, "session_expired", 1, 0, 0, 2},
+		{"validate missing refresh invalid", fmt.Errorf("lookup: %w", domain.ErrSessionNotFound), domain.ErrRefreshTokenInvalid, nil, 401, "unauthorized", 1, 0, 0, 2},
+		{"validate missing refresh expired", fmt.Errorf("lookup: %w", domain.ErrSessionNotFound), domain.ErrRefreshTokenExpired, nil, 401, "session_expired", 1, 0, 0, 2},
 		{"refresh backend", domain.ErrSessionExpired, backend, nil, 500, "internal_error", 1, 0, 0, 0},
 		{"refresh deadline", domain.ErrSessionExpired, context.DeadlineExceeded, nil, 500, "internal_error", 1, 0, 0, 0},
-		{"refresh invalid", domain.ErrSessionExpired, domain.ErrInvalidRefreshToken, nil, 401, "session_expired", 1, 0, 0, 2},
+		{"refresh invalid", domain.ErrSessionExpired, domain.ErrRefreshTokenInvalid, nil, 401, "session_expired", 1, 0, 0, 2},
 		{"refresh revoked", domain.ErrSessionExpired, domain.ErrSessionRevoked, nil, 401, "session_expired", 1, 0, 0, 2},
-		{"refresh rotated", domain.ErrSessionExpired, domain.ErrTokenAlreadyRotated, nil, 401, "session_expired", 1, 0, 0, 0},
+		{"refresh rotated", domain.ErrSessionExpired, domain.ErrRefreshTokenUsed, nil, 401, "session_expired", 1, 0, 0, 0},
 		{"user backend after rotation", domain.ErrSessionExpired, nil, backend, 500, "internal_error", 1, 1, 2, 0},
 		{"user absent after rotation", domain.ErrSessionExpired, nil, nil, 401, "unauthorized", 1, 1, 2, 0},
 		{"user not found sentinel", domain.ErrSessionExpired, nil, fmt.Errorf("lookup: %w", domain.ErrUserNotFound), 401, "unauthorized", 1, 1, 2, 0},

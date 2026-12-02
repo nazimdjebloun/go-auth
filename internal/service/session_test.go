@@ -75,8 +75,8 @@ func TestSessionService_MaxLifetimeBoundsAccessToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc.now = func() time.Time { return issuedAt.Add(cfg.MaxLifetime) }
-	if _, err := svc.Validate(context.Background(), created.SessionToken); err != domain.ErrMaxLifetimeExceeded {
-		t.Fatalf("Validate at maximum lifetime = %v, want ErrMaxLifetimeExceeded", err)
+	if _, err := svc.Validate(context.Background(), created.SessionToken); err != domain.ErrSessionLifetimeExceeded {
+		t.Fatalf("Validate at maximum lifetime = %v, want ErrSessionLifetimeExceeded", err)
 	}
 }
 
@@ -118,8 +118,8 @@ func TestRefreshSession_InvalidToken(t *testing.T) {
 	svc := newTestSessionService(sessions, gen)
 
 	_, err := svc.RefreshSession(context.Background(), "garbage-token")
-	if err != domain.ErrInvalidRefreshToken {
-		t.Fatalf("expected ErrInvalidRefreshToken, got %v", err)
+	if err != domain.ErrRefreshTokenInvalid {
+		t.Fatalf("expected ErrRefreshTokenInvalid, got %v", err)
 	}
 }
 
@@ -147,8 +147,8 @@ func TestRefreshSession_ExpiredSession(t *testing.T) {
 	}
 
 	_, err = svc.RefreshSession(context.Background(), createResult.RefreshToken)
-	if err != domain.ErrRefreshExpired {
-		t.Fatalf("expected ErrRefreshExpired, got %v", err)
+	if err != domain.ErrRefreshTokenExpired {
+		t.Fatalf("expected ErrRefreshTokenExpired, got %v", err)
 	}
 }
 
@@ -176,8 +176,8 @@ func TestRefreshSession_ExpiredRefreshToken(t *testing.T) {
 	}
 
 	_, err = svc.RefreshSession(context.Background(), createResult.RefreshToken)
-	if err != domain.ErrRefreshExpired {
-		t.Fatalf("expected ErrRefreshExpired, got %v", err)
+	if err != domain.ErrRefreshTokenExpired {
+		t.Fatalf("expected ErrRefreshTokenExpired, got %v", err)
 	}
 }
 

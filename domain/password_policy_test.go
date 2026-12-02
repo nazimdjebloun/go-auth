@@ -15,8 +15,8 @@ func TestPasswordPolicy_DefaultMinLength(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *AuthError, got %T", err)
 	}
-	if ae.Code != "weak_password" {
-		t.Errorf("expected weak_password, got %s", ae.Code)
+	if ae.Code != "password_weak" {
+		t.Errorf("expected password_weak, got %s", ae.Code)
 	}
 }
 
@@ -37,8 +37,8 @@ func TestPasswordPolicy_MaxLength_CharacterBoundary(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *AuthError, got %T", err)
 	}
-	if ae.Code != "weak_password" {
-		t.Errorf("expected weak_password, got %s", ae.Code)
+	if ae.Code != "password_weak" {
+		t.Errorf("expected password_weak, got %s", ae.Code)
 	}
 }
 
@@ -111,5 +111,18 @@ func TestPasswordPolicy_Valid(t *testing.T) {
 				t.Errorf("unexpected error: %v", err)
 			}
 		})
+	}
+}
+
+// An impossible policy is a server misconfiguration, not a weak password: no
+// password the user could pick would pass, so it must not reach them as
+// password_weak.
+func TestPasswordPolicy_ImpossiblePolicyIsNotAWeakPassword(t *testing.T) {
+	err := PasswordPolicy{MinLength: 20, MaxLength: 10}.Validate("any-password")
+	if err == nil {
+		t.Fatal("an impossible policy accepted a password")
+	}
+	if _, ok := err.(*AuthError); ok {
+		t.Fatalf("got %v, want the ValidateConfig error", err)
 	}
 }

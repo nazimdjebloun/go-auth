@@ -204,7 +204,7 @@ Removes a member. Only an owner can remove another owner; the last owner cannot 
 { "message": "Member removed" }
 ```
 
-**Errors:** `org_not_found`, `org_member_not_found`, `cannot_remove_last_owner`.
+**Errors:** `org_not_found`, `org_member_not_found`, `org_last_owner`.
 
 ### Change member role
 
@@ -231,7 +231,7 @@ Changes a member's role. Granting or keeping `owner` requires the caller to alre
 { "message": "Role updated" }
 ```
 
-**Errors:** `org_member_not_found`, `invalid_role`, `org_forbidden` (granting `owner` as a non-owner), `cannot_remove_last_owner` (demoting the last owner).
+**Errors:** `org_member_not_found`, `invalid_role`, `org_forbidden` (granting `owner` as a non-owner), `org_last_owner` (demoting the last owner).
 
 ### Leave org
 
@@ -251,7 +251,7 @@ Leaves the org. Refused for the last owner. `Auth:` Session, member. No body.
 { "message": "Left organization" }
 ```
 
-**Errors:** `org_member_not_found`, `cannot_remove_last_owner` (last owner cannot leave).
+**Errors:** `org_member_not_found`, `org_last_owner` (last owner cannot leave).
 
 ### Set active org
 
@@ -327,7 +327,7 @@ acceptance with
 { "code": "..." }
 ```
 
-(empty: `invalid_code`).
+(empty: `code_required`).
 
 **Response `200 OK`:**
 
@@ -335,7 +335,7 @@ acceptance with
 { "message": "Invite accepted" }
 ```
 
-**Errors:** `invalid_code` (empty code), `org_invite_expired` (`410`), `org_invite_email_mismatch` (signed in as a different email than the invite names), `invite_not_found` (`404`).
+**Errors:** `code_required` (empty code), `org_invite_expired` (`410`), `org_invite_email_mismatch` (signed in as a different email than the invite names), `invite_not_found` (`404`).
 
 ### List org invites
 

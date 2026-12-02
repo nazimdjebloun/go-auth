@@ -243,7 +243,7 @@ func refreshSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 	var user *domain.User
 	var rawToken string
 	result, err := sessionSvc.RefreshSession(r.Context(), refreshToken)
-	raced := errors.Is(err, domain.ErrTokenAlreadyRotated)
+	raced := errors.Is(err, domain.ErrRefreshTokenUsed)
 	if raced {
 		if resolver, ok := sessionSvc.(rotatedSessionResolver); ok {
 			// Lost a concurrent refresh race inside the grace window: the
@@ -276,8 +276,8 @@ func refreshSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 			ClearSessionCookie(w, cookies)
 			ClearRefreshCookie(w, cookies)
 		}
-		if sessionExpired || errors.Is(err, domain.ErrRefreshExpired) || errors.Is(err, domain.ErrSessionExpired) ||
-			errors.Is(err, domain.ErrMaxLifetimeExceeded) {
+		if sessionExpired || errors.Is(err, domain.ErrRefreshTokenExpired) || errors.Is(err, domain.ErrSessionExpired) ||
+			errors.Is(err, domain.ErrSessionLifetimeExceeded) {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{
 				"error":   "session_expired",
 				"message": "Session has expired",
@@ -322,8 +322,8 @@ func refreshSession(w http.ResponseWriter, r *http.Request, sessionSvc SessionAu
 func isSessionRejection(err error) bool {
 	for _, expected := range []error{
 		domain.ErrSessionNotFound, domain.ErrSessionExpired, domain.ErrSessionRevoked,
-		domain.ErrInvalidRefreshToken, domain.ErrRefreshExpired,
-		domain.ErrTokenAlreadyRotated, domain.ErrMaxLifetimeExceeded,
+		domain.ErrRefreshTokenInvalid, domain.ErrRefreshTokenExpired,
+		domain.ErrRefreshTokenUsed, domain.ErrSessionLifetimeExceeded,
 	} {
 		if errors.Is(err, expected) {
 			return true

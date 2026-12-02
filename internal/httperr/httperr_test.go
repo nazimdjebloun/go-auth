@@ -97,7 +97,7 @@ func TestStatusFor_CoversEveryNewErrorCode(t *testing.T) {
 }
 
 // A disabled feature has one signal: 503 with a *_disabled code, including
-// method_disabled for a sign-in method turned off in configuration.
+// sign_in_method_disabled for a sign-in method turned off in configuration.
 func TestFeatureDisabledCodesShareOneStatus(t *testing.T) {
 	for code, status := range byCode {
 		if strings.HasSuffix(code, "_disabled") && status != http.StatusServiceUnavailable {

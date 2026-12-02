@@ -346,7 +346,7 @@ func (s *TwoFactorService) checkBinding(challengeID, supplied string) bool {
 // correct code arriving on an already-capped lineage is rejected too.
 func (s *TwoFactorService) Verify(ctx context.Context, input api.VerifyTwoFactorInput) (*api.VerifyTwoFactorResult, error) {
 	if !s.checkBinding(input.ChallengeID, input.BindingToken) {
-		return nil, domain.ErrTwoFactorCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 
 	token, err := s.tokens.GetByID(ctx, input.ChallengeID)
@@ -354,22 +354,22 @@ func (s *TwoFactorService) Verify(ctx context.Context, input api.VerifyTwoFactor
 		return nil, fmt.Errorf("verify: lookup: %w", err)
 	}
 	if token == nil || token.Type != domain.TokenTwoFactor || token.UserID == nil {
-		return nil, domain.ErrTwoFactorCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	if err := s.checkChallengeMethod(token); err != nil {
 		return nil, err
 	}
 	if !sessioncontext.Matches(ctx, token.TokenHash) {
-		return nil, domain.ErrTwoFactorCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 	ctx = sessioncontext.With(ctx, sessioncontext.Of(token.TokenHash))
 	snapshot := *token
 	token = &snapshot
 	if token.UsedAt != nil {
-		return nil, domain.ErrTwoFactorCodeAlreadyUsed
+		return nil, domain.ErrCodeUsed
 	}
 	if s.now().UTC().After(token.ExpiresAt) {
-		return nil, domain.ErrTwoFactorCodeExpired
+		return nil, domain.ErrCodeExpired
 	}
 
 	// The 6-digit code is low-entropy (~20 bits): the stored value is
@@ -383,7 +383,7 @@ func (s *TwoFactorService) Verify(ctx context.Context, input api.VerifyTwoFactor
 		// retry) without burning attempt budget, since the user did nothing
 		// wrong.
 		if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
-			return nil, domain.ErrTwoFactorCodeExpired
+			return nil, domain.ErrCodeExpired
 		}
 		// A false return means the cap was already reached, by an earlier
 		// guess or a concurrent one. Either way the caller learns only
@@ -392,7 +392,7 @@ func (s *TwoFactorService) Verify(ctx context.Context, input api.VerifyTwoFactor
 			s.log.Error("failed to record 2fa attempt", "err", err, "token_id", token.ID)
 		}
 		s.recordFailure(ctx, *token.UserID, token.Email, input.IP, input.UserAgent)
-		return nil, domain.ErrTwoFactorCodeInvalid
+		return nil, domain.ErrCodeInvalid
 	}
 
 	// Correct code, but claim the lineage under the same cap: a concurrent
@@ -424,7 +424,7 @@ func (s *TwoFactorService) Verify(ctx context.Context, input api.VerifyTwoFactor
 			return err
 		}
 		if !ok {
-			return domain.ErrTwoFactorCodeInvalid
+			return domain.ErrCodeInvalid
 		}
 		sessResult, err = s.sessionSvc.create(txCtx, user.ID, input.IP, input.UserAgent, true)
 		if err != nil {
@@ -542,10 +542,8 @@ func (s *TwoFactorService) notifySuspicious(ctx context.Context, email string, c
 // The separate resend ceiling bounds how many times one lineage's code can be
 // refreshed, which also stops this being an email-bombing amplifier.
 func (s *TwoFactorService) Resend(ctx context.Context, input api.ResendTwoFactorInput) (*api.ChallengeResult, error) {
-	vague := domain.NewError("challenge_not_found", "If the challenge is valid, a new code has been sent")
-
 	if !s.checkBinding(input.ChallengeID, input.BindingToken) {
-		return nil, vague
+		return nil, domain.ErrChallengeInvalid
 	}
 
 	token, err := s.tokens.GetByID(ctx, input.ChallengeID)
@@ -553,11 +551,11 @@ func (s *TwoFactorService) Resend(ctx context.Context, input api.ResendTwoFactor
 		return nil, fmt.Errorf("resend: lookup: %w", err)
 	}
 	if token == nil || token.Type != domain.TokenTwoFactor || token.UserID == nil {
-		return nil, vague
+		return nil, domain.ErrChallengeInvalid
 	}
 
 	if !sessioncontext.Matches(ctx, token.TokenHash) {
-		return nil, vague
+		return nil, domain.ErrChallengeInvalid
 	}
 	ctx = sessioncontext.With(ctx, sessioncontext.Of(token.TokenHash))
 
@@ -566,7 +564,7 @@ func (s *TwoFactorService) Resend(ctx context.Context, input api.ResendTwoFactor
 		return nil, fmt.Errorf("resend: lookup: %w", err)
 	}
 	if user == nil {
-		return nil, vague
+		return nil, domain.ErrChallengeInvalid
 	}
 	if s.mailer == nil {
 		return nil, domain.ErrEmailNotConfigured
@@ -593,7 +591,7 @@ func (s *TwoFactorService) Resend(ctx context.Context, input api.ResendTwoFactor
 	if !ok {
 		// Used, capped, or out of refreshes. Starting over works — Challenge
 		// mints a fresh lineage — so say so rather than leaving them stuck.
-		return nil, domain.ErrTwoFactorCodeExpired
+		return nil, domain.ErrCodeExpired
 	}
 
 	// No cleanup on failure here, unlike issue: this row carries the lineage's
@@ -687,7 +685,7 @@ func (s *TwoFactorService) Disable(ctx context.Context, input api.DisableTwoFact
 // passed a second factor — from switching 2FA off.
 func (s *TwoFactorService) authorizeChange(ctx context.Context, userID, password string) (*domain.User, error) {
 	if s.config.PasswordAuthenticationDisabled {
-		return nil, domain.ErrMethodDisabled
+		return nil, domain.ErrSignInMethodDisabled
 	}
 	if s.config.RequireEmail2FA {
 		return nil, domain.ErrTwoFactorAlreadyEnforced
@@ -706,13 +704,15 @@ func (s *TwoFactorService) authorizeChange(ctx context.Context, userID, password
 		return nil, domain.ErrEmailNotVerified
 	}
 	if !user.HasPassword() {
-		return nil, domain.ErrTwoFactorPasswordRequired
+		return nil, domain.NewError("password_not_set", "Set a password before changing two-factor settings")
 	}
 	if password == "" {
-		return nil, domain.ErrTwoFactorPasswordRequired
+		return nil, domain.NewError("password_required", "Password is required to change two-factor settings")
 	}
+	// password_invalid, not credentials_invalid: the caller is signed in, and
+	// a 401 would tell a client its session ended.
 	if err := comparePassword(s.hasher, password, *user.PasswordHash, user.PasswordPepperVersion); err != nil {
-		return nil, passwordCompareError(err, domain.ErrInvalidCredentials)
+		return nil, passwordCompareError(err, domain.ErrPasswordInvalid)
 	}
 	return user, nil
 }
@@ -721,7 +721,7 @@ func (s *TwoFactorService) authorizeChange(ctx context.Context, userID, password
 // Empty context belongs to legacy challenges or trusted programmatic callers.
 func (s *TwoFactorService) checkChallengeMethod(token *domain.VerificationToken) error {
 	if (token.ContextHash == hashToken("password") && s.config.PasswordAuthenticationDisabled) || (token.ContextHash == hashToken("oauth") && s.config.OAuthAuthenticationDisabled) {
-		return domain.ErrMethodDisabled
+		return domain.ErrSignInMethodDisabled
 	}
 	return nil
 }

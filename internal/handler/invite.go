@@ -21,7 +21,7 @@ func (h *Handler) LookupInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Code == "" {
-		h.writeError(w, domain.NewError("missing_token", "Invite code is required"))
+		h.writeError(w, domain.NewError("code_required", "Invite code is required"))
 		return
 	}
 
