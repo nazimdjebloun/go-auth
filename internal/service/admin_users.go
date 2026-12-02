@@ -365,11 +365,11 @@ func (s *AdminService) CreateUser(ctx context.Context, input api.CreateUserInput
 		if errors.Is(err, storage.ErrDuplicateKey) {
 			return nil, domain.ErrEmailExists
 		}
-		s.log.Error("failed to create user", "err", err, "email", input.Email)
+		s.log.Error("failed to create user", "err", err, "user_id", user.ID)
 		return nil, domain.ErrInternal
 	}
 
-	s.log.Info("user created by admin", "user_id", user.ID, "email", user.Email, "role", role)
+	s.log.Info("user created by admin", "user_id", user.ID, "role", role)
 
 	if s.audit != nil {
 		if err := s.audit.Record(ctx, audit.NewAdminEvent(audit.EventAdminUserCreated, input.ActorID, user.ID)); err != nil {

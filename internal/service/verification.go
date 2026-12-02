@@ -168,7 +168,7 @@ func (s *VerificationService) VerifyEmail(ctx context.Context, code string) (*do
 		return nil, domain.ErrInternal
 	}
 
-	s.log.Info("email verified", "user_id", user.ID, "email", user.Email)
+	s.log.Info("email verified", "user_id", user.ID)
 
 	return &verifiedUser, nil
 }

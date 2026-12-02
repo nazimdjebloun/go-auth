@@ -504,6 +504,20 @@ as each change lands.
   `credentials_invalid`. Before, a failed login was only logged as an
   `audit_event` line when audit was on, with the email, and not at all when
   audit was off.
+- Log lines no longer contain email addresses. Twenty-one service lines
+  logged `email=` (`user registered`, `invite created`, `email verified`,
+  `failed to create user`, …), so every deployment that ships INFO logs to a
+  log vendor sent its users' addresses there. Each line keeps or gains an ID
+  (`user_id`, `invite_id`, `admin_id`) instead. The asynchronous mailer's
+  queue-full and dead-letter lines log `to_domain` instead of `to`. A test
+  now fails if any library log call passes an email. See
+  [What go-auth logs](../security.mdx#what-go-auth-logs).
+
+  | Before | After |
+  |---|---|
+  | `user registered user_id=… email=a@example.com` | `user registered user_id=…` |
+  | `invite created invite_id=… email=b@example.com admin_id=…` | `invite created invite_id=… admin_id=…` |
+  | `async mailer dead letter to=a@example.com …` | `async mailer dead letter to_domain=example.com …` |
 - `audit.NewLoggerSink` is now an ordinary delivery sink: put it in
   `AuditConfig.Sinks` to log audit events. It runs after commit through the
   outbox, like the webhook sink, so it needs the `audit_outbox` table and

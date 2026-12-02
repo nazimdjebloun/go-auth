@@ -183,16 +183,16 @@ func (s *OrgInviteService) CreateOrgInvite(ctx context.Context, input api.Create
 		}
 		return s.orgInvites.Create(ctx, invite)
 	}); err != nil {
-		s.log.Error("failed to create org invite", "err", err, "org_id", input.OrgID, "email", input.Email)
+		s.log.Error("failed to create org invite", "err", err, "org_id", input.OrgID)
 		return nil, err
 	}
 
 	if err := s.sendOrgInviteEmail(ctx, invite); err != nil {
-		s.log.Error("failed to send org invite email", "err", err, "invite_id", invite.ID, "email", input.Email)
+		s.log.Error("failed to send org invite email", "err", err, "invite_id", invite.ID)
 		return nil, domain.ErrEmailFailed
 	}
 
-	s.log.Info("org invite created", "org_id", input.OrgID, "email", input.Email, "role", input.Role, "invited_by", input.InvitedBy)
+	s.log.Info("org invite created", "org_id", input.OrgID, "role", input.Role, "invited_by", input.InvitedBy)
 	return invite, nil
 }
 
@@ -282,7 +282,7 @@ func (s *OrgInviteService) AcceptInvite(ctx context.Context, input api.AcceptOrg
 	if err != nil {
 		return err
 	}
-	s.log.Info("org invite accepted", "org_id", invite.OrgID, "user_id", input.UserID, "email", user.Email)
+	s.log.Info("org invite accepted", "org_id", invite.OrgID, "user_id", input.UserID)
 	return nil
 }
 
@@ -441,7 +441,7 @@ func (s *OrgInviteService) ResendOrgInviteEmail(ctx context.Context, input api.R
 		return domain.ErrEmailFailed
 	}
 
-	s.log.Info("org invite resent", "invite_id", input.InviteID, "email", invite.Email)
+	s.log.Info("org invite resent", "invite_id", input.InviteID)
 	return nil
 }
 

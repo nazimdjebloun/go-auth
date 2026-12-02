@@ -474,7 +474,7 @@ func (s *OAuthService) createOAuthAccount(ctx context.Context, input api.Complet
 			if errors.Is(err, storage.ErrDuplicateKey) {
 				return domain.ErrEmailExists
 			}
-			s.log.Error("failed to create user", "err", err, "email", info.Email)
+			s.log.Error("failed to create user", "err", err, "user_id", newUser.ID, "provider", input.Provider)
 			return domain.ErrInternal
 		}
 		if invite != nil {

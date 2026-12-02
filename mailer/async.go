@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -140,7 +141,7 @@ func (a *Async) Send(ctx context.Context, to, subject, html, text string) error 
 	}
 	a.stopMu.Unlock()
 
-	a.log.Warn("async mailer queue full; delivering synchronously", "to", to, "subject", subject)
+	a.log.Warn("async mailer queue full; delivering synchronously", "to_domain", recipientDomain(to), "subject", subject)
 	return a.deliver(ctx, to, subject, html, text)
 }
 
@@ -169,7 +170,7 @@ func (a *Async) deliver(ctx context.Context, to, subject, html, text string) err
 			return nil
 		}
 	}
-	a.log.Error("async mailer dead letter", "to", to, "subject", subject, "attempts", a.cfg.Retries+1, "err", lastErr)
+	a.log.Error("async mailer dead letter", "to_domain", recipientDomain(to), "subject", subject, "attempts", a.cfg.Retries+1, "err", lastErr)
 	return lastErr
 }
 
@@ -204,4 +205,14 @@ func (a *Async) Stop(ctx context.Context) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// recipientDomain is the part of an address a log may carry: enough to see
+// that every message to one provider is failing, without naming the person.
+func recipientDomain(to string) string {
+	at := strings.LastIndex(to, "@")
+	if at < 0 {
+		return ""
+	}
+	return strings.ToLower(strings.TrimRight(to[at+1:], "> "))
 }

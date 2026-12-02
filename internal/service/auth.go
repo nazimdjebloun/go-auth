@@ -284,7 +284,7 @@ func (s *AuthService) Register(ctx context.Context, input api.RegisterInput) (*a
 				// loser's response match what GetByEmail would have found.
 				return domain.ErrEmailExists
 			}
-			s.log.Error("failed to create user", "err", err, "email", input.Email)
+			s.log.Error("failed to create user", "err", err, "user_id", user.ID)
 			return domain.ErrInternal
 		}
 		if s.config.AppPermissions != nil {
@@ -304,7 +304,7 @@ func (s *AuthService) Register(ctx context.Context, input api.RegisterInput) (*a
 		return nil, err
 	}
 
-	s.log.Info("user registered", "user_id", user.ID, "email", user.Email)
+	s.log.Info("user registered", "user_id", user.ID)
 
 	if s.config.RequireEmailVerification {
 		return &api.RegisterResult{

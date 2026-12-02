@@ -113,7 +113,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 	// never redeem, so reject it up front rather than emailing a dead end.
 	existingUser, err := s.users.GetByEmail(ctx, input.Email)
 	if err != nil {
-		s.log.Error("failed to look up user by email", "err", err, "email", input.Email)
+		s.log.Error("failed to look up user by email", "err", err, "admin_id", input.AdminID)
 		return nil, domain.ErrInternal
 	}
 	if existingUser != nil {
@@ -123,7 +123,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 	// One live invite per address. Without this a re-pasted list in a bulk
 	// send silently stacks duplicate rows for the same person.
 	if prev, err := s.invites.GetByEmail(ctx, input.Email); err != nil {
-		s.log.Error("failed to look up invite by email", "err", err, "email", input.Email)
+		s.log.Error("failed to look up invite by email", "err", err, "admin_id", input.AdminID)
 		return nil, domain.ErrInternal
 	} else if prev != nil && prev.Status == domain.InvitePending &&
 		time.Now().UTC().Before(prev.ExpiresAt) {
@@ -136,7 +136,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 
 	raw, genErr := s.gen.Generate()
 	if genErr != nil {
-		s.log.Error("failed to generate invite code", "err", genErr, "email", input.Email)
+		s.log.Error("failed to generate invite code", "err", genErr, "admin_id", input.AdminID)
 		return nil, domain.ErrInternal
 	}
 
@@ -177,7 +177,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 		if errors.As(err, &authErr) {
 			return nil, err
 		}
-		s.log.Error("failed to create invite", "err", err, "email", input.Email)
+		s.log.Error("failed to create invite", "err", err, "invite_id", invite.ID, "admin_id", input.AdminID)
 		return nil, domain.ErrInternal
 	}
 
@@ -188,11 +188,11 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 		ExpiresIn: s.config.InviteTTL,
 	})
 	if tplErr != nil {
-		s.log.Error("failed to render invite email template", "err", tplErr, "email", input.Email)
+		s.log.Error("failed to render invite email template", "err", tplErr, "invite_id", invite.ID)
 		return nil, domain.ErrInternal
 	}
 	if err := s.mailer.Send(ctx, invite.Email, result.Subject, result.HTML, result.Text); err != nil {
-		s.log.Error("failed to send invite email", "err", err, "email", input.Email)
+		s.log.Error("failed to send invite email", "err", err, "invite_id", invite.ID)
 		return nil, domain.ErrEmailFailed
 	}
 
@@ -204,7 +204,7 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 		}
 	}
 
-	s.log.Info("invite created", "invite_id", invite.ID, "email", input.Email, "admin_id", input.AdminID)
+	s.log.Info("invite created", "invite_id", invite.ID, "admin_id", input.AdminID)
 	return invite, nil
 }
 
@@ -344,7 +344,7 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 		if errors.As(err, &authErr) {
 			return nil, err
 		}
-		s.log.Error("failed to create user from invite", "err", err, "email", invite.Email)
+		s.log.Error("failed to create user from invite", "err", err, "invite_id", invite.ID)
 		return nil, domain.ErrInternal
 	}
 
@@ -388,7 +388,7 @@ func (s *InviteService) CompleteInviteRegistration(ctx context.Context, input ap
 		return nil, domain.ErrInternal
 	}
 
-	s.log.Info("invite registered", "user_id", user.ID, "email", user.Email, "invite_id", invite.ID)
+	s.log.Info("invite registered", "user_id", user.ID, "invite_id", invite.ID)
 
 	return &api.CompleteInviteRegistrationResult{
 		User:         user,
@@ -626,7 +626,7 @@ func (s *InviteService) ResendInviteEmail(ctx context.Context, input api.ResendI
 		}
 	}
 
-	s.log.Info("invite resent", "invite_id", input.InviteID, "email", invite.Email)
+	s.log.Info("invite resent", "invite_id", input.InviteID)
 	return nil
 }
 

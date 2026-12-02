@@ -328,6 +328,29 @@ user-before-token lock order. Delivery after commit cannot recreate a revoked li
 
 Admin bans commit the ban, session deletion, and audit record together; unbanning and disabling 2FA commit their state change and audit record together. Enabling 2FA commits the enabled flag, any requested deletion of other sessions, and its audit record together. A failed revocation rolls back the state change. A failed audit write rolls it back only when the event's `EnqueueFailureMode` is fail-closed; the default fail-open policy logs/counts the failure and permits the change.
 
+## What go-auth logs
+
+The `WithLogger` logger receives user, session, invite and organization IDs,
+error codes, and client IPs (listed below). It never receives an email
+address: a test fails the build if a log call passes one. When an asynchronous
+email delivery fails for good, the log names only the recipient's domain
+(`to_domain=example.com`).
+
+Three things can still carry personal data into your logs:
+
+- **Client IPs** on `user logged in`, `admin logged in`, `login failed` and
+  `rate limit store error`. Under the GDPR an IP address is personal data;
+  logging the source of authentication attempts is standard security
+  practice, but declare it.
+- **Error text from other systems.** go-auth logs errors as returned, and an
+  SMTP server's rejection can quote the recipient address.
+- **The [audit logger sink](./guides/audit-logs.mdx#built-in-logger-sink)**, if
+  you add it: audit events for a sign-in before the account is known carry
+  the submitted address in `metadata.email`.
+
+The development log mailer prints whole messages, including codes and
+addresses; `NewConfig` refuses it outside development.
+
 ## Secrets
 
 Startup validates the complete cloned configuration after resolving defaults and before deriving any key. A previously successful `NewConfig` call does not authorize later changes that weaken the root secret, violate browser transport or CSRF requirements, or violate other configuration requirements.

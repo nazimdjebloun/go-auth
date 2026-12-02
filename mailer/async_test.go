@@ -1,8 +1,11 @@
 package mailer
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -289,5 +292,42 @@ func TestAsync_ConcurrentSendAndStop(t *testing.T) {
 	}
 	if got := under.count(); got != 64 {
 		t.Fatalf("concurrent shutdown delivered %d of 64 messages", got)
+	}
+}
+
+// A dead letter names the recipient's domain, which shows a provider-wide
+// failure, but never the address itself.
+func TestAsync_DeadLetterLogsDomainNotAddress(t *testing.T) {
+	var logs bytes.Buffer
+	under := &recordingMailer{failNext: 10, err: errors.New("mailbox unavailable")}
+	a, err := NewAsync(under, AsyncConfig{Retries: 1, RetryWait: time.Millisecond, Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Send(t.Context(), "Person.Name@Example.COM", "s", "html", "text"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	if err := a.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	out := logs.String()
+	if !strings.Contains(out, "async mailer dead letter") || !strings.Contains(out, "to_domain=example.com") {
+		t.Fatalf("dead letter not logged with its domain:\n%s", out)
+	}
+	if strings.Contains(strings.ToLower(out), "person.name") {
+		t.Fatalf("dead letter logged the address:\n%s", out)
+	}
+}
+
+func TestRecipientDomain(t *testing.T) {
+	for to, want := range map[string]string{
+		"a@example.com": "example.com", "A@Example.COM": "example.com",
+		"Name <a@example.com>": "example.com", "a@b@example.com": "example.com", "no-at-sign": "",
+	} {
+		if got := recipientDomain(to); got != want {
+			t.Errorf("recipientDomain(%q) = %q, want %q", to, got, want)
+		}
 	}
 }
