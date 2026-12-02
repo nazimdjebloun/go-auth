@@ -42,7 +42,7 @@ var byCode = map[string]int{
 	"email_not_verified":        http.StatusForbidden,
 	"forbidden":                 http.StatusForbidden,
 	"rate_limit_exceeded":       http.StatusTooManyRequests,
-	"rate_limit_error":          http.StatusTooManyRequests,
+	"rate_limit_unavailable":    http.StatusServiceUnavailable,
 	"csrf_origin_required":      http.StatusForbidden,
 	"csrf_origin_denied":        http.StatusForbidden,
 	"csrf_token_required":       http.StatusForbidden,

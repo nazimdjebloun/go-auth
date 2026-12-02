@@ -244,12 +244,14 @@ func TestRateLimit_StoreErrorLogsStructured(t *testing.T) {
 	req := httptest.NewRequest("POST", "/auth/login", nil)
 	req.RemoteAddr = "192.0.2.50:1234"
 	rec := httptest.NewRecorder()
-	rl(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
+	rl(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Fatal("a store failure let the request through")
 	})).ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusTooManyRequests {
-		t.Fatalf("expected 429 on store error, got %d", rec.Code)
+	// 503, not 429: the server failed, the client did not send too fast.
+	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") != "60" ||
+		!strings.Contains(rec.Body.String(), `"rate_limit_unavailable"`) {
+		t.Fatalf("store error answered %d, Retry-After %q, body %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body)
 	}
 	out := buf.String()
 	for _, want := range []string{"rate limit store error", "method=POST", "path=/auth/login", "ip=192.0.2.50"} {

@@ -177,7 +177,7 @@ Organization membership middleware returns `org_member_not_found` (404) for a no
 | `method_not_allowed` | 405 | The path exists but not for this method; see the `Allow` header. Sent by `auth.JSONErrors(mux)` under `/auth/` and `/admin/`. |
 | `forbidden` | 403 | You do not have permission |
 | `rate_limit_exceeded` | 429 | Too many requests, please try again later |
-| `rate_limit_error` | 429 | Service temporarily unavailable |
+| `rate_limit_unavailable` | 503 | Service temporarily unavailable |
 | `sign_in_method_disabled` | 503 | This authentication method is not available |
 
 `internal_error` always means: something failed that the caller cannot fix by changing their request (a database error, a failed hash, etc.). It is logged server-side with detail; the client only ever sees the generic message. This includes auth-middleware failures: when session validation, transparent refresh, or the post-rotation user lookup fails because the database is unavailable (or the request context is canceled), the middleware responds `500 internal_error` — never a misleading `401`. A refresh that has already rotated the session's tokens still delivers the new `Set-Cookie` headers before that 500, so a client retry uses the current credentials instead of the pre-rotation ones. A `PasswordPolicy` whose lengths are impossible is also an `internal_error`, not `password_weak`: no password the user could choose would pass.
@@ -373,9 +373,9 @@ These failures use the normal JSON envelope. CSRF checks still reject the same r
 | `csrf_token_mismatch` | 403 | The header does not match the signed cookie, usually because the client kept a token from before a rotation. Use the `X-CSRF-Token` value from the latest response, or fetch a new token. |
 | `internal_error` | 500 | CSRF identity lookup, signing configuration, or token generation failed. |
 | `rate_limit_exceeded` | 429 | The rate limit was exceeded. |
-| `rate_limit_error` | 429 | The rate-limit store failed; the middleware fails closed. |
+| `rate_limit_unavailable` | 503 | The rate-limit store failed; the middleware fails closed. |
 
-Both rate-limit errors include `Retry-After`. Clients should respect that delay and match the JSON `error` code, rather than parsing human-readable messages.
+Both rate-limit errors include `Retry-After`. Clients should respect that delay and match the JSON `error` code, rather than parsing human-readable messages. `rate_limit_exceeded` means the caller sent too many requests; `rate_limit_unavailable` means the server could not check the limit, so tell the user the service is briefly unavailable, not that they tried too often.
 
 ## Verification required on an existing session
 
@@ -412,4 +412,4 @@ Completion-notice failures are retried outside the successful transaction.
 
 ## Redis infrastructure failures
 
-Redis snapshot failures fall back to authoritative SQL. Rate-limit backend failures retain 429 `rate_limit_error` and `Retry-After: 60`; exhausted budgets return `rate_limit_exceeded`. Notification counter failures never change login authorization. Canceled HTTP requests stop before downstream execution. Redis does not add a credential error code.
+Redis snapshot failures fall back to authoritative SQL. Rate-limit backend failures return 503 `rate_limit_unavailable` and `Retry-After: 60`; exhausted budgets return `rate_limit_exceeded`. Notification counter failures never change login authorization. Canceled HTTP requests stop before downstream execution. Redis does not add a credential error code.

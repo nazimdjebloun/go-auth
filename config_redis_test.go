@@ -116,7 +116,7 @@ func TestRedisCacheOutagePreservesSQLAndFailsClosedForLimits(t *testing.T) {
 	}
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest("GET", "https://example.com/auth/me", nil))
-	if w.Code != 429 || !strings.Contains(w.Body.String(), `"rate_limit_error"`) {
+	if w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") != "60" || !strings.Contains(w.Body.String(), `"rate_limit_unavailable"`) {
 		t.Fatalf("limiter failed open: %d %s", w.Code, w.Body.String())
 	}
 }

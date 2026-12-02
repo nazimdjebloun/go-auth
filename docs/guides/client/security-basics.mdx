@@ -109,6 +109,7 @@ A password response with `step: "two_factor"` is a pending challenge, not an aut
 | `412 revision_mismatch` | Someone changed the role or assignment since it was loaded. Reload it and let the operator review it before submitting again. |
 | `409 authorization_conflict` / `org_authorization_conflict` | Retry; if it repeats, reload current access. |
 | `429 rate_limit_exceeded` | Show the `Retry-After` delay; stop repeated submissions. |
+| `503 rate_limit_unavailable` | The server could not check the limit. Say the service is briefly unavailable, not that the user tried too often, and retry after `Retry-After`. |
 | Used, expired, or revoked credential | Restart the relevant recovery or sign-in flow; do not keep replaying it. |
 
 Only the reserved pre-handler CSRF errors in the shared helper trigger its single bootstrap-and-retry. Do not retry every `403`, automatically increase a stale revision, or assume a failed network request means a write rolled back. Reload the affected resource before retrying an uncertain mutation.

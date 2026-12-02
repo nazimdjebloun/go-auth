@@ -73,9 +73,11 @@ var (
 	// 404 and 405 under Auth.JSONErrors and Protect.
 	ErrRouteNotFound    = NewError("route_not_found", "No route matches this request")
 	ErrMethodNotAllowed = NewError("method_not_allowed", "This route does not accept the request method; see the Allow header")
-	// ErrRateLimitError means the rate-limit store failed; requests are
-	// refused rather than let through unlimited.
-	ErrRateLimitError = NewError("rate_limit_error", "Service temporarily unavailable")
+	// ErrRateLimitUnavailable means the rate-limit store failed. Requests are
+	// refused rather than let through unlimited, with 503 and Retry-After,
+	// so the outage reads as a server fault and not as a client sending too
+	// fast.
+	ErrRateLimitUnavailable = NewError("rate_limit_unavailable", "Service temporarily unavailable")
 	// ErrCSRFOriginRequired and the next four are the browser request
 	// protection failures.
 	ErrCSRFOriginRequired           = NewError("csrf_origin_required", "CSRF Origin or Referer header is required")

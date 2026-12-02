@@ -127,9 +127,7 @@ export async function apiRequest<T = unknown>(
     ) {
       onUnauthorized?.()
     }
-    if (res.status === 429) {
-      err.retryAfter = Number(res.headers.get("Retry-After")) || undefined
-    }
+    err.retryAfter = Number(res.headers.get("Retry-After")) || undefined
     throw err
   }
 
@@ -145,7 +143,7 @@ This wrapper selects the ordinary app context. The [admin wrapper](../../admin-c
 
 Use `setUnauthorizedHandler` to clear stale client state when any request finds that a session was revoked, banned, or expired. The [Provider](./auth-provider.mdx) wires it to clear the app-wide user state on `401` or `403 user_banned`.
 
-On a `429`, the thrown error also carries `retryAfter`: the `Retry-After` header value in seconds.
+When the response has a `Retry-After` header (`429 rate_limit_exceeded`, `503 rate_limit_unavailable`), the thrown error also carries `retryAfter`: its value in seconds.
 
 Requests use `cache: "no-store"` so access and membership reads reach the server.
 The optional fifth argument accepts an `AbortSignal` for cancellable reads, as

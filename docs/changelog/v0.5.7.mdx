@@ -431,7 +431,7 @@ as each change lands.
   lists every code. New are `ErrUnauthorized`, `ErrInvalidInput`,
   `ErrInvalidJSON`, `ErrInvalidName`, `ErrInvalidSlug`, `ErrInvalidRole`,
   `ErrPasswordMismatch`, `ErrProviderError`, `ErrRouteNotFound`,
-  `ErrMethodNotAllowed`, `ErrRateLimitError` and the five `ErrCSRF*` values.
+  `ErrMethodNotAllowed`, `ErrRateLimitUnavailable` and the five `ErrCSRF*` values.
   `AuthError.WithMessage` returns an error with the same code and a more
   specific message, and `errors.Is` still matches the sentinel. Before, about
   90 places built errors from code strings, and a test scanning the source
@@ -450,6 +450,18 @@ as each change lands.
 - `POST /auth/oauth/{provider}/unlink` for a configured provider the account
   never linked returns `404 provider_not_linked`, as documented. It answered
   `200`, changed nothing, and recorded an `oauth unlinked` audit event.
+- When the rate-limit store fails, for example when Redis is down, the
+  response is `503 rate_limit_unavailable` with `Retry-After: 60`. It was
+  `429 rate_limit_error`, the status of a client sending too fast, so
+  monitoring that counts 5xx responses missed the outage and frontends told
+  users they had tried too often. The request is still refused; nothing is
+  let through unlimited. A client that retries only on `429` should also
+  honor `Retry-After` on this `503`; the documented `apiRequest` wrappers now
+  attach `retryAfter` whenever the header is present, not only on `429`.
+
+  | Before | After |
+  |---|---|
+  | `429 rate_limit_error` | `503 rate_limit_unavailable` |
 - `org_metadata_too_large` and `domain.ErrOrgMetadataTooLarge` are removed. No
   operation can set organization metadata, so the 16 KB limit could never be
   reached.

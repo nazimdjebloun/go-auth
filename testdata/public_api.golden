@@ -486,8 +486,8 @@ domain: ErrProviderError
 domain: ErrProviderInUse
 domain: ErrProviderNotFound
 domain: ErrProviderNotLinked
-domain: ErrRateLimitError
 domain: ErrRateLimitExceeded
+domain: ErrRateLimitUnavailable
 domain: ErrRefreshTokenExpired
 domain: ErrRefreshTokenInvalid
 domain: ErrRefreshTokenRequired

@@ -170,14 +170,14 @@ The table uses the library's canonical route constants directly, so parameter sy
 
 ## Hitting a limit
 
-Two distinct outcomes both return `429`, and it matters which one you're looking at:
+Two distinct outcomes refuse the request, and it matters which one you're looking at:
 
-| Code | Cause |
-|---|---|
-| `rate_limit_exceeded` | Normal case — the caller genuinely exceeded their limit. |
-| `rate_limit_error` | The rate-limit **store itself** failed (e.g. Redis unreachable). This is fail-**closed**, not fail-open — a store outage rejects the request rather than letting it through, since the alternative is silently disabling rate limiting under exactly the conditions (infrastructure trouble) when abuse is most likely. |
+| Code | Status | Cause |
+|---|---|---|
+| `rate_limit_exceeded` | 429 | Normal case — the caller genuinely exceeded their limit. |
+| `rate_limit_unavailable` | 503 | The rate-limit **store itself** failed (e.g. Redis unreachable). This is fail-**closed**, not fail-open — a store outage rejects the request rather than letting it through, since the alternative is silently disabling rate limiting under exactly the conditions (infrastructure trouble) when abuse is most likely. It is a 503, not a 429, because the server failed, not the caller: monitoring that counts 5xx responses sees the outage, and a client does not tell the user they tried too often. |
 
-Every rate-limited response carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`, not just the ones that fail, so a client can back off before it trips. Both 429 cases also set `Retry-After` in seconds, rounded up and never below `1`.
+Every response the store could count carries `X-RateLimit-Limit` and `X-RateLimit-Remaining`, not just the ones that fail, so a client can back off before it trips; a `rate_limit_unavailable` response has no count to report and omits them. Both refusals set `Retry-After` in seconds: the time until the window resets, rounded up and never below `1`, for `rate_limit_exceeded`, and `60` for `rate_limit_unavailable`.
 
 ```json
 { "error": "rate_limit_exceeded", "message": "Too many requests, please try again later" }
@@ -214,14 +214,18 @@ Calling a service method directly (`auth.Services().Auth.Login(ctx, ...)`) skips
 
 #### Client
 
-The shared `apiRequest` helper (see [Client → Setup](./client/index.mdx)) attaches `retryAfter` (parsed from the `Retry-After` header, in seconds) onto the thrown error whenever the response is `429`, so you don't need to reach for headers yourself:
+The shared `apiRequest` helper (see [Client → Setup](./client/index.mdx)) attaches `retryAfter` (parsed from the `Retry-After` header, in seconds) onto the thrown error whenever the response carries that header, so you don't need to reach for headers yourself:
 
 ```ts
 try {
   await apiRequest(API_BASE, "POST", "/auth/login", { email, password });
 } catch (err) {
-  if (err.error === "rate_limit_exceeded" || err.error === "rate_limit_error") {
+  if (err.error === "rate_limit_exceeded") {
     showError(`Too many attempts — try again in ${err.retryAfter ?? 60}s`);
+    return;
+  }
+  if (err.error === "rate_limit_unavailable") {
+    showError(`Service briefly unavailable — try again in ${err.retryAfter ?? 60}s`);
     return;
   }
   throw err;

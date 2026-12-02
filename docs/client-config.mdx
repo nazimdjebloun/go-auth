@@ -149,9 +149,7 @@ export async function apiRequest<T = unknown>(
     ) {
       onUnauthorized?.()
     }
-    if (res.status === 429) {
-      err.retryAfter = Number(res.headers.get("Retry-After")) || undefined
-    }
+    err.retryAfter = Number(res.headers.get("Retry-After")) || undefined
     throw err
   }
 
@@ -701,14 +699,18 @@ try {
 
 ## Rate limiting
 
-The `apiRequest` wrapper attaches `retryAfter` (from `Retry-After` header) on `429` responses:
+The `apiRequest` wrapper attaches `retryAfter` (from the `Retry-After` header) to any error response that carries it:
 
 ```ts
 try {
   await apiRequest("POST", "/auth/login", { email, password })
 } catch (err: any) {
-  if (err.error === "rate_limit_exceeded" || err.error === "rate_limit_error") {
+  if (err.error === "rate_limit_exceeded") {
     showError(`Too many attempts — try again in ${err.retryAfter ?? 60}s`)
+    return
+  }
+  if (err.error === "rate_limit_unavailable") {
+    showError(`Service briefly unavailable — try again in ${err.retryAfter ?? 60}s`)
     return
   }
   throw err

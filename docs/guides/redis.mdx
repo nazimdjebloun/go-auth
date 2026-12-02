@@ -88,7 +88,7 @@ assuming a latency improvement.
 
 Cache misses, unavailable Redis and bad snapshot data fall back to SQL. SQL
 errors remain failures even if Redis contains a snapshot. Rate-limit outages
-fail closed with the existing HTTP 429 `rate_limit_error` and `Retry-After: 60`;
+fail closed with HTTP 503 `rate_limit_unavailable` and `Retry-After: 60`;
 exhausted budgets return `rate_limit_exceeded`. Notification-counter failures
 do not block login. The 2FA counter sends a suspicious-activity signal after
 twenty failures/hour; SQL still enforces challenge attempt/resend caps. Its

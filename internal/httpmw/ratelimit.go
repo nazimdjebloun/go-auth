@@ -259,7 +259,7 @@ func rateLimit(cfg *ratelimitpolicy.Config, declared string) func(http.Handler) 
 					"ip", clientIP,
 				)
 				w.Header().Set("Retry-After", "60")
-				httperr.WriteError(w, domain.ErrRateLimitError, cfg.Logger)
+				httperr.WriteError(w, domain.ErrRateLimitUnavailable, cfg.Logger)
 				return
 			}
 

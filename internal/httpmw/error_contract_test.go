@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,7 +62,7 @@ func TestMiddlewareErrorEnvelope(t *testing.T) {
 		{name: "authentication missing", wrap: AuthMiddleware(nil, DefaultCookieSettings(), nil, nil), status: 401, code: "unauthorized"},
 		{name: "role denied", wrap: RequireRole(domain.RoleAdmin, nil), status: 403, code: "forbidden"},
 		{name: "rate exceeded", wrap: rateMiddleware(nil), status: 429, code: "rate_limit_exceeded"},
-		{name: "rate store unavailable", wrap: rateMiddleware(errors.New("private backend details")), status: 429, code: "rate_limit_error"},
+		{name: "rate store unavailable", wrap: rateMiddleware(errors.New("private backend details")), status: 503, code: "rate_limit_unavailable"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -90,7 +91,7 @@ func TestMiddlewareErrorEnvelope(t *testing.T) {
 			if len(body) != 2 || body["error"] != tc.code || body["message"] == "" {
 				t.Fatalf("body=%v, want error=%q and message only", body, tc.code)
 			}
-			if tc.status == http.StatusTooManyRequests && rec.Header().Get("Retry-After") == "" {
+			if strings.HasPrefix(tc.code, "rate_limit_") && rec.Header().Get("Retry-After") == "" {
 				t.Fatal("rate-limit error lost its Retry-After header")
 			}
 		})

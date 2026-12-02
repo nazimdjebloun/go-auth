@@ -167,9 +167,7 @@ export async function apiRequest<T = unknown>(
     ) {
       onUnauthorized?.()
     }
-    if (res.status === 429) {
-      err.retryAfter = Number(res.headers.get("Retry-After")) || undefined
-    }
+    err.retryAfter = Number(res.headers.get("Retry-After")) || undefined
     throw err
   }
 
