@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -138,6 +139,16 @@ func TestSendVerification_HappyPath(t *testing.T) {
 	if mailer.Calls[0].Subject != "Verify your email - TestApp" {
 		t.Fatalf("unexpected subject: %s", mailer.Calls[0].Subject)
 	}
+	// A mailer reads the code from the data the email was rendered from,
+	// with no parsing of the body.
+	msg := mailer.Calls[0]
+	data, ok := msg.Data.(port.VerificationData)
+	if !ok || msg.Kind() != port.TemplateVerification {
+		t.Fatalf("message carries %T (kind %q), want VerificationData", msg.Data, msg.Kind())
+	}
+	if data.Code == "" || !strings.Contains(msg.Text, data.Code) || data.ExpiresIn != cfg.VerificationCodeTTL {
+		t.Fatalf("data %+v does not match the rendered email:\n%s", data, msg.Text)
+	}
 }
 
 func TestSendVerification_NilMailer(t *testing.T) {
@@ -163,7 +174,7 @@ func TestSendVerification_MailerError(t *testing.T) {
 	tokens := testutil.NewMockTokenRepo()
 	gen := &testutil.MockTokenGen{Length: 32}
 	mailer := &testutil.MockMailer{
-		SendFn: func(_ context.Context, _, _, _, _ string) error {
+		SendFn: func(_ context.Context, _ port.Message) error {
 			return domain.NewError("email_failed", "smtp error")
 		},
 	}
@@ -352,7 +363,7 @@ func TestSendVerification_FailedSendLeavesNoOutstandingCode(t *testing.T) {
 
 	failing := true
 	mailer := &testutil.MockMailer{
-		SendFn: func(_ context.Context, _, _, _, _ string) error {
+		SendFn: func(_ context.Context, _ port.Message) error {
 			if failing {
 				return domain.NewError("email_failed", "smtp auth rejected")
 			}

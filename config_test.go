@@ -851,7 +851,7 @@ func TestSecretRotation_SurvivesClone(t *testing.T) {
 
 type mockMailer struct{}
 
-func (m *mockMailer) Send(_ context.Context, _, _, _, _ string) error { return nil }
+func (m *mockMailer) Send(_ context.Context, _ port.Message) error { return nil }
 
 // SameSite=None without Secure is rejected by every current browser, so the
 // pairing yields no session at all rather than a weaker one. Catch it in

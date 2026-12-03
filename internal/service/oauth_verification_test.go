@@ -25,7 +25,7 @@ func TestOAuthVerificationDeliveryPreservesAccountAndProvider(t *testing.T) {
 			svc.config.RequireEmailVerification = true
 			mailer := &testutil.MockMailer{}
 			if failure == "send" {
-				mailer.SendFn = func(context.Context, string, string, string, string) error {
+				mailer.SendFn = func(context.Context, port.Message) error {
 					return errors.New("delivery unavailable")
 				}
 			}

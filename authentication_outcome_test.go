@@ -106,7 +106,8 @@ func TestRegistrationVerificationDeliveryFailureAndDurableResend(t *testing.T) {
 	// Process the existing durable resend queue explicitly, avoiding timing
 	// assumptions about its background polling interval.
 	f.a.recoveryWorker.Stop()
-	mailer.SendFn = func(_ context.Context, email, _, _, _ string) error {
+	mailer.SendFn = func(_ context.Context, msg port.Message) error {
+		email := msg.To
 		// A separate database read must see the committed user while SMTP is
 		// running. This also catches holding SQLite's only connection in a tx.
 		readCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -183,7 +184,7 @@ func (registrationOutcomeProvider) Exchange(context.Context, string, string) (*p
 }
 
 func TestOAuthVerificationDeliveryRedirectAndRecovery(t *testing.T) {
-	mailer := &testutil.MockMailer{SendFn: func(context.Context, string, string, string, string) error {
+	mailer := &testutil.MockMailer{SendFn: func(context.Context, port.Message) error {
 		return errors.New("private SMTP failure details")
 	}}
 	f := newAppHTTPFixture(t, false, false,

@@ -69,7 +69,7 @@ func TestEmailCodeDeliveryFailureAllowsImmediateRetry(t *testing.T) {
 					ctx, cancel := context.WithCancel(t.Context())
 					defer cancel()
 					failSend := failure != "render"
-					mail := &testutil.MockMailer{SendFn: func(context.Context, string, string, string, string) error {
+					mail := &testutil.MockMailer{SendFn: func(context.Context, port.Message) error {
 						if failSend {
 							if failure == "canceled send" {
 								cancel()
@@ -105,7 +105,7 @@ func TestEmailCodeCleanupPreservesConcurrentToken(t *testing.T) {
 			f := newPasswordTransactionFixture(t)
 			prepareCodeDeliveryUser(t, f)
 			otherID := uuid.NewString()
-			mail := &testutil.MockMailer{SendFn: func(ctx context.Context, _, _, _, _ string) error {
+			mail := &testutil.MockMailer{SendFn: func(ctx context.Context, _ port.Message) error {
 				now := time.Now().UTC()
 				if err := f.tokens.Create(ctx, &domain.VerificationToken{
 					ID: otherID, UserID: &f.userID, Email: "user@example.com", TokenHash: otherID,

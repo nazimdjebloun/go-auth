@@ -877,11 +877,12 @@ func (s *AuthService) RequestDeleteAccount(ctx context.Context, userID string) e
 		return domain.ErrInternal
 	}
 
-	result, err := s.templates.Render(port.DeleteAccountData{
+	tplData := port.DeleteAccountData{
 		AppName:   s.config.AppName,
 		Code:      raw,
 		ExpiresIn: deleteAccountCodeTTL,
-	})
+	}
+	result, err := s.templates.Render(tplData)
 	if err != nil {
 		s.log.Error("failed to render deletion email template", "err", err, "user_id", userID)
 		if cleanupErr := discardUndeliveredToken(ctx, s.tokens, token.ID); cleanupErr != nil {
@@ -890,7 +891,7 @@ func (s *AuthService) RequestDeleteAccount(ctx context.Context, userID string) e
 		return domain.ErrInternal
 	}
 
-	if err := s.mailer.Send(ctx, user.Email, result.Subject, result.HTML, result.Text); err != nil {
+	if err := s.mailer.Send(ctx, newMessage(user.Email, result, tplData)); err != nil {
 		s.log.Error("failed to send deletion email", "err", err, "user_id", userID)
 		if cleanupErr := discardUndeliveredToken(ctx, s.tokens, token.ID); cleanupErr != nil {
 			return errors.Join(err, cleanupErr)

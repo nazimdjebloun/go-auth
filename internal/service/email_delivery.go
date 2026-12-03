@@ -21,9 +21,17 @@ func discardUndeliveredToken(ctx context.Context, tokens storage.TokenRepository
 }
 
 func sendEmailChangedNotice(ctx context.Context, mailer port.Mailer, templates port.TemplateProvider, appName, email string) error {
-	message, err := templates.Render(port.EmailChangedData{AppName: appName})
+	data := port.EmailChangedData{AppName: appName}
+	message, err := templates.Render(data)
 	if err != nil {
 		return err
 	}
-	return mailer.Send(ctx, email, message.Subject, message.HTML, message.Text)
+	return mailer.Send(ctx, newMessage(email, message, data))
+}
+
+// newMessage is what a Mailer receives: the rendered email and the data it
+// was rendered from, so a mailer can read the code or link without parsing
+// the text, or send through a provider's hosted template.
+func newMessage(to string, rendered port.TemplateResult, data port.TemplateData) port.Message {
+	return port.Message{To: to, Subject: rendered.Subject, HTML: rendered.HTML, Text: rendered.Text, Data: data}
 }

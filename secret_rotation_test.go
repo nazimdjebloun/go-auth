@@ -16,6 +16,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 const (
@@ -29,7 +30,8 @@ type codeMailer struct {
 	last map[string]string
 }
 
-func (m *codeMailer) Send(_ context.Context, to, _, _, text string) error {
+func (m *codeMailer) Send(_ context.Context, msg port.Message) error {
+	to, text := msg.To, msg.Text
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.last == nil {

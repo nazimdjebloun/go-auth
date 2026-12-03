@@ -17,6 +17,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type emailFixture struct {
@@ -433,7 +434,8 @@ func TestEmailChangeFailedDeliveryCannotAuthorize(t *testing.T) {
 	for _, destination := range []string{"current", "new"} {
 		t.Run(destination, func(t *testing.T) {
 			f := newEmailFixture(t)
-			f.mail.SendFn = func(_ context.Context, to, _, _, _ string) error {
+			f.mail.SendFn = func(_ context.Context, msg port.Message) error {
+				to := msg.To
 				if (destination == "current" && to == "password-transaction@example.com") || (destination == "new" && to == "new@example.com") {
 					return errors.New("delivery failed")
 				}

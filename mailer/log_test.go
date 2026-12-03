@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 func TestLog_Send(t *testing.T) {
@@ -13,7 +15,7 @@ func TestLog_Send(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
 	m := NewLog(logger)
 
-	if err := m.Send(context.Background(), "user@example.com", "subject line", "<p>html</p>", "text body"); err != nil {
+	if err := m.Send(context.Background(), port.Message{To: "user@example.com", Subject: "subject line", HTML: "<p>html</p>", Text: "text body"}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 

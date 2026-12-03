@@ -15,6 +15,8 @@ import (
 	"log/slog"
 
 	"github.com/wneessen/go-mail"
+
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // TLSMode selects the transport security an SMTP connection negotiates.
@@ -55,17 +57,17 @@ func NewSMTP(cfg Config) (*SMTP, error) {
 }
 
 // Send delivers an HTML email with a plain-text alternative.
-func (m *SMTP) Send(ctx context.Context, to, subject, html, text string) error {
+func (m *SMTP) Send(ctx context.Context, message port.Message) error {
 	msg := mail.NewMsg()
 	if err := msg.From(m.cfg.From); err != nil {
 		return fmt.Errorf("goauth: invalid From address: %w", err)
 	}
-	if err := msg.To(to); err != nil {
+	if err := msg.To(message.To); err != nil {
 		return fmt.Errorf("goauth: invalid To address: %w", err)
 	}
-	msg.Subject(subject)
-	msg.SetBodyString(mail.TypeTextHTML, html)
-	msg.AddAlternativeString(mail.TypeTextPlain, text)
+	msg.Subject(message.Subject)
+	msg.SetBodyString(mail.TypeTextHTML, message.HTML)
+	msg.AddAlternativeString(mail.TypeTextPlain, message.Text)
 
 	tlsOption := mail.WithTLSPolicy(mail.NoTLS)
 	switch m.cfg.TLS {
@@ -113,7 +115,7 @@ func NewLog(logger *slog.Logger) *Log {
 }
 
 // Send logs an email without delivering it.
-func (m *Log) Send(_ context.Context, to, subject, _, text string) error {
-	m.log.Info("mail (log driver — not delivered)", "to", to, "subject", subject, "text", text)
+func (m *Log) Send(_ context.Context, msg port.Message) error {
+	m.log.Info("mail (log driver — not delivered)", "kind", msg.Kind(), "to", msg.To, "subject", msg.Subject, "text", msg.Text)
 	return nil
 }

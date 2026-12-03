@@ -182,16 +182,17 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 	}
 
 	inviteURL := s.config.BaseURL + "/invite?token=" + raw
-	result, tplErr := s.templates.Render(port.InviteData{
+	tplData := port.InviteData{
 		AppName:   s.config.AppName,
 		InviteURL: inviteURL,
 		ExpiresIn: s.config.InviteTTL,
-	})
+	}
+	result, tplErr := s.templates.Render(tplData)
 	if tplErr != nil {
 		s.log.Error("failed to render invite email template", "err", tplErr, "invite_id", invite.ID)
 		return nil, domain.ErrInternal
 	}
-	if err := s.mailer.Send(ctx, invite.Email, result.Subject, result.HTML, result.Text); err != nil {
+	if err := s.mailer.Send(ctx, newMessage(invite.Email, result, tplData)); err != nil {
 		s.log.Error("failed to send invite email", "err", err, "invite_id", invite.ID)
 		return nil, domain.ErrEmailFailed
 	}
@@ -606,16 +607,17 @@ func (s *InviteService) ResendInviteEmail(ctx context.Context, input api.ResendI
 	}
 
 	url := s.config.BaseURL + "/invite?token=" + raw
-	result, tplErr := s.templates.Render(port.InviteData{
+	tplData := port.InviteData{
 		AppName:   s.config.AppName,
 		InviteURL: url,
 		ExpiresIn: s.config.InviteTTL,
-	})
+	}
+	result, tplErr := s.templates.Render(tplData)
 	if tplErr != nil {
 		s.log.Error("failed to render invite email template", "err", tplErr, "invite_id", input.InviteID)
 		return domain.ErrInternal
 	}
-	if err := s.mailer.Send(ctx, invite.Email, result.Subject, result.HTML, result.Text); err != nil {
+	if err := s.mailer.Send(ctx, newMessage(invite.Email, result, tplData)); err != nil {
 		s.log.Error("failed to send invite email", "err", err, "invite_id", input.InviteID)
 		return domain.ErrEmailFailed
 	}

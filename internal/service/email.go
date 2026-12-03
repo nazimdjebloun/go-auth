@@ -401,13 +401,14 @@ func (s *EmailService) deliver(ctx context.Context, v *storage.EmailChangeReques
 	if destination == "new" {
 		email = v.NewEmail
 	}
-	message, err := s.templates.Render(port.EmailChangeData{AppName: s.config.AppName, Code: code, NewEmail: v.NewEmail, Destination: destination, ExpiresIn: v.ExpiresAt.Sub(s.now())})
+	data := port.EmailChangeData{AppName: s.config.AppName, Code: code, NewEmail: v.NewEmail, Destination: destination, ExpiresIn: v.ExpiresAt.Sub(s.now())}
+	message, err := s.templates.Render(data)
 	if err != nil {
 		return err
 	}
 	deliveryCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	return s.mailer.Send(deliveryCtx, email, message.Subject, message.HTML, message.Text)
+	return s.mailer.Send(deliveryCtx, newMessage(email, message, data))
 }
 
 func (s *EmailService) deliveryFailure(ctx context.Context, v *storage.EmailChangeRequest, cause error) error {

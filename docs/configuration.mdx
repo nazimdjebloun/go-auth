@@ -541,8 +541,33 @@ goauth.WithTemplates(myTemplateProvider)
 |---|---|---|---|
 | `WithMailer(port.Mailer)` | Your own delivery implementation | Required unless every email-sending feature is off (auto-defaulted in `EnvironmentDev`, see above) | Sends every email, so it cannot be combined with `WithEmail`. |
 | `WithEmail(EmailConfig)` | Built-in SMTP delivery | Required unless every email-sending feature is off (auto-defaulted in `EnvironmentDev`, see above) | Rejected together with `WithMailer`, whose mailer would leave these settings unused. |
-| `WithTemplates(port.TemplateProvider)` | Replace the built-in email templates | Optional | The library still renders subject/HTML/text and hands finished strings to the mailer either way. This replaces content; `WithMailer` replaces delivery. |
+| `WithTemplates(port.TemplateProvider)` | Replace the built-in email templates | Optional | The library still renders subject/HTML/text and hands the mailer a `port.Message` with the rendered strings and the template data either way. This replaces content; `WithMailer` replaces delivery. |
 | `TwoFactorConfig.DisableAdminTwoFactor` | Opt out of mandatory admin-account 2FA; global/per-user requirements remain | Optional, default `false` (challenge on) | Set via `WithTwoFactor`. The last of the five mailer-requiring features to disable for a mailer-free, API-only deployment. |
+
+#### Writing a mailer
+
+A mailer receives one `port.Message`: the rendered `Subject`, `HTML` and `Text`, the recipient in `To`, and `Data`, the typed value the email was rendered from. `msg.Kind()` names the email (`port.TemplateVerification`, `port.TemplatePasswordReset`, …), so a mailer can send through a provider's hosted template, and a test can read a code without parsing the body:
+
+```go
+// emailAPI stands for your provider's client (Postmark, Resend, SES, ...).
+type providerMailer struct{ client emailAPI }
+
+func (m providerMailer) Send(ctx context.Context, msg port.Message) error {
+    switch data := msg.Data.(type) {
+    case port.PasswordResetData:
+        return m.client.SendTemplate(ctx, msg.To, "password-reset", map[string]any{
+            "app": data.AppName, "url": data.ResetURL,
+        })
+    default: // everything else: send what go-auth rendered
+        return m.client.Send(ctx, msg.To, msg.Subject, msg.HTML, msg.Text)
+    }
+}
+
+// In a test:
+code := sent.Data.(port.VerificationData).Code
+```
+
+`Data` is nil only for the `goauth seed-admin` command's mailer check, which is not one of the templates. It holds the same secrets as the body, codes and links, so never log a `Message` whole.
 
 Public password-reset and verification-resend requests are delivered by the durable recovery worker. Its processing context has a 30-second deadline; custom `port.Mailer` implementations must honor context cancellation and deadlines so retries and `Auth.Close` can complete. The [recovery queue table](./schemas.mdx#recovery_requests) is required even when audit is disabled.
 

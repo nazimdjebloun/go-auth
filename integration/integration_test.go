@@ -43,7 +43,8 @@ type testMailer struct {
 	bodies []string
 }
 
-func (m *testMailer) Send(_ context.Context, _, _, _, text string) error {
+func (m *testMailer) Send(_ context.Context, msg port.Message) error {
+	text := msg.Text
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.bodies = append(m.bodies, text)

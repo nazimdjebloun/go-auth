@@ -11,6 +11,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/audit"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
 	_ "modernc.org/sqlite"
 )
@@ -28,7 +29,7 @@ func (recordingSink) HandleBatch(_ context.Context, _ []audit.Event) error { ret
 
 type noopMailer struct{}
 
-func (noopMailer) Send(_ context.Context, _, _, _, _ string) error { return nil }
+func (noopMailer) Send(_ context.Context, _ port.Message) error { return nil }
 
 // minimalOpts is the smallest configuration that should produce a working
 // library — anything it does not mention must come back defaulted.

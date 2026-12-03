@@ -266,11 +266,12 @@ func (s *VerificationService) sendVerification(ctx context.Context, user *domain
 	}
 
 	ttl := s.config.VerificationCodeTTL
-	result, err := s.templates.Render(port.VerificationData{
+	tplData := port.VerificationData{
 		AppName:   s.config.AppName,
 		Code:      raw,
 		ExpiresIn: ttl,
-	})
+	}
+	result, err := s.templates.Render(tplData)
 	if err != nil {
 		s.log.Error("failed to render verification email template", "err", err, "user_id", user.ID)
 		if cleanupErr := discardUndeliveredToken(ctx, s.tokens, token.ID); cleanupErr != nil {
@@ -279,7 +280,7 @@ func (s *VerificationService) sendVerification(ctx context.Context, user *domain
 		return nil, domain.ErrInternal
 	}
 
-	if err := s.mailer.Send(ctx, user.Email, result.Subject, result.HTML, result.Text); err != nil {
+	if err := s.mailer.Send(ctx, newMessage(user.Email, result, tplData)); err != nil {
 		s.log.Error("failed to send verification email", "err", err, "user_id", user.ID)
 		if cleanupErr := discardUndeliveredToken(ctx, s.tokens, token.ID); cleanupErr != nil {
 			return nil, errors.Join(err, cleanupErr)

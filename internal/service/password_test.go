@@ -11,6 +11,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type concurrentPasswordWinnerRepo struct {
@@ -232,7 +233,7 @@ func TestForgotPassword_DeliveryFailureDoesNotRevealAccount(t *testing.T) {
 	users := testutil.NewMockUserRepo()
 	tokens := testutil.NewMockTokenRepo()
 	hasher := &testutil.MockHasher{}
-	mailer := &testutil.MockMailer{SendFn: func(context.Context, string, string, string, string) error {
+	mailer := &testutil.MockMailer{SendFn: func(context.Context, port.Message) error {
 		return errors.New("test: mail delivery unavailable")
 	}}
 	svc := newTestPasswordService(users, tokens, hasher, mailer)

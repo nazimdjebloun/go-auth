@@ -179,9 +179,10 @@ func (s *OAuthService) sendInviteVerification(ctx context.Context, email, code s
 	if svc.mailer == nil {
 		return domain.ErrEmailNotConfigured
 	}
-	result, err := svc.templates.Render(port.VerificationData{AppName: s.config.AppName, Code: code, ExpiresIn: ttl})
+	data := port.VerificationData{AppName: s.config.AppName, Code: code, ExpiresIn: ttl}
+	result, err := svc.templates.Render(data)
 	if err != nil {
 		return err
 	}
-	return svc.mailer.Send(ctx, email, result.Subject, result.HTML, result.Text)
+	return svc.mailer.Send(ctx, newMessage(email, result, data))
 }

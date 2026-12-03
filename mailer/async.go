@@ -66,18 +66,11 @@ type Async struct {
 	cfg        AsyncConfig
 	log        *slog.Logger
 
-	queue  chan asyncMessage
+	queue  chan port.Message
 	wg     sync.WaitGroup
 	done   chan struct{}
 	stopMu sync.Mutex
 	closed bool
-}
-
-type asyncMessage struct {
-	to      string
-	subject string
-	html    string
-	text    string
 }
 
 // NewAsync wraps underlying with a bounded queue and delivery workers.
@@ -110,7 +103,7 @@ func NewAsync(underlying port.Mailer, cfg AsyncConfig) (*Async, error) {
 		underlying: underlying,
 		cfg:        cfg,
 		log:        log,
-		queue:      make(chan asyncMessage, size),
+		queue:      make(chan port.Message, size),
 		done:       make(chan struct{}),
 	}
 	for i := 0; i < workers; i++ {
@@ -124,15 +117,14 @@ func NewAsync(underlying port.Mailer, cfg AsyncConfig) (*Async, error) {
 // full or the mailer has stopped accepting work. The error return follows
 // the port.Mailer contract for the fallback path; queued sends return nil
 // because delivery has not happened yet.
-func (a *Async) Send(ctx context.Context, to, subject, html, text string) error {
+func (a *Async) Send(ctx context.Context, msg port.Message) error {
 	a.stopMu.Lock()
 	if a.closed {
 		a.stopMu.Unlock()
 		// Already draining: deliver synchronously rather than fail the
 		// caller or race the channel close.
-		return a.deliver(ctx, to, subject, html, text)
+		return a.deliver(ctx, msg)
 	}
-	msg := asyncMessage{to: to, subject: subject, html: html, text: text}
 	select {
 	case a.queue <- msg:
 		a.stopMu.Unlock()
@@ -141,14 +133,14 @@ func (a *Async) Send(ctx context.Context, to, subject, html, text string) error 
 	}
 	a.stopMu.Unlock()
 
-	a.log.Warn("async mailer queue full; delivering synchronously", "to_domain", recipientDomain(to), "subject", subject)
-	return a.deliver(ctx, to, subject, html, text)
+	a.log.Warn("async mailer queue full; delivering synchronously", "to_domain", recipientDomain(msg.To), "kind", msg.Kind(), "subject", msg.Subject)
+	return a.deliver(ctx, msg)
 }
 
 // deliver runs the underlying send with retries. ctx bounds the attempts
 // (nil-safe: request contexts govern only synchronous deliveries); each
 // attempt is additionally bounded by cfg.Timeout.
-func (a *Async) deliver(ctx context.Context, to, subject, html, text string) error {
+func (a *Async) deliver(ctx context.Context, msg port.Message) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -164,13 +156,13 @@ func (a *Async) deliver(ctx context.Context, to, subject, html, text string) err
 			}
 		}
 		actx, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
-		lastErr = a.underlying.Send(actx, to, subject, html, text)
+		lastErr = a.underlying.Send(actx, msg)
 		cancel()
 		if lastErr == nil {
 			return nil
 		}
 	}
-	a.log.Error("async mailer dead letter", "to_domain", recipientDomain(to), "subject", subject, "attempts", a.cfg.Retries+1, "err", lastErr)
+	a.log.Error("async mailer dead letter", "to_domain", recipientDomain(msg.To), "kind", msg.Kind(), "subject", msg.Subject, "attempts", a.cfg.Retries+1, "err", lastErr)
 	return lastErr
 }
 
@@ -178,7 +170,7 @@ func (a *Async) worker() {
 	defer a.wg.Done()
 	for msg := range a.queue {
 		// deliver records permanent failures itself; a worker cannot return them.
-		_ = a.deliver(context.Background(), msg.to, msg.subject, msg.html, msg.text)
+		_ = a.deliver(context.Background(), msg)
 	}
 }
 

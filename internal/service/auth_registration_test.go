@@ -10,6 +10,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type registrationDeliveryTokens struct {
@@ -48,7 +49,7 @@ func TestRegisterVerificationDeliveryPreservesCreatedAccount(t *testing.T) {
 			gen := &testutil.MockTokenGen{Length: 32}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			mailer := &testutil.MockMailer{SendFn: func(context.Context, string, string, string, string) error {
+			mailer := &testutil.MockMailer{SendFn: func(context.Context, port.Message) error {
 				if failure == "canceled send" {
 					cancel()
 					return context.Canceled

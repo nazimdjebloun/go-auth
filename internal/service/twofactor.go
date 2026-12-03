@@ -276,16 +276,17 @@ func (s *TwoFactorService) send(ctx context.Context, user *domain.User, code str
 	if s.mailer == nil {
 		return domain.ErrEmailNotConfigured
 	}
-	result, err := s.templates.Render(port.TwoFactorData{
+	tplData := port.TwoFactorData{
 		AppName:   s.config.AppName,
 		Code:      code,
 		ExpiresIn: s.config.TwoFactorCodeTTL,
-	})
+	}
+	result, err := s.templates.Render(tplData)
 	if err != nil {
 		s.log.Error("failed to render 2fa email template", "err", err, "user_id", user.ID)
 		return domain.ErrInternal
 	}
-	if err := s.mailer.Send(ctx, user.Email, result.Subject, result.HTML, result.Text); err != nil {
+	if err := s.mailer.Send(ctx, newMessage(user.Email, result, tplData)); err != nil {
 		s.log.Error("failed to send 2fa email", "err", err, "user_id", user.ID)
 		return domain.ErrEmailFailed.WithMessage("Failed to send two-factor code")
 	}
@@ -518,16 +519,17 @@ func (s *TwoFactorService) notifySuspicious(ctx context.Context, email string, c
 	if s.mailer == nil {
 		return
 	}
-	result, err := s.templates.Render(port.TwoFactorSuspiciousData{
+	tplData := port.TwoFactorSuspiciousData{
 		AppName:          s.config.AppName,
 		AttemptCount:     count,
 		ResetPasswordURL: s.config.BaseURL + "/forgot-password",
-	})
+	}
+	result, err := s.templates.Render(tplData)
 	if err != nil {
 		s.log.Error("failed to render 2fa suspicious-activity email", "err", err)
 		return
 	}
-	if err := s.mailer.Send(ctx, email, result.Subject, result.HTML, result.Text); err != nil {
+	if err := s.mailer.Send(ctx, newMessage(email, result, tplData)); err != nil {
 		s.log.Error("failed to send 2fa suspicious-activity email", "err", err)
 	}
 }

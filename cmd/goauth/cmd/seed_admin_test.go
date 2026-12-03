@@ -120,7 +120,8 @@ type fakeMailer struct {
 	lastBody    string
 }
 
-func (f *fakeMailer) Send(_ context.Context, to, subject, html, text string) error {
+func (f *fakeMailer) Send(_ context.Context, msg port.Message) error {
+	to, subject, html, text := msg.To, msg.Subject, msg.HTML, msg.Text
 	if f.sendErr != nil {
 		return f.sendErr
 	}

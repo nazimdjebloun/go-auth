@@ -1072,14 +1072,14 @@ func (m *mockHasher) Compare(password, hash string) error {
 }
 
 type mockMailer struct {
-	SendFn func(ctx context.Context, to, subject, html, text string) error
-	Calls  []struct{ To, Subject, HTML, Text string }
+	SendFn func(ctx context.Context, msg port.Message) error
+	Calls  []port.Message
 }
 
-func (m *mockMailer) Send(ctx context.Context, to, subject, html, text string) error {
-	m.Calls = append(m.Calls, struct{ To, Subject, HTML, Text string }{to, subject, html, text})
+func (m *mockMailer) Send(ctx context.Context, msg port.Message) error {
+	m.Calls = append(m.Calls, msg)
 	if m.SendFn != nil {
-		return m.SendFn(ctx, to, subject, html, text)
+		return m.SendFn(ctx, msg)
 	}
 	return nil
 }

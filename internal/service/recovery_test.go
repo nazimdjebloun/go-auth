@@ -144,7 +144,7 @@ func TestRecoveryPersistsAcrossWorkerReplacementAndRetriesDelivery(t *testing.T)
 			// A replacement worker needs only durable address/kind, not an in-memory
 			// raw token or code left by the process that accepted the request.
 			worker := NewRecoveryWorker(sqlstore.NewRecoveryRepository(f.db), password, verify, nil)
-			mailer.SendFn = func(context.Context, string, string, string, string) error {
+			mailer.SendFn = func(context.Context, port.Message) error {
 				return errors.New("temporary delivery failure")
 			}
 			if processed, err := worker.ProcessOne(ctx); !processed || err == nil {
@@ -211,7 +211,7 @@ func TestRecoveryVerificationRetriesAfterRenderFailure(t *testing.T) {
 	}
 }
 
-func (m cancelableRecoveryMailer) Send(ctx context.Context, _, _, _, _ string) error {
+func (m cancelableRecoveryMailer) Send(ctx context.Context, _ port.Message) error {
 	close(m.entered)
 	<-ctx.Done()
 	return ctx.Err()

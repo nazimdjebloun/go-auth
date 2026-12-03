@@ -14,6 +14,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
 
 	"github.com/nazimdjebloun/go-auth/api"
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type blockedRecoveryDelivery struct {
@@ -21,7 +22,7 @@ type blockedRecoveryDelivery struct {
 	once    sync.Once
 }
 
-func (m *blockedRecoveryDelivery) Send(ctx context.Context, _, _, _, _ string) error {
+func (m *blockedRecoveryDelivery) Send(ctx context.Context, _ port.Message) error {
 	m.once.Do(func() { close(m.entered) })
 	<-ctx.Done()
 	return ctx.Err()

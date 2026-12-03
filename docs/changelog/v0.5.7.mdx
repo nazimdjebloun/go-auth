@@ -530,3 +530,24 @@ as each change lands.
 - `audit.Service.AddInlineSink` is removed. The built-in logger was its only
   user, and an inline sink runs before the transaction commits. Register a
   sink in `AuditConfig.Sinks`.
+
+## Email
+
+- `port.Mailer.Send` takes one `port.Message` instead of four positional
+  strings. The message carries the rendered `Subject`, `HTML` and `Text`, the
+  recipient in `To`, and `Data`, the template value the email was rendered
+  from (`port.VerificationData`, `port.PasswordResetData`, …); `msg.Kind()`
+  names the email. Before, go-auth dropped that value after rendering, so a
+  test or development mailbox had to find codes in the text with a regular
+  expression, and a mailer could not send through a provider's hosted
+  template or tell which email it was sending except by its subject. `Data`
+  is nil only for the `goauth seed-admin` mailer check. It holds the same
+  codes and links as the body; never log a `Message` whole. See
+  [Writing a mailer](../configuration.mdx#writing-a-mailer).
+
+  | Before | After |
+  |---|---|
+  | `func (m myMailer) Send(ctx context.Context, to, subject, html, text string) error` | `func (m myMailer) Send(ctx context.Context, msg port.Message) error`, reading `msg.To`, `msg.Subject`, `msg.HTML`, `msg.Text` |
+  | ``regexp.MustCompile(`\b[A-Z0-9]{8}\b`).FindString(text)`` in a test | `msg.Data.(port.VerificationData).Code` |
+- The development log mailer and the asynchronous mailer's queue-full and
+  dead-letter lines name the email with `kind=`.

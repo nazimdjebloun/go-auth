@@ -10,6 +10,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type contextCodeMailer struct {
@@ -17,7 +18,8 @@ type contextCodeMailer struct {
 	code string
 }
 
-func (m *contextCodeMailer) Send(_ context.Context, _, _, _, plain string) error {
+func (m *contextCodeMailer) Send(_ context.Context, msg port.Message) error {
+	plain := msg.Text
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, line := range strings.Split(plain, "\n") {

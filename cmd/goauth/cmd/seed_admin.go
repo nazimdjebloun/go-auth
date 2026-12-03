@@ -458,7 +458,7 @@ func seedAdmin(ctx context.Context, p seedAdminParams, d seedAdminDeps) (*domain
 			return nil, errors.New("seed-admin: no mailer configured")
 		}
 		subject, html, text := adminAccountCreatedEmail()
-		if err := d.mailer.Send(ctx, p.email, subject, html, text); err != nil {
+		if err := d.mailer.Send(ctx, port.Message{To: p.email, Subject: subject, HTML: html, Text: text}); err != nil {
 			return nil, fmt.Errorf("seed-admin: mailer verification failed, nothing was written to the database: %w", err)
 		}
 	}

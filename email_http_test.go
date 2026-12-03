@@ -13,6 +13,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
+	"github.com/nazimdjebloun/go-auth/port"
 	"github.com/nazimdjebloun/go-auth/routes"
 )
 
@@ -21,7 +22,8 @@ type emailHTTPMailer struct {
 	codes map[string]string
 }
 
-func (m *emailHTTPMailer) Send(_ context.Context, to, _, _, text string) error {
+func (m *emailHTTPMailer) Send(_ context.Context, msg port.Message) error {
+	to, text := msg.To, msg.Text
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.codes == nil {

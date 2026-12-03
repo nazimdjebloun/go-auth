@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // gateMailer records every message. Once armed, Send blocks without honoring
@@ -27,7 +28,8 @@ func newGateMailer() *gateMailer {
 	return &gateMailer{entered: make(chan struct{}), release: make(chan struct{})}
 }
 
-func (m *gateMailer) Send(_ context.Context, _, subject, _, _ string) error {
+func (m *gateMailer) Send(_ context.Context, msg port.Message) error {
+	subject := msg.Subject
 	m.mu.Lock()
 	m.subjects = append(m.subjects, subject)
 	armed := m.armed

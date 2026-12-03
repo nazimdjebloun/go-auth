@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // recordingMailer captures sends and can fail on demand.
@@ -19,7 +21,8 @@ type recordingMailer struct {
 	err      error
 }
 
-func (m *recordingMailer) Send(_ context.Context, to, _, _, _ string) error {
+func (m *recordingMailer) Send(_ context.Context, msg port.Message) error {
+	to := msg.To
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.failNext > 0 {
@@ -58,7 +61,7 @@ func TestAsync_QueuedDeliveryAndStop(t *testing.T) {
 
 	// All sends enqueue without blocking on the (fast) underlying mailer.
 	for i := 0; i < 5; i++ {
-		if err := a.Send(context.Background(), "u@example.com", "s", "<p>x</p>", "x"); err != nil {
+		if err := a.Send(context.Background(), port.Message{To: "u@example.com", Subject: "s", HTML: "<p>x</p>", Text: "x"}); err != nil {
 			t.Fatalf("send %d: %v", i, err)
 		}
 	}
@@ -75,7 +78,7 @@ func TestAsync_QueueFullFallsBackSynchronously(t *testing.T) {
 		called = true
 		return nil
 	})
-	if err := a.Send(t.Context(), "fallback", "s", "html", "text"); err != nil {
+	if err := a.Send(t.Context(), port.Message{To: "fallback", Subject: "s", HTML: "html", Text: "text"}); err != nil {
 		t.Fatal(err)
 	}
 	if !called {
@@ -90,7 +93,7 @@ func TestAsync_FailurePropagatesOnFallbackPath(t *testing.T) {
 		attempts++
 		return sentinel
 	})
-	if err := a.Send(t.Context(), "fallback", "s", "html", "text"); !errors.Is(err, sentinel) {
+	if err := a.Send(t.Context(), port.Message{To: "fallback", Subject: "s", HTML: "html", Text: "text"}); !errors.Is(err, sentinel) {
 		t.Fatalf("fallback error = %v, want %v", err, sentinel)
 	}
 	if attempts != 3 {
@@ -106,7 +109,7 @@ func TestAsync_StopDrainsQueuedMessages(t *testing.T) {
 	}
 
 	for i := 0; i < 20; i++ {
-		if err := a.Send(context.Background(), "drain@example.com", "s", "<p>x</p>", "x"); err != nil {
+		if err := a.Send(context.Background(), port.Message{To: "drain@example.com", Subject: "s", HTML: "<p>x</p>", Text: "x"}); err != nil {
 			t.Fatalf("send %d: %v", i, err)
 		}
 	}
@@ -129,7 +132,7 @@ func TestAsync_SendAfterStopDeliversSynchronously(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Post-stop sends must not panic on a closed channel.
-	if err := a.Send(context.Background(), "late@example.com", "s", "<p>x</p>", "x"); err != nil {
+	if err := a.Send(context.Background(), port.Message{To: "late@example.com", Subject: "s", HTML: "<p>x</p>", Text: "x"}); err != nil {
 		t.Fatalf("post-stop send: %v", err)
 	}
 	if under.count() != 1 {
@@ -143,10 +146,10 @@ func TestAsync_NewAsyncRejectsNil(t *testing.T) {
 	}
 }
 
-type asyncMailerFunc func(context.Context, string, string, string, string) error
+type asyncMailerFunc func(context.Context, port.Message) error
 
-func (f asyncMailerFunc) Send(ctx context.Context, to, subject, html, text string) error {
-	return f(ctx, to, subject, html, text)
+func (f asyncMailerFunc) Send(ctx context.Context, msg port.Message) error {
+	return f(ctx, msg)
 }
 
 // Hold the only worker inside Send, then fill the only queue slot. The next
@@ -157,7 +160,8 @@ func saturatedAsync(t *testing.T, retries int, fallback func(context.Context) er
 	delivered := make(chan string, 2)
 	var releaseOnce sync.Once
 	unblock := func() { releaseOnce.Do(func() { close(release) }) }
-	under := asyncMailerFunc(func(ctx context.Context, to, _, _, _ string) error {
+	under := asyncMailerFunc(func(ctx context.Context, msg port.Message) error {
+		to := msg.To
 		switch to {
 		case "active":
 			close(started)
@@ -187,7 +191,7 @@ func saturatedAsync(t *testing.T, retries int, fallback func(context.Context) er
 			t.Errorf("delivered %d messages, want active and queued", len(delivered))
 		}
 	})
-	if err := a.Send(t.Context(), "active", "s", "html", "text"); err != nil {
+	if err := a.Send(t.Context(), port.Message{To: "active", Subject: "s", HTML: "html", Text: "text"}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -195,7 +199,7 @@ func saturatedAsync(t *testing.T, retries int, fallback func(context.Context) er
 	case <-time.After(3 * time.Second):
 		t.Fatal("worker did not start")
 	}
-	if err := a.Send(t.Context(), "queued", "s", "html", "text"); err != nil {
+	if err := a.Send(t.Context(), port.Message{To: "queued", Subject: "s", HTML: "html", Text: "text"}); err != nil {
 		t.Fatal(err)
 	}
 	return a, unblock
@@ -214,7 +218,7 @@ func TestAsync_ZeroRetriesStillAttemptsDelivery(t *testing.T) {
 		attempts++
 		return sentinel
 	})
-	if err := a.Send(t.Context(), "fallback", "s", "html", "text"); !errors.Is(err, sentinel) || attempts != 1 {
+	if err := a.Send(t.Context(), port.Message{To: "fallback", Subject: "s", HTML: "html", Text: "text"}); !errors.Is(err, sentinel) || attempts != 1 {
 		t.Fatalf("zero retries made %d attempts, error %v", attempts, err)
 	}
 }
@@ -250,7 +254,7 @@ func TestAsync_RetriesQueuedDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Send(t.Context(), "retry@example.com", "s", "html", "text"); err != nil {
+	if err := a.Send(t.Context(), port.Message{To: "retry@example.com", Subject: "s", HTML: "html", Text: "text"}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
@@ -274,7 +278,7 @@ func TestAsync_ConcurrentSendAndStop(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 64 {
 		wg.Go(func() {
-			if err := a.Send(ctx, "user@example.com", "s", "html", "text"); err != nil {
+			if err := a.Send(ctx, port.Message{To: "user@example.com", Subject: "s", HTML: "html", Text: "text"}); err != nil {
 				t.Errorf("send: %v", err)
 			}
 		})
@@ -304,7 +308,7 @@ func TestAsync_DeadLetterLogsDomainNotAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.Send(t.Context(), "Person.Name@Example.COM", "s", "html", "text"); err != nil {
+	if err := a.Send(t.Context(), port.Message{To: "Person.Name@Example.COM", Subject: "s", HTML: "html", Text: "text"}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)

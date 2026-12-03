@@ -146,17 +146,18 @@ func (s *PasswordService) sendPasswordReset(ctx context.Context, input api.Forgo
 	}
 
 	url := s.config.BaseURL + "/reset-password?token=" + raw
-	result, err := s.templates.Render(port.PasswordResetData{
+	tplData := port.PasswordResetData{
 		AppName:   s.config.AppName,
 		ResetURL:  url,
 		ExpiresIn: s.config.TokenTTL,
-	})
+	}
+	result, err := s.templates.Render(tplData)
 	if err != nil {
 		s.log.Error("failed to render reset email template", "err", err, "user_id", user.ID)
 		return err
 	}
 
-	if err := s.mailer.Send(ctx, user.Email, result.Subject, result.HTML, result.Text); err != nil {
+	if err := s.mailer.Send(ctx, newMessage(user.Email, result, tplData)); err != nil {
 		s.log.Error("failed to send reset email", "err", err, "user_id", user.ID)
 		return err
 	}
@@ -414,11 +415,12 @@ func (s *PasswordService) RequestSetPassword(ctx context.Context, userID string)
 		return domain.ErrInternal
 	}
 
-	result, tplErr := s.templates.Render(port.SetPasswordData{
+	tplData := port.SetPasswordData{
 		AppName:   s.config.AppName,
 		Code:      raw,
 		ExpiresIn: setPasswordCodeTTL,
-	})
+	}
+	result, tplErr := s.templates.Render(tplData)
 	if tplErr != nil {
 		s.log.Error("failed to render set-password email template", "err", tplErr, "user_id", userID)
 		if cleanupErr := discardUndeliveredToken(ctx, s.tokens, token.ID); cleanupErr != nil {
@@ -426,7 +428,7 @@ func (s *PasswordService) RequestSetPassword(ctx context.Context, userID string)
 		}
 		return domain.ErrInternal
 	}
-	if err := s.mailer.Send(ctx, user.Email, result.Subject, result.HTML, result.Text); err != nil {
+	if err := s.mailer.Send(ctx, newMessage(user.Email, result, tplData)); err != nil {
 		s.log.Error("failed to send set-password email", "err", err, "user_id", userID)
 		if cleanupErr := discardUndeliveredToken(ctx, s.tokens, token.ID); cleanupErr != nil {
 			return errors.Join(err, cleanupErr)

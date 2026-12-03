@@ -18,6 +18,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/testutil"
 	"github.com/nazimdjebloun/go-auth/internal/token"
 	"github.com/nazimdjebloun/go-auth/permission"
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 type orgPermissionFixture struct {
@@ -401,7 +402,7 @@ type orgBlockingMailer struct {
 	release chan struct{}
 }
 
-func (m *orgBlockingMailer) Send(ctx context.Context, _, _, _, _ string) error {
+func (m *orgBlockingMailer) Send(ctx context.Context, _ port.Message) error {
 	close(m.entered)
 	select {
 	case <-m.release:

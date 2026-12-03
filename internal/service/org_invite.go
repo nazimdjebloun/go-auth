@@ -457,14 +457,15 @@ func (s *OrgInviteService) sendOrgInviteEmail(ctx context.Context, invite *domai
 	if org != nil {
 		orgName = org.Name
 	}
-	result, err := s.templates.Render(port.OrgInviteData{
+	tplData := port.OrgInviteData{
 		AppName:   s.appName,
 		OrgName:   orgName,
 		InviteURL: url,
 		ExpiresIn: s.inviteTTL,
-	})
+	}
+	result, err := s.templates.Render(tplData)
 	if err != nil {
 		return fmt.Errorf("render org invite template: %w", err)
 	}
-	return s.mailer.Send(ctx, invite.Email, result.Subject, result.HTML, result.Text)
+	return s.mailer.Send(ctx, newMessage(invite.Email, result, tplData))
 }

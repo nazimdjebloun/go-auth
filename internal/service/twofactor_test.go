@@ -305,7 +305,7 @@ func TestChallenge_FailedSendDoesNotLockOutTheNextLogin(t *testing.T) {
 
 	failing := true
 	mailer := &testutil.MockMailer{
-		SendFn: func(_ context.Context, _, _, _, _ string) error {
+		SendFn: func(_ context.Context, _ port.Message) error {
 			if failing {
 				return domain.NewError("email_failed", "smtp auth rejected")
 			}
