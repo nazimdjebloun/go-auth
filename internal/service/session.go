@@ -98,6 +98,12 @@ func (s *SessionService) Create(ctx context.Context, input api.CreateSessionInpu
 	return s.create(ctx, input.UserID, input.IP, input.UserAgent, false)
 }
 
+// CreateFixtureSession issues a session as a sign-in that completed its
+// second factor would. Only the goauthtest package calls it.
+func (s *SessionService) CreateFixtureSession(ctx context.Context, input api.CreateSessionInput) (*api.SessionResult, error) {
+	return s.create(ctx, input.UserID, input.IP, input.UserAgent, true)
+}
+
 func (s *SessionService) create(ctx context.Context, userID, ip, userAgent string, twoFactorVerified bool) (*api.SessionResult, error) {
 	sessionToken, err := s.tokenGen.Generate()
 	if err != nil {

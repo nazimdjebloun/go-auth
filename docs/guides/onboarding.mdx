@@ -125,3 +125,7 @@ The example's test uses its actual handler, a real migrated SQLite database and
 one HTTP cookie jar. It checks startup rejection before migration, the complete
 flow above, rejection before login and 2FA, and CSRF rejection even with valid
 session cookies. Run `go test ./examples/onboarding` from the v0.5.3 checkout.
+
+To test your own application the same way, with a fresh database per test,
+signed-in browsers and captured mail, see
+[Testing your application](./testing.mdx).

@@ -19,6 +19,7 @@
     "org-permissions",
     "audit-logs",
     "deployment",
+    "testing",
     "rate-limiting",
     "redis",
     "client"

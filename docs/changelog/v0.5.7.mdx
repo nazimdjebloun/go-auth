@@ -551,3 +551,34 @@ as each change lands.
   | ``regexp.MustCompile(`\b[A-Z0-9]{8}\b`).FindString(text)`` in a test | `msg.Data.(port.VerificationData).Code` |
 - The development log mailer and the asynchronous mailer's queue-full and
   dead-letter lines name the email with `kind=`.
+
+## Testing
+
+- New package `goauthtest` for testing an application built on go-auth. Before,
+  each application rebuilt the same scaffolding: a CLI script to migrate and
+  seed an administrator, a cookie-jar client that fetched the CSRF token, sent
+  `Origin` and picked up the rotated token after sign-in, users inserted with
+  hand-hashed passwords in SQL, and a database prepared by hand. See
+  [Testing your application](../guides/testing.mdx).
+  - `goauthtest.Postgres(t, serverURL)`, `MySQL(t, serverURL)` and `SQLite(t)`
+    give each test a new database with the go-auth schema applied, dropped when
+    the test ends. The package imports no SQL driver, so it adds none to your
+    module.
+  - `goauthtest.CreateUser(t, auth, goauthtest.User{Email: …, Admin: true})`
+    stores a verified (or `Unverified`) user without registration, admin
+    routes or SQL. With app permissions, the first administrator initializes
+    them. It and `SignIn` refuse an instance configured for production
+    (including an unset `Environment`), so a test pointed at a real database
+    by mistake writes nothing.
+  - `goauthtest.NewBrowser(t, auth, handler).SignIn(user)` drives your handler
+    with cookies, `Origin` and CSRF handled. The session counts as a completed
+    sign-in, second factor included.
+  - `goauthtest.Mailbox` keeps every message with its template data.
+  - `goauthtest.New(t, db, options...)` builds a development instance when a
+    test does not need your own configuration.
+
+  | Before | After |
+  |---|---|
+  | `bootstrap.sh` running `goauth migrate` and `goauth seed-admin` | `db := goauthtest.Postgres(t, url)`; `goauthtest.CreateUser(t, auth, goauthtest.User{Email: …, Admin: true})` |
+  | A cookie-jar client that fetches `/auth/csrf-token` and signs in with a password | `goauthtest.NewBrowser(t, auth, handler).SignIn(user)` |
+  | `bcrypt.GenerateFromPassword` and `UPDATE users SET password_hash …` | `goauthtest.CreateUser` hashes with the instance's hasher |
