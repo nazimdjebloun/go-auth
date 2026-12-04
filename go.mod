@@ -14,7 +14,6 @@ require (
 	github.com/wneessen/go-mail v0.7.3
 	golang.org/x/crypto v0.58.1-0.20261009181718-2f1f834330b2
 	golang.org/x/oauth2 v0.37.0
-	golang.org/x/term v0.47.0
 	modernc.org/sqlite v1.52.0
 )
 

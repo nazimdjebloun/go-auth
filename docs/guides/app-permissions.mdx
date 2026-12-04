@@ -113,7 +113,7 @@ rules never restore grants during later syncs.
 
 Apply migration revision 6 with the standalone migration runner before `New`. Startup synchronizes definitions but does not initialize privileged identities.
 
-Create the first protected administrator with [`SeedAdmin`](./admin.mdx#from-your-application) or `seed-admin --app-permissions`, or call `InitializeAppPermissions(ctx, api.InitializeAppPermissionsInput{AdministratorUserID:id})` for an eligible existing setup account. This remains a trusted operation without an HTTP endpoint. New accounts receive the configured enabled `DefaultRoleSlug` within their registration/invite/OAuth transaction. Missing initialization/default role fails account creation. Existing accounts are not reassigned by sync.
+Create the first protected administrator with [`SeedAdmin`](./admin.mdx#creating-the-first-admin), or call `InitializeAppPermissions(ctx, api.InitializeAppPermissionsInput{AdministratorUserID:id})` for an eligible existing setup account. This remains a trusted operation without an HTTP endpoint. New accounts receive the configured enabled `DefaultRoleSlug` within their registration/invite/OAuth transaction. Missing initialization/default role fails account creation. Existing accounts are not reassigned by sync.
 
 ## Catalog lifecycle and defaults
 

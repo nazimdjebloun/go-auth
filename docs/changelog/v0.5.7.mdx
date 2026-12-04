@@ -540,9 +540,8 @@ as each change lands.
   names the email. Before, go-auth dropped that value after rendering, so a
   test or development mailbox had to find codes in the text with a regular
   expression, and a mailer could not send through a provider's hosted
-  template or tell which email it was sending except by its subject. `Data`
-  is nil only for the `goauth seed-admin` mailer check. It holds the same
-  codes and links as the body; never log a `Message` whole. See
+  template or tell which email it was sending except by its subject. go-auth
+  sets `Data` on every message. It holds the same codes and links as the body; never log a `Message` whole. See
   [Writing a mailer](../configuration.mdx#writing-a-mailer).
 
   | Before | After |
@@ -564,11 +563,23 @@ as each change lands.
   new `domain.ErrAdminExists` (`admin_exists`, 409) when an administrator
   exists, so a release step can run it every time. It sends no email. See
   [Creating the first admin](../guides/admin.mdx#creating-the-first-admin).
+- **Breaking:** the `goauth seed-admin` command is removed; use `SeedAdmin`
+  from your application. The command could not read your configuration, and
+  that caused four bugs no flag could fix. It stored `ADMIN_EMAIL` as typed
+  while sign-in lowercases and trims the address, so on Postgres and SQLite an
+  admin seeded as `Admin@Example.com` could never sign in. Without
+  `--app-permissions` it wrote no audit event and checked for an existing
+  admin outside the admin lock. It left the name empty, and it ignored Ctrl-C.
+  Its email check was also the only message sent without template `Data`. The
+  `migrate`, `generate` and `permissions catalog` commands stay, since they need
+  only a database address.
 
   | Before | After |
   |---|---|
   | `go tool goauth seed-admin --driver postgres --dsn "$DATABASE_URL" --env prod --smtp-host … --smtp-from …` | `auth.Trusted().Auth.SeedAdmin(ctx, api.SeedAdminInput{Email: email, Password: password})` in your binary |
   | `--force` to add a second administrator | `SeedAdminInput{…, Force: true}`; without it, `errors.Is(err, domain.ErrAdminExists)` |
+  | `--app-permissions` | nothing: `SeedAdmin` initializes app permissions when `WithAppPermissions` is on |
+  | `--smtp-*`, `--skip-mailer-check`, `--non-interactive` | nothing: your mailer is in your configuration, and your binary reads the email and password however it likes |
 
 - `goauth permissions catalog` says that it prints only go-auth's built-in
   permissions. Its group was described as managing permission definitions,

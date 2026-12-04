@@ -8,10 +8,9 @@ import "context"
 //
 // Data is the value the email was rendered from, such as VerificationData or
 // PasswordResetData, so a mailer can read the code or link without parsing
-// the text, or send Kind and Data through a provider's hosted template. It
-// is nil only for a message outside the template set: the seed-admin
-// command's mailer check. Data holds the same secrets as the body (codes and
-// links); never log a Message whole.
+// the text, or send Kind and Data through a provider's hosted template.
+// go-auth sets it on every message it sends. Data holds the same secrets as
+// the body (codes and links); never log a Message whole.
 type Message struct {
 	To      string
 	Subject string

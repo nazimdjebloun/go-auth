@@ -35,28 +35,30 @@ the default admin requirement; global and per-user requirements still apply.
 Custom roles with delegated administrative permissions follow user MFA settings.
 
 <Callout type="warn" title="Bootstrapping the first admin">
-  Every admin-management endpoint below requires an admin session to call — including `POST /admin/users`. That's a chicken-and-egg problem for the very first admin: there's no API route that creates one from nothing. Create it from your application with `SeedAdmin`, or with the `goauth seed-admin` command — see [Creating the first admin](#creating-the-first-admin) below.
+  Every admin-management endpoint below requires an admin session to call — including `POST /admin/users`. That's a chicken-and-egg problem for the very first admin: there's no API route that creates one from nothing. Create it from your application with `SeedAdmin` — see [Creating the first admin](#creating-the-first-admin) below.
 </Callout>
 
 ## Creating the first admin
 
-Every admin route needs an administrator already, so the first one is created outside the API, in one of two ways:
+Every admin route needs an administrator already, so your application creates the first one with `auth.Trusted().Auth.SeedAdmin`. It uses your configuration: your database, password policy, hasher and pepper, and app permissions.
 
-- **From your application**, with `auth.Trusted().Auth.SeedAdmin`. It uses your configuration: your database, password policy, hasher and pepper, and app permissions.
-- **With the standalone `goauth seed-admin` command**, which does not load your configuration and takes the database and mailer as flags.
-
-### From your application
-
-Call `SeedAdmin` from wherever your binary runs one-off work, such as a `seed-admin` subcommand or a release step:
+Run it from wherever your binary does one-off work, such as a `seed-admin` subcommand or a release step:
 
 ```go
-_, err := auth.Trusted().Auth.SeedAdmin(ctx, api.SeedAdminInput{
+// myapp seed-admin
+auth, err := goauth.New(ctx, cfg) // the configuration your server uses
+if err != nil {
+	return err
+}
+defer auth.Close()
+_, err = auth.Trusted().Auth.SeedAdmin(ctx, api.SeedAdminInput{
 	Email:    os.Getenv("ADMIN_EMAIL"),
 	Password: os.Getenv("ADMIN_PASSWORD"),
 })
-if err != nil && !errors.Is(err, domain.ErrAdminExists) {
-	return err
+if errors.Is(err, domain.ErrAdminExists) {
+	return nil // created on an earlier run
 }
+return err
 ```
 
 | Field | Notes |
@@ -73,42 +75,6 @@ It returns `domain.ErrEmailExists` when the email is taken, and `domain.ErrSignI
 `SeedAdmin` sends no email. [Admin sign-in](#admin-login) asks for a second factor by email, so it works once your application's mailer does.
 
 Run it from one place, not at the startup of every replica. Concurrent runs with the same email create one account; the others get `email_exists` or `admin_exists`, or on MySQL may fail with a deadlock error that wrote nothing.
-
-### The `goauth seed-admin` command
-
-`goauth seed-admin` writes an admin user directly to the database, bypassing the API entirely — it's the supported answer to the chicken-and-egg problem above, so you don't have to hand-write an `UPDATE users SET role = 'admin' WHERE email = '...'` against production.
-
-The standalone CLI does not load your application's `Config`, so it writes this bootstrap password as an unpeppered bcrypt row (`password_pepper_version = NULL`). In an application with versioned password peppering enabled, the first successful admin password check verifies that explicit legacy format and upgrades the row through the normal guarded rehash-on-login path before issuing the 2FA challenge or session. Until that first login, the bootstrap row has bcrypt protection but not the optional pepper layer.
-
-Run it from your application's module after adding the CLI as a tool with `go get -tool github.com/nazimdjebloun/go-auth/cmd/goauth` (see [the goauth CLI](../installation.mdx#the-goauth-cli)):
-
-```bash
-go tool goauth seed-admin \
-  --driver postgres --dsn "$DATABASE_URL" --env prod \
-  --smtp-host smtp.example.com --smtp-from auth@example.com
-```
-
-Because [admin login requires a second factor by default](#admin-login), a seeded admin who can't receive email may never be able to log in — so this command sends a **real** verification email to the address you're seeding, before writing anything to the database, and aborts with nothing written if that send fails. This check runs regardless of whether the deployment you're seeding for has set `TwoFactorConfig.DisableAdminTwoFactor` — the CLI has no way to know your running server's config, so it conservatively assumes the default (2FA on). `--driver`, `--dsn`, and `--env` are required; `--env` is `dev`, `staging`, or `prod` and controls which mailer default applies.
-
-That email is fixed HTML-and-text content with no app name, links, or configurable parts — it lives in `cmd/goauth/cmd/seed_admin_email.go` and, unlike the library's emails, does not go through `TemplateProvider`. A compiled CLI has no way to accept a custom provider from an operator, so there is nothing to swap.
-
-| Input | Flag | Env var | Notes |
-|---|---|---|---|
-| Admin email | — | `ADMIN_EMAIL` | Prompted for interactively if unset and stdin is a TTY; a hard error otherwise. |
-| Admin password | — | `ADMIN_PASSWORD` | Validated against the default password policy if set. Otherwise prompted (hidden input) with fallback to a strong auto-generated password, printed once and never shown again. |
-| SMTP config | `--smtp-host`, `--smtp-port`, `--smtp-from`, `--smtp-user`, `--smtp-pass`, `--smtp-tls` | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASS`, `SMTP_TLS` | Required unless `--env dev` (see below) or `--skip-mailer-check`. The port defaults to 587; an explicit flag overrides `SMTP_PORT`. Invalid or out-of-range ports fail before seeding. |
-| Force non-interactive | `--non-interactive` | — | Missing `ADMIN_EMAIL` fails immediately instead of prompting — for CI. |
-| Skip the mailer send | `--skip-mailer-check` | — | Still builds a mailer if SMTP config is present; just doesn't require the send to succeed. Prints a loud warning either way. |
-| Allow a second admin | `--force` | — | Without it, seeding refuses outright if any `role: admin` row already exists. |
-
-**`--env dev` with no SMTP flags/env set** uses a log-only mailer instead of real SMTP — the same [`LogMailer`](../configuration.mdx#withmailer--withemail--withtemplates-required-unless-every-email-feature-is-off) `NewConfig` defaults to automatically in `EnvironmentDev`. The "verification email" is written to the command's log output instead of actually sent, so local bootstrapping needs no SMTP setup at all:
-
-```bash
-go tool goauth seed-admin \
-  --driver sqlite --dsn ./dev.db --env dev
-```
-
-If email/password aren't supplied and stdin is a TTY, both are prompted for; otherwise both auto-generate or error per the table above. The command refuses to write anything to the database if the mailer send fails or if an admin already exists without `--force` — see the flag table above.
 
 ## Frontend client setup
 

@@ -104,19 +104,21 @@ to the built-in public authentication routes. See
 
 For an internal tool, keep `AllowPublic: false` in the application's
 `WithRegistration` configuration. The library already defaults to closed signup;
-the example opens it only to demonstrate registration. Seed the first verified
-administrator after migration and before accepting users:
+the example opens it only to demonstrate registration. Create the first verified
+administrator after migration and before accepting users, with `SeedAdmin` from
+your own binary:
 
-```bash
-export ADMIN_EMAIL='admin@example.test'
-go run ./cmd/goauth seed-admin --driver sqlite --dsn "$DATABASE_URL" --env dev
+```go
+_, err := auth.Trusted().Auth.SeedAdmin(ctx, api.SeedAdminInput{
+	Email:    os.Getenv("ADMIN_EMAIL"),
+	Password: os.Getenv("ADMIN_PASSWORD"),
+})
 ```
 
-The CLI prompts for a password or generates one if the prompt is left empty,
-and checks development email delivery before writing the account. It does not
-require opening signup. In your own application, log in that account through the
-admin panel's dedicated admin login endpoint. With optional application roles,
-add `--app-permissions` and configure/initialize that feature as described in
+It uses your configuration and does not require opening signup. Sign that
+account in through the admin panel's dedicated admin login endpoint. With
+optional application roles, the first administrator also initializes them; see
+[Creating the first admin](./admin.mdx#creating-the-first-admin) and
 [App roles and permissions](./app-permissions.mdx).
 
 ## What is tested

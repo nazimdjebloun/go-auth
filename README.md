@@ -252,7 +252,7 @@ auth.HandleOrg(mux, "GET /orgs/{orgID}/invoices/export",
   `goauth.OrgRole` without `WithOrganizations`, panics there too. Access is still checked live on every request
   ([guard setup](docs/guides/application-routes.mdx#permission-guard-setup)).
 - App permissions need a one-time trusted [bootstrap](docs/guides/app-permissions.mdx#bootstrap),
-  for example `go tool goauth seed-admin --app-permissions`.
+  for example `auth.Trusted().Auth.SeedAdmin` from your application.
 - `goauth.ActiveOrgPermission` uses the session's active organization instead of
   the path. `Auth.AuthorizeOrg` performs the same check from Go code.
 

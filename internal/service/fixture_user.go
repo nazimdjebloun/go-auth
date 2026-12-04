@@ -21,9 +21,8 @@ type FixtureUser struct {
 	Admin    bool
 }
 
-// CreateFixtureUser stores an account directly, the way the seed-admin command
-// does. It applies no registration, password or verification policy and sends
-// no mail. It records no audit event, because a test fixture is not an action
+// CreateFixtureUser stores an account directly. Unlike SeedAdmin, it applies
+// no registration, password or verification policy and sends no mail. It records no audit event, because a test fixture is not an action
 // anyone took. The password is hashed with this instance's hasher, so a
 // password sign-in works.
 //

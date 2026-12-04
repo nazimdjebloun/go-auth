@@ -101,7 +101,7 @@ func (s *AuthService) SeedAdmin(ctx context.Context, input api.SeedAdminInput) (
 // SeedAdministrator inserts user as an administrator. If app permissions are
 // not initialized, user initializes them. Otherwise, it gets the protected
 // admin role when force is set, and domain.ErrAdminExists when it is not.
-// SeedAdmin, goauthtest and the goauth CLI share it.
+// SeedAdmin and goauthtest share it.
 func (s *AppPermissionsService) SeedAdministrator(ctx context.Context, user *domain.User, force bool) error {
 	return s.users.WithAdminGuard(ctx, func(ctx context.Context) error {
 		revision, err := s.state.AppStateRevision(ctx)
