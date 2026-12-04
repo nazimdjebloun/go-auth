@@ -64,6 +64,25 @@ goauth.WithAudit(goauth.AuditConfig{Enabled: true, Sinks: []audit.EventSink{sink
 
 Each audit event is delivered as one HTTP `POST` with the JSON-serialized `audit.Event` body. When `Secret` is set, every request carries an `X-Signature: sha256=<hex>` header — the HMAC-SHA256 of the raw body — which the receiver should recompute and verify (constant-time compare) before trusting the payload; a discovered URL alone must not allow forged events.
 
+`X-Signature` is the same on every delivery of an event, so a request recorded anywhere along the way (a proxy log, a captured request) replays with a valid signature. Each request therefore also carries `X-Signature-Timestamp`, the Unix time in seconds at which that attempt was signed, and `X-Signature-V2: sha256=<hex>`, the HMAC-SHA256 of the timestamp, a `.`, and the raw body. Every retry is signed when it is sent, so a freshness window does not reject a legitimate redelivery after a long backoff. Verify the timestamped signature in Go with `audit.VerifyWebhookSignature`:
+
+```go
+func receive(w http.ResponseWriter, r *http.Request) {
+    body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+    if err != nil {
+        http.Error(w, "bad request", http.StatusBadRequest)
+        return
+    }
+    if err := audit.VerifyWebhookSignature(secret, r.Header, body, 5*time.Minute, time.Now()); err != nil {
+        http.Error(w, "invalid signature", http.StatusUnauthorized)
+        return
+    }
+    // decode body as audit.Event, then deduplicate by its id
+}
+```
+
+In another language, recompute `HMAC-SHA256(secret, timestamp + "." + body)` over the raw bytes, compare it with the hex after `sha256=` in constant time, and refuse a timestamp more than a few minutes from your clock. A fresh signature proves who sent the request and when, not that it is the first delivery: still deduplicate by event `id`. `X-Signature` remains for receivers that verify only the body.
+
 Delivery is **durable and at-least-once**: the delivery obligation is written in the same transaction as the record, so a process crash after commit cannot lose it. The dispatcher retries failed deliveries with exponential backoff (10s base, capped at 1h) up to `MaxAttempts`, then marks the row dead-lettered — the row is retained for `DeadLetterTTL` as failure evidence, never deleted outright. Because delivery is at-least-once, receivers must deduplicate on the event's `id` (not on the HMAC signature, which proves authenticity, not uniqueness). Delivery is ordered critical-first, oldest-first within a tier; `login.failed`-family noise ships best-effort behind it, so a login flood cannot starve the discrete compromise signals. Delivery never touches `audit_log`: retries, dead-lettering, and backlog eviction change only the outbox.
 
 At the receiver boundary, make the event `id` a unique inbox key and record it in the same transaction as the side effect triggered by the event. If that insert conflicts because the ID was already processed, skip the side effect and still return a successful `2xx` response. This covers the live-lease race where the original request is still being processed when another dispatcher steals its expired claim; both deliveries may arrive, but the receiver applies the event once. Returning an error for a recognized duplicate causes needless retries and can eventually dead-letter an event that was already handled.

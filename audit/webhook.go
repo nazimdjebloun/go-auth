@@ -7,9 +7,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -58,6 +61,7 @@ type WebhookConfig struct {
 type WebhookSink struct {
 	cfg    WebhookConfig
 	client *http.Client
+	now    func() time.Time
 }
 
 // DefaultWebhookRetryWait is the delay before the first retry when
@@ -85,11 +89,70 @@ func NewWebhookSink(cfg WebhookConfig) (*WebhookSink, error) {
 	if client == nil {
 		client = &http.Client{Timeout: cfg.Timeout}
 	}
-	return &WebhookSink{cfg: cfg, client: client}, nil
+	return &WebhookSink{cfg: cfg, client: client, now: time.Now}, nil
 }
 
 // SignatureHeader is the header carrying the HMAC-SHA256 body signature.
+// It is the same on every delivery of an event, so it proves who sent a body
+// but not when: a recorded request replays with a valid signature. Verify
+// TimestampedSignatureHeader instead (see VerifyWebhookSignature).
 const SignatureHeader = "X-Signature"
+
+// SignatureTimestampHeader carries the Unix time, in seconds, at which this
+// delivery attempt was signed.
+const SignatureTimestampHeader = "X-Signature-Timestamp"
+
+// TimestampedSignatureHeader carries "sha256=<hex>", the HMAC-SHA256 of the
+// SignatureTimestampHeader value, a ".", and the raw body. Each attempt is
+// signed afresh, so a receiver can refuse a request whose timestamp is too
+// old even though the outbox may redeliver an event hours after it occurred.
+const TimestampedSignatureHeader = "X-Signature-V2"
+
+// ErrWebhookSignature is returned by VerifyWebhookSignature for a missing,
+// malformed, wrong or stale signature.
+var ErrWebhookSignature = errors.New("audit webhook: invalid signature")
+
+// VerifyWebhookSignature checks a request from a WebhookSink in a receiver:
+// header and body are the request's headers and raw body, secret is the
+// WebhookConfig.Secret, and tolerance is how far the signing time may be
+// from now in either direction (five minutes is typical). It returns nil or
+// an error wrapping ErrWebhookSignature.
+//
+// A valid signature proves the body came from go-auth and was signed within
+// tolerance. It does not make a delivery unique: deduplicate by event ID.
+func VerifyWebhookSignature(secret string, header http.Header, body []byte, tolerance time.Duration, now time.Time) error {
+	if secret == "" {
+		return fmt.Errorf("%w: no secret configured", ErrWebhookSignature)
+	}
+	rawTimestamp := header.Get(SignatureTimestampHeader)
+	timestamp, err := strconv.ParseInt(rawTimestamp, 10, 64)
+	if err != nil {
+		return fmt.Errorf("%w: missing or malformed %s", ErrWebhookSignature, SignatureTimestampHeader)
+	}
+	hexSig, ok := strings.CutPrefix(header.Get(TimestampedSignatureHeader), "sha256=")
+	if !ok {
+		return fmt.Errorf("%w: missing or malformed %s", ErrWebhookSignature, TimestampedSignatureHeader)
+	}
+	got, err := hex.DecodeString(hexSig)
+	if err != nil {
+		return fmt.Errorf("%w: malformed %s", ErrWebhookSignature, TimestampedSignatureHeader)
+	}
+	if !hmac.Equal(got, timestampedMAC(secret, rawTimestamp, body)) {
+		return fmt.Errorf("%w: signature mismatch", ErrWebhookSignature)
+	}
+	if age := now.Sub(time.Unix(timestamp, 0)); age > tolerance || age < -tolerance {
+		return fmt.Errorf("%w: signed %s from now, outside %s", ErrWebhookSignature, age.Round(time.Second), tolerance)
+	}
+	return nil
+}
+
+func timestampedMAC(secret, timestamp string, body []byte) []byte {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(timestamp))
+	mac.Write([]byte("."))
+	mac.Write(body)
+	return mac.Sum(nil)
+}
 
 // Handle sends one audit event to the webhook.
 func (s *WebhookSink) Handle(ctx context.Context, event Event) error {
@@ -158,8 +221,8 @@ func (s *WebhookSink) post(ctx context.Context, event Event) error {
 		signature = "sha256=" + hex.EncodeToString(mac.Sum(nil))
 	}
 
-	// The same signed payload is reused across attempts — a retry must
-	// never degrade the HMAC contract.
+	// The body signature is reused across attempts — a retry must never
+	// degrade the HMAC contract. The timestamped one is made per attempt.
 	wait := s.cfg.RetryWait
 	var lastErr error
 	for attempt := 0; attempt <= s.cfg.Retries; attempt++ {
@@ -171,7 +234,7 @@ func (s *WebhookSink) post(ctx context.Context, event Event) error {
 				wait *= 2
 			}
 		}
-		retryable, err := s.postOnce(ctx, body, signature)
+		retryable, err := s.postOnce(ctx, body, signature, s.now())
 		if err == nil {
 			return nil
 		}
@@ -186,7 +249,7 @@ func (s *WebhookSink) post(ctx context.Context, event Event) error {
 // postOnce sends one attempt. The second return value reports whether the
 // failure is transient (transport error or 5xx) and worth retrying — a 4xx
 // is a permanent rejection.
-func (s *WebhookSink) postOnce(ctx context.Context, body []byte, signature string) (bool, error) {
+func (s *WebhookSink) postOnce(ctx context.Context, body []byte, signature string, signedAt time.Time) (bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.cfg.Endpoint, bytes.NewReader(body))
 	if err != nil {
 		return false, fmt.Errorf("webhook sink: build request: %w", err)
@@ -195,6 +258,9 @@ func (s *WebhookSink) postOnce(ctx context.Context, body []byte, signature strin
 	req.Header.Set("User-Agent", "go-auth-audit-webhook")
 	if signature != "" {
 		req.Header.Set(SignatureHeader, signature)
+		timestamp := strconv.FormatInt(signedAt.Unix(), 10)
+		req.Header.Set(SignatureTimestampHeader, timestamp)
+		req.Header.Set(TimestampedSignatureHeader, "sha256="+hex.EncodeToString(timestampedMAC(s.cfg.Secret, timestamp, body)))
 	}
 
 	resp, err := s.client.Do(req)

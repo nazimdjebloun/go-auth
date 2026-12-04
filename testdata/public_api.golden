@@ -227,6 +227,7 @@ audit: DefaultWebhookTimeout
 audit: DeliveryStats
 audit: EnqueueFailureModeResolver
 audit: ErrRecordBlocked
+audit: ErrWebhookSignature
 audit: Event
 audit: EventAccountDeleted
 audit: EventAdminInviteCreated
@@ -368,7 +369,10 @@ audit: SeverityError
 audit: SeverityInfo
 audit: SeverityWarning
 audit: SignatureHeader
+audit: SignatureTimestampHeader
+audit: TimestampedSignatureHeader
 audit: ValidateConfig
+audit: VerifyWebhookSignature
 audit: WebhookConfig
 audit: WebhookSink
 audit: WebhookSink.Handle

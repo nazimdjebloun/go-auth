@@ -671,6 +671,18 @@ as each change lands.
   the access column, no longer decrypts there. Before, anyone able to write
   `provider_accounts` could move one account's encrypted token to another.
   Tokens stored before the upgrade are unbound and still read.
+- Webhook deliveries can be checked for freshness. The `X-Signature` HMAC
+  covers only the body and is the same on every delivery of an event, so a
+  recorded request replayed later still verified. With `Secret` set, each
+  request now also carries `X-Signature-Timestamp` and `X-Signature-V2`, an
+  HMAC of the timestamp and the body, signed again for every attempt, and
+  `audit.VerifyWebhookSignature` checks both against a tolerance.
+  `X-Signature` is unchanged, so existing receivers keep working. See
+  [Built-in webhook sink](../guides/audit-logs.mdx#built-in-webhook-sink).
+
+  | Before | After |
+  |---|---|
+  | `hmac.Equal(mac(secret, body), sig)` on `X-Signature` | `audit.VerifyWebhookSignature(secret, r.Header, body, 5*time.Minute, time.Now())` |
 
 ## Dependencies
 
