@@ -338,8 +338,8 @@ Fixed-role and membership errors also apply:
 | `code_required` | 400 | Invite code is required | `POST /auth/orgs/invites/accept` without a `code`. |
 | `org_invite_expired` | 410 | Organization invite link has expired | |
 | `org_invite_email_mismatch` | 400 | Authenticated email does not match invite recipient | The invite was sent to a specific address; whoever accepts it must be logged in as that address. |
-| `invalid_slug` | 400 | Slug must be 255 characters or less | |
-| `invalid_name` | 400 | Organization name is required | |
+| `invalid_slug` | 400 | Slug must be 1 to 63 lowercase letters, digits or hyphens, not starting or ending with a hyphen | The slug is trimmed and lowercased first, so `Acme-Corp` is stored as `acme-corp`. |
+| `invalid_name` | 400 | Organization name must be 1 to 100 characters, without control characters | The name is trimmed first. Invisible formatting characters such as a bidi override are refused too. |
 | `invalid_org_role` | 400 | Invalid organization role | |
 | `invite_not_found` | 404 | Invite not found | Same code as the self-service invite system above. Org invites reuse it. |
 

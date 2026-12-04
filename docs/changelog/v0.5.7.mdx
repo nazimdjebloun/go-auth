@@ -636,6 +636,24 @@ as each change lands.
   address. The new limits match `POST /auth/2fa/disable` and
   `POST /auth/account/delete/confirm`. Override them in
   `RateLimitConfig.Routes` as for any other route.
+- Organization names and slugs are validated. A slug is trimmed and
+  lowercased, then must be 1 to 63 letters, digits or hyphens that start and
+  end with a letter or digit, as a DNS label; before, any string up to 255
+  bytes was accepted, and `UpdateOrg` checked only the reserved words. A name
+  is trimmed and must be 1 to 100 characters with no control or invisible
+  formatting characters; before, any non-empty string was accepted, and
+  `UpdateOrg` accepted an empty one. The name appears in invite emails sent
+  to any address the inviter chooses, so a long or bidi-reordered name could
+  make an invite read as something else. A reserved slug is now matched
+  after lowercasing, so `Admin` is refused as `admin` was. `UpdateOrg` checks
+  only a value that changes, so existing orgs that predate these rules can
+  still be updated by a client that sends every field back.
+
+  | Before | After |
+  |---|---|
+  | `CreateOrg` with slug `Acme Corp` or `acme_corp` | `invalid_slug` |
+  | `CreateOrg` with slug `Acme-Corp` | stored as `acme-corp` |
+  | `UpdateOrg` with name `""` | `invalid_name` |
 
 ## Dependencies
 

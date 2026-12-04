@@ -163,8 +163,8 @@ var (
 	ErrAuditLogNotFound       = NewError("audit_log_not_found", "Audit log entry not found")
 	ErrOrgSlugExists          = NewError("org_slug_exists", "Organization slug already in use")
 	ErrOrgSlugReserved        = NewError("org_slug_reserved", "Organization slug is reserved")
-	ErrInvalidSlug            = NewError("invalid_slug", "Slug must be 255 characters or less")
-	ErrInvalidName            = NewError("invalid_name", "Organization name is required")
+	ErrInvalidSlug            = NewError("invalid_slug", "Slug must be 1 to 63 lowercase letters, digits or hyphens, not starting or ending with a hyphen")
+	ErrInvalidName            = NewError("invalid_name", "Organization name must be 1 to 100 characters, without control characters")
 	ErrOrgMemberNotFound      = NewError("org_member_not_found", "User is not a member of this organization")
 	ErrOrgMemberExists        = NewError("org_member_exists", "User is already a member of this organization")
 	// ErrOrgMemberConflict reports a lost optimistic-concurrency race on a

@@ -50,7 +50,9 @@ Creates an org; the caller becomes its owner. `Auth:` Session.
 
 **Response `201 Created`:** the org object.
 
-**Errors:** `invalid_slug` (over 255 characters), `org_slug_exists` (slug already in use).
+The slug is trimmed and lowercased; the name is trimmed.
+
+**Errors:** `invalid_name` (empty, over 100 characters, or a control character), `invalid_slug` (not 1 to 63 lowercase letters, digits or hyphens, starting and ending with a letter or digit), `org_slug_reserved`, `org_slug_exists` (slug already in use).
 
 ### List my orgs
 
@@ -122,7 +124,9 @@ Renames or re-slugs an org. Both fields optional (pointers: omitted leaves the v
 
 **Response `200 OK`:** the org object.
 
-**Errors:** `org_not_found`, `org_member_not_found`, `org_forbidden` (`403`, under-privileged member), `invalid_slug`.
+A changed name or slug follows the [create](#create-org) rules; a value sent back unchanged is not checked again, so an org created before those rules can still be updated.
+
+**Errors:** `org_not_found`, `org_member_not_found`, `org_forbidden` (`403`, under-privileged member), `invalid_name`, `invalid_slug`, `org_slug_reserved`, `org_slug_exists`.
 
 ### Delete org
 

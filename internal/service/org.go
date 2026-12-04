@@ -4,7 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"regexp"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/audit"
@@ -98,18 +102,18 @@ func (s *OrgService) requireRole(ctx context.Context, orgID, actorID string, min
 
 // CreateOrg creates an organization.
 func (s *OrgService) CreateOrg(ctx context.Context, input api.CreateOrgInput) (*domain.Organization, error) {
-	if domain.ReservedOrgSlugs[input.Slug] {
-		return nil, domain.ErrOrgSlugReserved
+	slug, err := normalizeOrgSlug(input.Slug)
+	if err != nil {
+		return nil, err
 	}
-	if len([]byte(input.Slug)) > 255 {
-		return nil, domain.ErrInvalidSlug
+	name, err := normalizeOrgName(input.Name)
+	if err != nil {
+		return nil, err
 	}
-	if input.Name == "" {
-		return nil, domain.ErrInvalidName
-	}
+	input.Slug, input.Name = slug, name
 
 	var org *domain.Organization
-	err := s.txManager.WithTx(ctx, func(txCtx context.Context) error {
+	err = s.txManager.WithTx(ctx, func(txCtx context.Context) error {
 		if err := s.guardAndIncrementOwnerCount(txCtx, input.OwnerID); err != nil {
 			s.log.Warn("org owner limit reached", "user_id", input.OwnerID)
 			return err
@@ -238,24 +242,31 @@ func (s *OrgService) UpdateOrg(ctx context.Context, input api.UpdateOrgInput) (*
 		return nil, domain.ErrOrgNotFound
 	}
 
-	if input.Slug != nil {
-		if domain.ReservedOrgSlugs[*input.Slug] {
-			return nil, domain.ErrOrgSlugReserved
+	// An unchanged value is not revalidated, so an org created before these
+	// rules existed can still be updated by a client that sends every field.
+	if input.Slug != nil && *input.Slug != org.Slug {
+		slug, err := normalizeOrgSlug(*input.Slug)
+		if err != nil {
+			return nil, err
 		}
-		if *input.Slug != org.Slug {
-			existing, err := s.orgs.GetBySlug(ctx, *input.Slug)
+		if slug != org.Slug {
+			existing, err := s.orgs.GetBySlug(ctx, slug)
 			if err != nil {
-				s.log.Error("failed to check slug conflict", "err", err, "slug", *input.Slug)
+				s.log.Error("failed to check slug conflict", "err", err, "slug", slug)
 				return nil, err
 			}
 			if existing != nil {
 				return nil, domain.ErrOrgSlugExists
 			}
-			org.Slug = *input.Slug
+			org.Slug = slug
 		}
 	}
-	if input.Name != nil {
-		org.Name = *input.Name
+	if input.Name != nil && *input.Name != org.Name {
+		name, err := normalizeOrgName(*input.Name)
+		if err != nil {
+			return nil, err
+		}
+		org.Name = name
 	}
 
 	org.UpdatedAt = time.Now().UTC()
@@ -901,4 +912,46 @@ func (s *OrgService) SetActiveOrg(ctx context.Context, input api.SetActiveOrgInp
 // ClearActiveOrg clears a session's active organization.
 func (s *OrgService) ClearActiveOrg(ctx context.Context, input api.ClearActiveOrgInput) error {
 	return s.sessions.ClearActiveOrg(ctx, input.SessionID)
+}
+
+// maxOrgNameLength bounds an organization name in characters. The name is
+// written into invite emails sent to any address the inviter types, so it is
+// kept to something a person would call a name.
+const maxOrgNameLength = 100
+
+// organizationSlugPattern is a DNS label: 1 to 63 lowercase letters, digits and
+// hyphens, not starting or ending with a hyphen. Slugs appear in URLs and
+// are often used as subdomains.
+var organizationSlugPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
+
+// normalizeOrgSlug lowercases and trims raw, then requires a DNS label that
+// is not reserved.
+func normalizeOrgSlug(raw string) (string, error) {
+	slug := strings.ToLower(strings.TrimSpace(raw))
+	if !organizationSlugPattern.MatchString(slug) {
+		return "", domain.ErrInvalidSlug
+	}
+	if domain.ReservedOrgSlugs[slug] {
+		return "", domain.ErrOrgSlugReserved
+	}
+	return slug, nil
+}
+
+// normalizeOrgName trims raw and requires 1 to maxOrgNameLength characters
+// with no control or invisible formatting characters (a bidi override would
+// let a name read differently in an invite email than it is stored).
+func normalizeOrgName(raw string) (string, error) {
+	if !utf8.ValidString(raw) {
+		return "", domain.ErrInvalidName
+	}
+	name := strings.TrimSpace(raw)
+	if name == "" || utf8.RuneCountInString(name) > maxOrgNameLength {
+		return "", domain.ErrInvalidName
+	}
+	for _, r := range name {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return "", domain.ErrInvalidName
+		}
+	}
+	return name, nil
 }

@@ -91,8 +91,8 @@ Auth: any authenticated user. Body: `{ "name", "slug" }`. The caller becomes the
 
 | Code | Status | Cause |
 |---|---|---|
-| `invalid_name` | 400 | `name` is empty |
-| `invalid_slug` | 400 | `slug` is over 255 bytes |
+| `invalid_name` | 400 | `name` is empty after trimming, over 100 characters, or contains a control or invisible formatting character |
+| `invalid_slug` | 400 | `slug`, trimmed and lowercased, is not 1 to 63 letters, digits or hyphens starting and ending with a letter or digit |
 | `org_slug_reserved` | 400 | `slug` is one of the reserved words (`api`, `admin`, `auth`, `www`, ... — see [Configuration](../configuration.mdx) for the full list) |
 | `org_slug_exists` | 409 | Another org already has that slug |
 | `org_limit_reached` | 400 | Caller already owns `MaxOrgsPerUser` orgs |
