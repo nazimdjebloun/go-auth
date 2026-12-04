@@ -1,6 +1,7 @@
 package migrations
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -17,6 +18,9 @@ import (
 
 const advisoryKey int64 = 0x676f61757468
 
+// cleanupTimeout bounds restoring session settings and releasing the lock.
+const cleanupTimeout = 5 * time.Second
+
 type lease struct {
 	conn     *sql.Conn
 	dialect  string
@@ -24,6 +28,9 @@ type lease struct {
 	acquired bool
 	sqliteTx bool
 	settings map[string]string
+	// commitTimeout bounds the SQLite COMMIT, which writes the whole
+	// migration. It is the StatementTimeout, not cleanupTimeout.
+	commitTimeout time.Duration
 }
 
 func acquire(ctx context.Context, db *sql.DB, catalog Catalog, options Options) (*lease, error) {
@@ -33,7 +40,7 @@ func acquire(ctx context.Context, db *sql.DB, catalog Catalog, options Options) 
 	if err != nil {
 		return nil, acquisitionError(lockCtx, err)
 	}
-	l := &lease{conn: conn, dialect: catalog.Dialect, settings: map[string]string{}}
+	l := &lease{conn: conn, dialect: catalog.Dialect, settings: map[string]string{}, commitTimeout: options.StatementTimeout}
 	success := false
 	defer func() {
 		if !success {
@@ -200,7 +207,7 @@ func (l *lease) configure(ctx context.Context, options Options) error {
 // A session lock must never be returned to a pool still held. Cleanup uses a
 // bounded independent context; an uncertain session is discarded physically.
 func (l *lease) close(ctx context.Context, commit bool) error {
-	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 	defer cancel()
 	var result error
 	if l.sqliteTx {
@@ -208,7 +215,12 @@ func (l *lease) close(ctx context.Context, commit bool) error {
 		if commit {
 			command = "COMMIT"
 		}
-		_, result = l.conn.ExecContext(cleanupCtx, command)
+		// SQLite runs the whole migration in this transaction, so COMMIT is
+		// where it reaches the disk. On a slow disk that takes longer than
+		// cleanupTimeout, and interrupting it rolls the migration back.
+		commitCtx, cancelCommit := context.WithTimeout(context.WithoutCancel(ctx), cmp.Or(l.commitTimeout, cleanupTimeout))
+		_, result = l.conn.ExecContext(commitCtx, command)
+		cancelCommit()
 		l.sqliteTx = false
 	}
 	for name, value := range l.settings {

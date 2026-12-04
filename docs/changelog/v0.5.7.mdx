@@ -585,6 +585,17 @@ as each change lands.
   permissions. Its group was described as managing permission definitions,
   though it only prints them.
 
+## Migrations
+
+- On SQLite, the `COMMIT` that ends a migration now runs under
+  `MigrationOptions.StatementTimeout` (default 5 minutes), like every
+  migration statement. It had a fixed 5 seconds. SQLite runs the whole
+  migration in one transaction, so the commit is where it reaches the disk; on
+  a slow disk, such as a network volume or a busy CI runner, the commit was
+  interrupted, the migration rolled back, and `Migrate` failed with
+  `phase release/commit … context deadline exceeded`. Postgres and MySQL are
+  unaffected: only SQLite commits when the migration lock is released.
+
 ## Testing
 
 - New package `goauthtest` for testing an application built on go-auth. Before,
