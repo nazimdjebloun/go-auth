@@ -85,8 +85,9 @@ func (s *OAuthService) prepareInviteVerification(ctx context.Context, info *port
 	if invite.ExpiresAt.Before(expires) {
 		expires = invite.ExpiresAt
 	}
-	token := &domain.VerificationToken{ID: generateID(), Email: invite.Email,
-		Type: domain.TokenInviteVerify, TokenHash: hashOTP(raw, s.twoFactorSvc.config.OTPPepper),
+	id := generateID()
+	token := &domain.VerificationToken{ID: id, Email: invite.Email,
+		Type: domain.TokenInviteVerify, TokenHash: s.twoFactorSvc.config.hashChallengeCode(id, raw),
 		ContextHash: invite.Code, EncryptedPayload: payload, CreatedAt: now, ExpiresAt: expires}
 	if err := s.tokenRepo.Create(ctx, token); err != nil {
 		return nil, err
@@ -123,7 +124,7 @@ func (s *OAuthService) VerifyInviteEmail(ctx context.Context, input api.VerifyOA
 	if token == nil || token.Type != domain.TokenInviteVerify || token.UserID != nil || token.UsedAt != nil || !token.ExpiresAt.After(time.Now().UTC()) {
 		return nil, domain.ErrCodeInvalid
 	}
-	if !s.twoFactorSvc.config.verifyCode(input.Code, token.TokenHash) {
+	if !s.twoFactorSvc.config.verifyChallengeCode(token.ID, input.Code, token.TokenHash) {
 		// Hashed under a retired pepper: rejected without counting an attempt.
 		if stalePepper(token.CreatedAt, s.twoFactorSvc.config.SecretRotatedAt) {
 			return nil, domain.ErrCodeInvalid

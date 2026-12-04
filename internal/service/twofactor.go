@@ -261,9 +261,10 @@ func (s *TwoFactorService) prepareIssue(ctx context.Context, user *domain.User, 
 		return nil, "", errors.New("2fa issue requires an OTP pepper")
 	}
 	now := s.now().UTC()
+	id := generateID()
 	token := &domain.VerificationToken{
-		ID: generateID(), UserID: &user.ID, Email: user.Email, ContextHash: methodHash,
-		TokenHash: sessioncontext.Bind(sessioncontext.Current(ctx), hashOTP(raw, s.config.OTPPepper)), Type: domain.TokenTwoFactor,
+		ID: id, UserID: &user.ID, Email: user.Email, ContextHash: methodHash,
+		TokenHash: sessioncontext.Bind(sessioncontext.Current(ctx), s.config.hashChallengeCode(id, raw)), Type: domain.TokenTwoFactor,
 		ExpiresAt: now.Add(s.config.TwoFactorCodeTTL), CreatedAt: now,
 	}
 	if err := s.tokens.Create(ctx, token); err != nil {
@@ -378,7 +379,7 @@ func (s *TwoFactorService) Verify(ctx context.Context, input api.VerifyTwoFactor
 	// (see verifyOTP) — never a SQL `=` lookup, never bcrypt. The row is
 	// already fetched by challenge ID above, so the per-lineage attempt cap
 	// below still applies to every guess.
-	if !s.config.verifyCode(input.Code, strings.TrimPrefix(token.TokenHash, "ga-admin.")) {
+	if !s.config.verifyChallengeCode(token.ID, input.Code, strings.TrimPrefix(token.TokenHash, "ga-admin.")) {
 		// A code from before a secret rotation that no known pepper verifies
 		// was hashed under a retired one: answer expired (resend, don't
 		// retry) without burning attempt budget, since the user did nothing
@@ -584,7 +585,7 @@ func (s *TwoFactorService) Resend(ctx context.Context, input api.ResendTwoFactor
 	}
 
 	expiresAt := s.now().UTC().Add(s.config.TwoFactorCodeTTL)
-	ok, err := s.tokens.UpdateForResend(ctx, token.ID, sessioncontext.Bind(sessioncontext.Current(ctx), hashOTP(raw, s.config.OTPPepper)), expiresAt,
+	ok, err := s.tokens.UpdateForResend(ctx, token.ID, sessioncontext.Bind(sessioncontext.Current(ctx), s.config.hashChallengeCode(token.ID, raw)), expiresAt,
 		s.now().UTC(), maxCodeRefreshesPerChallenge, maxAttemptsPerChallenge)
 	if err != nil {
 		s.log.Error("failed to refresh 2fa token", "err", err, "token_id", token.ID)

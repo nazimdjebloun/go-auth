@@ -141,7 +141,10 @@ independent of account deletion.
 Passwords are salted KDF hashes (bcrypt by default, or the configured hasher),
 optionally peppered before hashing. High-entropy session, refresh, reset, OAuth
 state, and invite tokens use SHA-256 hashes. User-entered verification, 2FA,
-set-password, and deletion codes use HMAC-SHA256 with the OTP pepper. Raw tokens
+set-password, and deletion codes use HMAC-SHA256 with the OTP pepper. A
+six-digit code (2FA sign-in, 2FA settings, OAuth invite verification) is
+hashed together with its row ID, so two rows holding the same code still store
+different values in the unique `token_hash` column. Raw tokens
 and codes are delivered once through the relevant transport or email. The OAuth
 PKCE `code_verifier` is stored in the short-lived state row for the later token
 exchange; provider access and refresh tokens are encrypted rather than hashed.

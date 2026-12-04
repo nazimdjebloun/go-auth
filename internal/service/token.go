@@ -66,3 +66,33 @@ func (c *Config) verifyCode(code, storedHex string) bool {
 	return verifyOTP(code, storedHex, c.OTPPepper) ||
 		(len(c.PreviousOTPPepper) > 0 && verifyOTP(code, storedHex, c.PreviousOTPPepper))
 }
+
+// challengeCodeInput is the HMAC input for a six-digit code stored in a
+// verification_tokens row that is always fetched by ID (2FA sign-in, 2FA
+// settings, OAuth invite verification).
+//
+// token_hash is UNIQUE, and a six-digit code alone has only 10^6 values:
+// HMAC(pepper, code) for a new challenge collides with a live or recently
+// expired row once about N/10^6 of the time, where N counts rows of the same
+// kind kept until maintenance deletes them (a day past expiry by default).
+// The collision failed the insert, so at 10k 2FA sign-ins a day about one in
+// a hundred got an internal error. Mixing in the row ID makes every stored
+// value distinct. It needs no hash lookup: these flows name the row.
+func challengeCodeInput(id, code string) string {
+	return "challenge-code:" + id + ":" + code
+}
+
+// hashChallengeCode is the stored form of a code for the row with this ID.
+func (c *Config) hashChallengeCode(id, code string) string {
+	return hashOTP(challengeCodeInput(id, code), c.OTPPepper)
+}
+
+// verifyChallengeCode checks a code against the row it was issued for.
+//
+// The second form is the bare HMAC(pepper, code) written before v0.5.7. It
+// keeps a code mailed just before an upgrade, or by an older node during a
+// rolling deploy, valid for the rest of its TTL. It cannot match a row
+// written in the new form, whose MAC input always carries the row ID.
+func (c *Config) verifyChallengeCode(id, code, storedHex string) bool {
+	return c.verifyCode(challengeCodeInput(id, code), storedHex) || c.verifyCode(code, storedHex)
+}

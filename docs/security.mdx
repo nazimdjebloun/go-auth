@@ -96,6 +96,8 @@ Every code a user types comes from `crypto/rand`. Two-factor codes are six digit
 
 Use a numeric keypad for 2FA and a full keyboard for the other codes. The shorter 2FA code has a five-guess lineage cap; the longer codes provide more entropy where attempt caps are thinner or absent.
 
+Codes are stored as HMAC-SHA256 under the OTP pepper, never in plaintext. A six-digit code is hashed together with the ID of the row that holds it, and every flow that takes one also names that row (the challenge ID), so the stored value is unique even when two live challenges draw the same code. The eight-character email-verification code is the exception that is looked up by its hash alone, which its 32^8 code space makes safe.
+
 ## Sessions and tokens
 
 Password-authenticated session and challenge issuance rechecks the verified hash, pepper version, and authentication requirements under a user-row lock. A concurrent password reset/change either revokes the newly issued session/challenge or causes the stale login to return `credentials_invalid`. 2FA token consumption, session creation, last-login update, and the verification audit event commit in one transaction under that same user lock. Delivery of a challenge email happens after the challenge transaction commits and cannot recreate a challenge deleted by a password replacement.

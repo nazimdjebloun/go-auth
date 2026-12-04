@@ -618,6 +618,16 @@ as each change lands.
   |---|---|
   | `Register` with `Ann <ann@example.com>` creates a second account for `ann@example.com` | `invalid_email` |
   | `CreateOrgInvite` with `""` or `not an address` is accepted | `invalid_email` |
+- Two-factor sign-in no longer fails with `internal_error` when a new code
+  happens to match one already stored. Six-digit codes were stored as
+  HMAC(pepper, code) in the unique `verification_tokens.token_hash` column,
+  and expired rows stay until maintenance removes them a day later, so with
+  N such rows a new challenge or resend collided about N in a million times:
+  at 10,000 two-factor sign-ins a day, about one in a hundred failed. The
+  code is now hashed with its row ID, for 2FA sign-in, 2FA settings and
+  OAuth invite verification. Codes mailed before the upgrade still verify
+  until they expire. During a rolling deploy, a code issued by an upgraded
+  node and checked by an older one is refused once; the user resends.
 
 ## Dependencies
 

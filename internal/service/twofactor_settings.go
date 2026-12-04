@@ -97,7 +97,8 @@ func (s *TwoFactorService) RequestSettingsChallenge(ctx context.Context, input a
 			return err
 		}
 		now := s.now().UTC()
-		token = &domain.VerificationToken{ID: generateID(), UserID: &user.ID, Email: user.Email, Type: kind, ContextHash: contextHash, TokenHash: hashOTP(raw, s.config.OTPPepper), CreatedAt: now, ExpiresAt: now.Add(s.config.TwoFactorCodeTTL)}
+		id := generateID()
+		token = &domain.VerificationToken{ID: id, UserID: &user.ID, Email: user.Email, Type: kind, ContextHash: contextHash, TokenHash: s.config.hashChallengeCode(id, raw), CreatedAt: now, ExpiresAt: now.Add(s.config.TwoFactorCodeTTL)}
 		sent = true
 		return s.tokens.Create(txCtx, token)
 	})
@@ -146,7 +147,7 @@ func (s *TwoFactorService) authorizeSettingChange(ctx context.Context, userID, p
 	if token == nil || token.Type != kind || token.UserID == nil || *token.UserID != userID || token.ContextHash != hashToken(session.ID) || token.Email != user.Email || token.UsedAt != nil || !token.ExpiresAt.After(s.now().UTC()) {
 		return nil, domain.ErrCodeInvalid
 	}
-	if !s.config.verifyCode(code, token.TokenHash) {
+	if !s.config.verifyChallengeCode(token.ID, code, token.TokenHash) {
 		// Hashed under a retired pepper: rejected without counting an attempt.
 		if stalePepper(token.CreatedAt, s.config.SecretRotatedAt) {
 			return nil, domain.ErrCodeInvalid
