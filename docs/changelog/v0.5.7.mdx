@@ -596,6 +596,16 @@ as each change lands.
   `phase release/commit … context deadline exceeded`. Postgres and MySQL are
   unaffected: only SQLite commits when the migration lock is released.
 
+## Dependencies
+
+- `golang.org/x/crypto` is now the tagged release `v0.59.0`. go-auth had
+  required an untagged commit (`v0.58.1-0.20261009181718-2f1f834330b2`), the
+  only way to drop the unmaintained `openpgp` package (GO-2026-5932) before a
+  release without it existed. `v0.59.0` has no `openpgp` either. The
+  packages go-auth uses (`argon2`, `bcrypt` and `hkdf`) are unchanged.
+  Applications that import go-auth now need at least `x/sync v0.25.0`,
+  `x/sys v0.50.0` and `x/text v0.44.0`.
+
 ## Testing
 
 - New package `goauthtest` for testing an application built on go-auth. Before,
