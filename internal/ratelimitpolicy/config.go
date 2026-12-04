@@ -48,6 +48,11 @@ func Defaults() *Config {
 			routes.ConfirmSetPassword:      {Requests: 5, Window: 10 * time.Minute},
 			routes.RequestDeleteAccount:    {Requests: 3, Window: time.Hour},
 			routes.ConfirmDeleteAccount:    {Requests: 3, Window: time.Hour},
+			// Both check the current password, so with a stolen session
+			// cookie they are a password-guessing oracle. Default (60/min)
+			// is far too generous for that, and each guess runs a full KDF.
+			routes.ChangePassword: {Requests: 5, Window: time.Minute},
+			routes.DeleteAccount:  {Requests: 3, Window: time.Hour},
 			// Invites / refresh
 			routes.RegisterWithInvite: {Requests: 10, Window: time.Minute},
 			routes.LookupInvite:       {Requests: 30, Window: time.Minute},

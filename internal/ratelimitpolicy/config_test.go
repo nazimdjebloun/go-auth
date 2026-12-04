@@ -18,6 +18,23 @@ func TestDefaultsCoverTheSensitiveRoutes(t *testing.T) {
 	}
 }
 
+// Routes that verify the caller's current password are a guessing oracle for
+// anyone holding a stolen session cookie; Default's 60 a minute is too many.
+func TestDefaultsLimitCurrentPasswordChecks(t *testing.T) {
+	cfg := Defaults()
+	for _, route := range []string{routes.ChangePassword, routes.DeleteAccount, routes.DisableTwoFactor} {
+		rate, ok := cfg.Routes[route]
+		if !ok {
+			t.Errorf("Defaults() has no limit for %s; it falls back to Default", route)
+			continue
+		}
+		perMinute := float64(rate.Requests) / rate.Window.Minutes()
+		if perMinute > 5 {
+			t.Errorf("Defaults() allows %v for %s, want at most 5 a minute", rate, route)
+		}
+	}
+}
+
 // A store starts a cleanup goroutine, so Defaults must leave it to New.
 func TestDefaultsLeaveStoreNil(t *testing.T) {
 	if got := Defaults().Store; got != nil {

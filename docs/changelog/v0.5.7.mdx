@@ -628,6 +628,14 @@ as each change lands.
   OAuth invite verification. Codes mailed before the upgrade still verify
   until they expire. During a rolling deploy, a code issued by an upgraded
   node and checked by an older one is refused once; the user resends.
+- `POST /auth/change-password` is limited to 5 requests a minute and
+  `DELETE /auth/account` to 3 an hour per client. Both check the current
+  password, but had no entry in the rate table and fell back to `Default`
+  (60 a minute), so anyone holding a stolen session cookie could guess the
+  password, and run a full password hash, 60 times a minute from each
+  address. The new limits match `POST /auth/2fa/disable` and
+  `POST /auth/account/delete/confirm`. Override them in
+  `RateLimitConfig.Routes` as for any other route.
 
 ## Dependencies
 
