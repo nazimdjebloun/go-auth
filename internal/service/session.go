@@ -417,11 +417,24 @@ func (s *SessionService) RevokeAll(ctx context.Context, userID string) error {
 }
 
 // RevokeAllExcept revokes every user session except one.
+//
+// It records session.revoked_all like RevokeAll, in the same transaction:
+// "sign out my other devices" is what a user does after a suspected
+// compromise, so it is the record an investigation looks for. The kept
+// session is named in metadata rather than as the event's session, which
+// for session events is the one revoked.
 func (s *SessionService) RevokeAllExcept(ctx context.Context, input api.RevokeAllSessionsExceptInput) error {
-	if err := s.repo.DeleteAllForUserExcept(ctx, input.UserID, input.ExceptSessionID); err != nil {
-		return fmt.Errorf("session revoke all except: %w", err)
-	}
-	return nil
+	return s.withTx(ctx, func(txCtx context.Context) error {
+		if err := s.repo.DeleteAllForUserExcept(txCtx, input.UserID, input.ExceptSessionID); err != nil {
+			return fmt.Errorf("session revoke all except: %w", err)
+		}
+		if s.audit == nil {
+			return nil
+		}
+		event := audit.NewSessionEvent(audit.EventSessionRevokedAll, input.UserID, "", nil, "")
+		event.Metadata = map[string]any{"exceptSessionId": input.ExceptSessionID}
+		return s.audit.Record(txCtx, event)
+	})
 }
 
 // List returns a page of sessions for a user.

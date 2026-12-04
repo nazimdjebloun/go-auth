@@ -659,6 +659,12 @@ as each change lands.
   filter of `GET /admin/users` passed the term into `LIKE` unescaped, so `%` and
   `_` were wildcards: searching `%` listed every user, and `a_b` also found
   `axb`. They now match only themselves.
+- Signing out other sessions (`DELETE /auth/sessions`,
+  `Account(actor).Session.RevokeOthers`) records `session.revoked_all`,
+  with the kept session in `metadata.exceptSessionId`, in the same
+  transaction as the revocation. Before, it was the one session revocation
+  that left no audit record, although it is what a user does after a
+  suspected compromise.
 
 ## Dependencies
 
