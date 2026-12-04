@@ -7,12 +7,13 @@ import (
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/crypto"
 )
 
 // ProviderAccountRepository stores external provider accounts.
 type ProviderAccountRepository struct {
 	db           *DB
-	decryptToken func(string) (string, error)
+	decryptToken func(ciphertext, binding string) (string, error)
 }
 
 // NewProviderAccountRepository returns a provider account repository.
@@ -20,8 +21,9 @@ func NewProviderAccountRepository(db *DB) *ProviderAccountRepository {
 	return &ProviderAccountRepository{db: db}
 }
 
-// WithDecryptor sets the provider token decryptor.
-func (r *ProviderAccountRepository) WithDecryptor(decrypt func(string) (string, error)) {
+// WithDecryptor sets the provider token decryptor. It receives the stored
+// ciphertext and crypto.ProviderTokenBinding for the row and token kind.
+func (r *ProviderAccountRepository) WithDecryptor(decrypt func(ciphertext, binding string) (string, error)) {
 	r.decryptToken = decrypt
 }
 
@@ -52,10 +54,10 @@ func (r *ProviderAccountRepository) GetByProvider(ctx context.Context, provider,
 		return nil, err
 	}
 	if accessToken.Valid {
-		pa.AccessToken = r.decrypt(accessToken.String)
+		pa.AccessToken = r.decrypt(accessToken.String, crypto.ProviderTokenBinding(crypto.ProviderAccessToken, pa.Provider, pa.ProviderUserID))
 	}
 	if refreshToken.Valid {
-		pa.RefreshToken = r.decrypt(refreshToken.String)
+		pa.RefreshToken = r.decrypt(refreshToken.String, crypto.ProviderTokenBinding(crypto.ProviderRefreshToken, pa.Provider, pa.ProviderUserID))
 	}
 	if tokenExpiresAt.Valid {
 		pa.TokenExpiresAt = &tokenExpiresAt.Time
@@ -82,10 +84,10 @@ func (r *ProviderAccountRepository) ListByUserID(ctx context.Context, userID str
 			return nil, err
 		}
 		if accessToken.Valid {
-			pa.AccessToken = r.decrypt(accessToken.String)
+			pa.AccessToken = r.decrypt(accessToken.String, crypto.ProviderTokenBinding(crypto.ProviderAccessToken, pa.Provider, pa.ProviderUserID))
 		}
 		if refreshToken.Valid {
-			pa.RefreshToken = r.decrypt(refreshToken.String)
+			pa.RefreshToken = r.decrypt(refreshToken.String, crypto.ProviderTokenBinding(crypto.ProviderRefreshToken, pa.Provider, pa.ProviderUserID))
 		}
 		if tokenExpiresAt.Valid {
 			pa.TokenExpiresAt = &tokenExpiresAt.Time
@@ -105,11 +107,11 @@ func (r *ProviderAccountRepository) ListByUserID(ctx context.Context, userID str
 	return accounts, nil
 }
 
-func (r *ProviderAccountRepository) decrypt(s string) string {
+func (r *ProviderAccountRepository) decrypt(s, binding string) string {
 	if r.decryptToken == nil || s == "" {
 		return s
 	}
-	dec, err := r.decryptToken(s)
+	dec, err := r.decryptToken(s, binding)
 	if err != nil {
 		return s
 	}

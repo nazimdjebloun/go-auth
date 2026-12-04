@@ -72,7 +72,7 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 		if err != nil {
 			return serviceWiring{}, fmt.Errorf("goauth: oauth encryptor: %w", err)
 		}
-		providerAccountRepo.WithDecryptor(enc.Decrypt)
+		providerAccountRepo.WithDecryptor(enc.DecryptBound)
 	}
 	auditLogRepo := sqlstore.NewAuditLogRepository(sqlDB)
 

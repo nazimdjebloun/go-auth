@@ -594,7 +594,7 @@ func (s *OAuthService) createProviderAccount(ctx context.Context, userID string,
 	refreshToken := info.RefreshToken
 	if s.encryptor != nil {
 		if accessToken != "" {
-			enc, err := s.encryptor.Encrypt(accessToken)
+			enc, err := s.encryptor.EncryptBound(accessToken, crypto.ProviderTokenBinding(crypto.ProviderAccessToken, info.Provider, info.ProviderUserID))
 			if err != nil {
 				s.log.Error("failed to encrypt access token", "err", err, "user_id", userID)
 				return nil, domain.ErrInternal
@@ -602,7 +602,7 @@ func (s *OAuthService) createProviderAccount(ctx context.Context, userID string,
 			accessToken = enc
 		}
 		if refreshToken != "" {
-			enc, err := s.encryptor.Encrypt(refreshToken)
+			enc, err := s.encryptor.EncryptBound(refreshToken, crypto.ProviderTokenBinding(crypto.ProviderRefreshToken, info.Provider, info.ProviderUserID))
 			if err != nil {
 				s.log.Error("failed to encrypt refresh token", "err", err, "user_id", userID)
 				return nil, domain.ErrInternal

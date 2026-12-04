@@ -1087,7 +1087,7 @@ columns so trailing spaces and distinct Unicode sequences also remain distinct.
 | `user_id` | `UUID` | → `users(id)` `ON DELETE CASCADE` |
 | `provider` / `provider_user_id` | `TEXT` | `UNIQUE(provider, provider_user_id)`: one identity links to one account |
 | `provider_email` / `provider_name` / `avatar_url` | `TEXT` | Profile snapshot from the provider |
-| `access_token` / `refresh_token` | `TEXT` | Encrypted at rest; never returned by any endpoint |
+| `access_token` / `refresh_token` | `TEXT` | Encrypted at rest with AES-256-GCM, bound to the row's `provider`, `provider_user_id` and token kind, so a value copied into another row or column does not decrypt; never returned by any endpoint. Values written before v0.5.7 are unbound and still read. |
 | `token_expires_at` | `TIMESTAMPTZ` | |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | |
 

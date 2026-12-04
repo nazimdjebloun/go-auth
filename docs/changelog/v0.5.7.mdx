@@ -665,6 +665,12 @@ as each change lands.
   transaction as the revocation. Before, it was the one session revocation
   that left no audit record, although it is what a user does after a
   suspected compromise.
+- Stored OAuth provider access and refresh tokens are bound to their row.
+  The provider, provider user ID and token kind are GCM additional data, so
+  a ciphertext copied into another account's row, or from the refresh to
+  the access column, no longer decrypts there. Before, anyone able to write
+  `provider_accounts` could move one account's encrypted token to another.
+  Tokens stored before the upgrade are unbound and still read.
 
 ## Dependencies
 

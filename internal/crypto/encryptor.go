@@ -33,6 +33,14 @@ func NewEncryptor(key []byte, previous ...[]byte) (*Encryptor, error) {
 
 // Encrypt returns authenticated ciphertext encoded as base64.
 func (e *Encryptor) Encrypt(plaintext string) (string, error) {
+	return e.EncryptBound(plaintext, "")
+}
+
+// EncryptBound is Encrypt with binding passed to GCM as additional
+// authenticated data: the ciphertext opens only with DecryptBound and the
+// same binding. Bind a stored value to the row it belongs to, so a
+// ciphertext copied into another row does not decrypt there.
+func (e *Encryptor) EncryptBound(plaintext, binding string) (string, error) {
 	block, err := aes.NewCipher(e.key)
 	if err != nil {
 		return "", err
@@ -45,7 +53,7 @@ func (e *Encryptor) Encrypt(plaintext string) (string, error) {
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
 		return "", fmt.Errorf("encryptor: nonce: %w", err)
 	}
-	ct := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
+	ct := gcm.Seal(nonce, nonce, []byte(plaintext), additionalData(binding))
 	return base64.StdEncoding.EncodeToString(ct), nil
 }
 
@@ -56,12 +64,42 @@ func (e *Encryptor) Decrypt(encoded string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("encryptor: decode: %w", err)
 	}
-	pt, err := open(e.key, data)
+	return e.open(data, nil)
+}
+
+// DecryptBound decrypts ciphertext from EncryptBound with the same binding.
+//
+// It also accepts ciphertext from Encrypt, which has no binding, so values
+// stored before a caller moved to EncryptBound stay readable. A value
+// written by EncryptBound never opens without its binding.
+func (e *Encryptor) DecryptBound(encoded, binding string) (string, error) {
+	data, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return "", fmt.Errorf("encryptor: decode: %w", err)
+	}
+	pt, err := e.open(data, additionalData(binding))
+	if err != nil && binding != "" {
+		pt, err = e.open(data, nil)
+	}
+	return pt, err
+}
+
+// additionalData maps an empty binding to nil, which GCM treats the same as
+// an empty slice, so Encrypt and EncryptBound(plaintext, "") agree.
+func additionalData(binding string) []byte {
+	if binding == "" {
+		return nil
+	}
+	return []byte(binding)
+}
+
+func (e *Encryptor) open(data, ad []byte) (string, error) {
+	pt, err := open(e.key, data, ad)
 	for _, key := range e.previous {
 		if err == nil {
 			break
 		}
-		pt, err = open(key, data)
+		pt, err = open(key, data, ad)
 	}
 	if err != nil {
 		return "", err
@@ -69,7 +107,20 @@ func (e *Encryptor) Decrypt(encoded string) (string, error) {
 	return pt, nil
 }
 
-func open(key, data []byte) (string, error) {
+// Token kinds for ProviderTokenBinding.
+const (
+	ProviderAccessToken  = "access"
+	ProviderRefreshToken = "refresh"
+)
+
+// ProviderTokenBinding is the binding for a stored OAuth provider token:
+// which token (access or refresh) of which provider identity. NUL separates
+// the parts, which none of them can contain in a way that shifts a boundary.
+func ProviderTokenBinding(kind, provider, providerUserID string) string {
+	return "goauth.provider-token.v1\x00" + kind + "\x00" + provider + "\x00" + providerUserID
+}
+
+func open(key, data, ad []byte) (string, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return "", err
@@ -83,7 +134,7 @@ func open(key, data []byte) (string, error) {
 		return "", fmt.Errorf("encryptor: ciphertext too short")
 	}
 	nonce, ct := data[:ns], data[ns:]
-	pt, err := gcm.Open(nil, nonce, ct, nil)
+	pt, err := gcm.Open(nil, nonce, ct, ad)
 	if err != nil {
 		return "", fmt.Errorf("encryptor: decrypt: %w", err)
 	}
