@@ -63,6 +63,7 @@ var appServiceExemptions = map[string]map[string]string{
 	},
 	"AppPermissions": {
 		"Initialize":               "trusted installation bootstrap; not a runtime administrative action",
+		"SeedAdministrator":        "trusted installation bootstrap behind Trusted().Auth.SeedAdmin and the CLI; no route reaches it",
 		"AssignBaseline":           "internal transactional signup coordinator",
 		"AssignCreatedRole":        "internal guarded creation coordinator; explicit roles separately require roles.assign",
 		"IsProtectedAdmin":         "informational identity lookup",

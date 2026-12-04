@@ -13,8 +13,9 @@ checkout no longer includes the examples folder. Use this page and
 [Integration](./guides/integration.mdx) to set up the current library.
 
 Optional application roles require the fresh canonical schema and explicit
-initialization before signups. Use `seed-admin --app-permissions` to create the
-first protected administrator, then configure `WithAppPermissions`. `New`
+initialization before signups. Create the first protected administrator with
+`seed-admin --app-permissions` and then configure `WithAppPermissions`, or
+configure it first and call `SeedAdmin` from your application. `New`
 synchronizes every built-in and registered declaration automatically. See the
 [setup and permission guide](./guides/app-permissions.mdx#bootstrap).
 
@@ -89,7 +90,8 @@ migration deployment: it can run a different schema catalog from your binary.
 | `migrate adopt --baseline 1` | Validates the supported untracked schema and records adoption without creation SQL. |
 | `migrate repair --id N` | Verifies the specified incomplete step before recording completion; executes no migration SQL. |
 | `generate` | Exports `auth.schema.sql`, `reference.md`, and published migrations. Requires `--driver`; `--out` is a directory, default `goauth`. |
-| `seed-admin` | Creates the first administrator. See [Admin → Creating the first admin](./guides/admin.mdx#creating-the-first-admin). |
+| `seed-admin` | Creates the first administrator. Your application can do the same with its own configuration through `SeedAdmin`. See [Admin → Creating the first admin](./guides/admin.mdx#creating-the-first-admin). |
+| `permissions catalog` | Prints go-auth's built-in permissions as JSON. Your application's own permissions are not included. |
 
 Each command takes `--help`. [Migrations](./migrations.mdx) covers deployment,
 adoption, recovery and the Go API. Keep auth migration ownership separate from

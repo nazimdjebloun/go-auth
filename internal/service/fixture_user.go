@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
@@ -77,74 +76,20 @@ func (s *AuthService) CreateFixtureUser(ctx context.Context, f FixtureUser) (*do
 // createFixtureUser inserts user and gives it the app role described on
 // CreateFixtureUser.
 func (s *AppPermissionsService) createFixtureUser(ctx context.Context, user *domain.User, admin bool) error {
+	if admin {
+		return s.SeedAdministrator(ctx, user, true)
+	}
 	revision, err := s.state.AppStateRevision(ctx)
 	if err != nil {
 		return err
 	}
 	if revision == 0 {
+		return s.users.Create(ctx, user)
+	}
+	return s.tx.WithTx(ctx, func(ctx context.Context) error {
 		if err := s.users.Create(ctx, user); err != nil {
 			return err
 		}
-		if !admin {
-			return nil
-		}
-		if err := s.Initialize(ctx, api.InitializeAppPermissionsInput{AdministratorUserID: user.ID}); err != nil {
-			return err
-		}
-		stored, err := s.users.GetByID(ctx, user.ID)
-		if err != nil {
-			return err
-		}
-		*user = *stored
-		return nil
-	}
-	if !admin {
-		return s.tx.WithTx(ctx, func(ctx context.Context) error {
-			if err := s.users.Create(ctx, user); err != nil {
-				return err
-			}
-			return s.AssignBaseline(ctx, user)
-		})
-	}
-	return s.users.WithAdminGuard(ctx, func(ctx context.Context) error {
-		if err := s.state.LockAppState(ctx); err != nil {
-			return err
-		}
-		role, err := s.adminRole(ctx)
-		if err != nil {
-			return err
-		}
-		if err := s.users.Create(ctx, user); err != nil {
-			return err
-		}
-		changed, err := s.roles.SetUserAppRole(ctx, user.ID, role.ID, 0, user.UpdatedAt)
-		if err != nil {
-			return err
-		}
-		if !changed {
-			return domain.ErrAppAuthorizationConflict
-		}
-		user.AppRoleID, user.AppRoleAssignmentRevision = &role.ID, 1
-		return s.state.BumpAppState(ctx)
+		return s.AssignBaseline(ctx, user)
 	})
-}
-
-// adminRole finds the protected administrator role by its system key, since
-// its slug may have been renamed.
-func (s *AppPermissionsService) adminRole(ctx context.Context) (*domain.AppRole, error) {
-	const page = 100
-	for offset := 0; ; offset += page {
-		roles, err := s.roles.ListAppRoles(ctx, page, offset)
-		if err != nil {
-			return nil, err
-		}
-		for i := range roles {
-			if roles[i].IsAdmin() {
-				return &roles[i], nil
-			}
-		}
-		if len(roles) < page {
-			return nil, domain.ErrAppRoleNotFound
-		}
-	}
 }

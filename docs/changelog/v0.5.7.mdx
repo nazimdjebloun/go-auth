@@ -552,6 +552,28 @@ as each change lands.
 - The development log mailer and the asynchronous mailer's queue-full and
   dead-letter lines name the email with `kind=`.
 
+## Administrators
+
+- `auth.Trusted().Auth.SeedAdmin(ctx, api.SeedAdminInput{Email, Password})`
+  creates an administrator from your own binary, with your configuration.
+  Before, the only way was the standalone `goauth seed-admin` command, which
+  cannot load your configuration: it took the database and SMTP settings again
+  as flags, checked the password against the default policy instead of yours,
+  and stored it unpeppered with bcrypt cost 12. `SeedAdmin` uses your password
+  policy, hasher, pepper and app permissions. Without `Force` it returns the
+  new `domain.ErrAdminExists` (`admin_exists`, 409) when an administrator
+  exists, so a release step can run it every time. It sends no email. See
+  [Creating the first admin](../guides/admin.mdx#creating-the-first-admin).
+
+  | Before | After |
+  |---|---|
+  | `go tool goauth seed-admin --driver postgres --dsn "$DATABASE_URL" --env prod --smtp-host … --smtp-from …` | `auth.Trusted().Auth.SeedAdmin(ctx, api.SeedAdminInput{Email: email, Password: password})` in your binary |
+  | `--force` to add a second administrator | `SeedAdminInput{…, Force: true}`; without it, `errors.Is(err, domain.ErrAdminExists)` |
+
+- `goauth permissions catalog` says that it prints only go-auth's built-in
+  permissions. Its group was described as managing permission definitions,
+  though it only prints them.
+
 ## Testing
 
 - New package `goauthtest` for testing an application built on go-auth. Before,

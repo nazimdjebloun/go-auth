@@ -352,6 +352,7 @@ The org-membership middleware (`RequireOrgMember`, `RequireOrgRole`) uses the no
 | `user_already_banned` | 400 | User is already banned | |
 | `user_not_banned` | 400 | User is not banned | |
 | `last_admin` | 400 | Cannot ban / demote / delete the last admin | The library refuses to leave zero admins standing. |
+| `admin_exists` | 409 | An administrator already exists | Returned only by `SeedAdmin` without `Force`. No route returns it. |
 | `invalid_role` | 400 | Role must be 'user' or 'admin' | |
 | `name_required` | 400 | Name is required | |
 | `session_not_found` | 404 | Session not found | Admin revoking a specific user session that does not exist. |

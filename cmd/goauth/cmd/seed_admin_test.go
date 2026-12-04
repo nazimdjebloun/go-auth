@@ -7,9 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	goauth "github.com/nazimdjebloun/go-auth"
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/goauthtest"
+	"github.com/nazimdjebloun/go-auth/internal/sqlstore"
 	"github.com/nazimdjebloun/go-auth/internal/storage"
 	"github.com/nazimdjebloun/go-auth/mailer"
 	"github.com/nazimdjebloun/go-auth/port"
@@ -492,5 +495,33 @@ func TestSeedAdmin_SkipMailerCheck_SkipsSendAndStillCreates(t *testing.T) {
 	}
 	if len(repo.created) != 1 {
 		t.Fatal("expected the admin to be created even with no mailer, since the check was skipped")
+	}
+}
+
+// With --app-permissions the command shares SeedAdmin's service code: the
+// first administrator initializes app permissions, and a later one needs
+// --force and gets the same protected role.
+func TestSeedAdmin_AppPermissions(t *testing.T) {
+	db := goauthtest.SQLite(t)
+	db.DB.SetMaxOpenConns(1)
+	store := sqlstore.NewDB(db.DB, "sqlite")
+	deps := seedAdminDeps{
+		appDB:  store,
+		repo:   sqlstore.NewUserRepository(store),
+		mailer: &fakeMailer{},
+		hash:   func(s string) (string, error) { return "hashed:" + s, nil },
+		now:    func() time.Time { return time.Now().UTC() },
+		genID:  uuid.NewString,
+	}
+	first, err := seedAdmin(t.Context(), seedAdminParams{email: "first@example.com", password: "Sup3rSecret"}, deps)
+	if err != nil || first.AppRoleID == nil {
+		t.Fatalf("first admin: %+v, %v", first, err)
+	}
+	if _, err := seedAdmin(t.Context(), seedAdminParams{email: "second@example.com", password: "Sup3rSecret"}, deps); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Fatalf("second admin without --force: %v", err)
+	}
+	second, err := seedAdmin(t.Context(), seedAdminParams{email: "second@example.com", password: "Sup3rSecret", force: true}, deps)
+	if err != nil || second.AppRoleID == nil || *second.AppRoleID != *first.AppRoleID {
+		t.Fatalf("second admin with --force: %+v, %v", second, err)
 	}
 }

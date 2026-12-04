@@ -168,6 +168,7 @@ api: RevokeAllSessionsExceptInput
 api: RevokeInviteInput
 api: RevokeSessionForUserInput
 api: RevokeSessionsForUserInput
+api: SeedAdminInput
 api: SessionCredentials
 api: SessionCredentials.Credentials
 api: SessionResult
@@ -395,6 +396,7 @@ domain: AuthError.Error
 domain: AuthError.Is
 domain: AuthError.WithMessage
 domain: ErrActiveOrgRequired
+domain: ErrAdminExists
 domain: ErrAppAuthorizationConflict
 domain: ErrAppPermissionNotFound
 domain: ErrAppPermissionsDisabled
@@ -891,6 +893,7 @@ goauth: TrustedAuthOperations.Login
 goauth: TrustedAuthOperations.Logout
 goauth: TrustedAuthOperations.Register
 goauth: TrustedAuthOperations.RequestDeleteAccount
+goauth: TrustedAuthOperations.SeedAdmin
 goauth: TrustedAuthOperations.ValidateSession
 goauth: TrustedInviteOperations
 goauth: TrustedInviteOperations.BulkDeleteInvites

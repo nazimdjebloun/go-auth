@@ -176,7 +176,10 @@ var (
 	// ErrLastAdmin reports that a change would leave zero usable
 	// (non-banned) administrators. Deleting, banning and demoting an
 	// administrator all return it.
-	ErrLastAdmin              = NewError("last_admin", "Cannot delete the last usable admin")
+	ErrLastAdmin = NewError("last_admin", "Cannot delete the last usable admin")
+	// ErrAdminExists reports that SeedAdmin found an administrator already
+	// and was not asked to add another.
+	ErrAdminExists            = NewError("admin_exists", "An administrator already exists")
 	ErrOrgLimitReached        = NewError("org_limit_reached", "Maximum organization limit reached for user")
 	ErrOrgMemberLimitReached  = NewError("org_member_limit_reached", "Organization member limit reached")
 	ErrOrgForbidden           = NewError("org_forbidden", "Insufficient organization permissions")

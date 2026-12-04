@@ -35,10 +35,46 @@ the default admin requirement; global and per-user requirements still apply.
 Custom roles with delegated administrative permissions follow user MFA settings.
 
 <Callout type="warn" title="Bootstrapping the first admin">
-  Every admin-management endpoint below requires an admin session to call — including `POST /admin/users`. That's a chicken-and-egg problem for the very first admin: there's no API route that creates one from nothing. Use the `goauth seed-admin` CLI command — see [Creating the first admin](#creating-the-first-admin) below.
+  Every admin-management endpoint below requires an admin session to call — including `POST /admin/users`. That's a chicken-and-egg problem for the very first admin: there's no API route that creates one from nothing. Create it from your application with `SeedAdmin`, or with the `goauth seed-admin` command — see [Creating the first admin](#creating-the-first-admin) below.
 </Callout>
 
 ## Creating the first admin
+
+Every admin route needs an administrator already, so the first one is created outside the API, in one of two ways:
+
+- **From your application**, with `auth.Trusted().Auth.SeedAdmin`. It uses your configuration: your database, password policy, hasher and pepper, and app permissions.
+- **With the standalone `goauth seed-admin` command**, which does not load your configuration and takes the database and mailer as flags.
+
+### From your application
+
+Call `SeedAdmin` from wherever your binary runs one-off work, such as a `seed-admin` subcommand or a release step:
+
+```go
+_, err := auth.Trusted().Auth.SeedAdmin(ctx, api.SeedAdminInput{
+	Email:    os.Getenv("ADMIN_EMAIL"),
+	Password: os.Getenv("ADMIN_PASSWORD"),
+})
+if err != nil && !errors.Is(err, domain.ErrAdminExists) {
+	return err
+}
+```
+
+| Field | Notes |
+|---|---|
+| `Email` | Required. Stored trimmed and lower-case. |
+| `Password` | Must satisfy the password policy from `WithSecurity`. It is hashed with your hasher and current pepper. |
+| `Name` | Defaults to the part of `Email` before the `@`. |
+| `Force` | Adds an administrator when one already exists. Without it, `SeedAdmin` returns `domain.ErrAdminExists`, so running it again is harmless. |
+
+The account is verified and has the `admin` role. With [app permissions](./app-permissions.mdx#bootstrap), the first administrator initializes them, and later ones get the protected admin role. Each call records one `admin.user.created` audit event with `source: "seed"`.
+
+It returns `domain.ErrEmailExists` when the email is taken, and `domain.ErrSignInMethodDisabled` when `WithAuthentication` turns off password sign-in, because the administrator could not sign in with the password.
+
+`SeedAdmin` sends no email. [Admin sign-in](#admin-login) asks for a second factor by email, so it works once your application's mailer does.
+
+Run it from one place, not at the startup of every replica. Concurrent runs with the same email create one account; the others get `email_exists` or `admin_exists`, or on MySQL may fail with a deadlock error that wrote nothing.
+
+### The `goauth seed-admin` command
 
 `goauth seed-admin` writes an admin user directly to the database, bypassing the API entirely — it's the supported answer to the chicken-and-egg problem above, so you don't have to hand-write an `UPDATE users SET role = 'admin' WHERE email = '...'` against production.
 

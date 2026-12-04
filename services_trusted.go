@@ -43,6 +43,10 @@ type TrustedAuthOperations interface {
 	DeleteAccount(ctx context.Context, input api.DeleteAccountInput) error
 	RequestDeleteAccount(ctx context.Context, userID string) error
 	ConfirmDeleteAccount(ctx context.Context, input api.ConfirmDeleteAccountInput) error
+	// SeedAdmin creates an administrator with this instance's password
+	// policy, hasher and app permissions. It is how an application creates
+	// its first administrator from its own binary; see the admin guide.
+	SeedAdmin(ctx context.Context, input api.SeedAdminInput) (*domain.User, error)
 }
 
 var _ TrustedAuthOperations = (*service.AuthService)(nil)

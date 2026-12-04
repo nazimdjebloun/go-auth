@@ -85,6 +85,7 @@ var byCode = map[string]int{
 	"user_already_banned":      http.StatusBadRequest,
 	"user_not_banned":          http.StatusBadRequest,
 	"last_admin":               http.StatusBadRequest,
+	"admin_exists":             http.StatusConflict,
 	"audit_log_not_found":      http.StatusNotFound,
 
 	// OAuth providers.

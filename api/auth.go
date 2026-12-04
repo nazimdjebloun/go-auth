@@ -55,6 +55,19 @@ type RegisterInput struct {
 	UserAgent string
 }
 
+// SeedAdminInput describes the administrator SeedAdmin creates.
+type SeedAdminInput struct {
+	Email string
+	// Password must satisfy the configured password policy.
+	Password string
+	// Name defaults to the part of Email before the @.
+	Name string
+	// Force adds an administrator when one already exists. Without it,
+	// SeedAdmin returns domain.ErrAdminExists, so running it on every
+	// deployment creates the first administrator once.
+	Force bool
+}
+
 // RegisterResult is the transport-neutral registration result. The HTTP layer
 // translates it into AuthenticationResponse and sets credentials as cookies.
 type RegisterResult struct {
