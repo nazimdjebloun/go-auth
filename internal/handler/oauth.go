@@ -4,7 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
+	"html/template"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -254,16 +254,20 @@ func (h *OAuthHandlers) writeCookieRedirect(w http.ResponseWriter, r *http.Reque
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	if _, err := fmt.Fprintf(w, `<!DOCTYPE html><html><head><title>Redirecting...</title></head><body>
-<script>window.location.replace(%q);</script>
-<noscript>JavaScript required. <a href=%q>Click here</a>.</noscript>
-</body></html>`,
-		redirectURL,
-		redirectURL,
-	); err != nil {
+	if err := cookieRedirectPage.Execute(w, redirectURL); err != nil {
 		h.log.Warn("oauth redirect response write failed", "err", err)
 	}
 }
+
+// cookieRedirectPage escapes the URL for each place it appears: a JavaScript
+// string inside <script> and a URL attribute in <noscript>. Go's %q quoting,
+// used before, is neither: it does not escape "</script>" or "<!--", and an
+// HTML attribute does not honor its backslash escapes. Today the URL is
+// BaseURL plus a fixed path, but the page must stay safe for any caller.
+var cookieRedirectPage = template.Must(template.New("oauth-redirect").Parse(`<!DOCTYPE html><html><head><title>Redirecting...</title></head><body>
+<script>window.location.replace({{.}});</script>
+<noscript>JavaScript required. <a href="{{.}}">Click here</a>.</noscript>
+</body></html>`))
 
 // Unlink removes an OAuth provider from the authenticated user.
 // POST /auth/oauth/{provider}/unlink — requires auth
