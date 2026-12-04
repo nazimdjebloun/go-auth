@@ -114,13 +114,13 @@ func (r *InviteRepository) buildInviteWhere(filter storage.InviteFilter, now tim
 		// invites(email). MySQL and SQLite have no portable substring index,
 		// so they fall back to a prefix match that the plain btree can serve —
 		// the same trade-off UserRepository.buildWhere makes.
-		searchTerm := "%" + *filter.Search + "%"
+		searchTerm := likeContains(*filter.Search)
 		op := "ILIKE"
 		if r.db.UsesPositionalParams() {
 			op = "LIKE"
-			searchTerm = *filter.Search + "%"
+			searchTerm = likePrefix(*filter.Search)
 		}
-		where = append(where, fmt.Sprintf("email %s $%d", op, argIdx))
+		where = append(where, fmt.Sprintf("email %s $%d"+likeEscape, op, argIdx))
 		args = append(args, searchTerm)
 		argIdx++
 	}

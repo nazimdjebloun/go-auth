@@ -288,8 +288,8 @@ func (r *UserRepository) buildWhere(filter storage.UserFilter) (string, []any) {
 		where = append(where, fmt.Sprintf("id IN (%s)", strings.Join(placeholders, ", ")))
 	}
 	if filter.Email != nil {
-		where = append(where, fmt.Sprintf("email LIKE $%d", argIdx))
-		args = append(args, "%"+*filter.Email+"%")
+		where = append(where, fmt.Sprintf("email LIKE $%d"+likeEscape, argIdx))
+		args = append(args, likeContains(*filter.Email))
 		argIdx++
 	}
 	if filter.Role != nil {
@@ -341,17 +341,17 @@ func (r *UserRepository) buildWhere(filter storage.UserFilter) (string, []any) {
 		// substring index, so they fall back to a prefix match ("term%")
 		// that a plain btree can serve — matching the start of a name or
 		// email is the common admin lookup anyway.
-		searchTerm := "%" + *filter.Search + "%"
+		searchTerm := likeContains(*filter.Search)
 		op := "ILIKE"
 		if r.db.UsesPositionalParams() {
 			op = "LIKE"
-			searchTerm = *filter.Search + "%"
+			searchTerm = likePrefix(*filter.Search)
 		}
 		// Two distinct placeholders, not one reused twice: DB.Rebind rewrites
 		// every textual "$N" occurrence to "?" positionally for mysql/sqlite,
 		// so a placeholder used twice in the query text must still be backed
 		// by two separate (equal-valued) entries in args, one per occurrence.
-		where = append(where, fmt.Sprintf("(name %s $%d OR email %s $%d)", op, argIdx, op, argIdx+1))
+		where = append(where, fmt.Sprintf("(name %s $%d"+likeEscape+" OR email %s $%d"+likeEscape+")", op, argIdx, op, argIdx+1))
 		args = append(args, searchTerm, searchTerm)
 	}
 

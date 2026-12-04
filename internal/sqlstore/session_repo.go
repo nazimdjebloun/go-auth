@@ -289,14 +289,14 @@ func (r *SessionRepository) buildAllWhere(filter storage.SessionFilter, now time
 		argIdx++
 	}
 	if filter.Search != nil && *filter.Search != "" {
-		searchTerm := "%" + *filter.Search + "%"
+		searchTerm := likeContains(*filter.Search)
 		op := "ILIKE"
 		if r.db.UsesPositionalParams() {
 			op = "LIKE"
 		}
 		// Two placeholders, not one reused twice — see UserRepository.buildWhere
 		// for why (DB.Rebind rewrites positionally for mysql/sqlite).
-		where = append(where, fmt.Sprintf("(ip_address %s $%d OR user_agent %s $%d)", op, argIdx, op, argIdx+1))
+		where = append(where, fmt.Sprintf("(ip_address %s $%d"+likeEscape+" OR user_agent %s $%d"+likeEscape+")", op, argIdx, op, argIdx+1))
 		args = append(args, searchTerm, searchTerm)
 		argIdx += 2
 	}

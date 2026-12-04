@@ -226,12 +226,12 @@ func (r *OrgRepository) membersWhere(orgID string, filter storage.OrgMemberFilte
 		argIdx++
 	}
 	if filter.Search != nil && *filter.Search != "" {
-		searchTerm := "%" + *filter.Search + "%"
+		searchTerm := likeContains(*filter.Search)
 		op := "ILIKE"
 		if r.db.UsesPositionalParams() {
 			op = "LIKE"
 		}
-		where = append(where, fmt.Sprintf("(u.name %s $%d OR u.email %s $%d)", op, argIdx, op, argIdx+1))
+		where = append(where, fmt.Sprintf("(u.name %s $%d"+likeEscape+" OR u.email %s $%d"+likeEscape+")", op, argIdx, op, argIdx+1))
 		args = append(args, searchTerm, searchTerm)
 	}
 	return strings.Join(where, " AND "), args
@@ -330,12 +330,12 @@ func (r *OrgRepository) userOrgsWhere(userID string, search *string, role *domai
 	}
 
 	if search != nil && *search != "" {
-		searchTerm := "%" + *search + "%"
+		searchTerm := likeContains(*search)
 		op := "ILIKE"
 		if r.db.UsesPositionalParams() {
 			op = "LIKE"
 		}
-		where = append(where, fmt.Sprintf("(o.name %s $%d OR o.slug %s $%d)", op, argIdx, op, argIdx+1))
+		where = append(where, fmt.Sprintf("(o.name %s $%d"+likeEscape+" OR o.slug %s $%d"+likeEscape+")", op, argIdx, op, argIdx+1))
 		args = append(args, searchTerm, searchTerm)
 	}
 	return strings.Join(where, " AND "), args
@@ -412,12 +412,12 @@ func (r *OrgRepository) buildListWhere(filter storage.OrgFilter) (string, []any)
 	argIdx := 1
 
 	if filter.Search != nil && *filter.Search != "" {
-		searchTerm := "%" + *filter.Search + "%"
+		searchTerm := likeContains(*filter.Search)
 		op := "ILIKE"
 		if r.db.UsesPositionalParams() {
 			op = "LIKE"
 		}
-		where = append(where, fmt.Sprintf("(o.name %s $%d OR o.slug %s $%d)", op, argIdx, op, argIdx+1))
+		where = append(where, fmt.Sprintf("(o.name %s $%d"+likeEscape+" OR o.slug %s $%d"+likeEscape+")", op, argIdx, op, argIdx+1))
 		args = append(args, searchTerm, searchTerm)
 		argIdx += 2
 	}
@@ -662,7 +662,7 @@ func (r *OrgInviteRepository) orgInvitesWhere(orgID string, filter storage.OrgIn
 		argIdx++
 	}
 	if filter.Search != nil && *filter.Search != "" {
-		searchTerm := "%" + *filter.Search + "%"
+		searchTerm := likeContains(*filter.Search)
 		op := "ILIKE"
 		if r.db.UsesPositionalParams() {
 			op = "LIKE"
@@ -673,7 +673,7 @@ func (r *OrgInviteRepository) orgInvitesWhere(orgID string, filter storage.OrgIn
 		// rather than reusing one — DB.Rebind rewrites every textual "$N" to
 		// "?" positionally for mysql/sqlite, so a reused placeholder silently
 		// desyncs args from the generated "?" count on those drivers.
-		where = append(where, fmt.Sprintf("i.email %s $%d", op, argIdx))
+		where = append(where, fmt.Sprintf("i.email %s $%d"+likeEscape, op, argIdx))
 		args = append(args, searchTerm)
 	}
 	return strings.Join(where, " AND "), args

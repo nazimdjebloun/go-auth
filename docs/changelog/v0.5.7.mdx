@@ -654,6 +654,11 @@ as each change lands.
   | `CreateOrg` with slug `Acme Corp` or `acme_corp` | `invalid_slug` |
   | `CreateOrg` with slug `Acme-Corp` | stored as `acme-corp` |
   | `UpdateOrg` with name `""` | `invalid_name` |
+- Search terms are matched literally. The admin user, invite, session and
+  audit-log searches, organization and member searches, and the `email`
+  filter of `GET /admin/users` passed the term into `LIKE` unescaped, so `%` and
+  `_` were wildcards: searching `%` listed every user, and `a_b` also found
+  `axb`. They now match only themselves.
 
 ## Dependencies
 

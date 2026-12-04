@@ -245,19 +245,19 @@ func (r *AuditLogRepository) buildWhere(filter storage.AuditLogFilter) (string, 
 		argIdx++
 	}
 	if filter.Search != nil && *filter.Search != "" {
-		searchPattern := "%" + *filter.Search + "%"
+		searchPattern := likeContains(*filter.Search)
 		switch r.db.Driver() {
 		case "mysql":
 			conditions = append(conditions, fmt.Sprintf(
-				"(JSON_UNQUOTE(JSON_EXTRACT(metadata, '$')) LIKE $%d OR user_agent LIKE $%d OR ip LIKE $%d OR event_type LIKE $%d)",
+				"(JSON_UNQUOTE(JSON_EXTRACT(metadata, '$')) LIKE $%d"+likeEscape+" OR user_agent LIKE $%d"+likeEscape+" OR ip LIKE $%d"+likeEscape+" OR event_type LIKE $%d"+likeEscape+")",
 				argIdx, argIdx+1, argIdx+2, argIdx+3))
 		case "sqlite", "sqlite3":
 			conditions = append(conditions, fmt.Sprintf(
-				"(metadata LIKE $%d OR user_agent LIKE $%d OR ip LIKE $%d OR event_type LIKE $%d)",
+				"(metadata LIKE $%d"+likeEscape+" OR user_agent LIKE $%d"+likeEscape+" OR ip LIKE $%d"+likeEscape+" OR event_type LIKE $%d"+likeEscape+")",
 				argIdx, argIdx+1, argIdx+2, argIdx+3))
 		default:
 			conditions = append(conditions, fmt.Sprintf(
-				"(metadata::text ILIKE $%d OR user_agent ILIKE $%d OR ip ILIKE $%d OR event_type ILIKE $%d)",
+				"(metadata::text ILIKE $%d"+likeEscape+" OR user_agent ILIKE $%d"+likeEscape+" OR ip ILIKE $%d"+likeEscape+" OR event_type ILIKE $%d"+likeEscape+")",
 				argIdx, argIdx+1, argIdx+2, argIdx+3))
 		}
 		// Four distinct placeholders, not one reused: DB.Rebind rewrites
