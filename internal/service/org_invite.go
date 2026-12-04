@@ -126,6 +126,13 @@ func (s *OrgInviteService) requireRole(ctx context.Context, orgID, actorID strin
 
 // CreateOrgInvite creates an organization invitation.
 func (s *OrgInviteService) CreateOrgInvite(ctx context.Context, input api.CreateOrgInviteInput) (*domain.OrgInvite, error) {
+	// Accepting compares this address with the accepting account's, so it
+	// must be stored in the same canonical form.
+	email, err := normalizeEmail(input.Email)
+	if err != nil {
+		return nil, err
+	}
+	input.Email = email
 	if s.orgPermissions != nil {
 		return s.createPermissionInvite(ctx, input)
 	}

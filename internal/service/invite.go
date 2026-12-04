@@ -104,10 +104,11 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 	if !s.config.InviteSignup {
 		return nil, domain.ErrSignInMethodDisabled
 	}
-	input.Email = strings.TrimSpace(strings.ToLower(input.Email))
-	if err := validateEmail(input.Email); err != nil {
+	email, err := normalizeEmail(input.Email)
+	if err != nil {
 		return nil, err
 	}
+	input.Email = email
 
 	// Inviting someone who already has an account produces a link they can
 	// never redeem, so reject it up front rather than emailing a dead end.

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
@@ -146,10 +145,11 @@ func (s *EmailService) run(ctx context.Context, fn func(context.Context) error) 
 
 // RequestEmailChange sends both proofs after persisting one account-bound lineage.
 func (s *EmailService) RequestEmailChange(ctx context.Context, input api.RequestEmailChangeInput) (*api.EmailChangeResult, error) {
-	input.NewEmail = strings.ToLower(strings.TrimSpace(input.NewEmail))
-	if len(input.NewEmail) > 254 || validateEmail(input.NewEmail) != nil {
-		return nil, domain.ErrInvalidEmail
+	newEmail, err := normalizeEmail(input.NewEmail)
+	if err != nil {
+		return nil, err
 	}
+	input.NewEmail = newEmail
 	if input.Actor.UserID == "" || input.Actor.SessionID == "" {
 		return nil, domain.ErrCredentialsInvalid
 	}

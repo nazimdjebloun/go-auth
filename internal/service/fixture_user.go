@@ -31,8 +31,8 @@ type FixtureUser struct {
 // administrator initializes app permissions if no one has yet, and otherwise
 // gets the admin role.
 func (s *AuthService) CreateFixtureUser(ctx context.Context, f FixtureUser) (*domain.User, error) {
-	email := strings.TrimSpace(strings.ToLower(f.Email))
-	if err := validateEmail(email); err != nil {
+	email, err := normalizeEmail(f.Email)
+	if err != nil {
 		return nil, err
 	}
 	hash, pepperVersion, err := hashPassword(s.hasher, f.Password)

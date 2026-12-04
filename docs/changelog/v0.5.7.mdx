@@ -596,6 +596,29 @@ as each change lands.
   `phase release/commit … context deadline exceeded`. Postgres and MySQL are
   unaffected: only SQLite commits when the migration lock is released.
 
+## Security
+
+- An email address must be a bare `name@domain`. Before, go-auth checked the
+  address with Go's `net/mail` parser but stored the text as typed, and that
+  parser accepts display names, comments, angle brackets and quoted local
+  parts. `attacker@evil.com (ceo@corp.com)` was delivered to
+  `attacker@evil.com`, so its owner could verify an account whose stored
+  address named `ceo@corp.com`; `Ann <ann@example.com>` was a second account
+  for a mailbox that already had one, because uniqueness compares the stored
+  text; and CR/LF inside a comment reached custom mailers. Such an address,
+  or one with whitespace, a control character or an invisible formatting
+  character, now returns `invalid_email` from registration, admin user
+  creation, invites, email change, `SeedAdmin` and `goauthtest.CreateUser`,
+  and `provider_error` when an OAuth sign-in would create an account with it.
+  Organization invites now validate the address at all; before, any string
+  was accepted. Accounts already stored this way keep working and are not
+  rewritten. See [Email addresses](../security.mdx#email-addresses).
+
+  | Before | After |
+  |---|---|
+  | `Register` with `Ann <ann@example.com>` creates a second account for `ann@example.com` | `invalid_email` |
+  | `CreateOrgInvite` with `""` or `not an address` is accepted | `invalid_email` |
+
 ## Dependencies
 
 - `golang.org/x/crypto` is now the tagged release `v0.59.0`. go-auth had

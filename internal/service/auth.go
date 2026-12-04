@@ -9,6 +9,8 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 
@@ -231,10 +233,11 @@ func (s *AuthService) Register(ctx context.Context, input api.RegisterInput) (*a
 		return nil, domain.ErrForbidden
 	}
 
-	input.Email = strings.TrimSpace(strings.ToLower(input.Email))
-	if err := validateEmail(input.Email); err != nil {
+	email, err := normalizeEmail(input.Email)
+	if err != nil {
 		return nil, err
 	}
+	input.Email = email
 	if err := s.config.PasswordPolicy.Validate(input.Password); err != nil {
 		return nil, err
 	}
@@ -980,10 +983,43 @@ func (s *AuthService) ConfirmDeleteAccount(ctx context.Context, input api.Confir
 	return nil
 }
 
-func validateEmail(email string) error {
-	_, err := mail.ParseAddress(email)
-	if err != nil {
-		return domain.ErrInvalidEmail
+// maxEmailLength is the longest address SMTP can carry (RFC 5321 §4.5.3.1.3
+// path limit, less the angle brackets).
+const maxEmailLength = 254
+
+// normalizeEmail returns the form of raw that go-auth stores and looks up:
+// trimmed and lowercased. It accepts only a bare address. A display name, a
+// comment, angle brackets, a quoted local part, whitespace, a control
+// character or an invisible formatting character (zero-width space, bidi
+// override) is rejected rather than stripped.
+//
+// net/mail accepts all of those, and the address it parses out can differ
+// from the text it was given. "attacker@evil.com (ceo@corp.com)" parses to
+// attacker@evil.com, so mail goes to the attacker, who can verify it, while
+// the stored text names ceo@corp.com. "Name <victim@x.com>" is a second
+// account for a mailbox that already has one, because uniqueness compares
+// the stored text. Requiring the parsed address to equal the input closes
+// both, and keeps CR and LF away from custom mailers. net/mail also takes any
+// non-ASCII rune in a local part (RFC 6532), so invisible characters are
+// refused here: "ceo​@corp.com" would otherwise display as an address it
+// is not.
+func normalizeEmail(raw string) (string, error) {
+	// Checked before ToLower, which turns invalid bytes into U+FFFD.
+	if !utf8.ValidString(raw) {
+		return "", domain.ErrInvalidEmail
 	}
-	return nil
+	email := strings.ToLower(strings.TrimSpace(raw))
+	if email == "" || len(email) > maxEmailLength {
+		return "", domain.ErrInvalidEmail
+	}
+	for _, r := range email {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return "", domain.ErrInvalidEmail
+		}
+	}
+	addr, err := mail.ParseAddress(email)
+	if err != nil || addr.Name != "" || addr.Address != email {
+		return "", domain.ErrInvalidEmail
+	}
+	return email, nil
 }

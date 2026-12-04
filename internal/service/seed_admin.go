@@ -27,8 +27,8 @@ func (s *AuthService) SeedAdmin(ctx context.Context, input api.SeedAdminInput) (
 	if s.config.PasswordAuthenticationDisabled {
 		return nil, domain.ErrSignInMethodDisabled
 	}
-	email := strings.TrimSpace(strings.ToLower(input.Email))
-	if err := validateEmail(email); err != nil {
+	email, err := normalizeEmail(input.Email)
+	if err != nil {
 		return nil, err
 	}
 	if err := s.config.PasswordPolicy.Validate(input.Password); err != nil {

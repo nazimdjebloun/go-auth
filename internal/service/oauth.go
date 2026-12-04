@@ -439,7 +439,10 @@ func (s *OAuthService) registerOAuth(ctx context.Context, input api.CompleteOAut
 }
 
 func (s *OAuthService) createOAuthAccount(ctx context.Context, input api.CompleteOAuthCallbackInput, info *port.OAuthProfile, invite *domain.Invite) (*domain.User, error) {
-	if err := validateEmail(info.Email); err != nil {
+	// Provider addresses meet the same rule as typed ones. info.Email was
+	// lowercased in Callback; a provider address that only normalizes to
+	// something else (a display name, a comment) is refused, not rewritten.
+	if email, err := normalizeEmail(info.Email); err != nil || email != info.Email {
 		return nil, domain.ErrProviderError
 	}
 	existingUser, userErr := s.userRepo.GetByEmail(ctx, info.Email)

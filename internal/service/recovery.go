@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"strings"
 	"sync"
 	"time"
 
@@ -37,10 +36,10 @@ func NewRecoveryWorker(store storage.RecoveryStore, password *PasswordService, v
 }
 
 func enqueueRecovery(ctx context.Context, queue storage.RecoveryEnqueuer, kind storage.RecoveryKind, email string, log *slog.Logger) error {
-	email = strings.TrimSpace(strings.ToLower(email))
 	// Invalid input is rejected without consulting account state. Bound both the
 	// persistent payload and the work caused by unauthenticated callers.
-	if len(email) > 254 || validateEmail(email) != nil {
+	email, err := normalizeEmail(email)
+	if err != nil {
 		return nil
 	}
 	if err := queue.Enqueue(ctx, kind, email); err != nil {

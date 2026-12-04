@@ -316,10 +316,11 @@ func (s *AdminService) CreateUser(ctx context.Context, input api.CreateUserInput
 	if err := s.requireOperation(ctx, input.ActorID, input.ActorSessionID, "goauth.app.users.create"); err != nil {
 		return nil, err
 	}
-	input.Email = strings.TrimSpace(strings.ToLower(input.Email))
-	if err := validateEmail(input.Email); err != nil {
+	email, err := normalizeEmail(input.Email)
+	if err != nil {
 		return nil, err
 	}
+	input.Email = email
 	if err := s.config.PasswordPolicy.Validate(input.Password); err != nil {
 		return nil, err
 	}
