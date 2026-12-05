@@ -41,9 +41,16 @@ func TestProviderTokenCiphertextDoesNotDecryptInAnotherRow(t *testing.T) {
 		t.Fatalf("victim's own token: %+v, %v", got, err)
 	}
 
+	// Read then write: MySQL refuses an UPDATE whose subquery reads the
+	// table being updated (error 1093).
+	var victimCiphertext string
+	if err := db.QueryRowContext(t.Context(),
+		"SELECT access_token FROM provider_accounts WHERE provider_user_id = $1", "victim").Scan(&victimCiphertext); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.ExecContext(t.Context(),
-		"UPDATE provider_accounts SET access_token = (SELECT access_token FROM provider_accounts WHERE provider_user_id = $1) WHERE provider_user_id = $2",
-		"victim", "attacker"); err != nil {
+		"UPDATE provider_accounts SET access_token = $1 WHERE provider_user_id = $2",
+		victimCiphertext, "attacker"); err != nil {
 		t.Fatal(err)
 	}
 	got, err = repo.GetByProvider(t.Context(), "github", "attacker")

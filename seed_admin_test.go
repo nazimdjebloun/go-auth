@@ -20,15 +20,17 @@ import (
 const seedPassword = "seed-admin-password-1"
 
 // seedBackends runs fn on SQLite, and on Postgres and MySQL when their test
-// servers are configured.
+// servers are configured. An unconfigured server gets no subtest rather than a
+// skipped one: the backend runner fails on any skip, and each of its jobs
+// configures only its own server.
 func seedBackends(t *testing.T, fn func(t *testing.T, db goauthtest.Database)) {
 	t.Run("sqlite", func(t *testing.T) { fn(t, goauthtest.SQLite(t)) })
 	for _, b := range []struct{ name, env string }{{"postgres", "GOAUTH_POSTGRES_DSN"}, {"mysql", "GOAUTH_MYSQL_TEST_DSN"}} {
+		url := os.Getenv(b.env)
+		if url == "" {
+			continue
+		}
 		t.Run(b.name, func(t *testing.T) {
-			url := os.Getenv(b.env)
-			if url == "" {
-				t.Skip(b.env + " not set")
-			}
 			if b.name == "postgres" {
 				fn(t, goauthtest.Postgres(t, url))
 			} else {
