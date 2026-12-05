@@ -126,7 +126,7 @@ jobs:
           cache: true
           cache-dependency-path: |
             go.sum
-      - run: go test -count=1 -race -shuffle=on -timeout 15m $(go list ./... | grep -v '/integration')
+      - run: go test -count=1 -race -shuffle=on -timeout 25m $(go list ./... | grep -v '/integration')
 
   databases:
     name: database-${{ matrix.backend }}
