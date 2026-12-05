@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "release": "v0.5.6",
+  "release": "v0.5.7",
   "dialect": "postgres",
   "targetRevision": 6,
   "bootstrapRevision": 1,
