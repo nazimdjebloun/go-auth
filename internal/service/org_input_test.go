@@ -51,7 +51,7 @@ func TestNormalizeOrgName(t *testing.T) {
 	}
 	for _, in := range []string{
 		"", "   ", strings.Repeat("a", 101), "Acme\r\nBcc: x@y.com", "Acme\x00",
-		"Acme‮evil", "Ac​me", "\xffAcme",
+		"Acme\u202eevil", "Ac\u200bme", "\xffAcme",
 	} {
 		if got, err := normalizeOrgName(in); !errors.Is(err, domain.ErrInvalidName) {
 			t.Errorf("normalizeOrgName(%q) = %q, %v; want ErrInvalidName", in, got, err)

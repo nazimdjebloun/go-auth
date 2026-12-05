@@ -50,9 +50,9 @@ func TestNormalizeEmail(t *testing.T) {
 		"user@example.com\r\nBcc: x@y.com",
 		"user\x00@example.com",
 		"user\x7f@example.com",
-		"ceo​@corp.com", // zero-width space
-		"ceo‮@corp.com", // right-to-left override
-		"user @example.com",
+		"ceo\u200b@corp.com",     // zero-width space
+		"ceo\u202e@corp.com",     // right-to-left override
+		"user\u00a0@example.com", // no-break space
 		"\xff@example.com",
 		"victim@example.com, other@example.com",
 		"no-at-sign",
