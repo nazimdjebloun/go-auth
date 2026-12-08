@@ -96,10 +96,12 @@ func NewOAuthService(
 	}
 }
 
-func generateStateToken() string {
+func generateStateToken() (string, error) {
 	b := make([]byte, 32)
-	rand.Read(b)
-	return hex.EncodeToString(b)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }
 
 // generateCodeVerifier returns a cryptographically random 64-byte value
@@ -141,7 +143,12 @@ func (s *OAuthService) initiate(ctx context.Context, providerName, inviteHash st
 		return nil, err
 	}
 
-	stateRaw := sessioncontext.Bind(sessioncontext.Current(ctx), generateStateToken())
+	stateValue, err := generateStateToken()
+	if err != nil {
+		s.log.Error("failed to generate OAuth state", "err", err)
+		return nil, domain.ErrInternal
+	}
+	stateRaw := sessioncontext.Bind(sessioncontext.Current(ctx), stateValue)
 	now := time.Now().UTC()
 
 	codeVerifier, verifierErr := generateCodeVerifier()
@@ -193,7 +200,12 @@ func (s *OAuthService) InitiateLink(ctx context.Context, input api.InitiateOAuth
 		return nil, domain.ErrUnauthorized
 	}
 
-	stateRaw := sessioncontext.Bind(sessioncontext.Current(ctx), generateStateToken())
+	stateValue, err := generateStateToken()
+	if err != nil {
+		s.log.Error("failed to generate OAuth state", "err", err)
+		return nil, domain.ErrInternal
+	}
+	stateRaw := sessioncontext.Bind(sessioncontext.Current(ctx), stateValue)
 	now := time.Now().UTC()
 
 	codeVerifier, verifierErr := generateCodeVerifier()
