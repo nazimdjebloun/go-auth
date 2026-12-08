@@ -21,9 +21,15 @@ func NewMockInviteRepo() *MockInviteRepo {
 	return &MockInviteRepo{invites: make(map[string]*domain.Invite)}
 }
 
-// Create stores an invite under its ID, code, and email.
+// Create stores a copy of an invite under its ID, code, and email. Like the
+// SQL table, the stored row neither aliases the caller's struct nor keeps the
+// raw code, so a caller clearing RawCode afterwards cannot race a concurrent
+// mock transaction's snapshot.
 func (m *MockInviteRepo) Create(ctx context.Context, invite *domain.Invite) error {
 	recordMockTx(ctx, m)
+	stored := *invite
+	stored.RawCode = ""
+	invite = &stored
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.invites[invite.ID] = invite
