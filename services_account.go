@@ -5,6 +5,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/internal/service"
 )
 
 // AccountServices binds self-service capabilities to one authenticated actor.
@@ -198,7 +199,9 @@ func (s accountSession) Logout(ctx context.Context) error {
 	if _, _, err := s.bound.auth.services.Auth.ValidateAccountIdentity(ctx, s.bound.actor); err != nil {
 		return err
 	}
-	return s.bound.auth.services.Auth.Logout(ctx, s.bound.actor.SessionID)
+	return s.bound.auth.services.Auth.LogoutSession(ctx, service.LogoutInput{
+		SessionID: s.bound.actor.SessionID, UserID: s.bound.actor.UserID,
+	})
 }
 
 func (s accountSession) List(ctx context.Context, input api.ListOwnSessionsInput) ([]domain.Session, int, error) {

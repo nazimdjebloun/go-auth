@@ -721,19 +721,44 @@ func isSessionValidationRejection(err error) bool {
 		errors.Is(err, domain.ErrSessionLifetimeExceeded)
 }
 
+// LogoutInput identifies the session to end and the request that ended it.
+// UserID, IP and UserAgent are audit attribution only; when UserID is empty
+// it is read from the session before deletion.
+type LogoutInput struct {
+	SessionID string
+	UserID    string
+	IP        string
+	UserAgent string
+}
+
 // Logout ends a session.
 func (s *AuthService) Logout(ctx context.Context, sessionID string) error {
+	return s.LogoutSession(ctx, LogoutInput{SessionID: sessionID})
+}
+
+// LogoutSession ends a session and records who ended it, from where.
+func (s *AuthService) LogoutSession(ctx context.Context, input LogoutInput) error {
 	err := s.withTx(ctx, func(txCtx context.Context) error {
-		if err := s.sessionSvc.RevokeByID(txCtx, sessionID); err != nil {
+		actorID := input.UserID
+		if actorID == "" && s.audit != nil && s.accountSessions != nil {
+			session, err := s.accountSessions.GetByID(txCtx, input.SessionID)
+			if err != nil {
+				return fmt.Errorf("logout: session owner: %w", err)
+			}
+			if session != nil {
+				actorID = session.UserID
+			}
+		}
+		if err := s.sessionSvc.RevokeByID(txCtx, input.SessionID); err != nil {
 			return err
 		}
 		if s.audit != nil {
-			return s.audit.Record(txCtx, audit.NewLogoutEvent("", sessionID, nil, ""))
+			return s.audit.Record(txCtx, audit.NewLogoutEvent(actorID, input.SessionID, net.ParseIP(input.IP), input.UserAgent))
 		}
 		return nil
 	})
 	if err != nil {
-		s.log.Error("failed to revoke session", "err", err, "session_id", sessionID)
+		s.log.Error("failed to revoke session", "err", err, "session_id", input.SessionID)
 		return domain.ErrInternal
 	}
 	return nil

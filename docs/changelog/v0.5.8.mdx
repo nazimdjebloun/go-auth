@@ -61,3 +61,14 @@ as each change lands.
   wakes it at once, and it drains queued requests back to back. An idle
   instance now makes one query every 5 seconds, and a request enqueued on
   another instance waits at most that long.
+
+## Audit
+
+- `logout` audit events now name who logged out and from where. Before, every
+  logout was recorded with an empty `actorId`, IP address and user agent, so
+  the event could not be tied to an account once its session row was deleted
+  in the same transaction. `POST /auth/logout` and `Account(actor).Logout`
+  record the user, and the HTTP route also records the client IP and user
+  agent. `Trusted().Logout(ctx, sessionID)` takes only a session ID, so it
+  records the session's owner, read before the session is deleted, with no
+  IP or user agent.

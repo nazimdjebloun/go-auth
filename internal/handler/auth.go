@@ -8,6 +8,7 @@ import (
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
+	"github.com/nazimdjebloun/go-auth/internal/service"
 )
 
 // Register creates a user account.
@@ -141,7 +142,9 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrSessionExpired)
 		return
 	}
-	if err := h.services.Auth.Logout(r.Context(), session.ID); err != nil {
+	if err := h.services.Auth.LogoutSession(r.Context(), service.LogoutInput{
+		SessionID: session.ID, UserID: session.UserID, IP: h.ip(r), UserAgent: r.UserAgent(),
+	}); err != nil {
 		h.writeError(w, err)
 		return
 	}
