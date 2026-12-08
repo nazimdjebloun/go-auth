@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/permission"
+	"github.com/nazimdjebloun/go-auth/port"
 )
 
 // ConfigDescription is a detached, data-only view of effective startup policy.
@@ -107,15 +108,19 @@ type AuthenticationDescription struct {
 // CapabilityDescription reports optional service availability and audit recording.
 // OAuth availability means providers are registered; the authentication and
 // registration policy determines which provider flows may be used.
+// OAuthProviders lists the registered provider names in registration order:
+// the names a frontend uses to start sign-in. It is empty, not nil, when no
+// provider is registered, so it encodes as [] rather than null.
 type CapabilityDescription struct {
-	EmailChange                 bool `json:"emailChange"`
-	OAuth                       bool `json:"oauth"`
-	Organizations               bool `json:"organizations"`
-	AppPermissions              bool `json:"appPermissions"`
-	AppPermissionManagementHTTP bool `json:"appPermissionManagementHttp"`
-	OrgPermissions              bool `json:"orgPermissions"`
-	OrgPermissionManagementHTTP bool `json:"orgPermissionManagementHttp"`
-	Audit                       bool `json:"audit"`
+	EmailChange                 bool     `json:"emailChange"`
+	OAuth                       bool     `json:"oauth"`
+	OAuthProviders              []string `json:"oauthProviders"`
+	Organizations               bool     `json:"organizations"`
+	AppPermissions              bool     `json:"appPermissions"`
+	AppPermissionManagementHTTP bool     `json:"appPermissionManagementHttp"`
+	OrgPermissions              bool     `json:"orgPermissions"`
+	OrgPermissionManagementHTTP bool     `json:"orgPermissionManagementHttp"`
+	Audit                       bool     `json:"audit"`
 }
 
 // DatabaseDescription omits the connection string, addresses and live handles.
@@ -248,7 +253,7 @@ func describeConfig(c *Config) ConfigDescription {
 			AdminTwoFactor: !c.twoFactor.DisableAdminTwoFactor,
 		},
 		Capabilities: CapabilityDescription{
-			EmailChange: c.security.AllowEmailChange, OAuth: len(c.providers) > 0,
+			EmailChange: c.security.AllowEmailChange, OAuth: len(c.providers) > 0, OAuthProviders: providerNames(c.providers),
 			Organizations: c.organizations.Enabled, AppPermissions: c.appPermissions.Enabled,
 			OrgPermissions: c.orgPermissions.Enabled, Audit: c.audit.Enabled,
 			AppPermissionManagementHTTP: c.browserEnabled() && c.appPermissions.EnabledManagementHTTP,
@@ -263,6 +268,14 @@ func describeConfig(c *Config) ConfigDescription {
 			RateLimitCleanup: rate.CloseStoreOnShutdown, TwoFactorCleanup: !redis.TwoFactorNotifications,
 		},
 	}
+}
+
+func providerNames(providers []port.OAuthProvider) []string {
+	names := make([]string, 0, len(providers))
+	for _, p := range providers {
+		names = append(names, p.Name())
+	}
+	return names
 }
 
 func describeBrowser(c *Config) *BrowserDescription {

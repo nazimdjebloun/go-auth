@@ -234,6 +234,19 @@ func TestDescribeMatchesConstructedCapabilitiesAndReusableConfig(t *testing.T) {
 				if d.Background.AuditDelivery != wantDelivery || d.Background.AuditRetention != wantDelivery {
 					t.Fatalf("audit work: %+v", d.Background)
 				}
+				wantProviders := []string{}
+				if wantDelivery {
+					wantProviders = []string{"mock"}
+				}
+				if !reflect.DeepEqual(d.Capabilities.OAuthProviders, wantProviders) {
+					t.Fatalf("oauth providers = %#v, want %#v", d.Capabilities.OAuthProviders, wantProviders)
+				}
+				if encoded, err := json.Marshal(d.Capabilities); err != nil || !strings.Contains(string(encoded), `"oauthProviders":[`) {
+					t.Fatalf("oauthProviders must encode as a list: %s, %v", encoded, err)
+				}
+				if len(d.Capabilities.OAuthProviders) > 0 {
+					d.Capabilities.OAuthProviders[0] = "forged"
+				}
 				d.Browser.AllowedOrigins[0] = "https://forged.example.com"
 				d.RateLimit.Routes["GET /forged"] = RateDescription{Requests: 999}
 				if !reflect.DeepEqual(a.Describe(), before) {
@@ -389,6 +402,10 @@ func TestDescribeOmitsCredentialsAndLiveObjectsInEveryRepresentation(t *testing.
 		encoded, err := json.Marshal(d)
 		if err != nil {
 			t.Fatal(err)
+		}
+		// The provider name is public (it is in the sign-in URL); its credentials are not.
+		if !strings.Contains(string(encoded), `"oauthProviders":["google"]`) {
+			t.Fatalf("description omits the provider name: %s", encoded)
 		}
 		slog.New(slog.NewJSONHandler(&logs, nil)).Info("config", "auth", d)
 		representations = append(representations, string(encoded), fmt.Sprintf("%v %+v %#v", d, d, d), logs.String())

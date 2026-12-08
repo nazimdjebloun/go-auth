@@ -7,6 +7,15 @@ date: "unreleased"
 Changes since v0.5.7. This release is still being prepared; entries are added
 as each change lands.
 
+## Configuration
+
+- `Describe()` reports the registered OAuth provider names in
+  `Capabilities.OAuthProviders` (`oauthProviders` in JSON), in registration
+  order. Before, it reported only `Capabilities.OAuth`, whether any provider
+  was registered, so a frontend could not list sign-in buttons from the
+  description. The list is `[]`, never `null`, when no provider is registered.
+  Only names are included; provider credentials are not.
+
 ## Migrations
 
 - Schema revision 7 indexes `verification_tokens` for the queries that run on
