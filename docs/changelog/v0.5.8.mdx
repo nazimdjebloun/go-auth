@@ -1,0 +1,30 @@
+---
+title: "v0.5.8"
+description: "Performance and correctness fixes."
+date: "unreleased"
+---
+
+Changes since v0.5.7. This release is still being prepared; entries are added
+as each change lands.
+
+## Migrations
+
+- Schema revision 7 indexes `verification_tokens` for the queries that run on
+  every sign-in challenge, verification, email change and account deletion, and
+  for the expired-token sweep. Before, the table was indexed only by `id` and
+  `token_hash`: looking up a user's latest code (`user_id`, `type`, newest
+  `created_at` first) and deleting expired rows (`expires_at < cutoff`, oldest
+  first) read the whole table, and on PostgreSQL and SQLite so did the
+  `ON DELETE CASCADE` from `users`. Revision 7 adds
+  `idx_verification_tokens_user_type_created (user_id, type, created_at)` and
+  `idx_verification_tokens_expires_at (expires_at, id)`. On MySQL the first
+  index replaces the one InnoDB created for the `user_id` foreign key, in the
+  same `ALTER TABLE`. No row changes.
+
+  Apply `000007_v0.5.8_001.sql` before starting v0.5.8: `New` accepts only its
+  own target revision, so v0.5.8 refuses a revision-6 database, and a v0.5.7
+  binary refuses to start against revision 7. Instances already running keep
+  working. PostgreSQL builds the indexes in the migration transaction, which
+  blocks writes to `verification_tokens` (sign-in challenges, password resets,
+  verification) until it commits; on a large table, schedule the migration
+  for a quiet period. See [revision 7](../migrations.mdx#revision-7-token-lookup-indexes).

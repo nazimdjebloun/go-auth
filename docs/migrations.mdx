@@ -128,6 +128,23 @@ snapshot. A manually rebuilt but differently declared table may require reviewed
 reconciliation even if some queries behave alike. Added columns, constraints,
 indexes or triggers on auth tables are outside the supported ownership contract.
 
+## Revision 7: token lookup indexes
+
+Migration `000007_v0.5.8_001.sql` adds two indexes to `verification_tokens`:
+`idx_verification_tokens_user_type_created (user_id, type, created_at)` for the
+per-user code lookups, and `idx_verification_tokens_expires_at (expires_at, id)`
+for the expired-token sweep. It changes no rows. On MySQL the first index
+replaces the index InnoDB created implicitly for the `user_id` foreign key, in
+one `ALTER TABLE`; the foreign key and its cascade are unchanged.
+
+Apply it before starting a v0.5.8 binary. Startup accepts only the library's
+target revision, so a v0.5.7 instance that restarts after the migration refuses
+to start; instances that are already running are unaffected. PostgreSQL and
+SQLite build the indexes inside the migration transaction, and PostgreSQL blocks
+writes to `verification_tokens` until it commits. MySQL builds them online
+without a transaction; if the step fails, follow the
+[recovery procedure](#transactions-locks-and-recovery).
+
 ## History, status and startup compatibility
 
 The reserved `goauth_migrations` table journals each migration's ID, baseline ID,

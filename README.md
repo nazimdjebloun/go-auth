@@ -332,9 +332,11 @@ See [security](docs/security.mdx) for the guarantees and deployment requirements
 Read the [changelog](docs/changelog/index.mdx) for each release's upgrade steps.
 Notable recent changes:
 
-- The current schema is revision 6 (permissions as code). Apply it before
-  upgrading; see [migration instructions](docs/migrations.mdx#revision-6-permissions-as-code)
-  for enabled-state conflicts.
+- The current schema is revision 7 (token lookup indexes). Apply it before
+  starting the new release; see [migration instructions](docs/migrations.mdx#revision-7-token-lookup-indexes).
+  Upgrading from revision 5 also applies revision 6 (permissions as code); see
+  [its instructions](docs/migrations.mdx#revision-6-permissions-as-code) for
+  enabled-state conflicts.
 - Permission guards and scope helpers take typed `permission.AppPermission` /
   `permission.OrgPermission` values instead of string keys. Definition HTTP
   writers and the CLI `permissions seed/update` commands were removed.

@@ -999,6 +999,7 @@ One table behind nine short-lived token flows, discriminated by `type`.
 | `encrypted_payload` | `TEXT` | Encrypted invitation code hash on invited OAuth state, or encrypted pending profile before invitation email confirmation; empty otherwise |
 
 - The nine `type` values are enforced by `CHECK` on PostgreSQL only; on SQLite and MySQL the column is unconstrained.
+- `(user_id, type, created_at)` serves the newest-code lookups and the `users` cascade; `(expires_at, id)` serves the expired-token sweep. Both were added in revision 7. On MySQL the first also serves as the `user_id` foreign key's index.
 
 <Tabs items={['PostgreSQL', 'SQLite', 'MySQL']}>
 <Tab value="PostgreSQL">
@@ -1021,6 +1022,8 @@ CREATE TABLE IF NOT EXISTS verification_tokens (
 );
 
 CREATE INDEX IF NOT EXISTS idx_verification_tokens_token_hash ON verification_tokens(token_hash);
+CREATE INDEX IF NOT EXISTS idx_verification_tokens_user_type_created ON verification_tokens(user_id, type, created_at);
+CREATE INDEX IF NOT EXISTS idx_verification_tokens_expires_at ON verification_tokens(expires_at, id);
 ```
 
 </Tab>
@@ -1044,6 +1047,8 @@ CREATE TABLE IF NOT EXISTS verification_tokens (
 );
 
 CREATE INDEX IF NOT EXISTS idx_verification_tokens_token_hash ON verification_tokens(token_hash);
+CREATE INDEX IF NOT EXISTS idx_verification_tokens_user_type_created ON verification_tokens(user_id, type, created_at);
+CREATE INDEX IF NOT EXISTS idx_verification_tokens_expires_at ON verification_tokens(expires_at, id);
 ```
 
 </Tab>
@@ -1068,6 +1073,8 @@ CREATE TABLE IF NOT EXISTS verification_tokens (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE INDEX idx_verification_tokens_token_hash ON verification_tokens(token_hash);
+CREATE INDEX idx_verification_tokens_user_type_created ON verification_tokens(user_id, type, created_at);
+CREATE INDEX idx_verification_tokens_expires_at ON verification_tokens(expires_at, id);
 ```
 
 </Tab>

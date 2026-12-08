@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "release": "v0.5.7",
+  "release": "v0.5.8",
   "dialect": "mysql",
-  "targetRevision": 6,
+  "targetRevision": 7,
   "bootstrapRevision": 1,
   "migrations": [
     {
@@ -90,6 +90,16 @@
         "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.roles.read' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.roles.read'))",
         "SELECT EXISTS (SELECT 1 FROM org_permissions p JOIN org_permission_defaults d ON d.permission_id=p.id WHERE p.permission_key='goauth.org.organization.update' AND p.is_system AND p.is_enabled AND d.system_key='admin') AND NOT EXISTS (SELECT 1 FROM org_roles r WHERE r.system_key='admin' AND NOT EXISTS (SELECT 1 FROM org_role_permissions g JOIN org_permissions p ON p.id=g.permission_id WHERE g.org_id=r.org_id AND g.role_id=r.id AND p.permission_key='goauth.org.organization.update'))"
       ]
+    },
+    {
+      "id": 7,
+      "file": "000007_v0.5.8_001.sql",
+      "checksum": "78807831c67b3eae67419a63a6dfda8b4c9d85a193c25ff42f2dc2f451ebf3f6",
+      "kind": "upgrade",
+      "transactional": false,
+      "schema": "schema_000007.sql",
+      "schemaChecksum": "b385ff6bfb239f313d44bef219d593e96dd1cd29e577e9ba10b00bd2df584811",
+      "checks": []
     }
   ]
 }

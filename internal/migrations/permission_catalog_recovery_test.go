@@ -392,6 +392,11 @@ func TestPermissionCatalogPartialUpgradeRecovery(t *testing.T) {
 				t.Fatal("reconciled migration could not complete", err)
 			}
 			f.assertPreserved(t)
+			// Later revisions remain pending after the repaired step.
+			if _, err := Apply(t.Context(), f.db, options); err != nil {
+				t.Fatal("upgrade after repair", err)
+			}
+			f.assertPreserved(t)
 			if err := Verify(t.Context(), f.db, options); err != nil {
 				t.Fatal(err)
 			}

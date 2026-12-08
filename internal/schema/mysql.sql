@@ -221,6 +221,8 @@ CREATE TABLE IF NOT EXISTS invites (
 CREATE INDEX idx_sessions_user_id ON sessions(user_id);
 CREATE INDEX idx_sessions_token_hash ON sessions(token_hash);
 CREATE INDEX idx_verification_tokens_token_hash ON verification_tokens(token_hash);
+CREATE INDEX idx_verification_tokens_user_type_created ON verification_tokens(user_id, type, created_at);
+CREATE INDEX idx_verification_tokens_expires_at ON verification_tokens(expires_at, id);
 CREATE INDEX idx_invites_email ON invites(email(255));
 CREATE INDEX idx_invites_code ON invites(code(255));
 CREATE INDEX idx_provider_accounts_user_id ON provider_accounts(user_id);
