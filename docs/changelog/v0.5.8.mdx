@@ -49,3 +49,15 @@ as each change lands.
   app-permission invite creation already held, so every caller after the
   first gets `invite_exists`. The checks before the lock still run, so error
   precedence is unchanged.
+
+## Recovery delivery
+
+- The recovery worker (password resets, verification resends and email-change
+  notices) no longer queries `recovery_requests` four times a second while
+  the queue is empty. It polled every 250ms on every instance, whether or not
+  there was work, and claimed at most one request per poll, so delivery was
+  also capped at four a second. It now polls every 250ms after finding work,
+  doubling to every 5 seconds while idle; an enqueue on the same instance
+  wakes it at once, and it drains queued requests back to back. An idle
+  instance now makes one query every 5 seconds, and a request enqueued on
+  another instance waits at most that long.

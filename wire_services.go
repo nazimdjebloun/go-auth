@@ -196,13 +196,17 @@ func buildServices(startupCtx context.Context, cfg *Config, keys keyring.Keys, s
 	authSvc.AttachAccountSessions(sessionRepo)
 	passSvc := service.NewPasswordService(userRepo, tokenRepo, hasherImpl, genImpl, mailer, sessionRepo, sqlDB, serviceCfg)
 	recoveryRepo := sqlstore.NewRecoveryRepository(sqlDB)
-	var emailSvc *service.EmailService
-	if cfg.security.AllowEmailChange {
-		emailSvc = service.NewEmailService(sqlDB, userRepo, sessionRepo, sqlstore.NewEmailChangeRepository(sqlDB), recoveryRepo, sessSvc, twoFactorSvc, hasherImpl, mailer, serviceCfg)
-	}
+	// Enqueues go through the worker when there is one, so a new request
+	// wakes it instead of waiting for its idle poll.
+	var recoveryQueue storage.RecoveryEnqueuer = recoveryRepo
 	var recoveryWorker *service.RecoveryWorker
 	if mailer != nil {
 		recoveryWorker = service.NewRecoveryWorker(recoveryRepo, passSvc, verifySvc, cfg.logger)
+		recoveryQueue = recoveryWorker.Queue()
+	}
+	var emailSvc *service.EmailService
+	if cfg.security.AllowEmailChange {
+		emailSvc = service.NewEmailService(sqlDB, userRepo, sessionRepo, sqlstore.NewEmailChangeRepository(sqlDB), recoveryQueue, sessSvc, twoFactorSvc, hasherImpl, mailer, serviceCfg)
 	}
 	inviteSvc := service.NewInviteService(userRepo, sessionRepo, inviteRepo, hasherImpl, genImpl, mailer, sqlDB, serviceCfg, sessSvc, twoFactorSvc)
 	// Unbanning must commit its audit record with the state change; bans and

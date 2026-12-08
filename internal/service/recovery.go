@@ -12,6 +12,15 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/storage"
 )
 
+// Recovery polling backs off while the queue is idle: 250ms after work or a
+// local enqueue, doubling to 5s. An idle instance polls 0.2 times a second
+// instead of 4, and a request enqueued on another instance waits at most the
+// current delay.
+const (
+	recoveryPollMin = 250 * time.Millisecond
+	recoveryPollMax = 5 * time.Second
+)
+
 // RecoveryWorker owns delivery after the account-independent public enqueue.
 // Requests survive shutdown; unfinished claims become eligible after the lease.
 type RecoveryWorker struct {
@@ -22,6 +31,11 @@ type RecoveryWorker struct {
 	cancel   context.CancelFunc
 	done     chan struct{}
 	stop     sync.Once
+	// wake is signaled after a local enqueue. Buffered so a signal sent
+	// while the worker is busy, or before Start, is not lost.
+	wake    chan struct{}
+	pollMin time.Duration
+	pollMax time.Duration
 }
 
 // NewRecoveryWorker attaches durable enqueueing to both public recovery
@@ -30,9 +44,51 @@ func NewRecoveryWorker(store storage.RecoveryStore, password *PasswordService, v
 	if log == nil {
 		log = slog.Default()
 	}
-	password.recovery = store
-	verify.recovery = store
-	return &RecoveryWorker{store: store, password: password, verify: verify, log: log}
+	w := &RecoveryWorker{
+		store: store, password: password, verify: verify, log: log,
+		wake: make(chan struct{}, 1), pollMin: recoveryPollMin, pollMax: recoveryPollMax,
+	}
+	password.recovery = w.Queue()
+	verify.recovery = w.Queue()
+	return w
+}
+
+// Queue returns store's enqueuer, waking this worker after each successful
+// enqueue. Other services that enqueue recovery requests should use it too.
+func (w *RecoveryWorker) Queue() storage.RecoveryEnqueuer {
+	return wakingRecoveryQueue{next: w.store, worker: w}
+}
+
+type wakingRecoveryQueue struct {
+	next   storage.RecoveryEnqueuer
+	worker *RecoveryWorker
+}
+
+func (q wakingRecoveryQueue) Enqueue(ctx context.Context, kind storage.RecoveryKind, email string) error {
+	if err := q.next.Enqueue(ctx, kind, email); err != nil {
+		return err
+	}
+	q.worker.notify()
+	return nil
+}
+
+// notify wakes the worker without blocking. The enqueue may still be inside
+// an uncommitted transaction; the woken worker then finds nothing, but its
+// delay is back at the minimum, so the next polls pick the request up soon.
+func (w *RecoveryWorker) notify() {
+	select {
+	case w.wake <- struct{}{}:
+	default:
+	}
+}
+
+// nextRecoveryPoll returns the delay after a poll: the minimum after work,
+// otherwise double the current delay, capped at the maximum.
+func nextRecoveryPoll(current, minimum, maximum time.Duration, worked bool) time.Duration {
+	if worked || current < minimum {
+		return minimum
+	}
+	return min(current*2, maximum)
 }
 
 func enqueueRecovery(ctx context.Context, queue storage.RecoveryEnqueuer, kind storage.RecoveryKind, email string, log *slog.Logger) error {
@@ -56,11 +112,32 @@ func (w *RecoveryWorker) Start(ctx context.Context) {
 	w.done = make(chan struct{})
 	go func() {
 		defer close(w.done)
-		ticker := time.NewTicker(250 * time.Millisecond)
-		defer ticker.Stop()
+		delay := w.pollMin
+		poll := time.NewTimer(delay)
+		defer poll.Stop()
 		pruneTicker := time.NewTicker(time.Minute)
 		defer pruneTicker.Stop()
 		var nextErrorLog time.Time
+		drain := func() bool {
+			worked := false
+			for workerCtx.Err() == nil {
+				processed, err := w.ProcessOne(workerCtx)
+				worked = worked || processed
+				if err != nil {
+					if workerCtx.Err() == nil && time.Now().After(nextErrorLog) {
+						w.log.Error("recovery request processing failed", "err", err)
+						nextErrorLog = time.Now().Add(5 * time.Second)
+					}
+					// A failed request is rescheduled by Complete; wait for
+					// the next poll rather than retrying in a tight loop.
+					return worked
+				}
+				if !processed {
+					return worked
+				}
+			}
+			return worked
+		}
 		for {
 			select {
 			case <-workerCtx.Done():
@@ -72,12 +149,13 @@ func (w *RecoveryWorker) Start(ctx context.Context) {
 				if err != nil && workerCtx.Err() == nil {
 					w.log.Error("recovery request pruning failed", "err", err)
 				}
-			case <-ticker.C:
-				_, err := w.ProcessOne(workerCtx)
-				if err != nil && workerCtx.Err() == nil && time.Now().After(nextErrorLog) {
-					w.log.Error("recovery request processing failed", "err", err)
-					nextErrorLog = time.Now().Add(5 * time.Second)
-				}
+			case <-w.wake:
+				drain()
+				delay = w.pollMin
+				poll.Reset(delay)
+			case <-poll.C:
+				delay = nextRecoveryPoll(delay, w.pollMin, w.pollMax, drain())
+				poll.Reset(delay)
 			}
 		}
 	}()
