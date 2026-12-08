@@ -535,7 +535,12 @@ func (r *SessionRepository) updateRefreshTokenNoReturning(ctx context.Context, i
 	if err != nil {
 		return nil, err
 	}
-	rows, _ := result.RowsAffected()
+	rows, err := result.RowsAffected()
+	if err != nil {
+		// Without the count, success and a lost rotation race look alike;
+		// classifying it as either would misreport the refresh.
+		return nil, fmt.Errorf("refresh rotation: rows affected: %w", err)
+	}
 	if rows == 1 {
 		return r.GetByRefreshHash(ctx, input.NewRefreshHash)
 	}
