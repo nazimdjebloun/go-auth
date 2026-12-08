@@ -37,3 +37,15 @@ as each change lands.
   blocks writes to `verification_tokens` (sign-in challenges, password resets,
   verification) until it commits; on a large table, schedule the migration
   for a quiet period. See [revision 7](../migrations.mdx#revision-7-token-lookup-indexes).
+
+## Invitations
+
+- Concurrent `CreateInvite` calls for the same address no longer create
+  several pending invites. The "already invited" and "already has an account"
+  checks ran before the insert, outside any lock, so two administrators, or a
+  bulk send containing the address twice, could both pass them and each insert
+  a live invite with its own link. The checks now run again inside the
+  transaction that inserts the invite, under the same users lock that
+  app-permission invite creation already held, so every caller after the
+  first gets `invite_exists`. The checks before the lock still run, so error
+  precedence is unchanged.

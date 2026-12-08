@@ -95,6 +95,32 @@ func (s *InviteService) GetInviteByToken(ctx context.Context, rawToken string) (
 	return invite, nil
 }
 
+// checkInviteTarget rejects an address that already has an account or a live
+// pending invite. Inviting an existing account emails a link that can never be
+// redeemed, and a second live invite (a re-pasted bulk list, or two admins at
+// once) stacks duplicate rows for one person. Under the users guard, every
+// creation that could insert a conflicting invite is serialized, so the reads
+// see each earlier creation's committed row.
+func (s *InviteService) checkInviteTarget(ctx context.Context, email, adminID string) error {
+	existingUser, err := s.users.GetByEmail(ctx, email)
+	if err != nil {
+		s.log.Error("failed to look up user by email", "err", err, "admin_id", adminID)
+		return domain.ErrInternal
+	}
+	if existingUser != nil {
+		return domain.ErrEmailExists
+	}
+	prev, err := s.invites.GetByEmail(ctx, email)
+	if err != nil {
+		s.log.Error("failed to look up invite by email", "err", err, "admin_id", adminID)
+		return domain.ErrInternal
+	}
+	if prev != nil && prev.Status == domain.InvitePending && time.Now().UTC().Before(prev.ExpiresAt) {
+		return domain.ErrInviteExists
+	}
+	return nil
+}
+
 // CreateInvite creates an account invitation.
 func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInviteInput) (*domain.Invite, error) {
 
@@ -110,25 +136,8 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 	}
 	input.Email = email
 
-	// Inviting someone who already has an account produces a link they can
-	// never redeem, so reject it up front rather than emailing a dead end.
-	existingUser, err := s.users.GetByEmail(ctx, input.Email)
-	if err != nil {
-		s.log.Error("failed to look up user by email", "err", err, "admin_id", input.AdminID)
-		return nil, domain.ErrInternal
-	}
-	if existingUser != nil {
-		return nil, domain.ErrEmailExists
-	}
-
-	// One live invite per address. Without this a re-pasted list in a bulk
-	// send silently stacks duplicate rows for the same person.
-	if prev, err := s.invites.GetByEmail(ctx, input.Email); err != nil {
-		s.log.Error("failed to look up invite by email", "err", err, "admin_id", input.AdminID)
-		return nil, domain.ErrInternal
-	} else if prev != nil && prev.Status == domain.InvitePending &&
-		time.Now().UTC().Before(prev.ExpiresAt) {
-		return nil, domain.ErrInviteExists
+	if err := s.checkInviteTarget(ctx, input.Email, input.AdminID); err != nil {
+		return nil, err
 	}
 
 	if s.mailer == nil {
@@ -154,6 +163,11 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 	}
 
 	create := func(ctx context.Context) error {
+		// Repeat the checks under the guard: concurrent requests for one
+		// address otherwise all pass the unlocked checks above and each insert.
+		if err := s.checkInviteTarget(ctx, input.Email, input.AdminID); err != nil {
+			return err
+		}
 		if err := s.invites.Create(ctx, invite); err != nil {
 			return err
 		}
@@ -171,6 +185,14 @@ func (s *InviteService) CreateInvite(ctx context.Context, input api.CreateInvite
 				}
 				return original(ctx)
 			})
+		}
+	} else {
+		// withMutation above already holds the users guard. Without app
+		// permissions, take it here so the repeated checks and the insert are
+		// serialized against every other invite creation.
+		original := create
+		create = func(ctx context.Context) error {
+			return s.users.WithAdminGuard(ctx, original)
 		}
 	}
 	if err := create(ctx); err != nil {
