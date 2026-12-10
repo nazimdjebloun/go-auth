@@ -854,6 +854,7 @@ goauth: PasswordOperations.ConfirmSetPassword
 goauth: PasswordOperations.ForgotPassword
 goauth: PasswordOperations.ResetPassword
 goauth: PasswordPepperConfig
+goauth: PasswordPolicyDescription
 goauth: PermissionDescription
 goauth: ProxyConfig
 goauth: ProxyDescription

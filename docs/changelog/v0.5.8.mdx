@@ -15,6 +15,11 @@ as each change lands.
   was registered, so a frontend could not list sign-in buttons from the
   description. The list is `[]`, never `null`, when no provider is registered.
   Only names are included; provider credentials are not.
+- `Describe()` reports the resolved password policy in
+  `Authentication.PasswordPolicy` (`passwordPolicy` in JSON): minimum and
+  maximum length in Unicode code points, and whether a letter, uppercase
+  letter, digit or special character is required, with defaults applied.
+  Before, a frontend could only learn the policy from a rejected request.
 
 ## Migrations
 

@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nazimdjebloun/go-auth/audit"
+	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/internal/testdb"
 	"github.com/nazimdjebloun/go-auth/provider/google"
 	"github.com/nazimdjebloun/go-auth/ratelimit"
@@ -467,5 +468,38 @@ func TestDescribeDevelopmentCookiePolicy(t *testing.T) {
 	if d.Environment != EnvironmentDev || d.Browser.APIURL != "http://localhost:3000" ||
 		d.Browser.Cookies.Secure || d.Browser.Cookies.SameSite != "strict" {
 		t.Fatalf("development derivation: %+v", d.Browser)
+	}
+}
+
+func TestDescribeReportsResolvedPasswordPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		policy domain.PasswordPolicy
+		want   PasswordPolicyDescription
+	}{
+		{"default", domain.PasswordPolicy{}, PasswordPolicyDescription{MinLength: 8, MaxLength: 128, RequireLetter: true, RequireDigit: true}},
+		{"explicit", domain.PasswordPolicy{MinLength: 12, RequireUppercase: true, RequireSpecial: true},
+			PasswordPolicyDescription{MinLength: 12, MaxLength: 128, RequireUppercase: true, RequireSpecial: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := NewConfig(minimalOpts(WithSecurity(SecurityConfig{PasswordPolicy: tc.policy}))...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := cfg.Describe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if d.Authentication.PasswordPolicy != tc.want {
+				t.Fatalf("password policy = %+v, want %+v", d.Authentication.PasswordPolicy, tc.want)
+			}
+			encoded, err := json.Marshal(d.Authentication)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(encoded), `"passwordPolicy":{"minLength":`) {
+				t.Fatalf("passwordPolicy JSON shape: %s", encoded)
+			}
+		})
 	}
 }

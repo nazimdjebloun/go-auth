@@ -92,17 +92,31 @@ type SessionDescription struct {
 
 // AuthenticationDescription reports method selection and global account policy.
 // Account-specific settings and action-specific assurance checks still apply.
+// PasswordPolicy is the resolved policy new passwords must meet, so a frontend
+// can check a password before sending it.
 type AuthenticationDescription struct {
-	EmailPassword             bool `json:"emailPassword"`
-	OAuth                     bool `json:"oauth"`
-	EmailPasswordRegistration bool `json:"emailPasswordRegistration"`
-	OAuthRegistration         bool `json:"oauthRegistration"`
-	PublicRegistration        bool `json:"publicRegistration"`
-	InviteSignup              bool `json:"inviteSignup"`
-	RequireEmailVerification  bool `json:"requireEmailVerification"`
-	RequireEmail2FA           bool `json:"requireEmail2FA"`
-	DefaultTwoFactor          bool `json:"defaultTwoFactor"`
-	AdminTwoFactor            bool `json:"adminTwoFactor"`
+	EmailPassword             bool                      `json:"emailPassword"`
+	OAuth                     bool                      `json:"oauth"`
+	EmailPasswordRegistration bool                      `json:"emailPasswordRegistration"`
+	OAuthRegistration         bool                      `json:"oauthRegistration"`
+	PublicRegistration        bool                      `json:"publicRegistration"`
+	InviteSignup              bool                      `json:"inviteSignup"`
+	RequireEmailVerification  bool                      `json:"requireEmailVerification"`
+	RequireEmail2FA           bool                      `json:"requireEmail2FA"`
+	DefaultTwoFactor          bool                      `json:"defaultTwoFactor"`
+	AdminTwoFactor            bool                      `json:"adminTwoFactor"`
+	PasswordPolicy            PasswordPolicyDescription `json:"passwordPolicy"`
+}
+
+// PasswordPolicyDescription reports the resolved password policy. Lengths
+// count Unicode code points, and the defaults are already applied.
+type PasswordPolicyDescription struct {
+	MinLength        int  `json:"minLength"`
+	MaxLength        int  `json:"maxLength"`
+	RequireLetter    bool `json:"requireLetter"`
+	RequireUppercase bool `json:"requireUppercase"`
+	RequireDigit     bool `json:"requireDigit"`
+	RequireSpecial   bool `json:"requireSpecial"`
 }
 
 // CapabilityDescription reports optional service availability and audit recording.
@@ -226,6 +240,7 @@ func describeConfig(c *Config) ConfigDescription {
 		browser = describeBrowser(c)
 	}
 	rate := describeRateLimit(c, redis)
+	policy := c.security.PasswordPolicy.WithDefaults()
 	appDeclarations := make([]PermissionDescription, 0, len(c.appPermissions.Permissions))
 	for _, p := range c.appPermissions.Permissions {
 		appDeclarations = append(appDeclarations, PermissionDescription{Key: p.Key, Name: p.Name, Description: p.Description, DefaultFor: roleNames(p.DefaultRoles)})
@@ -251,6 +266,11 @@ func describeConfig(c *Config) ConfigDescription {
 			RequireEmailVerification: c.registration.RequireEmailVerification,
 			RequireEmail2FA:          c.twoFactor.RequireEmail2FA, DefaultTwoFactor: c.twoFactor.DefaultEnabled,
 			AdminTwoFactor: !c.twoFactor.DisableAdminTwoFactor,
+			PasswordPolicy: PasswordPolicyDescription{
+				MinLength: policy.MinLength, MaxLength: policy.MaxLength,
+				RequireLetter: policy.RequireLetter, RequireUppercase: policy.RequireUppercase,
+				RequireDigit: policy.RequireDigit, RequireSpecial: policy.RequireSpecial,
+			},
 		},
 		Capabilities: CapabilityDescription{
 			EmailChange: c.security.AllowEmailChange, OAuth: len(c.providers) > 0, OAuthProviders: providerNames(c.providers),
