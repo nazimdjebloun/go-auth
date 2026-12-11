@@ -31,6 +31,11 @@ type lease struct {
 	// commitTimeout bounds the SQLite COMMIT, which writes the whole
 	// migration. It is the StatementTimeout, not cleanupTimeout.
 	commitTimeout time.Duration
+	// cleanupTimeout bounds what close does after the COMMIT. Tests shorten it.
+	cleanupTimeout time.Duration
+	// afterCommit, when set, runs right after the SQLite COMMIT. Tests use it
+	// to stand in for a COMMIT that takes longer than cleanupTimeout.
+	afterCommit func()
 }
 
 func acquire(ctx context.Context, db *sql.DB, catalog Catalog, options Options) (*lease, error) {
@@ -40,7 +45,10 @@ func acquire(ctx context.Context, db *sql.DB, catalog Catalog, options Options) 
 	if err != nil {
 		return nil, acquisitionError(lockCtx, err)
 	}
-	l := &lease{conn: conn, dialect: catalog.Dialect, settings: map[string]string{}, commitTimeout: options.StatementTimeout}
+	l := &lease{
+		conn: conn, dialect: catalog.Dialect, settings: map[string]string{},
+		commitTimeout: options.StatementTimeout, cleanupTimeout: cleanupTimeout,
+	}
 	success := false
 	defer func() {
 		if !success {
@@ -207,8 +215,6 @@ func (l *lease) configure(ctx context.Context, options Options) error {
 // A session lock must never be returned to a pool still held. Cleanup uses a
 // bounded independent context; an uncertain session is discarded physically.
 func (l *lease) close(ctx context.Context, commit bool) error {
-	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
-	defer cancel()
 	var result error
 	if l.sqliteTx {
 		command := "ROLLBACK"
@@ -218,11 +224,19 @@ func (l *lease) close(ctx context.Context, commit bool) error {
 		// SQLite runs the whole migration in this transaction, so COMMIT is
 		// where it reaches the disk. On a slow disk that takes longer than
 		// cleanupTimeout, and interrupting it rolls the migration back.
-		commitCtx, cancelCommit := context.WithTimeout(context.WithoutCancel(ctx), cmp.Or(l.commitTimeout, cleanupTimeout))
+		commitCtx, cancelCommit := context.WithTimeout(context.WithoutCancel(ctx), cmp.Or(l.commitTimeout, l.cleanupTimeout))
 		_, result = l.conn.ExecContext(commitCtx, command)
 		cancelCommit()
 		l.sqliteTx = false
+		if l.afterCommit != nil {
+			l.afterCommit()
+		}
 	}
+	// The cleanup budget starts after the COMMIT: a slow COMMIT that
+	// succeeded must not leave the settings restore without time, which
+	// reported an uncertain failure for a migration that had committed.
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), l.cleanupTimeout)
+	defer cancel()
 	for name, value := range l.settings {
 		var err error
 		switch l.dialect {
