@@ -471,6 +471,50 @@ func TestDescribeDevelopmentCookiePolicy(t *testing.T) {
 	}
 }
 
+// A server-side client reads the CSRF cookie names from the description to
+// send the forwarded token cookie as X-CSRF-Token, so renamed cookies must be
+// reported as configured and defaults as resolved.
+func TestDescribeReportsCookieNames(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		cookies CookieConfig
+		want    CookieDescription
+	}{
+		{"defaults", CookieConfig{}, CookieDescription{
+			Name: "goauth_session", RefreshName: "goauth_refresh", ChallengeName: "_2fa_challenge", CSRFName: "_csrf",
+			AdminName: "goauth_admin_session", AdminRefreshName: "goauth_admin_refresh",
+			AdminChallengeName: "_goauth_admin_2fa_challenge", AdminCSRFName: "_goauth_admin_csrf",
+		}},
+		{"renamed", CookieConfig{
+			Name: "shop_session", RefreshName: "shop_refresh", ChallengeName: "shop_challenge", CSRFName: "shop_csrf",
+			AdminName: "shop_admin", AdminRefreshName: "shop_admin_refresh", AdminChallengeName: "shop_admin_challenge",
+			AdminCSRFName: "shop_admin_csrf",
+		}, CookieDescription{
+			Name: "shop_session", RefreshName: "shop_refresh", ChallengeName: "shop_challenge", CSRFName: "shop_csrf",
+			AdminName: "shop_admin", AdminRefreshName: "shop_admin_refresh", AdminChallengeName: "shop_admin_challenge",
+			AdminCSRFName: "shop_admin_csrf",
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := NewConfig(minimalOpts(WithBrowser(BrowserConfig{
+				AllowedOrigins: []string{"https://frontend.example.com"}, Cookies: tc.cookies,
+			}))...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := cfg.Describe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := d.Browser.Cookies
+			got.Domain, got.Path, got.SameSite, got.Secure, got.HTTPOnly = "", "", "", false, false
+			if got != tc.want {
+				t.Fatalf("cookie names:\n got %+v\nwant %+v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestDescribeReportsResolvedPasswordPolicy(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

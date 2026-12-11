@@ -64,13 +64,18 @@ type BrowserDescription struct {
 
 // CookieDescription names cookies without including any cookie values.
 // Domain and Path apply to session/refresh cookies in both app/admin contexts.
+// CSRFName and AdminCSRFName name the double-submit token cookies: a
+// server-side client that forwards a browser's cookies can send that cookie's
+// value as X-CSRF-Token instead of requesting a token first.
 type CookieDescription struct {
 	Name               string `json:"name"`
 	RefreshName        string `json:"refreshName"`
 	ChallengeName      string `json:"challengeName"`
+	CSRFName           string `json:"csrfName"`
 	AdminName          string `json:"adminName"`
 	AdminRefreshName   string `json:"adminRefreshName"`
 	AdminChallengeName string `json:"adminChallengeName"`
+	AdminCSRFName      string `json:"adminCsrfName"`
 	Domain             string `json:"domain"`
 	Path               string `json:"path"`
 	SameSite           string `json:"sameSite"`
@@ -312,9 +317,9 @@ func describeBrowser(c *Config) *BrowserDescription {
 	return &BrowserDescription{
 		APIURL: c.resolved.apiURL, AllowedOrigins: append([]string(nil), c.resolved.origins...),
 		Cookies: CookieDescription{
-			Name: b.Name, RefreshName: b.RefreshName, ChallengeName: b.ChallengeName,
+			Name: b.Name, RefreshName: b.RefreshName, ChallengeName: b.ChallengeName, CSRFName: b.CSRFName,
 			AdminName: b.AdminName, AdminRefreshName: b.AdminRefreshName, AdminChallengeName: b.AdminChallengeName,
-			Domain: b.Domain, Path: "/", SameSite: sameSite, Secure: c.resolved.cookieSecure, HTTPOnly: true,
+			AdminCSRFName: b.AdminCSRFName, Domain: b.Domain, Path: "/", SameSite: sameSite, Secure: c.resolved.cookieSecure, HTTPOnly: true,
 		},
 	}
 }

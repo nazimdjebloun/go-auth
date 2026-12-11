@@ -20,6 +20,12 @@ as each change lands.
   maximum length in Unicode code points, and whether a letter, uppercase
   letter, digit or special character is required, with defaults applied.
   Before, a frontend could only learn the policy from a rejected request.
+- `Describe()` reports the CSRF token cookie names in
+  `Browser.Cookies.CSRFName` and `AdminCSRFName` (`csrfName` and
+  `adminCsrfName` in JSON). A server-side client that forwards a browser's
+  cookies can then send that cookie's value as `X-CSRF-Token` instead of
+  first requesting `GET /auth/csrf-token`. Names only; values are never
+  included.
 
 ## Migrations
 
