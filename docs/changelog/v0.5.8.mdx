@@ -1,11 +1,12 @@
 ---
 title: "v0.5.8"
-description: "Performance and correctness fixes."
-date: "unreleased"
+description: "Token lookup indexes, a quieter recovery worker, more in Describe, and correctness fixes."
+date: "2026-12-11"
 ---
 
-Changes since v0.5.7. This release is still being prepared; entries are added
-as each change lands.
+Changes since v0.5.7. There are no breaking Go, configuration, HTTP or
+error-code changes. The schema moves to revision 7: apply its migration before
+starting v0.5.8 (see [Migrations](#migrations)).
 
 ## Configuration
 
@@ -48,6 +49,14 @@ as each change lands.
   blocks writes to `verification_tokens` (sign-in challenges, password resets,
   verification) until it commits; on a large table, schedule the migration
   for a quiet period. See [revision 7](../migrations.mdx#revision-7-token-lookup-indexes).
+- On SQLite, a migration whose `COMMIT` took longer than 5 seconds no longer
+  fails after committing. v0.5.7 gave the `COMMIT` the
+  `MigrationOptions.StatementTimeout`, but the 5 seconds for restoring the
+  connection's settings afterwards were counted from before the `COMMIT`, so
+  a slow commit used them up: the migration was applied, yet `Migrate`
+  returned `phase release/commit (uncertain=true) … context deadline
+  exceeded`. The 5 seconds now start when the `COMMIT` returns. PostgreSQL and
+  MySQL are unaffected.
 
 ## Invitations
 
@@ -73,6 +82,20 @@ as each change lands.
   instance now makes one query every 5 seconds, and a request enqueued on
   another instance waits at most that long.
 
+## Sessions
+
+- On MySQL, refreshing a session returns an error when the database cannot
+  report how many rows the refresh-token rotation updated. Before, the error
+  was discarded and the count read as zero, so a rotation that may have
+  succeeded was reported as a lost race or an expired session.
+
+## OAuth
+
+- Starting an OAuth sign-in or account link answers `internal_error` when the
+  random bytes for the state token cannot be read. Before, the error was
+  ignored and the state token was built from whatever the buffer held. The
+  PKCE verifier beside it and go-auth's token generator already checked it.
+
 ## Audit
 
 - `logout` audit events now name who logged out and from where. Before, every
@@ -83,3 +106,12 @@ as each change lands.
   agent. `Trusted().Logout(ctx, sessionID)` takes only a session ID, so it
   records the session's owner, read before the session is deleted, with no
   IP or user agent.
+
+## Toolchain
+
+- This repository builds and tests with Go 1.26.12 (`toolchain go1.26.12`),
+  which fixes several `net/http` vulnerabilities in Go 1.26.11, among them
+  GO-2026-7049, GO-2026-7051 and GO-2026-7052; govulncheck reports their
+  call paths through the Google OAuth provider and the audit webhook. Go
+  ignores the `toolchain` line when go-auth is a dependency, and the minimum
+  stays `go 1.26.0`: build your application with Go 1.26.12 or later.

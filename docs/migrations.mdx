@@ -334,7 +334,9 @@ _ = status
 `LockTimeout` (default 30 seconds) bounds waiting for another runner.
 `StatementTimeout` (default 5 minutes) bounds each migration statement and
 check. On SQLite the whole run is one transaction, so `StatementTimeout` also
-bounds the final `COMMIT`, which writes it to disk.
+bounds the final `COMMIT`, which writes it to disk. Restoring the connection's
+settings and releasing the lock afterwards get 5 seconds, counted from the end
+of the `COMMIT`.
 
 `AdoptSchema` takes `BaselineAdoptionOptions`; `RepairMigration` takes
 `MigrationRepairOptions`; `RetryMigration` takes `MigrationRetryOptions` with the
