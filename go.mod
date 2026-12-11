@@ -2,7 +2,7 @@ module github.com/nazimdjebloun/go-auth
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/go-sql-driver/mysql v1.9.2
