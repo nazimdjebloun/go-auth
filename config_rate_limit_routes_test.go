@@ -36,8 +36,7 @@ func TestRateLimitLibraryPatternsRejectNearMisses(t *testing.T) {
 		{"admin typo", "GET /admin/user", `(did you mean "GET /admin/users"?)`},
 		{"admin bulk typo", "POST /admin/users/bulk/bann", `(did you mean "POST /admin/users/bulk/ban"?)`},
 		{"trailing slash", "GET /auth/orgs/{orgID}/members/{$}", `(did you mean "GET /auth/orgs/{orgID}/members"?)`},
-		{"route without limiter", "PUT /auth/name", "names a go-auth route without a rate limiter, so the entry never applies"},
-		{"route without limiter, renamed wildcard", "DELETE /auth/sessions/{sessionID}", "names a go-auth route without a rate limiter"},
+		{"route without limiter", "GET /auth/csrf-token", "names a go-auth route without a rate limiter, so the entry never applies"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			issues := rateRouteIssues(t, WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{tc.pattern: rate}}))
@@ -47,6 +46,18 @@ func TestRateLimitLibraryPatternsRejectNearMisses(t *testing.T) {
 				t.Fatalf("issues=%+v", issues)
 			}
 		})
+	}
+
+	// Logout, the name change, session revocation and OAuth unlink took no
+	// limiter before v0.5.9; they now fall back to Default and accept
+	// overrides, including with renamed wildcards.
+	for _, pattern := range []string{routes.Logout, routes.ChangeName, "DELETE /auth/sessions/{id}", routes.RevokeManySessions, routes.RevokeAllSessions, routes.UnlinkOAuth} {
+		if issues := rateRouteIssues(t, WithRateLimit(RateLimitConfig{Routes: map[string]ratelimit.Rate{pattern: rate}})); len(issues) != 0 {
+			t.Errorf("Routes[%s]: issues=%+v", pattern, issues)
+		}
+		if issues := rateRouteIssues(t, WithRateLimit(RateLimitConfig{DisabledRoutes: []string{pattern}})); len(issues) != 0 {
+			t.Errorf("DisabledRoutes %s: issues=%+v", pattern, issues)
+		}
 	}
 
 	issues := rateRouteIssues(t, WithRateLimit(RateLimitConfig{DisabledRoutes: []string{"POST /auth/login", "POST /auth/refesh"}}))
@@ -138,7 +149,9 @@ func TestAllRoutesReflectsRateLimitWrapping(t *testing.T) {
 	for pattern, want := range map[string]bool{
 		routes.Login: true, routes.RefreshSession: true, routes.OAuthCallbackPost: true,
 		routes.CreateOrgInvite: true, routes.AdminListUsers: true,
-		routes.Logout: false, routes.ChangeName: false, routes.CSRFToken: false,
+		routes.Logout: true, routes.ChangeName: true, routes.RevokeSession: true,
+		routes.RevokeManySessions: true, routes.RevokeAllSessions: true, routes.UnlinkOAuth: true,
+		routes.CSRFToken: false,
 	} {
 		if got, ok := limited[pattern]; !ok || got != want {
 			t.Errorf("%s: limited=%t present=%t, want limited=%t", pattern, got, ok, want)

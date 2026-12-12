@@ -264,6 +264,33 @@ func TestPasswordConfirmationRoutesAreRateLimited(t *testing.T) {
 	}
 }
 
+// Logout, the name change and session revocation had no limiter before
+// v0.5.9. The limiter runs before CSRF and authentication, so a denied
+// request answers 429 without credentials.
+func TestSessionAndAccountWritesAreRateLimited(t *testing.T) {
+	a := buildAuth(t, minimalOpts(WithRateLimit(RateLimitConfig{Store: denyRateLimitStore{}}))...)
+	defer closeAuth(t, a)
+
+	for _, pattern := range []string{
+		routes.Logout, routes.ChangeName, routes.RevokeSession, routes.RevokeManySessions, routes.RevokeAllSessions,
+	} {
+		t.Run(pattern, func(t *testing.T) {
+			h, ok := a.Handler(pattern)
+			if !ok {
+				t.Fatal("enabled handler is missing")
+			}
+			method, path, _ := strings.Cut(pattern, " ")
+			req := httptest.NewRequest(method, strings.Replace(path, "{sessionID}", "s1", 1), nil)
+			req.SetPathValue("sessionID", "s1")
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, req)
+			if w.Code != http.StatusTooManyRequests {
+				t.Fatalf("status = %d, want %d", w.Code, http.StatusTooManyRequests)
+			}
+		})
+	}
+}
+
 func TestNew_WarnsWhenRateLimitUsesDefaultStore(t *testing.T) {
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
