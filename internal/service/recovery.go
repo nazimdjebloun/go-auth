@@ -17,8 +17,8 @@ import (
 // instead of 4, and a request enqueued on another instance waits at most the
 // current delay.
 const (
-	recoveryPollMin = 250 * time.Millisecond
-	recoveryPollMax = 5 * time.Second
+	recoveryPollFloor   = 250 * time.Millisecond
+	recoveryPollCeiling = 5 * time.Second
 )
 
 // RecoveryWorker owns delivery after the account-independent public enqueue.
@@ -46,7 +46,7 @@ func NewRecoveryWorker(store storage.RecoveryStore, password *PasswordService, v
 	}
 	w := &RecoveryWorker{
 		store: store, password: password, verify: verify, log: log,
-		wake: make(chan struct{}, 1), pollMin: recoveryPollMin, pollMax: recoveryPollMax,
+		wake: make(chan struct{}, 1), pollMin: recoveryPollFloor, pollMax: recoveryPollCeiling,
 	}
 	password.recovery = w.Queue()
 	verify.recovery = w.Queue()
