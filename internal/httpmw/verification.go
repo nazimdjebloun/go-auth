@@ -15,10 +15,7 @@ func RequireVerifiedEmail(required bool) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			user := User(r.Context())
 			if required && user != nil && !user.IsVerified {
-				writeJSON(w, http.StatusForbidden, map[string]string{
-					"error":   domain.ErrEmailNotVerified.Code,
-					"message": domain.ErrEmailNotVerified.Message,
-				}, slog.Default())
+				writeJSON(w, http.StatusForbidden, domain.ErrEmailNotVerified, slog.Default())
 				return
 			}
 			next.ServeHTTP(w, r)
