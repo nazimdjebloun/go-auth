@@ -121,9 +121,9 @@ It returns `sign_in` otherwise. A different account's cookie does not qualify.
 If optional session lookup fails because the database is unavailable, the
 request fails before consuming the one-time verification code.
 
-`GET /auth/me` remains a profile endpoint: its normal profile shape gains
-`step: "authenticated"`. When verification is pending, it returns only `id`,
-`email`, `isVerified: false`, and `step: "verify_email"`. Refresh similarly
+`GET /auth/me` returns the authentication response shape:
+`step: "authenticated"` with `user`, `session` and `hasPassword`. When
+verification is pending, it returns only `step: "verify_email"` and `email`. Refresh similarly
 returns the step and either session metadata or minimal pending status.
 Public resend responses remain generic and do not reveal whether an account
 exists. Session refresh, CSRF rotation and challenge binding keep their existing

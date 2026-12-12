@@ -143,7 +143,7 @@ Every event carries a `type`, a `severity` (`info` / `warning` / `error` / `crit
 | Organizations | `organization.created`, `organization.deleted`, `organization.member.invited`, `organization.member.removed`, `organization.member.role_changed` |
 | Admin — organizations | `admin.org.deleted`, `admin.org.member.added`, `admin.org.member.removed`, `admin.org.member.role_changed`, `admin.org.viewed` |
 
-This list can grow across versions — treat `event_type` as an opaque string in your filters rather than an exhaustive enum you validate against.
+This list can grow across versions — treat the event type as an opaque string in your filters rather than an exhaustive enum you validate against.
 
 With [app permissions](./app-permissions.mdx) enabled, querying audit records
 requires `goauth.app.audit.read` or the protected administrator identity, with
@@ -153,7 +153,7 @@ inside their database transaction; the local permission CLI always uses
 database-only, fail-closed audit. Removing library definitions records their
 removed role links, and reinstalling never restores those links.
 
-Events emitted before an account is resolved — failed/locked login, admin login failure, verification send, and password-reset request — leave `actor_id` null and put the submitted address in `metadata.email`. This keeps PostgreSQL's UUID-typed actor column valid while preserving the security signal.
+Events emitted before an account is resolved — failed/locked login, admin login failure, verification send, and password-reset request — leave the actor ID null and put the submitted address in `metadata.email`. This keeps PostgreSQL's UUID-typed actor column valid while preserving the security signal.
 
 <Callout type="info" title="Admin-organization events are always distinct from the self-service ones">
   A platform admin using `auth.Services().AdminOrg.AdminDeleteOrg`/`AdminRemoveMember`/`AdminUpdateMemberRole` publishes `admin.org.*`, never the plain `organization.*` type the org's own owner/admin would publish for the same action — so "the owner deleted their org" and "a platform admin force-deleted it" never look identical in the log. `admin.org.deleted` also carries the org's `name`/`slug` in its `metadata`, snapshotted at the moment of deletion — the `organizations` row is hard-deleted, so nothing else could resolve `orgId` back to a name afterward (the same limitation as the deleted-user email case below, applied to orgs).
@@ -169,21 +169,21 @@ Events emitted before an account is resolved — failed/locked login, admin logi
 |---|---|---|
 | `offset` | int | Default `0` |
 | `limit` | int | Default `50`, max `200` |
-| `event_type` | comma-separated string | Matches any of the listed types — `event_type=login.success,logout`. A single value still works exactly like before. |
-| `actor_id` | string | Who performed the action, by ID |
-| `actorEmail` | string | Who performed the action, by email — resolved to an ID server-side. `404 user_not_found` if no user has it. If both `actor_id` and `actorEmail` are given, `actorEmail` wins. |
-| `target_user_id` | string | Who the action was performed on, by ID |
+| `eventType` | comma-separated string | Matches any of the listed types — `eventType=login.success,logout`. |
+| `actorId` | string | Who performed the action, by ID |
+| `actorEmail` | string | Who performed the action, by email — resolved to an ID server-side. `404 user_not_found` if no user has it. If both `actorId` and `actorEmail` are given, `actorEmail` wins. |
+| `targetUserId` | string | Who the action was performed on, by ID |
 | `targetEmail` | string | Who the action was performed on, by email — same resolve-and-win rule as `actorEmail` |
-| `session_id` | string | |
-| `org_id` | string | |
+| `sessionId` | string | |
+| `orgId` | string | |
 | `deviceType` | string | Exact match against the parsed user agent's device type — `mobile`, `desktop`, `tablet`, or `bot` |
 | `ip` | string | Exact match against the stored IP |
 | `search` | string | Substring match across metadata, user agent, IP, and event type — a general free-text box, composes with every field filter above via AND |
-| `from`, `to` | RFC3339 datetime | Independently optional — either, both, or neither. Silently ignored if the value doesn't parse — no error, just no filter applied |
-| `success` | `true` \| `false` | Anything else is ignored |
+| `from`, `to` | RFC3339 datetime | Independently optional — either, both, or neither. A value that doesn't parse is `400 invalid_input` |
+| `success` | `true` \| `false` | Anything else is `400 invalid_input` |
 
 <Callout type="info" title="actorEmail/targetEmail only find currently-existing users">
-  Both resolve against the *current* `users` table by email. If the user was later deleted or changed their email, you can't look up their historical events this way — filter by `actor_id`/`target_user_id` instead if you already have it (e.g. from a linked event).
+  Both resolve against the *current* `users` table by email. If the user was later deleted or changed their email, you can't look up their historical events this way — filter by `actorId`/`targetUserId` instead if you already have it (e.g. from a linked event).
 </Callout>
 
 **Response** (`200 OK`)
@@ -233,7 +233,7 @@ The list response carries no total — fetch it from [Count audit logs](#count-a
 #### curl
 
 ```bash
-curl "https://api.myapp.com/admin/audit-logs?event_type=login.failed&limit=50" \
+curl "https://api.myapp.com/admin/audit-logs?eventType=login.failed&limit=50" \
   -H "Origin: https://myapp.com" \
   -b admin-cookies.txt
 ```
@@ -280,7 +280,7 @@ for {
 
 ```ts
 const { events } = await apiRequest(
-  API_BASE, "GET", "/admin/audit-logs?event_type=login.failed&limit=50"
+  API_BASE, "GET", "/admin/audit-logs?eventType=login.failed&limit=50"
 );
 ```
 
@@ -302,7 +302,7 @@ n, err := auth.Services().Admin.CountAuditLogs(ctx, api.AdminListAuditLogsInput{
 ```
 
 ```ts
-const { count } = await apiRequest(API_BASE, "GET", "/admin/audit-logs/count?event_type=login.failed");
+const { count } = await apiRequest(API_BASE, "GET", "/admin/audit-logs/count?eventType=login.failed");
 ```
 
 See [Client → Audit logs](./client/admin.mdx#audit-logs) for the wrapper.
@@ -313,7 +313,7 @@ See [Client → Audit logs](./client/admin.mdx#audit-logs) for the wrapper.
 
 ### List one user's audit logs — `GET /admin/users/{userID}/audit-logs`
 
-Identical query params and response shape to the endpoint above — this one just forces `target_user_id` to the `{userID}` in the path, overriding anything passed in the query string for `target_user_id`/`targetEmail`. Its total lives at `GET /admin/users/{userID}/audit-logs/count`.
+Identical query params and response shape to the endpoint above — this one takes the target from the `{userID}` in the path and does not read `targetUserId` or `targetEmail`. Its total lives at `GET /admin/users/{userID}/audit-logs/count`.
 
 #### curl
 

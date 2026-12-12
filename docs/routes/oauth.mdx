@@ -129,7 +129,7 @@ closed. Requires authentication `OAuth`, registration `OAuth`, and
 `InviteSignup`. `Auth:` Public, with mandatory CSRF and origin checks.
 
 ```json
-{ "inviteToken": "raw-token-from-the-invitation-link" }
+{ "code": "raw-token-from-the-invitation-link" }
 ```
 
 Returns `200 {"url":"https://provider.example/authorize?..."}` and the normal

@@ -69,7 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      setUser(await authApi.me());
+      const me = await authApi.me();
+      // While email verification is pending, /auth/me has no user.
+      setUser(me.user ? { ...me.user, hasPassword: me.hasPassword } : null);
       setError(null);
     } catch {
       setUser(null); // 401 here just means "not logged in", not a bug

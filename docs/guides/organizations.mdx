@@ -551,7 +551,7 @@ The same guards also work with `Auth.Handle` when a conventional `http.Handler` 
 
 An explicit `{orgID}` and the session's active organization are independent selections and can legitimately differ. `goauth.OrgRole` and `goauth.OrgPermission` authorize the path organization; `goauth.ActiveOrgRole` and `goauth.ActiveOrgPermission` authorize the active organization stored on the session. Choose one source for a route; guards that mix them panic at setup and use the resulting `scope.OrgID` all the way through its repository calls.
 
-**From a browser client**, `GET /auth/me` includes the current `session` alongside the user. Read `me.session.activeOrgId` to restore the active organization after a reload, and re-fetch after `setActive`/`clearActive` if you need confirmation. The field is also present in the [session-listing](./sessions.mdx#listing-sessions) responses.
+**From a browser client**, `GET /auth/me` includes the current `session` alongside the `user`. Read `me.session.activeOrgId` to restore the active organization after a reload, and re-fetch after `setActive`/`clearActive` if you need confirmation. The field is also present in the [session-listing](./sessions.mdx#listing-sessions) responses.
 
 ### Set active org — `PUT /auth/orgs/active`
 

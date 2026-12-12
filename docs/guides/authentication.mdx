@@ -213,8 +213,8 @@ if result.RequiresVerification {
 
 Result types never put a credential into JSON. Session and refresh tokens,
 challenge binding tokens and OAuth state are tagged `json:"-"`, so encoding a
-result can't leak them. For a JSON body, send `api.AuthenticationResponse`, the
-credential-free shape the built-in handlers return, and deliver the tokens
+result can't leak them. For a JSON body, send `httpapi.AuthenticationResponse`,
+the credential-free shape the built-in handlers return, and deliver the tokens
 through cookies or your own channel.
 
 ---
@@ -696,8 +696,8 @@ For account deletion and name changes, see [User management](./user-management.m
 
 `RequireEmailVerification` is a global access requirement. Enabling it later
 restricts existing unverified accounts on their next protected request.
-`GET /auth/me` returns only the account ID, email, `isVerified: false`, and
-`step: "verify_email"`; render the same verification screen used after
+`GET /auth/me` returns only `step: "verify_email"` and the account's
+email; render the same verification screen used after
 signup. Send a code on an explicit user action, not every page load. Verification,
 resend and logout remain available. After successful verification, the retained
 session resumes protected access without another login. Signup that never

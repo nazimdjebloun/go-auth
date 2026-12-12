@@ -150,19 +150,22 @@ That `401` is worth more than a `200` with a null body would be. It comes from `
 
 ### `GET /auth/me` — Auth required
 
-Returns the authenticated user plus whether they have a password set (relevant for OAuth-only accounts, which can be `null`-password).
+Returns `step`, the authenticated `user`, the current `session`, and `hasPassword`, whether the account has a password set (relevant for OAuth-only accounts, which can be `null`-password). It is the shape `POST /auth/login` and the other authentication routes return, plus `hasPassword`.
 
 ```json
 {
-  "id": "b3f1...",
-  "email": "ada@example.com",
-  "name": "Ada Lovelace",
-  "role": "user",
-  "isVerified": true,
-  "isBanned": false,
-  "orgOwnerCount": 0,
-  "createdAt": "2026-08-09T12:00:00Z",
-  "updatedAt": "2026-08-09T12:00:00Z",
+  "step": "authenticated",
+  "user": {
+    "id": "b3f1...",
+    "email": "ada@example.com",
+    "name": "Ada Lovelace",
+    "role": "user",
+    "isVerified": true,
+    "isBanned": false,
+    "orgOwnerCount": 0,
+    "createdAt": "2026-08-09T12:00:00Z",
+    "updatedAt": "2026-08-09T12:00:00Z"
+  },
   "hasPassword": true,
   "session": {
     "id": "9c2e...",
@@ -242,6 +245,7 @@ Inside a handler registered with `Handle`, `HandleFunc` or `RequireAuth`, `middl
 
 ```ts
 const me = await apiRequest(API_BASE, "GET", "/auth/me");
+// me.user is the account; me.session is the current session
 ```
 
 ## Refreshing tokens

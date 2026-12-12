@@ -361,7 +361,7 @@ Lists pending invitations. `Auth:` Session, org admin.
 | `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `search` | string | none | Optional | Matches email |
 | `role` | string | none | Optional | `owner`, `admin`, or `member`; anything else is `400 invalid_input` |
-| `status` | string | none | Optional | `pending` or `expired`; anything else is ignored |
+| `status` | string | none | Optional | `pending` or `expired`; anything else is `400 invalid_input` |
 | `orderBy` | string | `created_at` | Optional | Or `expires_at`, `email`, `role` |
 | `orderDirection` | string | `desc` | Optional | Or `asc` |
 

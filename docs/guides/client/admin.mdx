@@ -138,18 +138,18 @@ const { logins: userLogins } = await adminApi.getLoginActivity(from, to, userId)
 `listAuditLogs()` with no filters returns everything in the audit log, paginated — it's never a 404, even if audit logging was never enabled server-side (that just means the table is empty).
 
 ```ts
-const { events } = await adminApi.listAuditLogs({ event_type: "login.failed", limit: 50 });
-const { count } = await adminApi.countAuditLogs({ event_type: "login.failed" });
+const { events } = await adminApi.listAuditLogs({ eventType: "login.failed", limit: 50 });
+const { count } = await adminApi.countAuditLogs({ eventType: "login.failed" });
 
-// event_type takes a comma-separated list — matches any of them
-const failures = await adminApi.listAuditLogs({ event_type: "login.failed,admin.login.failed" });
+// eventType takes a comma-separated list — matches any of them
+const failures = await adminApi.listAuditLogs({ eventType: "login.failed,admin.login.failed" });
 
 // actorEmail/targetEmail resolve to a user ID server-side — no need to
 // already know the UUID. 404 user_not_found if no user has that email.
 const byActor = await adminApi.listAuditLogs({ actorEmail: "ada@example.com" });
 
 // deviceType filters on the parsed user agent: mobile, desktop, tablet, bot
-const mobileLogins = await adminApi.listAuditLogs({ event_type: "login.success", deviceType: "mobile" });
+const mobileLogins = await adminApi.listAuditLogs({ eventType: "login.success", deviceType: "mobile" });
 ```
 
 ### Audit logs data table
@@ -235,7 +235,7 @@ export function AuditLogsTable() {
           <Input
             placeholder="Event type (e.g. login.failed)"
             className="w-48"
-            onChange={(e) => { setFilters({ ...filters, event_type: e.target.value }); setOffset(0); }}
+            onChange={(e) => { setFilters({ ...filters, eventType: e.target.value }); setOffset(0); }}
           />
           <Input
             placeholder="Actor email"
@@ -296,7 +296,7 @@ export function AuditLogsTable() {
 For a user detail page, scope the query to one user:
 
 ```ts
-const { events } = await adminApi.listUserAuditLogs(userId, { event_type: "login.failed" });
+const { events } = await adminApi.listUserAuditLogs(userId, { eventType: "login.failed" });
 const { count } = await adminApi.countUserAuditLogs(userId);
 ```
 

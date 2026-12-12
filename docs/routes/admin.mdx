@@ -59,7 +59,7 @@ Complete with `POST /auth/2fa/verify` (`{challengeId, code}`).
 
 GET /admin/users · `routes.AdminListUsers`
 
-Paginated user list with filters. Invalid `role` values and unparsable dates are ignored, not errors.
+Paginated user list with filters. A filter value that does not parse (a `role` other than `admin` or `user`, a boolean other than `true` or `false`, a date that is not RFC 3339) is `400 invalid_input`.
 
 **Query:**
 
@@ -73,7 +73,7 @@ Paginated user list with filters. Invalid `role` values and unparsable dates are
 | `isBanned` | bool | none | Optional | `true` or `false` |
 | `isVerified` | bool | none | Optional | `true` or `false` |
 | `twoFactorEnabled` | bool | none | Optional | `true` or `false` |
-| `neverLoggedIn` | bool | none | Optional | `true` only (`last_login_at IS NULL`) |
+| `neverLoggedIn` | bool | none | Optional | `true` selects `last_login_at IS NULL`; `false` selects all |
 | `lastLoginBefore` | RFC3339 | none | Optional | `last_login_at < X` |
 | `orderBy` | string | `created_at` | Optional | Or `updated_at` |
 | `orderDirection` | string | `desc` | Optional | Or `asc` |
@@ -92,7 +92,7 @@ There is no `total`; use the count route below.
 
 GET /admin/users/count · `routes.AdminCountUsers`
 
-Same filters as list; pagination is ignored. Sorting is validated when supplied, then ignored.
+Same filters as list. Paging and sort parameters are not read.
 
 **Response** (`200 OK`):
 
@@ -330,13 +330,13 @@ Active sessions platform-wide. Same base condition as user sessions (not revoked
 | `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `userId` | string | none | Optional | One user's sessions |
 | `ip` | string | none | Optional | Exact IP match |
-| `search` | string | none | Optional | Matches user email/name |
-| `createdAfter` | RFC3339 | none | Optional | Unparsable values ignored |
-| `createdBefore` | RFC3339 | none | Optional | Unparsable values ignored |
-| `expiresAfter` | RFC3339 | none | Optional | Unparsable values ignored |
-| `expiresBefore` | RFC3339 | none | Optional | Unparsable values ignored |
-| `lastActiveAfter` | RFC3339 | none | Optional | Unparsable values ignored |
-| `lastActiveBefore` | RFC3339 | none | Optional | Unparsable values ignored |
+| `search` | string | none | Optional | Matches part of the IP or user agent |
+| `createdAfter` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `createdBefore` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `expiresAfter` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `expiresBefore` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `lastActiveAfter` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `lastActiveBefore` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
 | `orderBy` | string | `created_at` | Optional | Or `expires_at`, `last_active_at` |
 | `orderDirection` | string | `desc` | Optional | Or `asc` |
 
@@ -389,27 +389,27 @@ Per-item codes are the single-user action's codes (`user_already_banned`, `last_
 
 ## Audit logs
 
-User audit rows with resolved actor/target emails. The per-user route overrides any `target_user_id`/`targetEmail` query params with the path ID.
+User audit rows with resolved actor/target emails. The per-user route takes its target from the path and does not read `targetUserId` or `targetEmail`.
 
 **Query:**
 
 | Param | Type | Default | Required | Notes |
 |---|---|---|---|---|
-| `offset` | int | none | Optional | Passed to the service as given |
-| `limit` | int | none | Optional | Passed to the service as given |
-| `event_type` | string | none | Optional | Comma-separated list |
-| `actor_id` | string | none | Optional | Actor user UUID |
+| `offset` | int | `0` | Optional | |
+| `limit` | int | `50` | Optional | 1–200, default `50` |
+| `eventType` | string | none | Optional | Comma-separated list |
+| `actorId` | string | none | Optional | Actor user UUID |
 | `actorEmail` | string | none | Optional | Actor email match |
-| `target_user_id` | string | none | Optional | Target user UUID |
+| `targetUserId` | string | none | Optional | Target user UUID |
 | `targetEmail` | string | none | Optional | Target email match |
-| `session_id` | string | none | Optional | Session UUID |
-| `org_id` | string | none | Optional | Org UUID |
+| `sessionId` | string | none | Optional | Session UUID |
+| `orgId` | string | none | Optional | Org UUID |
 | `deviceType` | string | none | Optional | `mobile`, `desktop`, `tablet`, `bot` (from the parsed user agent) |
 | `ip` | string | none | Optional | Exact IP match |
 | `search` | string | none | Optional | Text search |
-| `from` | RFC3339 | none | Optional | Unparsable values ignored |
-| `to` | RFC3339 | none | Optional | Unparsable values ignored |
-| `success` | bool | none | Optional | `true` or `false` |
+| `from` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `to` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `success` | bool | none | Optional | `true` or `false`; anything else is `400 invalid_input` |
 
 ### List audit logs
 
@@ -447,7 +447,7 @@ Scoped to one user; same query params.
 
 | Param | Type | Required | Notes |
 |---|---|---|---|
-| `userID` | string | Required | The user UUID (overrides `target_user_id`/`targetEmail`) |
+| `userID` | string | Required | The user UUID (replaces `targetUserId`/`targetEmail`) |
 
 **Response** (`200 OK`):
 
@@ -556,8 +556,8 @@ GET /admin/orgs · `routes.AdminListOrgs`
 | `offset` | int | `0` | Optional | |
 | `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `search` | string | none | Optional | Matches name or slug |
-| `createdAfter` | RFC3339 | none | Optional | Unparsable values ignored |
-| `createdBefore` | RFC3339 | none | Optional | Unparsable values ignored |
+| `createdAfter` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `createdBefore` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
 | `orderBy` | string | `name` | Optional | Or `created_at`, `member_count` |
 | `orderDirection` | string | `asc` | Optional | Or `desc` |
 
@@ -827,7 +827,7 @@ GET /admin/invites · `routes.AdminListInvites`
 | `offset` | int | `0` | Optional | |
 | `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
 | `search` | string | none | Optional | Matches email |
-| `status` | string | none | Optional | `pending`, `accepted`, `revoked`, or `expired` |
+| `status` | string | none | Optional | `pending`, `accepted`, `revoked`, or `expired`; anything else is `400 invalid_input` |
 | `orderBy` | string | `created_at` | Optional | Or `expires_at`, `email`, `status` |
 | `orderDirection` | string | `desc` | Optional | Or `asc` |
 

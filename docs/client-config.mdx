@@ -233,7 +233,17 @@ export interface AuthUser {
   appRoleId?: string
   isVerified: boolean
   twoFactorEnabled: boolean
-  hasPassword?: boolean // included by /auth/me
+  hasPassword?: boolean // copied from /auth/me
+}
+
+// GET /auth/me. While email verification is pending, only step and email
+// are set.
+export interface MeResponse {
+  step: "authenticated" | "verify_email"
+  user?: AuthUser
+  email?: string
+  hasPassword?: boolean
+  session?: { id: string; activeOrgId?: string; activeOrgRole?: string }
 }
 
 export interface LoginOutcome {
@@ -256,7 +266,7 @@ export const authApi = {
       "POST", "/auth/2fa/resend", { challengeId }
     ),
   logout: () => apiRequest("POST", "/auth/logout"),
-  me: () => apiRequest<AuthUser>("GET", "/auth/me"),
+  me: () => apiRequest<MeResponse>("GET", "/auth/me"),
 }
 ```
 
@@ -350,7 +360,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      setUser(await authApi.me())
+      const me = await authApi.me()
+      setUser(me.user ? { ...me.user, hasPassword: me.hasPassword } : null)
       setError(null)
     } catch {
       setUser(null)
@@ -651,8 +662,8 @@ export async function proxy(request: NextRequest) {
     response = NextResponse.redirect(new URL("/login", request.url))
   } else {
     try {
-      const user: { role?: string } = await res.json()
-      response = isAdmin && user.role !== "admin"
+      const me: { user?: { role?: string } } = await res.json()
+      response = isAdmin && me.user?.role !== "admin"
         ? NextResponse.redirect(new URL("/", request.url))
         : NextResponse.next({ request: { headers: requestHeaders } })
     } catch {
@@ -790,8 +801,8 @@ Full working example applications are on the way:
 ## Verification required on an existing session
 
 Check `/auth/me` before rendering protected pages. When it returns
-`step: "verify_email"`, only `id`, `email` and `isVerified: false` accompany
-that flag; do not treat the response as a complete user profile. Render the
+`step: "verify_email"`, only `email` accompanies that flag, and there is no
+`user`; do not treat the response as a signed-in profile. Render the
 verification screen, retain the session, and fetch `/auth/me` again after code
 confirmation. Protected requests may return `403 email_not_verified` if the
 policy changes while the app is open; handle that response the same way.

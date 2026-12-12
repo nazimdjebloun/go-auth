@@ -4,7 +4,65 @@ description: "An OpenAPI 3.1 spec for every route, named HTTP request and respon
 date: "2026-12-12"
 ---
 
-Changes since v0.5.8.
+Changes since v0.5.8. There are breaking HTTP changes to `GET /auth/me`,
+OAuth invited signup, the audit log filters and malformed query filters, and
+one breaking Go change: `api.AuthenticationResponse` moved to the new
+`httpapi` package. See [HTTP API](#http-api) and [Go API](#go-api). There are
+no schema or configuration changes.
+
+## HTTP API
+
+- `GET /auth/me` returns the same shape as the other authentication
+  responses: `{step, user, session, hasPassword}`. Before, the account's
+  fields were at the top level beside `step`, `hasPassword` and `session`, so
+  a client read `me.email` where it now reads `me.user.email`. While email
+  verification is pending, it returns `{step: "verify_email", email}`, as
+  `POST /auth/refresh` already did; before, it also returned `id` and
+  `isVerified: false`. The pending response still includes neither the
+  account's role nor its session.
+- `POST /auth/oauth/{provider}/invite` takes the invitation token as `code`,
+  the name `POST /auth/invite/lookup` and `POST /auth/invite/register`
+  already use, instead of `inviteToken`. A body with `inviteToken` is now
+  `400 invalid_json` (`Unknown field "inviteToken"`).
+- The audit log filters on `GET /admin/audit-logs`,
+  `GET /admin/users/{userID}/audit-logs` and their `/count` routes are
+  camelCase like every other query parameter: `event_type` is `eventType`,
+  `actor_id` is `actorId`, `target_user_id` is `targetUserId`, `session_id`
+  is `sessionId` and `org_id` is `orgId`. The old names are no longer read,
+  so a request that still sends them gets the unfiltered list.
+- A query filter that is present but does not parse is `400 invalid_input`
+  naming the parameter, on every route. Before, several were dropped
+  silently, so the list came back wider than asked: a `role` other than
+  `admin` or `user` and a non-boolean `isBanned`, `isVerified` or
+  `twoFactorEnabled` on `GET /admin/users`; a `lastLoginBefore`,
+  `createdAfter`, `expiresBefore` or other time that is not RFC 3339 on the
+  admin user, session and organization lists; `from`, `to` and `success` on
+  the audit logs; an organization invitation `status` other than `pending`
+  or `expired`; and a platform invitation `status` other than `pending`,
+  `accepted`, `revoked` or `expired`, which used to match nothing. Their
+  `/count` routes behave the same. An empty value, such as `role=`, is
+  still no filter. See [query parameters](../routes/index.mdx#query-parameters).
+- `/count` routes read only their list's filters. Before, the admin user,
+  session and organization counts also rejected an unknown `orderBy` or
+  `orderDirection` that they then ignored; now no count reads sort or paging
+  parameters.
+- `GET /auth/oauth/providers` reports `createdAt` with fractional seconds,
+  like every other timestamp. Before, it was cut to whole seconds.
+- `GET /admin/sessions` `search` matches part of the IP or user agent. The
+  routes reference said it matched the account's name or email; it never did.
+
+## Go API
+
+- New package `httpapi` holds the JSON request bodies, query parameters and
+  response bodies of the built-in routes, such as `httpapi.LoginRequest`,
+  `httpapi.ListUsersQuery` and `httpapi.SessionListResponse`. A Go client can
+  decode responses into them, and the OpenAPI document is generated from
+  them.
+- `api.AuthenticationResponse` is now `httpapi.AuthenticationResponse`, with
+  the same fields and JSON. `api.AuthStep` and its constants stay in `api`.
+- The string enums in `api` and `domain`, such as `api.SortDirection`,
+  `api.UserSortField`, `api.AuthStep`, `domain.Role` and `domain.OrgRole`,
+  gain an `Enum() []string` method that lists their values.
 
 ## Rate limiting
 

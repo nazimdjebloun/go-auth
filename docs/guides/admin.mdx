@@ -222,12 +222,12 @@ setAdminUser(verified.user); // session cookies are now set
 | `limit` | int | `20` | Max `100` |
 | `email` | string | — | Exact match |
 | `search` | string | — | Matches name or email |
-| `role` | string | — | `admin` or `user` only — any other value is silently ignored, not applied as a filter |
-| `isBanned` | bool | — | `true` or `false` — anything else is ignored, not applied as a filter |
-| `isVerified` | bool | — | `true` or `false` — anything else is ignored, not applied as a filter |
-| `twoFactorEnabled` | bool | — | `true` or `false` — anything else is ignored, not applied as a filter |
-| `neverLoggedIn` | bool | — | `true` only — `last_login_at IS NULL`. Registered but never logged in since. |
-| `lastLoginBefore` | RFC3339 timestamp | — | `last_login_at < X`, excluding users who've never logged in (that's `neverLoggedIn`'s job) — "logged in before, gone dormant since." Composable with `neverLoggedIn` for two different questions in one dashboard. |
+| `role` | string | — | `admin` or `user`; any other value is a **400** |
+| `isBanned` | bool | — | `true` or `false`; anything else is a **400** |
+| `isVerified` | bool | — | `true` or `false`; anything else is a **400** |
+| `twoFactorEnabled` | bool | — | `true` or `false`; anything else is a **400** |
+| `neverLoggedIn` | bool | — | `true` selects `last_login_at IS NULL`: registered but never logged in since. `false` selects all. |
+| `lastLoginBefore` | RFC3339 timestamp | — | Anything else is a **400**. `last_login_at < X`, excluding users who've never logged in (that's `neverLoggedIn`'s job) — "logged in before, gone dormant since." Composable with `neverLoggedIn` for two different questions in one dashboard. |
 | `orderBy` | string | `created_at` | Or `updated_at`; an explicitly supplied unsupported value is a **400** |
 | `orderDirection` | string | `desc` | Or `asc`; an explicitly supplied unsupported value is a **400** |
 
@@ -291,7 +291,7 @@ const { users } = await apiRequest("GET", "/admin/users?limit=20&search=ada");
 
 The matching total for [List users](#list-users--get-adminusers), split into its own call: `List` no longer runs a `COUNT(*)` on every page, so a paginated table fetches the count once per filter change instead of once per page.
 
-**Query params**: the filter params of [List users](#list-users--get-adminusers) (`email`, `search`, `role`, `isBanned`, `isVerified`, `twoFactorEnabled`, `neverLoggedIn`, `lastLoginBefore`). `offset` and `limit` are ignored. `orderBy` and `orderDirection` are also ignored after validation: omitted values use the list defaults, and explicitly unsupported values return `400 invalid_input`.
+**Query params**: the filter params of [List users](#list-users--get-adminusers) (`email`, `search`, `role`, `isBanned`, `isVerified`, `twoFactorEnabled`, `neverLoggedIn`, `lastLoginBefore`). Paging and sort parameters are not read.
 
 **Response** (`200 OK`): `{ "count": 150 }`
 
@@ -678,7 +678,7 @@ await apiRequest("DELETE", `/admin/users/${userId}/sessions`);
 
 The incident-response view: active sessions platform-wide, not scoped to one user. Same base condition as `ListUserSessions` (not revoked, not yet expired), plus optional filters.
 
-Query (all optional): `offset`, `limit` (default `20`, max `100`); `userId`, `ip`, `search` (substring-matches `ip`/user agent); `createdAfter`, `createdBefore`, `expiresAfter`, `expiresBefore`, `lastActiveAfter`, `lastActiveBefore` (RFC3339); `orderBy` (`created_at` default, `expires_at`, `last_active_at`); `orderDirection` (`desc` default, `asc`).
+Query (all optional): `offset`, `limit` (default `20`, max `100`); `userId`, `ip`, `search` (substring-matches `ip`/user agent); `createdAfter`, `createdBefore`, `expiresAfter`, `expiresBefore`, `lastActiveAfter`, `lastActiveBefore` (RFC3339; anything else is a **400**); `orderBy` (`created_at` default, `expires_at`, `last_active_at`); `orderDirection` (`desc` default, `asc`).
 
 **Response**: `{ "sessions": [...], "limit": 20, "offset": 0 }` — no total; use `GET /admin/sessions/count` (below).
 
@@ -715,7 +715,7 @@ const { sessions } = await apiRequest("GET", "/admin/sessions?ip=203.0.113.9");
 
 ### Count sessions — `GET /admin/sessions/count`
 
-Total for the filter above, on its own call (same rationale as [Count users](#count-users--get-adminuserscount)). Takes every filter param of `GET /admin/sessions`; `offset`/`limit` are ignored, and `orderBy`/`orderDirection` are validated then ignored.
+Total for the filter above, on its own call (same rationale as [Count users](#count-users--get-adminuserscount)). Takes every filter param of `GET /admin/sessions`; paging and sort parameters are not read.
 
 **Response**: `{ "count": 5 }`
 
@@ -934,7 +934,7 @@ Platform-admin oversight of organizations: list any org, view one regardless of 
 
 ### List organizations — `GET /admin/orgs`
 
-Query (all optional): `search` (matches name or slug), `createdAfter`, `createdBefore` (RFC3339), `orderBy` (`name` default, `created_at`, `member_count`), `orderDirection` (`asc` default, `desc`), `offset`, `limit` (1–100, default `20`; see [paging](../routes/index.mdx#paging)).
+Query (all optional): `search` (matches name or slug), `createdAfter`, `createdBefore` (RFC3339; anything else is a **400**), `orderBy` (`name` default, `created_at`, `member_count`), `orderDirection` (`asc` default, `desc`), `offset`, `limit` (1–100, default `20`; see [paging](../routes/index.mdx#paging)).
 
 **Response**: `{ "orgs": [...], "limit": 20, "offset": 0 }` — no total; use `GET /admin/orgs/count` (below).
 
@@ -969,7 +969,7 @@ const { orgs } = await apiRequest("GET", "/admin/orgs?search=acme");
 
 ### Count organizations — `GET /admin/orgs/count`
 
-Total for [List organizations](#list-organizations--get-adminorgs), split out for the same reason as [Count users](#count-users--get-adminuserscount). Accepts `search`, `createdAfter`, `createdBefore`; ignores `offset`/`limit`, and validates then ignores `orderBy`/`orderDirection`.
+Total for [List organizations](#list-organizations--get-adminorgs), split out for the same reason as [Count users](#count-users--get-adminuserscount). Accepts `search`, `createdAfter`, `createdBefore`; paging and sort parameters are not read.
 
 **Response**: `{ "count": 42 }`
 
@@ -1049,7 +1049,7 @@ const { members } = await apiRequest("GET", "/admin/orgs/org-123/members");
 
 ### Count an organization's members — `GET /admin/orgs/{orgID}/members/count`
 
-Total for the list above. Accepts `role` and `search`; ignores pagination and validates then ignores ordering. Does **not** publish an audit event — it exposes only a number, not member data.
+Total for the list above. Accepts `role` and `search`; paging and sort parameters are not read. Does **not** publish an audit event — it exposes only a number, not member data.
 
 **Response**: `{ "count": 12 }`
 
@@ -1110,7 +1110,7 @@ const { orgs } = await apiRequest("GET", "/admin/users/user-123/orgs?role=owner"
 
 ### Count a user's organizations — `GET /admin/users/{userID}/orgs/count`
 
-Total for the list above. Accepts `search` and `role`; ignores pagination and validates then ignores ordering.
+Total for the list above. Accepts `search` and `role`; paging and sort parameters are not read.
 
 **Response**: `{ "count": 3 }`
 

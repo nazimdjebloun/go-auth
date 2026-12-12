@@ -203,7 +203,7 @@ export const authApi = {
     apiRequest<{ challengeId: string; expiresAt: string; codeSent: boolean }>(
       "POST", "/auth/2fa/resend", { challengeId }
     ),
-  me: () => apiRequest<AuthUser>("GET", "/auth/me"),
+  me: () => apiRequest<{ user?: AuthUser }>("GET", "/auth/me"),
   logout: () => apiRequest("POST", "/auth/logout"),
 }
 ```
@@ -332,8 +332,8 @@ const AuthContext = createContext<AuthContextValue | null>(null)
  * Without this the panel renders its whole shell and then 403s on every
  * /admin/* call it makes.
  */
-function requireAdmin(user: AuthUser): AuthUser | null {
-  return user.role === "admin" ? user : null
+function requireAdmin(user: AuthUser | undefined): AuthUser | null {
+  return user?.role === "admin" ? user : null
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -343,7 +343,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      setUser(requireAdmin(await authApi.me()))
+      setUser(requireAdmin((await authApi.me()).user))
     } catch {
       setUser(null)
     } finally {
@@ -411,7 +411,7 @@ With app permissions disabled, `/admin/*` checks the admin role and required ses
 
 ```ts
 // Check once, on session load:
-const user = requireAdmin(await authApi.me())
+const user = requireAdmin((await authApi.me()).user)
 setUser(user) // null if not admin → shows login screen
 ```
 

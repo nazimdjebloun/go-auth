@@ -171,10 +171,10 @@ Terminates the current session and clears both cookies. `Auth:` Session.
 
 GET /auth/me · `routes.Me`
 
-Returns the caller: full user object, whether the account has a password, and the current session (token hashes are never serialized). `Auth:` Session. When email verification is required and the account is unverified, the response is restricted instead:
+Returns the caller in the same shape as the other authentication responses: `step`, the `user`, whether the account has a password, and the current `session` (token hashes are never serialized). `Auth:` Session. When email verification is required and the account is unverified, the response is restricted to the step and address, as `POST /auth/refresh` returns:
 
 ```json
-{ "id": "...", "email": "alice@example.com", "isVerified": false, "step": "verify_email" }
+{ "step": "verify_email", "email": "alice@example.com" }
 ```
 
 Show the verification page before protected content. The session is retained;
@@ -187,16 +187,18 @@ fetch `/auth/me` again to load the full profile and session.
 ```json
 {
   "step": "authenticated",
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "email": "user@example.com",
-  "name": "Ada",
-  "role": "user",
-  "isVerified": true,
-  "twoFactorEnabled": false,
-  "createdAt": "2025-01-01T00:00:00Z",
-  "updatedAt": "2025-01-01T00:00:00Z",
-  "hasPassword": true,
-  "session": { "...": "full session object" }
+  "user": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "user@example.com",
+    "name": "Ada",
+    "role": "user",
+    "isVerified": true,
+    "twoFactorEnabled": false,
+    "createdAt": "2025-01-01T00:00:00Z",
+    "updatedAt": "2025-01-01T00:00:00Z"
+  },
+  "session": { "...": "full session object" },
+  "hasPassword": true
 }
 ```
 

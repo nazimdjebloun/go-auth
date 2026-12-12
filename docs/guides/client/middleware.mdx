@@ -120,8 +120,8 @@ export async function middleware(request: NextRequest) {
         const access = await accessResponse.json();
         allowed = access.isFullAccess || access.permissionKeys.includes(ADMIN_PAGE_PERMISSION);
       } else {
-        const user = await res.json();
-        allowed = user.role === "admin";
+        const me = await res.json();
+        allowed = me.user?.role === "admin";
       }
       if (!allowed) return finish(NextResponse.redirect(new URL("/", request.url)));
     }
