@@ -85,7 +85,7 @@ func TestEveryListSharesThePagingRuleAndShape(t *testing.T) {
 func TestEveryListAndCountRouteIsRateLimited(t *testing.T) {
 	limited := map[string]bool{}
 	for _, route := range libraryRoutes() {
-		limited[route.Pattern] = route.RateLimited
+		limited[route.Pattern] = route.RateLimited()
 	}
 	for name, pattern := range declaredRoutes(t) {
 		name = strings.TrimPrefix(name, "Admin")

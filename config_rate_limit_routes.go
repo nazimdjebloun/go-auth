@@ -60,7 +60,7 @@ func libraryRatePatternProblem(pattern string) string {
 		if route.Pattern != pattern && (route.method != method || route.host != host || wildcardShape(route.path) != wildcardShape(path)) {
 			continue
 		}
-		if route.RateLimited {
+		if route.RateLimited() {
 			return "" // the built-in table and most overrides name a route exactly
 		}
 		// go-auth registers this route itself, so it cannot be the
@@ -72,7 +72,7 @@ func libraryRatePatternProblem(pattern string) string {
 		return ""
 	}
 	for _, route := range builtins {
-		if route.RateLimited && route.overlaps(own, method, host, path) {
+		if route.RateLimited() && route.overlaps(own, method, host, path) {
 			return ""
 		}
 	}
@@ -219,7 +219,7 @@ func closestLibraryRoute(pattern string) string {
 	_, _, path := splitRoutePattern(pattern)
 	best, bestDistance := "", min(4, max(2, len(pattern)/6))+1
 	for _, route := range libraryRoutes() {
-		if !route.RateLimited || route.path == path {
+		if !route.RateLimited() || route.path == path {
 			continue
 		}
 		distance := editDistance(pattern, route.Pattern)

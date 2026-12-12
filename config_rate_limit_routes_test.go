@@ -144,7 +144,7 @@ func TestRateLimitOverrideWithOtherWildcardNamesReplacesTheDefault(t *testing.T)
 func TestAllRoutesReflectsRateLimitWrapping(t *testing.T) {
 	limited := map[string]bool{}
 	for _, route := range httproutes.AllRoutes() {
-		limited[route.Pattern] = route.RateLimited
+		limited[route.Pattern] = route.RateLimited()
 	}
 	for pattern, want := range map[string]bool{
 		routes.Login: true, routes.RefreshSession: true, routes.OAuthCallbackPost: true,

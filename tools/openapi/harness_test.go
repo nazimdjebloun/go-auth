@@ -449,10 +449,10 @@ func (r *recorder) checkShapes(t *testing.T) {
 	}
 	got = append(got, '\n')
 	if *update {
-		if err := os.MkdirAll("testdata", 0o755); err != nil {
+		if err := os.MkdirAll("testdata", 0o750); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(shapesGolden, got, 0o644); err != nil {
+		if err := os.WriteFile(shapesGolden, got, 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return

@@ -43,7 +43,16 @@ func describe(h http.Handler) string {
 		h = m.next
 	}
 	name := fmt.Sprintf("%T", h)
-	if fn, ok := h.(http.HandlerFunc); ok {
+	var fn any
+	switch b := h.(type) {
+	case http.HandlerFunc:
+		fn = b
+	case bound:
+		fn = b.fn
+	case boundOAuth:
+		fn = b.fn
+	}
+	if fn != nil {
 		name = runtime.FuncForPC(reflect.ValueOf(fn).Pointer()).Name()
 		name = strings.TrimPrefix(name, "github.com/nazimdjebloun/go-auth/internal/")
 		name = strings.TrimSuffix(name, "-fm")
@@ -136,10 +145,7 @@ func TestRouteChainsMatchGolden(t *testing.T) {
 	got := b.String()
 	const golden = "testdata/chains.golden"
 	if *updateChains {
-		if err := os.MkdirAll("testdata", 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
+		if err := os.WriteFile(golden, []byte(got), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return
