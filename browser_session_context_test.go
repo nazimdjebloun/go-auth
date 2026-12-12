@@ -107,7 +107,7 @@ func TestBrowserSessionContexts_IndependentOnOneAPIHost(t *testing.T) {
 	request("admin", "POST", "/auth/admin/login", map[string]string{"email": adminUser.Email, "password": "Passw0rd!"}, 200)
 	appMe := request("", "GET", "/auth/me", nil, 200)
 	adminMe := request("admin", "GET", "/auth/me", nil, 200)
-	if appMe["id"] != user.User.ID || adminMe["id"] != adminUser.ID {
+	if appMe["user"].(map[string]any)["id"] != user.User.ID || adminMe["user"].(map[string]any)["id"] != adminUser.ID {
 		t.Fatal("contexts resolved the wrong identities")
 	}
 	if tokens[""] != appToken {
@@ -123,10 +123,11 @@ func TestBrowserSessionContexts_IndependentOnOneAPIHost(t *testing.T) {
 		}
 	}
 	request("admin", "POST", "/auth/refresh", nil, 200)
-	if request("admin", "GET", "/auth/me", nil, 200)["id"] != adminUser.ID {
+	meID := func(me map[string]any) any { user, _ := me["user"].(map[string]any); return user["id"] }
+	if meID(request("admin", "GET", "/auth/me", nil, 200)) != adminUser.ID {
 		t.Fatal("refresh changed admin identity")
 	}
-	if request("", "GET", "/auth/me", nil, 200)["id"] != user.User.ID {
+	if meID(request("", "GET", "/auth/me", nil, 200)) != user.User.ID {
 		t.Fatal("admin refresh changed app identity")
 	}
 	// Even with both cookie sets present, neither CSRF token can be replayed in the other context.

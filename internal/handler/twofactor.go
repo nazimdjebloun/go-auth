@@ -5,6 +5,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -12,10 +13,7 @@ import (
 // AdminLogin, Register, InviteRegister) — it doesn't need to know which one
 // started the challenge.
 func (h *Handler) VerifyTwoFactor(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ChallengeID string `json:"challengeId"`
-		Code        string `json:"code"`
-	}
+	var body httpapi.VerifyTwoFactorRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -38,7 +36,7 @@ func (h *Handler) VerifyTwoFactor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.clearTwoFactorBindingCookie(w, r)
-	h.writeJSON(w, http.StatusOK, api.AuthenticationResponse{Step: api.StepAuthenticated, User: result.User, Session: result.Session})
+	h.writeJSON(w, http.StatusOK, httpapi.AuthenticationResponse{Step: api.StepAuthenticated, User: result.User, Session: result.Session})
 }
 
 // ResendTwoFactor refreshes the code on the caller's existing challenge. An
@@ -47,9 +45,7 @@ func (h *Handler) VerifyTwoFactor(w http.ResponseWriter, r *http.Request) {
 // special-case that path, it just forwards whatever error/status the service
 // returns.
 func (h *Handler) ResendTwoFactor(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ChallengeID string `json:"challengeId"`
-	}
+	var body httpapi.ResendTwoFactorRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -64,12 +60,12 @@ func (h *Handler) ResendTwoFactor(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.setTwoFactorBindingCookie(w, r, result.BindingToken)
-	h.writeJSON(w, http.StatusOK, map[string]any{
-		"step":        api.StepTwoFactor,
-		"codeSent":    result.Sent,
-		"expiresAt":   result.ExpiresAt,
-		"challengeId": result.ID,
-		"message":     "A new code has been sent",
+	h.writeJSON(w, http.StatusOK, httpapi.AuthenticationResponse{
+		Step:        api.StepTwoFactor,
+		CodeSent:    &result.Sent,
+		ExpiresAt:   &result.ExpiresAt,
+		ChallengeID: result.ID,
+		Message:     "A new code has been sent",
 	})
 }
 
@@ -84,12 +80,7 @@ func (h *Handler) Enable2FA(w http.ResponseWriter, r *http.Request) {
 	}
 	currentSession := httpmw.Session(r.Context())
 
-	var body struct {
-		ChallengeID       string `json:"challengeId"`
-		Code              string `json:"code"`
-		Password          string `json:"password"`
-		KeepOtherSessions bool   `json:"keepOtherSessions"`
-	}
+	var body httpapi.EnableTwoFactorRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -111,7 +102,7 @@ func (h *Handler) Enable2FA(w http.ResponseWriter, r *http.Request) {
 	if !h.rotateCSRF(w, r) {
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Two-factor authentication enabled"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Two-factor authentication enabled"})
 }
 
 // Disable2FA turns off per-user 2FA for the authenticated caller. No session
@@ -123,11 +114,7 @@ func (h *Handler) Disable2FA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		ChallengeID string `json:"challengeId"`
-		Code        string `json:"code"`
-		Password    string `json:"password"`
-	}
+	var body httpapi.DisableTwoFactorRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -147,7 +134,7 @@ func (h *Handler) Disable2FA(w http.ResponseWriter, r *http.Request) {
 	if !h.rotateCSRF(w, r) {
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Two-factor authentication disabled"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Two-factor authentication disabled"})
 }
 
 // RequestTwoFactorSettingsChallenge starts email confirmation for an optional preference change.
@@ -158,9 +145,7 @@ func (h *Handler) RequestTwoFactorSettingsChallenge(w http.ResponseWriter, r *ht
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	var body struct {
-		Action api.TwoFactorAction `json:"action"`
-	}
+	var body httpapi.TwoFactorSettingsChallengeRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -169,5 +154,5 @@ func (h *Handler) RequestTwoFactorSettingsChallenge(w http.ResponseWriter, r *ht
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"challengeId": result.ID, "codeSent": result.Sent, "expiresAt": result.ExpiresAt})
+	h.writeJSON(w, http.StatusOK, httpapi.TwoFactorChallengeResponse{ChallengeID: result.ID, CodeSent: result.Sent, ExpiresAt: result.ExpiresAt})
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -120,7 +121,7 @@ func (h *Handler) listAuditLogs(w http.ResponseWriter, r *http.Request, userID *
 			h.writeError(w, err)
 			return
 		}
-		h.writeJSON(w, http.StatusOK, map[string]any{"count": n})
+		h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
 		return
 	}
 

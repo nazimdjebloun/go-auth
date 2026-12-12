@@ -6,6 +6,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
 )
@@ -70,7 +71,7 @@ func (h *Handler) InviteRegister(w http.ResponseWriter, r *http.Request) {
 	if !h.issueSessionCookies(w, r, result.Session, result.SessionToken, result.RefreshToken) {
 		return
 	}
-	h.writeJSON(w, http.StatusCreated, api.AuthenticationResponse{Step: api.StepAuthenticated, User: result.User, Session: result.Session})
+	h.writeJSON(w, http.StatusCreated, httpapi.AuthenticationResponse{Step: api.StepAuthenticated, User: result.User, Session: result.Session})
 }
 
 // CreateInvite creates an account invitation.
@@ -149,7 +150,7 @@ func (h *Handler) CountInvites(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"count": n})
+	h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
 }
 
 // HardDeleteInvite permanently deletes an invitation.
@@ -167,7 +168,7 @@ func (h *Handler) HardDeleteInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Invite deleted"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Invite deleted"})
 }
 
 // RevokeInvite revokes an invitation.
@@ -185,7 +186,7 @@ func (h *Handler) RevokeInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Invite revoked"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Invite revoked"})
 }
 
 // ResendInvite sends an invitation again.
@@ -203,7 +204,7 @@ func (h *Handler) ResendInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Invite resent"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Invite resent"})
 }
 
 // bulkInviteIDsBody is the shared request body for the ID-keyed bulk invite

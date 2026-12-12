@@ -6,6 +6,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -123,7 +124,7 @@ func (h *Handler) CountUsers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"count": n})
+	h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
 }
 
 // BanUser bans a user.
@@ -138,7 +139,7 @@ func (h *Handler) BanUser(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "User banned successfully"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "User banned successfully"})
 }
 
 // UnbanUser unbans a user.
@@ -153,7 +154,7 @@ func (h *Handler) UnbanUser(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "User unbanned successfully"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "User unbanned successfully"})
 }
 
 // UpdateUserRole changes a user's role.
@@ -177,7 +178,7 @@ func (h *Handler) UpdateUserRole(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Role updated"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Role updated"})
 }
 
 // DeleteUser deletes a user.
@@ -192,7 +193,7 @@ func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "User deleted successfully"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "User deleted successfully"})
 }
 
 // RevokeUserSessions revokes every session for a user.
@@ -207,7 +208,7 @@ func (h *Handler) RevokeUserSessions(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Sessions revoked"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Sessions revoked"})
 }
 
 // AdminCreateUser creates a user as an administrator.
@@ -302,5 +303,5 @@ func (h *Handler) AdminRevokeUserSession(w http.ResponseWriter, r *http.Request)
 		h.writeError(w, aerr)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Session revoked"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Session revoked"})
 }

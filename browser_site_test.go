@@ -201,9 +201,11 @@ func TestAdminPanelOnAnotherSiteSignsIn(t *testing.T) {
 	}
 	w = send(http.MethodGet, "/auth/me", "")
 	var me struct {
-		ID string `json:"id"`
+		User struct {
+			ID string `json:"id"`
+		} `json:"user"`
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &me); err != nil || w.Code != http.StatusOK || me.ID != registered.User.ID {
+	if err := json.Unmarshal(w.Body.Bytes(), &me); err != nil || w.Code != http.StatusOK || me.User.ID != registered.User.ID {
 		t.Fatalf("admin /auth/me: %d %s", w.Code, w.Body.String())
 	}
 }

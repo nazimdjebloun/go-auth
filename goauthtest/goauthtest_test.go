@@ -66,12 +66,14 @@ func TestBrowserSignsInAndSendsCSRF(t *testing.T) {
 			t.Fatalf("handler saw %q", res.Body)
 		}
 		var me struct {
-			ID         string `json:"id"`
-			Name       string `json:"name"`
-			IsVerified bool   `json:"isVerified"`
+			User struct {
+				ID         string `json:"id"`
+				Name       string `json:"name"`
+				IsVerified bool   `json:"isVerified"`
+			} `json:"user"`
 		}
 		browser.Expect("GET", "/auth/me", nil, http.StatusOK).JSON(&me)
-		if me.ID != ana.ID || me.Name != "Ana" || !me.IsVerified {
+		if me.User.ID != ana.ID || me.User.Name != "Ana" || !me.User.IsVerified {
 			t.Fatalf("GET /auth/me = %+v", me)
 		}
 
@@ -105,11 +107,13 @@ func TestUnverifiedUser(t *testing.T) {
 		t.Fatalf("user is verified: %+v", user)
 	}
 	var me struct {
-		ID         string `json:"id"`
-		IsVerified bool   `json:"isVerified"`
+		User struct {
+			ID         string `json:"id"`
+			IsVerified bool   `json:"isVerified"`
+		} `json:"user"`
 	}
 	goauthtest.NewBrowser(t, app.Auth, notesApp(t, app.Auth)).SignIn(user).Expect("GET", "/auth/me", nil, http.StatusOK).JSON(&me)
-	if me.ID != user.ID || me.IsVerified {
+	if me.User.ID != user.ID || me.User.IsVerified {
 		t.Fatal("stored user is verified")
 	}
 }

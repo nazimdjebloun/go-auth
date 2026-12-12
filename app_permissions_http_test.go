@@ -188,7 +188,11 @@ func TestAppPermissionsHTTPUserRoleJSON(t *testing.T) {
 	}
 	checkUser(registered)
 	me := decode(f.request(t, "GET", "/auth/me", "", f.token, 200))
-	checkUser(me)
+	var meUser map[string]json.RawMessage
+	if err := json.Unmarshal(me["user"], &meUser); err != nil {
+		t.Fatal(err)
+	}
+	checkUser(meUser)
 	if _, ok := me["hasPassword"]; !ok {
 		t.Fatal("me response lost hasPassword")
 	}

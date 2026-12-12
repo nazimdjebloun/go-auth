@@ -13,6 +13,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 	"github.com/nazimdjebloun/go-auth/internal/sessioncontext"
@@ -293,7 +294,7 @@ func (h *OAuthHandlers) Unlink(w http.ResponseWriter, r *http.Request) {
 	if !h.rotateCSRF(w, r) {
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Provider unlinked"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Provider unlinked"})
 }
 
 // ListConnected returns the authenticated user's linked providers.

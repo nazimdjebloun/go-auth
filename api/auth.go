@@ -69,7 +69,8 @@ type SeedAdminInput struct {
 }
 
 // RegisterResult is the transport-neutral registration result. The HTTP layer
-// translates it into AuthenticationResponse and sets credentials as cookies.
+// translates it into httpapi.AuthenticationResponse and sets credentials as
+// cookies.
 type RegisterResult struct {
 	User                 *domain.User    `json:"user"`
 	Session              *domain.Session `json:"session,omitempty"`

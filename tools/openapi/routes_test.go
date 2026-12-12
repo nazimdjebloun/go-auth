@@ -264,8 +264,8 @@ func (h *harness) oauth(admin *goauthtest.Browser) {
 	do(b, routes.ListOAuthProviders, nil, nil, http.StatusOK)
 	do(b, routes.RequestSetPassword, nil, nil, http.StatusOK)
 	me := object(t, do(b, routes.Me, nil, nil, http.StatusOK))
-	do(b, routes.ConfirmSetPassword, nil, map[string]any{"userId": field(t, me, "id"), "code": h.code("oauth@example.com"), "newPassword": password}, http.StatusOK)
-	do(admin, routes.AdminGetUser, p(field(t, me, "id")), nil, http.StatusOK)
+	do(b, routes.ConfirmSetPassword, nil, map[string]any{"userId": field(t, me, "user.id"), "code": h.code("oauth@example.com"), "newPassword": password}, http.StatusOK)
+	do(admin, routes.AdminGetUser, p(field(t, me, "user.id")), nil, http.StatusOK)
 
 	// An account without a password deletes itself with a mailed code.
 	b = h.oauthSignIn("oauth-delete@example.com")
@@ -407,7 +407,7 @@ func (h *harness) orgs(admin *goauthtest.Browser) {
 
 	do(owner, routes.ListOrgMembers, p(orgID), nil, http.StatusOK)
 	do(owner, routes.CountOrgMembers, p(orgID), nil, http.StatusOK)
-	memberID := field(t, object(t, do(member, routes.Me, nil, nil, http.StatusOK)), "id")
+	memberID := field(t, object(t, do(member, routes.Me, nil, nil, http.StatusOK)), "user.id")
 	do(owner, routes.UpdateOrgMemberRole, p(orgID, memberID), map[string]any{"role": "admin"}, http.StatusOK)
 
 	// Organization permission management.

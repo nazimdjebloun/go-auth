@@ -5,14 +5,13 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // ForgotPassword starts a password reset.
 func (h *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Email string `json:"email"`
-	}
+	var body httpapi.ForgotPasswordRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -21,17 +20,12 @@ func (h *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{
-		"message": "If an account exists with this email, a reset link will be sent.",
-	})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "If an account exists with this email, a reset link will be sent."})
 }
 
 // ResetPassword completes a password reset.
 func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Code        string `json:"code"`
-		NewPassword string `json:"newPassword"`
-	}
+	var body httpapi.ResetPasswordRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -48,7 +42,7 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrInternal)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Password reset successfully"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Password reset successfully"})
 }
 
 // ChangePassword changes the authenticated user's password.
@@ -60,10 +54,7 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	currentSession := httpmw.Session(r.Context())
 
-	var body struct {
-		OldPassword string `json:"oldPassword"`
-		NewPassword string `json:"newPassword"`
-	}
+	var body httpapi.ChangePasswordRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -86,7 +77,7 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrInternal)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Password changed successfully"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Password changed successfully"})
 }
 
 // SetPasswordRequest starts password setup for the authenticated user.
@@ -101,16 +92,12 @@ func (h *Handler) SetPasswordRequest(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "If the email exists, a set password link has been sent."})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "If the email exists, a set password link has been sent."})
 }
 
 // SetPasswordConfirm completes password setup.
 func (h *Handler) SetPasswordConfirm(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		UserID      string `json:"userId"`
-		Code        string `json:"code"`
-		NewPassword string `json:"newPassword"`
-	}
+	var body httpapi.ConfirmSetPasswordRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -128,7 +115,7 @@ func (h *Handler) SetPasswordConfirm(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrInternal)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Password set successfully"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Password set successfully"})
 }
 
 // DeleteAccount deletes the authenticated user's account with a password.
@@ -139,9 +126,7 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Password string `json:"password"`
-	}
+	var body httpapi.DeleteAccountRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -156,7 +141,7 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 	if !h.clearSessionCookies(w, r) {
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Account deleted successfully"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Account deleted successfully"})
 }
 
 // RequestDeleteAccount starts email confirmation for account deletion.
@@ -172,7 +157,7 @@ func (h *Handler) RequestDeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Deletion code sent to your email"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Deletion code sent to your email"})
 }
 
 // ConfirmDeleteAccount completes account deletion.
@@ -183,9 +168,7 @@ func (h *Handler) ConfirmDeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Code string `json:"code"`
-	}
+	var body httpapi.ConfirmDeleteAccountRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -202,5 +185,5 @@ func (h *Handler) ConfirmDeleteAccount(w http.ResponseWriter, r *http.Request) {
 	if !h.clearSessionCookies(w, r) {
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Account deleted successfully"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Account deleted successfully"})
 }

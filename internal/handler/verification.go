@@ -8,15 +8,13 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
 // VerifyEmail confirms a user's email address.
 func (h *Handler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Email string `json:"email"`
-		Code  string `json:"code"`
-	}
+	var body httpapi.VerifyEmailRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -36,7 +34,7 @@ func (h *Handler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 	if user != nil && user.ID == activeUserID {
 		step = api.StepAuthenticated
 	}
-	h.writeJSON(w, http.StatusOK, api.AuthenticationResponse{Step: step, User: user})
+	h.writeJSON(w, http.StatusOK, httpapi.AuthenticationResponse{Step: step, User: user})
 }
 
 // Check an optional existing session before consuming the one-time code. A
@@ -72,9 +70,7 @@ func (h *Handler) ResendVerification(signedIn http.Handler) http.Handler {
 			h.writeError(w, domain.ErrInvalidJSON.WithMessage(decodeErrorMessage(err)))
 			return
 		}
-		var body struct {
-			Email *string `json:"email"`
-		}
+		var body httpapi.ResendVerificationRequest
 		if len(bytes.TrimSpace(raw)) > 0 {
 			if message := decodeStrictJSON(bytes.NewReader(raw), &body); message != "" {
 				h.writeError(w, domain.ErrInvalidJSON.WithMessage(message))
@@ -110,11 +106,7 @@ func (h *Handler) ResendVerificationToAccount(w http.ResponseWriter, r *http.Req
 	if result.Sent {
 		message = "Verification email sent"
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{
-		"codeSent":  result.Sent,
-		"expiresAt": result.ExpiresAt,
-		"message":   message,
-	})
+	h.writeJSON(w, http.StatusOK, httpapi.ResendVerificationResponse{Message: message, CodeSent: &result.Sent, ExpiresAt: &result.ExpiresAt})
 }
 
 func (h *Handler) resendVerificationByAddress(w http.ResponseWriter, r *http.Request, email string) {
@@ -126,5 +118,5 @@ func (h *Handler) resendVerificationByAddress(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "If an account exists, a verification email will be sent"})
+	h.writeJSON(w, http.StatusOK, httpapi.ResendVerificationResponse{Message: "If an account exists, a verification email will be sent"})
 }

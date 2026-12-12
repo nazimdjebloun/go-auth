@@ -604,55 +604,16 @@
   },
   "GET /auth/me": {
     "200": {
-      "appRoleAssignmentRevision": {
-        "|": [
-          "absent",
-          "integer"
-        ]
-      },
-      "appRoleId": {
+      "email": {
         "|": [
           "absent",
           "string"
         ]
       },
-      "createdAt": {
-        "|": [
-          "absent",
-          "date-time"
-        ]
-      },
-      "email": "string",
       "hasPassword": {
         "|": [
           "absent",
           "boolean"
-        ]
-      },
-      "id": "string",
-      "isBanned": {
-        "|": [
-          "absent",
-          "boolean"
-        ]
-      },
-      "isVerified": "boolean",
-      "lastLoginAt": {
-        "|": [
-          "absent",
-          "date-time"
-        ]
-      },
-      "name": {
-        "|": [
-          "absent",
-          "string"
-        ]
-      },
-      "orgOwnerCount": {
-        "|": [
-          "absent",
-          "integer"
         ]
       },
       "session": {
@@ -687,22 +648,38 @@
         ]
       },
       "step": "string",
-      "twoFactorEnabled": {
+      "user": {
         "|": [
           "absent",
-          "boolean"
-        ]
-      },
-      "updatedAt": {
-        "|": [
-          "absent",
-          "date-time"
-        ]
-      },
-      "verifiedAt": {
-        "|": [
-          "absent",
-          "date-time"
+          {
+            "appRoleAssignmentRevision": "integer",
+            "appRoleId": "string",
+            "createdAt": "date-time",
+            "email": "string",
+            "id": "string",
+            "isBanned": "boolean",
+            "isVerified": "boolean",
+            "lastLoginAt": "date-time",
+            "name": "string",
+            "orgOwnerCount": "integer",
+            "twoFactorEnabled": "boolean",
+            "updatedAt": "date-time",
+            "verifiedAt": "date-time"
+          },
+          {
+            "appRoleAssignmentRevision": "integer",
+            "appRoleId": "string",
+            "createdAt": "date-time",
+            "email": "string",
+            "id": "string",
+            "isBanned": "boolean",
+            "isVerified": "boolean",
+            "name": "string",
+            "orgOwnerCount": "integer",
+            "twoFactorEnabled": "boolean",
+            "updatedAt": "date-time",
+            "verifiedAt": "date-time"
+          }
         ]
       }
     },

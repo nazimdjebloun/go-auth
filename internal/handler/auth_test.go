@@ -613,7 +613,9 @@ func TestGetMe_IncludesSession(t *testing.T) {
 	}
 
 	var resp struct {
-		ID      string `json:"id"`
+		User struct {
+			ID string `json:"id"`
+		} `json:"user"`
 		Session *struct {
 			ID            string  `json:"id"`
 			ActiveOrgID   *string `json:"activeOrgId"`
@@ -623,8 +625,8 @@ func TestGetMe_IncludesSession(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decoding /auth/me: %v", err)
 	}
-	if resp.ID != "u-1" {
-		t.Errorf("id = %q, want u-1", resp.ID)
+	if resp.User.ID != "u-1" {
+		t.Errorf("id = %q, want u-1", resp.User.ID)
 	}
 	if resp.Session == nil {
 		t.Fatal("no session in the /auth/me payload")

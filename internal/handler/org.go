@@ -5,6 +5,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -110,7 +111,7 @@ func (h *Handler) DeleteOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Organization deleted"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Organization deleted"})
 }
 
 // ListUserOrgs returns the authenticated user's organizations.
@@ -187,7 +188,7 @@ func (h *Handler) CountUserOrgs(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"count": n})
+	h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
 }
 
 // ListOrgMembers returns an organization's members.
@@ -265,7 +266,7 @@ func (h *Handler) CountOrgMembers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"count": n})
+	h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
 }
 
 // RemoveMember removes a user from an organization.
@@ -285,7 +286,7 @@ func (h *Handler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Member removed"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Member removed"})
 }
 
 // UpdateMemberRole changes an organization member's role.
@@ -318,7 +319,7 @@ func (h *Handler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Role updated"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Role updated"})
 }
 
 // LeaveOrg removes the authenticated user from an organization.
@@ -337,7 +338,7 @@ func (h *Handler) LeaveOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Left organization"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Left organization"})
 }
 
 // SetActiveOrg selects the active organization for the current session.
@@ -364,7 +365,7 @@ func (h *Handler) SetActiveOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Active org updated"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Active org updated"})
 }
 
 // ClearActiveOrg clears the active organization from the current session.
@@ -382,7 +383,7 @@ func (h *Handler) ClearActiveOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Active org cleared"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Active org cleared"})
 }
 
 // CreateOrgInvite creates an organization invitation.
@@ -452,7 +453,7 @@ func (h *Handler) AcceptOrgInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Invite accepted"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Invite accepted"})
 }
 
 // ListOrgInvites returns an organization's invitations.
@@ -542,7 +543,7 @@ func (h *Handler) CountOrgInvites(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"count": n})
+	h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
 }
 
 // ResendOrgInvite sends an organization invitation again.
@@ -566,7 +567,7 @@ func (h *Handler) ResendOrgInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Invite email resent"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Invite email resent"})
 }
 
 // DeleteOrgInvite deletes an organization invitation.
@@ -590,5 +591,5 @@ func (h *Handler) DeleteOrgInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Invite deleted"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Invite deleted"})
 }

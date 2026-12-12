@@ -7,6 +7,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -74,7 +75,7 @@ func (h *Handler) AdminListOrgs(w http.ResponseWriter, r *http.Request) {
 			h.writeError(w, err)
 			return
 		}
-		h.writeJSON(w, http.StatusOK, map[string]any{"count": n})
+		h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
 		return
 	}
 
@@ -150,7 +151,7 @@ func (h *Handler) AdminListOrgMembers(w http.ResponseWriter, r *http.Request) {
 			h.writeError(w, err)
 			return
 		}
-		h.writeJSON(w, http.StatusOK, map[string]any{"count": n})
+		h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
 		return
 	}
 
@@ -192,7 +193,7 @@ func (h *Handler) AdminAddOrgMember(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusCreated, map[string]string{"message": "Member added"})
+	h.writeJSON(w, http.StatusCreated, httpapi.MessageResponse{Message: "Member added"})
 }
 
 // AdminDeleteOrg deletes an organization as an administrator.
@@ -211,7 +212,7 @@ func (h *Handler) AdminDeleteOrg(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Organization deleted"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Organization deleted"})
 }
 
 // AdminRemoveOrgMember removes an organization member as an administrator.
@@ -231,7 +232,7 @@ func (h *Handler) AdminRemoveOrgMember(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Member removed"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Member removed"})
 }
 
 // AdminUpdateOrgMemberRole changes an organization member's role as an administrator.
@@ -264,7 +265,7 @@ func (h *Handler) AdminUpdateOrgMemberRole(w http.ResponseWriter, r *http.Reques
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Role updated"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Role updated"})
 }
 
 // AdminListUserOrgs returns a user's organizations to an administrator.
@@ -317,7 +318,7 @@ func (h *Handler) AdminListUserOrgs(w http.ResponseWriter, r *http.Request) {
 			h.writeError(w, err)
 			return
 		}
-		h.writeJSON(w, http.StatusOK, map[string]any{"count": n})
+		h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
 		return
 	}
 

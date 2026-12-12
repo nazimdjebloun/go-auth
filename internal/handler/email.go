@@ -8,6 +8,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -75,12 +76,13 @@ func (h *Handler) decodeEmailJSON(w http.ResponseWriter, r *http.Request, v any,
 
 // RequestEmailChange mails confirmation codes to both account addresses.
 func (h *Handler) RequestEmailChange(w http.ResponseWriter, r *http.Request) {
-	var input api.RequestEmailChangeInput
-	if !h.decodeEmailJSON(w, r, &input, "newEmail", "password") {
+	var body httpapi.RequestEmailChangeRequest
+	if !h.decodeEmailJSON(w, r, &body, "newEmail", "password") {
 		return
 	}
-	input.Actor = emailActor(r)
-	result, err := h.services.Email.RequestEmailChange(r.Context(), input)
+	result, err := h.services.Email.RequestEmailChange(r.Context(), api.RequestEmailChangeInput{
+		Actor: emailActor(r), NewEmail: body.NewEmail, Password: body.Password,
+	})
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -90,29 +92,31 @@ func (h *Handler) RequestEmailChange(w http.ResponseWriter, r *http.Request) {
 
 // ConfirmEmailChange clears browser credentials after the transaction commits.
 func (h *Handler) ConfirmEmailChange(w http.ResponseWriter, r *http.Request) {
-	var input api.ConfirmEmailChangeInput
-	if !h.decodeEmailJSON(w, r, &input, "requestId", "currentEmailCode", "newEmailCode") {
+	var body httpapi.ConfirmEmailChangeRequest
+	if !h.decodeEmailJSON(w, r, &body, "requestId", "currentEmailCode", "newEmailCode") {
 		return
 	}
-	input.Actor = emailActor(r)
-	if err := h.services.Email.ConfirmEmailChange(r.Context(), input); err != nil {
+	if err := h.services.Email.ConfirmEmailChange(r.Context(), api.ConfirmEmailChangeInput{
+		Actor: emailActor(r), RequestID: body.RequestID, CurrentEmailCode: body.CurrentEmailCode, NewEmailCode: body.NewEmailCode,
+	}); err != nil {
 		h.writeError(w, err)
 		return
 	}
 	if !h.clearSessionCookies(w, r) {
 		return
 	}
-	h.writeJSON(w, http.StatusOK, api.AuthenticationResponse{Step: api.StepSignIn, Message: "Email changed. Sign in again."})
+	h.writeJSON(w, http.StatusOK, httpapi.AuthenticationResponse{Step: api.StepSignIn, Message: "Email changed. Sign in again."})
 }
 
 // ResendEmailChange rotates only the selected mailbox's code.
 func (h *Handler) ResendEmailChange(w http.ResponseWriter, r *http.Request) {
-	var input api.ResendEmailChangeInput
-	if !h.decodeEmailJSON(w, r, &input, "requestId", "destination") {
+	var body httpapi.ResendEmailChangeRequest
+	if !h.decodeEmailJSON(w, r, &body, "requestId", "destination") {
 		return
 	}
-	input.Actor = emailActor(r)
-	result, err := h.services.Email.ResendEmailChange(r.Context(), input)
+	result, err := h.services.Email.ResendEmailChange(r.Context(), api.ResendEmailChangeInput{
+		Actor: emailActor(r), RequestID: body.RequestID, Destination: string(body.Destination),
+	})
 	if err != nil {
 		h.writeError(w, err)
 		return

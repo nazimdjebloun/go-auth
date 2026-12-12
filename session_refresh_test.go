@@ -186,7 +186,7 @@ func TestSessionRefreshResumesFromRefreshCookieAlone(t *testing.T) {
 	b.expireSession()
 
 	r := b.expect(b.do("GET", "/auth/me", nil), http.StatusOK)
-	if r.body["id"] != b.userID {
+	if user, _ := r.body["user"].(map[string]any); user["id"] != b.userID {
 		t.Fatalf("resumed the wrong identity: %v", r.body)
 	}
 	session, refresh := responseCookie(r, sessionName), responseCookie(r, refreshName)
@@ -242,7 +242,7 @@ func TestSessionRefreshParallelRequestsShareOneRotation(t *testing.T) {
 	var winner *refreshResponse
 	for i := range responses {
 		r := &responses[i]
-		if r.status != http.StatusOK || r.body["id"] != b.userID {
+		if user, _ := r.body["user"].(map[string]any); r.status != http.StatusOK || user["id"] != b.userID {
 			t.Errorf("parallel request %d: %d %v", i, r.status, r.body)
 		}
 		for _, c := range r.cookies {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httperr"
 )
 
@@ -94,7 +95,7 @@ func (h *Handler) writeTwoFactorChallenge(w http.ResponseWriter, r *http.Request
 	if codeSent {
 		message = "Two-factor code sent to your email"
 	}
-	h.writeJSON(w, status, api.AuthenticationResponse{
+	h.writeJSON(w, status, httpapi.AuthenticationResponse{
 		Step: api.StepTwoFactor, User: user, CodeSent: &codeSent,
 		ChallengeID: challengeID, ExpiresAt: &expiresAt, Message: message,
 	})

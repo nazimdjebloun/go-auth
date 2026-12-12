@@ -6,6 +6,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 	"github.com/nazimdjebloun/go-auth/internal/service"
 )
@@ -60,7 +61,7 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !user.IsVerified {
-			h.writeJSON(w, http.StatusOK, map[string]any{"step": api.StepVerifyEmail, "email": user.Email})
+			h.writeJSON(w, http.StatusOK, httpapi.AuthenticationResponse{Step: api.StepVerifyEmail, Email: user.Email})
 			return
 		}
 	}
@@ -70,7 +71,7 @@ func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	// refreshed got a different shape than the one /auth/me had just handed
 	// it. Every token hash on domain.Session is json:"-", and it is the
 	// caller's own session either way.
-	h.writeJSON(w, http.StatusOK, api.AuthenticationResponse{Step: api.StepAuthenticated, Session: session})
+	h.writeJSON(w, http.StatusOK, httpapi.AuthenticationResponse{Step: api.StepAuthenticated, Session: session})
 }
 
 // ListSessions returns a page of the authenticated user's sessions.
@@ -82,7 +83,8 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	currentSession := httpmw.Session(r.Context())
 
-	offset, limit, ok := h.pageQuery(w, r)
+	var query httpapi.ListSessionsQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
 	if !ok {
 		return
 	}
@@ -106,12 +108,12 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	if currentSession != nil {
 		currentSessionID = currentSession.ID
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{
-		"sessions":         sessions,
-		"total":            total,
-		"limit":            appliedLimit(offset, limit),
-		"offset":           offset,
-		"currentSessionId": currentSessionID,
+	h.writeJSON(w, http.StatusOK, httpapi.SessionListResponse{
+		Sessions:         sessions,
+		Total:            total,
+		Limit:            appliedLimit(offset, limit),
+		Offset:           offset,
+		CurrentSessionID: currentSessionID,
 	})
 }
 
@@ -137,7 +139,7 @@ func (h *Handler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrSessionNotFound)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Session revoked"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Session revoked"})
 }
 
 // RevokeManySessions revokes multiple sessions for the authenticated user.
@@ -148,9 +150,7 @@ func (h *Handler) RevokeManySessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		SessionIDs []string `json:"sessionIds"`
-	}
+	var body httpapi.RevokeSessionsRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -168,7 +168,7 @@ func (h *Handler) RevokeManySessions(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrInternal)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"revoked": revoked})
+	h.writeJSON(w, http.StatusOK, httpapi.RevokeSessionsResponse{Revoked: revoked})
 }
 
 // RevokeAllSessions revokes all other sessions for the authenticated user.
@@ -196,5 +196,5 @@ func (h *Handler) RevokeAllSessions(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	h.writeJSON(w, http.StatusOK, map[string]string{"message": "Sessions revoked"})
+	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Sessions revoked"})
 }
