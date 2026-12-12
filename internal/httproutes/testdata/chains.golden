@@ -33,7 +33,7 @@ DELETE /auth/sessions/{sessionID}
 GET /admin/audit-logs
     cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListAuditLogs
 GET /admin/audit-logs/count
-    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListAuditLogs
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminCountAuditLogs
 GET /admin/authorization/library-permissions
     cors > ratelimit > auth > admin > handler.(*Handler).AppLibraryPermissions
 GET /admin/authorization/permissions
@@ -61,7 +61,7 @@ GET /admin/orgs/{orgID}/members/count
 GET /admin/sessions
     cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListSessions
 GET /admin/sessions/count
-    cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListSessions
+    cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminCountSessions
 GET /admin/stats
     cors > ratelimit > auth > app:goauth.app.stats.read > handler.(*Handler).GetAdminStats
 GET /admin/stats/logins
@@ -77,7 +77,7 @@ GET /admin/users/{userID}
 GET /admin/users/{userID}/audit-logs
     cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListUserAuditLogs
 GET /admin/users/{userID}/audit-logs/count
-    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListUserAuditLogs
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminCountUserAuditLogs
 GET /admin/users/{userID}/orgs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
 GET /admin/users/{userID}/orgs/count
@@ -290,7 +290,7 @@ DELETE /auth/sessions/{sessionID}
 GET /admin/audit-logs
     cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListAuditLogs
 GET /admin/audit-logs/count
-    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListAuditLogs
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminCountAuditLogs
 GET /admin/authorization/library-permissions
     cors > ratelimit > auth > admin > handler.(*Handler).AppLibraryPermissions
 GET /admin/authorization/permissions
@@ -318,7 +318,7 @@ GET /admin/orgs/{orgID}/members/count
 GET /admin/sessions
     cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListSessions
 GET /admin/sessions/count
-    cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListSessions
+    cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminCountSessions
 GET /admin/stats
     cors > ratelimit > auth > app:goauth.app.stats.read > handler.(*Handler).GetAdminStats
 GET /admin/stats/logins
@@ -334,7 +334,7 @@ GET /admin/users/{userID}
 GET /admin/users/{userID}/audit-logs
     cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListUserAuditLogs
 GET /admin/users/{userID}/audit-logs/count
-    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListUserAuditLogs
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminCountUserAuditLogs
 GET /admin/users/{userID}/orgs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
 GET /admin/users/{userID}/orgs/count
@@ -527,7 +527,7 @@ DELETE /auth/sessions/{sessionID}
 GET /admin/audit-logs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListAuditLogs
 GET /admin/audit-logs/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListAuditLogs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountAuditLogs
 GET /admin/authorization/library-permissions
     cors > ratelimit > auth > admin > handler.(*Handler).AppLibraryPermissions
 GET /admin/authorization/permissions
@@ -555,7 +555,7 @@ GET /admin/orgs/{orgID}/members/count
 GET /admin/sessions
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListSessions
 GET /admin/sessions/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListSessions
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountSessions
 GET /admin/stats
     cors > ratelimit > auth > admin > handler.(*Handler).GetAdminStats
 GET /admin/stats/logins
@@ -571,7 +571,7 @@ GET /admin/users/{userID}
 GET /admin/users/{userID}/audit-logs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserAuditLogs
 GET /admin/users/{userID}/audit-logs/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserAuditLogs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountUserAuditLogs
 GET /admin/users/{userID}/orgs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
 GET /admin/users/{userID}/orgs/count

@@ -2,10 +2,10 @@ package handler
 
 import (
 	"net/http"
-	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -28,26 +28,17 @@ func (h *Handler) GetAdminStats(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, stats)
 }
 
-// parseStatsRange reads and validates the required from/to RFC3339 query
-// params shared by GetRegistrationTrend and GetLoginActivity.
-func (h *Handler) parseStatsRange(w http.ResponseWriter, r *http.Request) (from, to time.Time, ok bool) {
-	fromStr := r.URL.Query().Get("from")
-	toStr := r.URL.Query().Get("to")
-	if fromStr == "" || toStr == "" {
+// statsRange decodes a daily statistic's query into v, whose embedded range
+// is period, and requires both ends.
+func (h *Handler) statsRange(w http.ResponseWriter, r *http.Request, v any, period *httpapi.StatsRangeQuery) bool {
+	if !h.decodeQueryOrFail(w, r, v) {
+		return false
+	}
+	if period.From.IsZero() || period.To.IsZero() {
 		h.writeError(w, domain.ErrInvalidInput.WithMessage("from and to are required"))
-		return time.Time{}, time.Time{}, false
+		return false
 	}
-	from, err := time.Parse(time.RFC3339, fromStr)
-	if err != nil {
-		h.writeError(w, domain.ErrInvalidInput.WithMessage("from must be RFC3339"))
-		return time.Time{}, time.Time{}, false
-	}
-	to, err = time.Parse(time.RFC3339, toStr)
-	if err != nil {
-		h.writeError(w, domain.ErrInvalidInput.WithMessage("to must be RFC3339"))
-		return time.Time{}, time.Time{}, false
-	}
-	return from, to, true
+	return true
 }
 
 // GetRegistrationTrend returns registrations per day over [from, to] (both
@@ -58,18 +49,18 @@ func (h *Handler) GetRegistrationTrend(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	from, to, ok := h.parseStatsRange(w, r)
-	if !ok {
+	var query httpapi.StatsRangeQuery
+	if !h.statsRange(w, r, &query, &query) {
 		return
 	}
 	counts, err := h.services.Admin.GetRegistrationTrend(r.Context(), api.GetRegistrationTrendInput{
-		ActorID: actor.ID, ActorSessionID: actorSessionID(r), From: from, To: to,
+		ActorID: actor.ID, ActorSessionID: actorSessionID(r), From: query.From, To: query.To,
 	})
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"registrations": counts})
+	h.writeJSON(w, http.StatusOK, httpapi.RegistrationTrendResponse{Registrations: counts})
 }
 
 // GetLoginActivity returns successful-login counts per day over [from, to]
@@ -81,20 +72,16 @@ func (h *Handler) GetLoginActivity(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	from, to, ok := h.parseStatsRange(w, r)
-	if !ok {
+	var query httpapi.LoginActivityQuery
+	if !h.statsRange(w, r, &query, &query.StatsRangeQuery) {
 		return
 	}
-	var userID *string
-	if v := r.URL.Query().Get("userId"); v != "" {
-		userID = &v
-	}
 	counts, err := h.services.Admin.GetLoginActivity(r.Context(), api.GetLoginActivityInput{
-		ActorID: actor.ID, ActorSessionID: actorSessionID(r), UserID: userID, From: from, To: to,
+		ActorID: actor.ID, ActorSessionID: actorSessionID(r), UserID: optional(query.UserID), From: query.From, To: query.To,
 	})
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"logins": counts})
+	h.writeJSON(w, http.StatusOK, httpapi.LoginActivityResponse{Logins: counts})
 }

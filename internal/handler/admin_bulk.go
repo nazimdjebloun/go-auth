@@ -5,14 +5,9 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
-
-// bulkUserIDsBody is the shared request body for every bulk user-action
-// endpoint.
-type bulkUserIDsBody struct {
-	UserIDs []string `json:"userIds"`
-}
 
 // BulkBanUsers bans multiple users.
 func (h *Handler) BulkBanUsers(w http.ResponseWriter, r *http.Request) {
@@ -21,7 +16,7 @@ func (h *Handler) BulkBanUsers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	var body bulkUserIDsBody
+	var body httpapi.BulkUserIDsRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -40,7 +35,7 @@ func (h *Handler) BulkUnbanUsers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	var body bulkUserIDsBody
+	var body httpapi.BulkUserIDsRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -59,7 +54,7 @@ func (h *Handler) BulkDeleteUsers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	var body bulkUserIDsBody
+	var body httpapi.BulkUserIDsRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -78,7 +73,7 @@ func (h *Handler) BulkRevokeUserSessions(w http.ResponseWriter, r *http.Request)
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	var body bulkUserIDsBody
+	var body httpapi.BulkUserIDsRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}

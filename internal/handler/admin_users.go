@@ -1,87 +1,14 @@
 package handler
 
 import (
+	"cmp"
 	"net/http"
-	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
 	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
-
-// parseListUsersInput reads the shared /admin/users filter params. OrderBy and
-// OrderDirection are only meaningful for the list; CountUsers ignores them.
-// ListUsers adds the page.
-func parseListUsersInput(r *http.Request, actorID string) (api.AdminListUsersInput, error) {
-
-	var email *string
-	if e := r.URL.Query().Get("email"); e != "" {
-		email = &e
-	}
-
-	var search *string
-	if s := r.URL.Query().Get("search"); s != "" {
-		search = &s
-	}
-
-	var role *domain.Role
-	if rl := r.URL.Query().Get("role"); rl == "admin" || rl == "user" {
-		r := domain.Role(rl)
-		role = &r
-	}
-
-	var isBanned *bool
-	if v := r.URL.Query().Get("isBanned"); v == "true" || v == "false" {
-		b := v == "true"
-		isBanned = &b
-	}
-
-	var isVerified *bool
-	if v := r.URL.Query().Get("isVerified"); v == "true" || v == "false" {
-		b := v == "true"
-		isVerified = &b
-	}
-
-	var twoFactorEnabled *bool
-	if v := r.URL.Query().Get("twoFactorEnabled"); v == "true" || v == "false" {
-		b := v == "true"
-		twoFactorEnabled = &b
-	}
-
-	var neverLoggedIn *bool
-	if v := r.URL.Query().Get("neverLoggedIn"); v == "true" {
-		b := true
-		neverLoggedIn = &b
-	}
-
-	var lastLoginBefore *time.Time
-	if v := r.URL.Query().Get("lastLoginBefore"); v != "" {
-		if t, err := time.Parse(time.RFC3339, v); err == nil {
-			lastLoginBefore = &t
-		}
-	}
-
-	orderBy, orderDirection, err := parseUserSort(r.URL.Query())
-	if err != nil {
-		return api.AdminListUsersInput{}, err
-	}
-
-	return api.AdminListUsersInput{
-		AppRoleID: optionalAppRoleID(r),
-		ActorID:   actorID, ActorSessionID: actorSessionID(r),
-		Email:            email,
-		Role:             role,
-		IsBanned:         isBanned,
-		IsVerified:       isVerified,
-		TwoFactorEnabled: twoFactorEnabled,
-		NeverLoggedIn:    neverLoggedIn,
-		LastLoginBefore:  lastLoginBefore,
-		Search:           search,
-		OrderBy:          orderBy,
-		OrderDirection:   orderDirection,
-	}, nil
-}
 
 // ListUsers returns users matching the request filters.
 func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
@@ -90,15 +17,15 @@ func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	input, err := parseListUsersInput(r, actor.ID)
-	if err != nil {
-		h.writeError(w, err)
+	var query httpapi.ListUsersQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
+	if !ok {
 		return
 	}
-	if input.Offset, input.Limit, err = parsePage(r); err != nil {
-		h.writeError(w, err)
-		return
-	}
+	input := listUsersInput(actor.ID, r, query.UserFilter)
+	input.OrderBy = cmp.Or(query.OrderBy, api.UserSortCreatedAt)
+	input.OrderDirection = cmp.Or(query.OrderDirection, api.SortDescending)
+	input.Offset, input.Limit = offset, limit
 	result, err := h.services.Admin.ListUsers(r.Context(), input)
 	if err != nil {
 		h.writeError(w, err)
@@ -114,17 +41,31 @@ func (h *Handler) CountUsers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	input, err := parseListUsersInput(r, actor.ID)
-	if err != nil {
-		h.writeError(w, err)
+	var query httpapi.CountUsersQuery
+	if !h.decodeQueryOrFail(w, r, &query) {
 		return
 	}
-	n, err := h.services.Admin.CountUsers(r.Context(), input)
+	n, err := h.services.Admin.CountUsers(r.Context(), listUsersInput(actor.ID, r, query.UserFilter))
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
 	h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
+}
+
+func listUsersInput(actorID string, r *http.Request, filter httpapi.UserFilter) api.AdminListUsersInput {
+	return api.AdminListUsersInput{
+		ActorID: actorID, ActorSessionID: actorSessionID(r),
+		AppRoleID:        optional(filter.AppRoleID),
+		Email:            optional(filter.Email),
+		Role:             optional(filter.Role),
+		IsBanned:         filter.IsBanned,
+		IsVerified:       filter.IsVerified,
+		TwoFactorEnabled: filter.TwoFactorEnabled,
+		NeverLoggedIn:    optional(filter.NeverLoggedIn),
+		LastLoginBefore:  filter.LastLoginBefore,
+		Search:           optional(filter.Search),
+	}
 }
 
 // BanUser bans a user.
@@ -165,16 +106,11 @@ func (h *Handler) UpdateUserRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := r.PathValue("userID")
-	var body struct {
-		Role                       string `json:"role"`
-		AppRoleID                  string `json:"appRoleId"`
-		ExpectedRoleRevision       uint64 `json:"expectedRoleRevision"`
-		ExpectedAssignmentRevision uint64 `json:"expectedAssignmentRevision"`
-	}
+	var body httpapi.UpdateUserRoleRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
-	if err := h.services.Admin.UpdateUserRole(r.Context(), api.UpdateUserRoleInput{UserID: userID, Role: body.Role, AppRoleID: body.AppRoleID, ExpectedRoleRevision: body.ExpectedRoleRevision, ExpectedAssignmentRevision: body.ExpectedAssignmentRevision, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); err != nil {
+	if err := h.services.Admin.UpdateUserRole(r.Context(), api.UpdateUserRoleInput{UserID: userID, Role: string(body.Role), AppRoleID: body.AppRoleID, ExpectedRoleRevision: body.ExpectedRoleRevision, ExpectedAssignmentRevision: body.ExpectedAssignmentRevision, ActorID: actor.ID, ActorSessionID: actorSessionID(r)}); err != nil {
 		h.writeError(w, err)
 		return
 	}
@@ -218,14 +154,7 @@ func (h *Handler) AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	var body struct {
-		Email                string `json:"email"`
-		Password             string `json:"password"`
-		Name                 string `json:"name"`
-		Role                 string `json:"role"`
-		AppRoleID            string `json:"appRoleId"`
-		ExpectedRoleRevision uint64 `json:"expectedRoleRevision"`
-	}
+	var body httpapi.CreateUserRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -235,7 +164,7 @@ func (h *Handler) AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 		Email:                body.Email,
 		Password:             body.Password,
 		Name:                 body.Name,
-		Role:                 body.Role,
+		Role:                 string(body.Role),
 		AppRoleID:            body.AppRoleID,
 		ExpectedRoleRevision: body.ExpectedRoleRevision,
 	})
@@ -254,7 +183,8 @@ func (h *Handler) AdminListUserSessions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	userID := r.PathValue("userID")
-	offset, limit, ok := h.pageQuery(w, r)
+	var query httpapi.ListSessionsQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
 	if !ok {
 		return
 	}
@@ -269,7 +199,7 @@ func (h *Handler) AdminListUserSessions(w http.ResponseWriter, r *http.Request) 
 		h.writeError(w, aerr)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"sessions": sessions, "total": total, "limit": appliedLimit(offset, limit), "offset": offset})
+	h.writeJSON(w, http.StatusOK, httpapi.SessionListResponse{Sessions: sessions, Total: total, Limit: appliedLimit(offset, limit), Offset: offset})
 }
 
 // GetUserDetail returns one user's administrative details.

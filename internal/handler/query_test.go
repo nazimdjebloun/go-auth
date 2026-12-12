@@ -92,3 +92,26 @@ func TestOneOfListsValues(t *testing.T) {
 		}
 	}
 }
+
+// Every sorted list rejects an orderBy or orderDirection it does not know,
+// instead of quietly sorting some other way.
+func TestListQueriesRejectUnknownSort(t *testing.T) {
+	for name, newQuery := range map[string]func() any{
+		"users":          func() any { return new(httpapi.ListUsersQuery) },
+		"admin sessions": func() any { return new(httpapi.AdminListSessionsQuery) },
+		"invites":        func() any { return new(httpapi.ListInvitesQuery) },
+		"orgs":           func() any { return new(httpapi.ListOrgsQuery) },
+		"org members":    func() any { return new(httpapi.ListOrgMembersQuery) },
+		"org invites":    func() any { return new(httpapi.ListOrgInvitesQuery) },
+		"admin orgs":     func() any { return new(httpapi.AdminListOrgsQuery) },
+	} {
+		for _, param := range []string{"orderBy=not_a_field", "orderDirection=sideways"} {
+			t.Run(name+" "+param, func(t *testing.T) {
+				r := httptest.NewRequest("GET", "/x?"+param, nil)
+				if err := decodeQuery(r, newQuery()); !errors.Is(err, domain.ErrInvalidInput) {
+					t.Fatalf("decodeQuery = %v, want invalid_input", err)
+				}
+			})
+		}
+	}
+}

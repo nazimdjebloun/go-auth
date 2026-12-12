@@ -818,7 +818,7 @@ func TestAdminListAuditLogs_MultiEventType(t *testing.T) {
 	th.auditLogs.AddEntry(api.AuditLogEntry{ID: "e2", Type: "login.failed", CreatedAt: now})
 	th.auditLogs.AddEntry(api.AuditLogEntry{ID: "e3", Type: "logout", CreatedAt: now})
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/audit-logs?event_type=login.success,logout", nil)
+	req := httptest.NewRequest(http.MethodGet, "/admin/audit-logs?eventType=login.success,logout", nil)
 	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
 	th.handler.AdminListAuditLogs(w, req)

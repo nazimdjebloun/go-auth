@@ -16,13 +16,6 @@ func actorSessionID(r *http.Request) string {
 	return ""
 }
 
-func optionalAppRoleID(r *http.Request) *string {
-	if id := r.URL.Query().Get("appRoleId"); id != "" {
-		return &id
-	}
-	return nil
-}
-
 func appRequestActor(r *http.Request) api.AppPermissionActor {
 	actor := api.AppPermissionActor{SessionID: actorSessionID(r)}
 	if u := httpmw.User(r.Context()); u != nil {

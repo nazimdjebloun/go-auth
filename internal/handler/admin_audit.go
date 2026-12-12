@@ -2,8 +2,6 @@ package handler
 
 import (
 	"net/http"
-	"strings"
-	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -13,123 +11,101 @@ import (
 
 // AdminListAuditLogs returns audit events visible to administrators.
 func (h *Handler) AdminListAuditLogs(w http.ResponseWriter, r *http.Request) {
-	h.listAuditLogs(w, r, nil)
-}
-
-// AdminListUserAuditLogs returns audit events for one user.
-func (h *Handler) AdminListUserAuditLogs(w http.ResponseWriter, r *http.Request) {
-	userID := r.PathValue("userID")
-	h.listAuditLogs(w, r, &userID)
-}
-
-func (h *Handler) listAuditLogs(w http.ResponseWriter, r *http.Request, userID *string) {
 	actor := httpmw.User(r.Context())
 	if actor == nil {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-
-	offset, limit, ok := h.pageQuery(w, r)
+	var query httpapi.ListAuditLogsQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
 	if !ok {
 		return
 	}
+	input := auditLogsInput(actor.ID, r, query.AuditLogFilter, query.AuditTargetFilter)
+	input.Offset, input.Limit = offset, limit
+	h.listAuditLogs(w, r, input)
+}
 
-	var eventTypes []string
-	if v := r.URL.Query().Get("event_type"); v != "" {
-		eventTypes = strings.Split(v, ",")
-	}
-
-	var actorID, actorEmail, targetUserID, targetEmail, sessionID, orgID, deviceType, ip, search *string
-	if v := r.URL.Query().Get("actor_id"); v != "" {
-		actorID = &v
-	}
-	if v := r.URL.Query().Get("actorEmail"); v != "" {
-		actorEmail = &v
-	}
-	if v := r.URL.Query().Get("target_user_id"); v != "" {
-		targetUserID = &v
-	}
-	if v := r.URL.Query().Get("targetEmail"); v != "" {
-		targetEmail = &v
-	}
-	if v := r.URL.Query().Get("session_id"); v != "" {
-		sessionID = &v
-	}
-	if v := r.URL.Query().Get("org_id"); v != "" {
-		orgID = &v
-	}
-	if v := r.URL.Query().Get("deviceType"); v != "" {
-		deviceType = &v
-	}
-	if v := r.URL.Query().Get("ip"); v != "" {
-		ip = &v
-	}
-	if v := r.URL.Query().Get("search"); v != "" {
-		search = &v
-	}
-
-	var fromDate, toDate *time.Time
-	if v := r.URL.Query().Get("from"); v != "" {
-		if t, err := time.Parse(time.RFC3339, v); err == nil {
-			fromDate = &t
-		}
-	}
-	if v := r.URL.Query().Get("to"); v != "" {
-		if t, err := time.Parse(time.RFC3339, v); err == nil {
-			toDate = &t
-		}
-	}
-
-	var success *bool
-	if v := r.URL.Query().Get("success"); v == "true" {
-		b := true
-		success = &b
-	} else if v == "false" {
-		b := false
-		success = &b
-	}
-
-	// The per-user route ({userID} in the path) always wins over any
-	// target_user_id/targetEmail passed in the query string.
-	if userID != nil {
-		targetUserID = userID
-		targetEmail = nil
-	}
-
-	input := api.AdminListAuditLogsInput{
-		ActorID: actor.ID, ActorSessionID: actorSessionID(r),
-		EventTypes:      eventTypes,
-		EventActorID:    actorID,
-		EventActorEmail: actorEmail,
-		TargetUserID:    targetUserID,
-		TargetEmail:     targetEmail,
-		SessionID:       sessionID,
-		OrgID:           orgID,
-		DeviceType:      deviceType,
-		IP:              ip,
-		Success:         success,
-		Search:          search,
-		FromDate:        fromDate,
-		ToDate:          toDate,
-		Offset:          offset,
-		Limit:           limit,
-	}
-
-	if strings.HasSuffix(r.URL.Path, "/count") {
-		n, err := h.services.Admin.CountAuditLogs(r.Context(), input)
-		if err != nil {
-			h.writeError(w, err)
-			return
-		}
-		h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
+// AdminCountAuditLogs returns how many audit events match the filters of
+// AdminListAuditLogs.
+func (h *Handler) AdminCountAuditLogs(w http.ResponseWriter, r *http.Request) {
+	actor := httpmw.User(r.Context())
+	if actor == nil {
+		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
+	var query httpapi.CountAuditLogsQuery
+	if !h.decodeQueryOrFail(w, r, &query) {
+		return
+	}
+	h.countAuditLogs(w, r, auditLogsInput(actor.ID, r, query.AuditLogFilter, query.AuditTargetFilter))
+}
 
+// AdminListUserAuditLogs returns audit events for one user.
+func (h *Handler) AdminListUserAuditLogs(w http.ResponseWriter, r *http.Request) {
+	actor := httpmw.User(r.Context())
+	if actor == nil {
+		h.writeError(w, domain.ErrUnauthorized)
+		return
+	}
+	var query httpapi.ListUserAuditLogsQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
+	if !ok {
+		return
+	}
+	input := auditLogsInput(actor.ID, r, query.AuditLogFilter, httpapi.AuditTargetFilter{TargetUserID: r.PathValue("userID")})
+	input.Offset, input.Limit = offset, limit
+	h.listAuditLogs(w, r, input)
+}
+
+// AdminCountUserAuditLogs returns how many audit events for one user match
+// the filters of AdminListUserAuditLogs.
+func (h *Handler) AdminCountUserAuditLogs(w http.ResponseWriter, r *http.Request) {
+	actor := httpmw.User(r.Context())
+	if actor == nil {
+		h.writeError(w, domain.ErrUnauthorized)
+		return
+	}
+	var query httpapi.CountUserAuditLogsQuery
+	if !h.decodeQueryOrFail(w, r, &query) {
+		return
+	}
+	h.countAuditLogs(w, r, auditLogsInput(actor.ID, r, query.AuditLogFilter, httpapi.AuditTargetFilter{TargetUserID: r.PathValue("userID")}))
+}
+
+func auditLogsInput(actorID string, r *http.Request, filter httpapi.AuditLogFilter, target httpapi.AuditTargetFilter) api.AdminListAuditLogsInput {
+	return api.AdminListAuditLogsInput{
+		ActorID: actorID, ActorSessionID: actorSessionID(r),
+		EventTypes:      filter.EventType,
+		EventActorID:    optional(filter.ActorID),
+		EventActorEmail: optional(filter.ActorEmail),
+		TargetUserID:    optional(target.TargetUserID),
+		TargetEmail:     optional(target.TargetEmail),
+		SessionID:       optional(filter.SessionID),
+		OrgID:           optional(filter.OrgID),
+		DeviceType:      optional(filter.DeviceType),
+		IP:              optional(filter.IP),
+		Success:         filter.Success,
+		Search:          optional(filter.Search),
+		FromDate:        filter.From,
+		ToDate:          filter.To,
+	}
+}
+
+func (h *Handler) listAuditLogs(w http.ResponseWriter, r *http.Request, input api.AdminListAuditLogsInput) {
 	result, err := h.services.Admin.ListAuditLogs(r.Context(), input)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-
 	h.writeJSON(w, http.StatusOK, result)
+}
+
+func (h *Handler) countAuditLogs(w http.ResponseWriter, r *http.Request, input api.AdminListAuditLogsInput) {
+	n, err := h.services.Admin.CountAuditLogs(r.Context(), input)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
 }
