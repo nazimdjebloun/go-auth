@@ -119,3 +119,13 @@ func oneOf(values []string) string {
 	}
 	return strings.Join(values[:len(values)-1], ", ") + ", or " + values[len(values)-1]
 }
+
+// optional is v, or nil when v is the zero value: a query parameter left out
+// becomes the service's "no filter".
+func optional[T comparable](v T) *T {
+	var zero T
+	if v == zero {
+		return nil
+	}
+	return &v
+}

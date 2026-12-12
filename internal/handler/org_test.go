@@ -332,8 +332,7 @@ func TestListUserOrgs_RoleParam(t *testing.T) {
 }
 
 // An unrecognized ?role= is a 400 on every org listing, not a silently
-// dropped filter — see parseOrgRole. Ordering params still fall back to their
-// defaults, so the two are checked together to keep that contrast pinned.
+// dropped filter that would return rows the caller asked to exclude.
 func TestOrgListings_InvalidRoleIsBadRequest(t *testing.T) {
 	th := newTestHarness()
 	user := seedOrgUser(t, th)

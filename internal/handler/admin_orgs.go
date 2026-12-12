@@ -1,9 +1,8 @@
 package handler
 
 import (
+	"cmp"
 	"net/http"
-	"strings"
-	"time"
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
@@ -30,61 +29,54 @@ func (h *Handler) AdminListOrgs(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	offset, limit, ok := h.pageQuery(w, r)
+	var query httpapi.AdminListOrgsQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
 	if !ok {
 		return
 	}
-
-	var search *string
-	if s := r.URL.Query().Get("search"); s != "" {
-		search = &s
-	}
-
-	parseTime := func(param string) *time.Time {
-		v := r.URL.Query().Get(param)
-		if v == "" {
-			return nil
-		}
-		t, err := time.Parse(time.RFC3339, v)
-		if err != nil {
-			return nil
-		}
-		return &t
-	}
-
-	orderBy, orderDirection, err := parseOrgSort(r.URL.Query())
-	if err != nil {
-		h.writeError(w, err)
-		return
-	}
-
-	input := api.AdminListOrgsInput{
-		ActorID: actor.ID, ActorSessionID: actorSessionID(r),
-		Search:         search,
-		CreatedAfter:   parseTime("createdAfter"),
-		CreatedBefore:  parseTime("createdBefore"),
-		OrderBy:        orderBy,
-		OrderDirection: orderDirection,
-		Offset:         offset,
-		Limit:          limit,
-	}
-
-	if strings.HasSuffix(r.URL.Path, "/count") {
-		n, err := h.services.Org.CountOrgs(r.Context(), input)
-		if err != nil {
-			h.writeError(w, err)
-			return
-		}
-		h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
-		return
-	}
-
+	input := adminOrgsInput(actor.ID, r, query.AdminOrgFilter)
+	input.OrderBy = cmp.Or(query.OrderBy, api.OrgSortName)
+	input.OrderDirection = cmp.Or(query.OrderDirection, api.SortAscending)
+	input.Offset, input.Limit = offset, limit
 	result, err := h.services.Org.AdminListOrgs(r.Context(), input)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
 	h.writeJSON(w, http.StatusOK, result)
+}
+
+// AdminCountOrgs returns how many organizations match the filters of
+// AdminListOrgs.
+func (h *Handler) AdminCountOrgs(w http.ResponseWriter, r *http.Request) {
+	if h.services.Org == nil {
+		h.writeError(w, domain.ErrOrganizationsDisabled)
+		return
+	}
+	actor := httpmw.User(r.Context())
+	if actor == nil {
+		h.writeError(w, domain.ErrUnauthorized)
+		return
+	}
+	var query httpapi.AdminCountOrgsQuery
+	if !h.decodeQueryOrFail(w, r, &query) {
+		return
+	}
+	n, err := h.services.Org.CountOrgs(r.Context(), adminOrgsInput(actor.ID, r, query.AdminOrgFilter))
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
+}
+
+func adminOrgsInput(actorID string, r *http.Request, filter httpapi.AdminOrgFilter) api.AdminListOrgsInput {
+	return api.AdminListOrgsInput{
+		ActorID: actorID, ActorSessionID: actorSessionID(r),
+		Search:        optional(filter.Search),
+		CreatedAfter:  filter.CreatedAfter,
+		CreatedBefore: filter.CreatedBefore,
+	}
 }
 
 // AdminGetOrg returns one organization to an administrator.
@@ -118,49 +110,52 @@ func (h *Handler) AdminListOrgMembers(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	orgID := r.PathValue("orgID")
-	offset, limit, ok := h.pageQuery(w, r)
+	var query httpapi.ListOrgMembersQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
 	if !ok {
 		return
 	}
-
-	var search *string
-	if s := r.URL.Query().Get("search"); s != "" {
-		search = &s
-	}
-
-	role, ok := h.parseOrgRole(w, r)
-	if !ok {
-		return
-	}
-
-	orderBy, orderDirection, err := parseOrgMemberSort(r.URL.Query())
-	if err != nil {
-		h.writeError(w, err)
-		return
-	}
-
-	input := api.AdminListOrgMembersInput{
-		OrgID: orgID, ActorID: actor.ID, ActorSessionID: actorSessionID(r), Offset: offset, Limit: limit,
-		Role: role, Search: search, OrderBy: orderBy, OrderDirection: orderDirection,
-	}
-
-	if strings.HasSuffix(r.URL.Path, "/count") {
-		n, err := h.services.Org.AdminCountOrgMembers(r.Context(), input)
-		if err != nil {
-			h.writeError(w, err)
-			return
-		}
-		h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
-		return
-	}
-
+	input := adminOrgMembersInput(actor.ID, r, query.MemberFilter)
+	input.OrderBy = cmp.Or(query.OrderBy, api.OrgMemberSortJoinedAt)
+	input.OrderDirection = cmp.Or(query.OrderDirection, api.SortAscending)
+	input.Offset, input.Limit = offset, limit
 	result, err := h.services.Org.AdminListOrgMembers(r.Context(), input)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
 	h.writeJSON(w, http.StatusOK, result)
+}
+
+// AdminCountOrgMembers returns how many members match the filters of
+// AdminListOrgMembers.
+func (h *Handler) AdminCountOrgMembers(w http.ResponseWriter, r *http.Request) {
+	if h.services.Org == nil {
+		h.writeError(w, domain.ErrOrganizationsDisabled)
+		return
+	}
+	actor := httpmw.User(r.Context())
+	if actor == nil {
+		h.writeError(w, domain.ErrUnauthorized)
+		return
+	}
+	var query httpapi.CountOrgMembersQuery
+	if !h.decodeQueryOrFail(w, r, &query) {
+		return
+	}
+	n, err := h.services.Org.AdminCountOrgMembers(r.Context(), adminOrgMembersInput(actor.ID, r, query.MemberFilter))
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
+}
+
+func adminOrgMembersInput(actorID string, r *http.Request, filter httpapi.MemberFilter) api.AdminListOrgMembersInput {
+	return api.AdminListOrgMembersInput{
+		OrgID: r.PathValue("orgID"), ActorID: actorID, ActorSessionID: actorSessionID(r),
+		Role: optional(filter.Role), Search: optional(filter.Search),
+	}
 }
 
 // AdminAddOrgMember adds a user to an organization as an administrator.
@@ -176,10 +171,7 @@ func (h *Handler) AdminAddOrgMember(w http.ResponseWriter, r *http.Request) {
 	}
 	orgID := r.PathValue("orgID")
 
-	var body struct {
-		UserID string `json:"userId"`
-		Role   string `json:"role"`
-	}
+	var body httpapi.AddOrgMemberRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -187,7 +179,7 @@ func (h *Handler) AdminAddOrgMember(w http.ResponseWriter, r *http.Request) {
 	if err := h.services.Org.AdminAddMember(r.Context(), api.AdminAddMemberInput{
 		OrgID:   orgID,
 		UserID:  body.UserID,
-		Role:    domain.OrgRole(body.Role),
+		Role:    body.Role,
 		ActorID: actor.ID, ActorSessionID: actorSessionID(r),
 	}); err != nil {
 		h.writeError(w, err)
@@ -249,9 +241,7 @@ func (h *Handler) AdminUpdateOrgMemberRole(w http.ResponseWriter, r *http.Reques
 	orgID := r.PathValue("orgID")
 	userID := r.PathValue("userID")
 
-	var body struct {
-		Role string `json:"role"`
-	}
+	var body httpapi.UpdateMemberRoleRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -259,7 +249,7 @@ func (h *Handler) AdminUpdateOrgMemberRole(w http.ResponseWriter, r *http.Reques
 	if err := h.services.Org.AdminUpdateMemberRole(r.Context(), api.AdminUpdateMemberRoleInput{
 		OrgID:   orgID,
 		UserID:  userID,
-		NewRole: domain.OrgRole(body.Role),
+		NewRole: body.Role,
 		ActorID: actor.ID, ActorSessionID: actorSessionID(r),
 	}); err != nil {
 		h.writeError(w, err)
@@ -279,53 +269,52 @@ func (h *Handler) AdminListUserOrgs(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	userID := r.PathValue("userID")
-	offset, limit, ok := h.pageQuery(w, r)
+	var query httpapi.ListOrgsQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
 	if !ok {
 		return
 	}
-
-	var search *string
-	if s := r.URL.Query().Get("search"); s != "" {
-		search = &s
-	}
-
-	role, ok := h.parseOrgRole(w, r)
-	if !ok {
-		return
-	}
-
-	orderBy, orderDirection, err := parseUserOrgSort(r.URL.Query())
-	if err != nil {
-		h.writeError(w, err)
-		return
-	}
-
-	input := api.AdminListUserOrgsInput{
-		ActorID: actor.ID, ActorSessionID: actorSessionID(r),
-		UserID:         userID,
-		Search:         search,
-		Role:           role,
-		OrderBy:        orderBy,
-		OrderDirection: orderDirection,
-		Offset:         offset,
-		Limit:          limit,
-	}
-
-	if strings.HasSuffix(r.URL.Path, "/count") {
-		n, err := h.services.Org.AdminCountUserOrgs(r.Context(), input)
-		if err != nil {
-			h.writeError(w, err)
-			return
-		}
-		h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
-		return
-	}
-
+	input := adminUserOrgsInput(actor.ID, r, query.OrgFilter)
+	input.OrderBy = cmp.Or(query.OrderBy, api.UserOrgSortName)
+	input.OrderDirection = cmp.Or(query.OrderDirection, api.SortAscending)
+	input.Offset, input.Limit = offset, limit
 	result, err := h.services.Org.AdminListUserOrgs(r.Context(), input)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
 	h.writeJSON(w, http.StatusOK, result)
+}
+
+// AdminCountUserOrgs returns how many of a user's organizations match the
+// filters of AdminListUserOrgs.
+func (h *Handler) AdminCountUserOrgs(w http.ResponseWriter, r *http.Request) {
+	if h.services.Org == nil {
+		h.writeError(w, domain.ErrOrganizationsDisabled)
+		return
+	}
+	actor := httpmw.User(r.Context())
+	if actor == nil {
+		h.writeError(w, domain.ErrUnauthorized)
+		return
+	}
+	var query httpapi.CountOrgsQuery
+	if !h.decodeQueryOrFail(w, r, &query) {
+		return
+	}
+	n, err := h.services.Org.AdminCountUserOrgs(r.Context(), adminUserOrgsInput(actor.ID, r, query.OrgFilter))
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, httpapi.CountResponse{Count: n})
+}
+
+func adminUserOrgsInput(actorID string, r *http.Request, filter httpapi.OrgFilter) api.AdminListUserOrgsInput {
+	return api.AdminListUserOrgsInput{
+		ActorID: actorID, ActorSessionID: actorSessionID(r),
+		UserID: r.PathValue("userID"),
+		Search: optional(filter.Search),
+		Role:   optional(filter.Role),
+	}
 }

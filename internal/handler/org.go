@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"cmp"
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/api"
@@ -21,10 +22,7 @@ func (h *Handler) CreateOrg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Name string `json:"name"`
-		Slug string `json:"slug"`
-	}
+	var body httpapi.CreateOrgRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -74,10 +72,7 @@ func (h *Handler) UpdateOrg(w http.ResponseWriter, r *http.Request) {
 	}
 	orgID := r.PathValue("orgID")
 
-	var body struct {
-		Name *string `json:"name"`
-		Slug *string `json:"slug"`
-	}
+	var body httpapi.UpdateOrgRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -126,30 +121,17 @@ func (h *Handler) ListUserOrgs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	offset, limit, ok := h.pageQuery(w, r)
+	var query httpapi.ListOrgsQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
 	if !ok {
-		return
-	}
-
-	var search *string
-	if s := r.URL.Query().Get("search"); s != "" {
-		search = &s
-	}
-
-	role, ok := h.parseOrgRole(w, r)
-	if !ok {
-		return
-	}
-
-	orderBy, orderDirection, err := parseUserOrgSort(r.URL.Query())
-	if err != nil {
-		h.writeError(w, err)
 		return
 	}
 
 	result, err := h.services.Org.ListUserOrgs(r.Context(), api.ListUserOrgsInput{
-		UserID: user.ID, ActorSessionID: actorSessionID(r), Offset: offset, Limit: limit, Search: search, Role: role,
-		OrderBy: orderBy, OrderDirection: orderDirection,
+		UserID: user.ID, ActorSessionID: actorSessionID(r), Offset: offset, Limit: limit,
+		Search: optional(query.Search), Role: optional(query.Role),
+		OrderBy:        cmp.Or(query.OrderBy, api.UserOrgSortName),
+		OrderDirection: cmp.Or(query.OrderDirection, api.SortAscending),
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -171,18 +153,13 @@ func (h *Handler) CountUserOrgs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var search *string
-	if s := r.URL.Query().Get("search"); s != "" {
-		search = &s
-	}
-
-	role, ok := h.parseOrgRole(w, r)
-	if !ok {
+	var query httpapi.CountOrgsQuery
+	if !h.decodeQueryOrFail(w, r, &query) {
 		return
 	}
 
 	n, err := h.services.Org.CountUserOrgs(r.Context(), api.ListUserOrgsInput{
-		UserID: user.ID, Search: search, Role: role,
+		UserID: user.ID, Search: optional(query.Search), Role: optional(query.Role),
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -203,30 +180,17 @@ func (h *Handler) ListOrgMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	orgID := r.PathValue("orgID")
-	offset, limit, ok := h.pageQuery(w, r)
+	var query httpapi.ListOrgMembersQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
 	if !ok {
-		return
-	}
-
-	var search *string
-	if s := r.URL.Query().Get("search"); s != "" {
-		search = &s
-	}
-
-	role, ok := h.parseOrgRole(w, r)
-	if !ok {
-		return
-	}
-
-	orderBy, orderDirection, err := parseOrgMemberSort(r.URL.Query())
-	if err != nil {
-		h.writeError(w, err)
 		return
 	}
 
 	result, err := h.services.Org.ListMembers(r.Context(), api.ListMembersInput{
 		OrgID: orgID, ActorID: user.ID, ActorSessionID: actorSessionID(r), Offset: offset, Limit: limit,
-		Role: role, Search: search, OrderBy: orderBy, OrderDirection: orderDirection,
+		Role: optional(query.Role), Search: optional(query.Search),
+		OrderBy:        cmp.Or(query.OrderBy, api.OrgMemberSortJoinedAt),
+		OrderDirection: cmp.Or(query.OrderDirection, api.SortAscending),
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -248,19 +212,14 @@ func (h *Handler) CountOrgMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	orgID := r.PathValue("orgID")
-
-	var search *string
-	if s := r.URL.Query().Get("search"); s != "" {
-		search = &s
-	}
-
-	role, ok := h.parseOrgRole(w, r)
-	if !ok {
+	var query httpapi.CountOrgMembersQuery
+	if !h.decodeQueryOrFail(w, r, &query) {
 		return
 	}
 
 	n, err := h.services.Org.CountMembers(r.Context(), api.ListMembersInput{
-		OrgID: orgID, ActorID: user.ID, ActorSessionID: actorSessionID(r), Role: role, Search: search,
+		OrgID: orgID, ActorID: user.ID, ActorSessionID: actorSessionID(r),
+		Role: optional(query.Role), Search: optional(query.Search),
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -303,9 +262,7 @@ func (h *Handler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
 	orgID := r.PathValue("orgID")
 	userID := r.PathValue("userID")
 
-	var body struct {
-		Role string `json:"role"`
-	}
+	var body httpapi.UpdateMemberRoleRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -313,7 +270,7 @@ func (h *Handler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
 	if err := h.services.Org.UpdateMemberRole(r.Context(), api.UpdateMemberRoleInput{
 		OrgID:   orgID,
 		UserID:  userID,
-		NewRole: domain.OrgRole(body.Role),
+		NewRole: body.Role,
 		ActorID: actor.ID, ActorSessionID: actorSessionID(r),
 	}); err != nil {
 		h.writeError(w, err)
@@ -354,9 +311,7 @@ func (h *Handler) SetActiveOrg(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		OrgID string `json:"orgId"`
-	}
+	var body httpapi.SetActiveOrgRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -399,12 +354,7 @@ func (h *Handler) CreateOrgInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	orgID := r.PathValue("orgID")
 
-	var body struct {
-		Email                string `json:"email"`
-		OrgRoleID            string `json:"orgRoleId"`
-		ExpectedRoleRevision uint64 `json:"expectedRoleRevision"`
-		Role                 string `json:"role"`
-	}
+	var body httpapi.CreateOrgInviteRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -412,7 +362,7 @@ func (h *Handler) CreateOrgInvite(w http.ResponseWriter, r *http.Request) {
 	invite, err := h.services.OrgInvite.CreateOrgInvite(r.Context(), api.CreateOrgInviteInput{
 		OrgID:     orgID,
 		Email:     body.Email,
-		Role:      domain.OrgRole(body.Role),
+		Role:      body.Role,
 		InvitedBy: user.ID,
 		OrgRoleID: body.OrgRoleID, ExpectedRoleRevision: body.ExpectedRoleRevision, ActorSessionID: actorSessionID(r),
 	})
@@ -435,9 +385,7 @@ func (h *Handler) AcceptOrgInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Code string `json:"code"`
-	}
+	var body httpapi.AcceptOrgInviteRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -469,35 +417,17 @@ func (h *Handler) ListOrgInvites(w http.ResponseWriter, r *http.Request) {
 	}
 	orgID := r.PathValue("orgID")
 
-	offset, limit, ok := h.pageQuery(w, r)
+	var query httpapi.ListOrgInvitesQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
 	if !ok {
-		return
-	}
-
-	var search *string
-	if s := r.URL.Query().Get("search"); s != "" {
-		search = &s
-	}
-
-	role, ok := h.parseOrgRole(w, r)
-	if !ok {
-		return
-	}
-
-	var status *string
-	if s := r.URL.Query().Get("status"); s == "pending" || s == "expired" {
-		status = &s
-	}
-
-	orderBy, orderDirection, err := parseOrgInviteSort(r.URL.Query())
-	if err != nil {
-		h.writeError(w, err)
 		return
 	}
 
 	result, err := h.services.OrgInvite.ListOrgInvites(r.Context(), api.ListOrgInvitesInput{
 		OrgID: orgID, ActorID: user.ID, ActorSessionID: actorSessionID(r), Offset: offset, Limit: limit,
-		Role: role, Status: status, Search: search, OrderBy: orderBy, OrderDirection: orderDirection,
+		Role: optional(query.Role), Status: optional(string(query.Status)), Search: optional(query.Search),
+		OrderBy:        cmp.Or(query.OrderBy, api.OrgInviteSortCreatedAt),
+		OrderDirection: cmp.Or(query.OrderDirection, api.SortDescending),
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -521,23 +451,14 @@ func (h *Handler) CountOrgInvites(w http.ResponseWriter, r *http.Request) {
 	}
 	orgID := r.PathValue("orgID")
 
-	var search *string
-	if s := r.URL.Query().Get("search"); s != "" {
-		search = &s
-	}
-
-	role, ok := h.parseOrgRole(w, r)
-	if !ok {
+	var query httpapi.CountOrgInvitesQuery
+	if !h.decodeQueryOrFail(w, r, &query) {
 		return
 	}
 
-	var status *string
-	if s := r.URL.Query().Get("status"); s == "pending" || s == "expired" {
-		status = &s
-	}
-
 	n, err := h.services.OrgInvite.CountOrgInvites(r.Context(), api.ListOrgInvitesInput{
-		OrgID: orgID, ActorID: user.ID, ActorSessionID: actorSessionID(r), Role: role, Status: status, Search: search,
+		OrgID: orgID, ActorID: user.ID, ActorSessionID: actorSessionID(r),
+		Role: optional(query.Role), Status: optional(string(query.Status)), Search: optional(query.Search),
 	})
 	if err != nil {
 		h.writeError(w, err)

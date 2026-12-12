@@ -51,13 +51,13 @@ GET /admin/invites/count
 GET /admin/orgs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
 GET /admin/orgs/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountOrgs
 GET /admin/orgs/{orgID}
     cors > ratelimit > auth > admin > handler.(*Handler).AdminGetOrg
 GET /admin/orgs/{orgID}/members
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
 GET /admin/orgs/{orgID}/members/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountOrgMembers
 GET /admin/sessions
     cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListSessions
 GET /admin/sessions/count
@@ -81,7 +81,7 @@ GET /admin/users/{userID}/audit-logs/count
 GET /admin/users/{userID}/orgs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
 GET /admin/users/{userID}/orgs/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountUserOrgs
 GET /admin/users/{userID}/sessions
     cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListUserSessions
 GET /auth/access
@@ -308,13 +308,13 @@ GET /admin/invites/count
 GET /admin/orgs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
 GET /admin/orgs/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountOrgs
 GET /admin/orgs/{orgID}
     cors > ratelimit > auth > admin > handler.(*Handler).AdminGetOrg
 GET /admin/orgs/{orgID}/members
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
 GET /admin/orgs/{orgID}/members/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountOrgMembers
 GET /admin/sessions
     cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListSessions
 GET /admin/sessions/count
@@ -338,7 +338,7 @@ GET /admin/users/{userID}/audit-logs/count
 GET /admin/users/{userID}/orgs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
 GET /admin/users/{userID}/orgs/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountUserOrgs
 GET /admin/users/{userID}/sessions
     cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListUserSessions
 GET /auth/access
@@ -545,13 +545,13 @@ GET /admin/invites/count
 GET /admin/orgs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
 GET /admin/orgs/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountOrgs
 GET /admin/orgs/{orgID}
     cors > ratelimit > auth > admin > handler.(*Handler).AdminGetOrg
 GET /admin/orgs/{orgID}/members
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
 GET /admin/orgs/{orgID}/members/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountOrgMembers
 GET /admin/sessions
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListSessions
 GET /admin/sessions/count
@@ -575,7 +575,7 @@ GET /admin/users/{userID}/audit-logs/count
 GET /admin/users/{userID}/orgs
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
 GET /admin/users/{userID}/orgs/count
-    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminCountUserOrgs
 GET /admin/users/{userID}/sessions
     cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserSessions
 GET /auth/access

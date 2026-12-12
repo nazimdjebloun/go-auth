@@ -1477,15 +1477,13 @@ func TestAdminListUserOrgs_UnknownUser_NotFound(t *testing.T) {
 	req.SetPathValue("userID", "user-does-not-exist")
 	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
-	th.handler.AdminListUserOrgs(w, req)
+	th.handler.AdminCountUserOrgs(w, req)
 	if code := w.Result().StatusCode; code != http.StatusNotFound {
 		t.Fatalf("count: expected 404, got %d", code)
 	}
 }
 
-// The count route is wired to AdminListUserOrgs and separated only by the
-// "/count" path suffix, so the dispatch itself is worth pinning.
-func TestAdminCountUserOrgs_CountPath(t *testing.T) {
+func TestAdminCountUserOrgs(t *testing.T) {
 	th := newTestHarness()
 	actor := seedAdminActor(t, th)
 	owner := seedOrgUser(t, th)
@@ -1495,7 +1493,7 @@ func TestAdminCountUserOrgs_CountPath(t *testing.T) {
 	req.SetPathValue("userID", owner.ID)
 	req = req.WithContext(httpmw.ContextWithUser(req.Context(), actor))
 	w := httptest.NewRecorder()
-	th.handler.AdminListUserOrgs(w, req)
+	th.handler.AdminCountUserOrgs(w, req)
 
 	res := w.Result()
 	if res.StatusCode != http.StatusOK {
