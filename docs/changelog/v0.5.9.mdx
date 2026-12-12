@@ -1,0 +1,21 @@
+---
+title: "v0.5.9"
+description: "An OpenAPI 3.1 spec for every route, named HTTP request and response types, and rate limits on every write."
+date: "2026-12-12"
+---
+
+Changes since v0.5.8.
+
+## Rate limiting
+
+- Logout (`POST /auth/logout`), the name change (`PUT /auth/name`), session
+  revocation (`DELETE /auth/sessions/{sessionID}`,
+  `POST /auth/sessions/revoke`, `DELETE /auth/sessions`) and OAuth unlinking
+  (`POST /auth/oauth/{provider}/unlink`) are now rate-limited. They had no
+  limiter before, so a client could call them without bound. None has an
+  entry in the default rate table, so each uses `RateLimitConfig.Default`
+  (60 requests per minute per client IP unless configured), and a client
+  over the limit receives `429 rate_limit_exceeded`. `RateLimitConfig.Routes`
+  and `DisabledRoutes` now accept these patterns; before, `NewConfig`
+  rejected them as routes without a rate limiter. `GET /auth/csrf-token` is
+  now the only go-auth route without a limiter.

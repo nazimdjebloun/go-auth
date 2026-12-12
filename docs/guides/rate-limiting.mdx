@@ -82,7 +82,7 @@ Wildcard names don't tell routes apart: `DELETE /admin/users/{id}` and `DELETE /
 
 Your application may register its own routes under `/auth/` and `/admin/`. A pattern that isn't close to a go-auth route, such as `GET /admin/reports`, is treated as one of yours and accepted, as is the same path as a go-auth route under another method, such as an application page at `GET /auth/login`. The one false alarm is an application route a letter or two away from a go-auth route, such as your own `GET /admin/user` next to go-auth's `GET /admin/users`; rename it to keep its rate.
 
-A few go-auth routes have no rate limiter, so naming one is rejected because its rate would never apply: `POST /auth/logout`, `GET /auth/csrf-token`, `PUT /auth/name`, the session revocation routes (`DELETE /auth/sessions/{sessionID}`, `POST /auth/sessions/revoke`, `DELETE /auth/sessions`) and `POST /auth/oauth/{provider}/unlink`. Every list and count route is rate-limited: a count runs its list's full query, so it is the expensive call.
+One go-auth route has no rate limiter, `GET /auth/csrf-token`, so naming it is rejected because its rate would never apply. Every other go-auth route is rate-limited, including every list and count route: a count runs its list's full query, so it is the expensive call.
 
 Patterns for your own routes are otherwise not checked, because those routes are registered after configuration: a misspelled one leaves its route on `Default`.
 
@@ -113,7 +113,7 @@ IPv6 addresses are masked to `IPv6Subnet` bits (default 64) before being used, s
 
 ## The default rate table
 
-Every rate-limited route below has a limit unless you override it. A route wrapped in rate-limit middleware without a specific entry falls back to `Default` (60/min). Routes mounted without that middleware, such as logout, name change and session listing/revocation, have no built-in route limit.
+Every route below has this limit unless you override it. A rate-limited go-auth route without an entry here, such as logout, the name change, session listing and revocation, or OAuth unlinking, falls back to `Default` (60/min). `GET /auth/csrf-token` is the only go-auth route without a limiter.
 
 | Route | Limit |
 |---|---|
