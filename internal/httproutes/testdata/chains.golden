@@ -1,0 +1,842 @@
+## Every feature on
+
+DELETE /admin/authorization/roles/{roleID}
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.delete > handler.(*Handler).DeleteAppRole
+DELETE /admin/orgs/{orgID}
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminDeleteOrg
+DELETE /admin/orgs/{orgID}/members/{userID}
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminRemoveOrgMember
+DELETE /admin/users/{userID}
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.delete > handler.(*Handler).DeleteUser
+DELETE /admin/users/{userID}/sessions
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.sessions.revoke > handler.(*Handler).RevokeUserSessions
+DELETE /admin/users/{userID}/sessions/{sessionID}
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.sessions.revoke > handler.(*Handler).AdminRevokeUserSession
+DELETE /auth/account
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).DeleteAccount
+DELETE /auth/email/change/{requestID}
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).CancelEmailChange
+DELETE /auth/orgs/active
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ClearActiveOrg
+DELETE /auth/orgs/{orgID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.organization.delete > handler.(*Handler).DeleteOrg
+DELETE /auth/orgs/{orgID}/authorization/roles/{roleID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.roles.delete > handler.(*Handler).DeleteOrgRole
+DELETE /auth/orgs/{orgID}/invites/{inviteID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.invites.delete > handler.(*Handler).DeleteOrgInvite
+DELETE /auth/orgs/{orgID}/members/{userID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.members.remove > handler.(*Handler).RemoveMember
+DELETE /auth/sessions
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RevokeAllSessions
+DELETE /auth/sessions/{sessionID}
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RevokeSession
+GET /admin/audit-logs
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListAuditLogs
+GET /admin/audit-logs/count
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListAuditLogs
+GET /admin/authorization/library-permissions
+    cors > ratelimit > auth > admin > handler.(*Handler).AppLibraryPermissions
+GET /admin/authorization/permissions
+    cors > ratelimit > auth > app:goauth.app.permissions.read > handler.(*Handler).ListAppPermissions
+GET /admin/authorization/roles
+    cors > ratelimit > auth > app:goauth.app.roles.read > handler.(*Handler).ListAppRoles
+GET /admin/authorization/users/{userID}/access
+    cors > ratelimit > auth > app:goauth.app.roles.read > handler.(*Handler).GetAppUserAccess
+GET /admin/authorization/users/{userID}/role
+    cors > ratelimit > auth > app:goauth.app.roles.read > handler.(*Handler).GetAppUserRole
+GET /admin/invites
+    cors > ratelimit > auth > app:goauth.app.invites.read > handler.(*Handler).ListInvites
+GET /admin/invites/count
+    cors > ratelimit > auth > app:goauth.app.invites.read > handler.(*Handler).CountInvites
+GET /admin/orgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
+GET /admin/orgs/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
+GET /admin/orgs/{orgID}
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminGetOrg
+GET /admin/orgs/{orgID}/members
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
+GET /admin/orgs/{orgID}/members/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
+GET /admin/sessions
+    cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListSessions
+GET /admin/sessions/count
+    cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListSessions
+GET /admin/stats
+    cors > ratelimit > auth > app:goauth.app.stats.read > handler.(*Handler).GetAdminStats
+GET /admin/stats/logins
+    cors > ratelimit > auth > app:goauth.app.stats.read > handler.(*Handler).GetLoginActivity
+GET /admin/stats/registrations
+    cors > ratelimit > auth > app:goauth.app.stats.read > handler.(*Handler).GetRegistrationTrend
+GET /admin/users
+    cors > ratelimit > auth > app:goauth.app.users.read > handler.(*Handler).ListUsers
+GET /admin/users/count
+    cors > ratelimit > auth > app:goauth.app.users.read > handler.(*Handler).CountUsers
+GET /admin/users/{userID}
+    cors > ratelimit > auth > app:goauth.app.users.read > handler.(*Handler).GetUserDetail
+GET /admin/users/{userID}/audit-logs
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListUserAuditLogs
+GET /admin/users/{userID}/audit-logs/count
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListUserAuditLogs
+GET /admin/users/{userID}/orgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
+GET /admin/users/{userID}/orgs/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
+GET /admin/users/{userID}/sessions
+    cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListUserSessions
+GET /auth/access
+    cors > ratelimit > auth > handler.(*Handler).AppAccess
+GET /auth/csrf-token
+    cors > csrftoken > handler.(*Handler).GetCSRFToken
+GET /auth/me
+    cors > ratelimit > pending > handler.(*Handler).GetMe
+GET /auth/oauth/providers
+    cors > ratelimit > auth > handler.(*OAuthHandlers).ListConnected
+GET /auth/oauth/{provider}
+    cors > ratelimit > handler.(*OAuthHandlers).Initiate
+GET /auth/oauth/{provider}/callback
+    cors > ratelimit > handler.(*OAuthHandlers).Callback
+GET /auth/orgs
+    cors > ratelimit > auth > handler.(*Handler).ListUserOrgs
+GET /auth/orgs/count
+    cors > ratelimit > auth > handler.(*Handler).CountUserOrgs
+GET /auth/orgs/{orgID}
+    cors > ratelimit > auth > orgmember > handler.(*Handler).GetOrg
+GET /auth/orgs/{orgID}/access
+    cors > ratelimit > auth > handler.(*Handler).OrgAccess
+GET /auth/orgs/{orgID}/authorization/library-permissions
+    cors > ratelimit > auth > orgmember > handler.(*Handler).OrgLibraryPermissions
+GET /auth/orgs/{orgID}/authorization/members/{userID}/access
+    cors > ratelimit > auth > orgmember > org:goauth.org.roles.read > handler.(*Handler).GetOrgMemberAccess
+GET /auth/orgs/{orgID}/authorization/members/{userID}/role
+    cors > ratelimit > auth > orgmember > org:goauth.org.roles.read > handler.(*Handler).GetOrgMemberRole
+GET /auth/orgs/{orgID}/authorization/permissions
+    cors > ratelimit > auth > orgmember > org:goauth.org.permissions.read > handler.(*Handler).ListOrgPermissions
+GET /auth/orgs/{orgID}/authorization/roles
+    cors > ratelimit > auth > orgmember > org:goauth.org.roles.read > handler.(*Handler).ListOrgRoles
+GET /auth/orgs/{orgID}/invites
+    cors > ratelimit > auth > orgmember > org:goauth.org.invites.read > handler.(*Handler).ListOrgInvites
+GET /auth/orgs/{orgID}/invites/count
+    cors > ratelimit > auth > orgmember > org:goauth.org.invites.read > handler.(*Handler).CountOrgInvites
+GET /auth/orgs/{orgID}/members
+    cors > ratelimit > auth > orgmember > handler.(*Handler).ListOrgMembers
+GET /auth/orgs/{orgID}/members/count
+    cors > ratelimit > auth > orgmember > handler.(*Handler).CountOrgMembers
+GET /auth/sessions
+    cors > ratelimit > auth > handler.(*Handler).ListSessions
+PATCH /admin/authorization/roles/{roleID}
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.update > handler.(*Handler).UpdateAppRole
+PATCH /admin/orgs/{orgID}/members/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminUpdateOrgMemberRole
+PATCH /admin/users/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.assign > handler.(*Handler).UpdateUserRole
+PATCH /auth/orgs/{orgID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.organization.update > handler.(*Handler).UpdateOrg
+PATCH /auth/orgs/{orgID}/authorization/roles/{roleID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.roles.update > handler.(*Handler).UpdateOrgRole
+PATCH /auth/orgs/{orgID}/members/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.roles.assign > handler.(*Handler).UpdateMemberRole
+POST /admin/authorization/roles
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.create > handler.(*Handler).CreateAppRole
+POST /admin/invites
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.create > handler.(*Handler).CreateInvite
+POST /admin/invites/bulk/delete
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.delete > handler.(*Handler).BulkDeleteInvites
+POST /admin/invites/bulk/resend
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.resend > handler.(*Handler).BulkResendInvites
+POST /admin/invites/bulk/revoke
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.revoke > handler.(*Handler).BulkRevokeInvites
+POST /admin/invites/bulk/send
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.create > handler.(*Handler).BulkSendInvites
+POST /admin/invites/{inviteID}/delete
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.delete > handler.(*Handler).HardDeleteInvite
+POST /admin/invites/{inviteID}/resend
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.resend > handler.(*Handler).ResendInvite
+POST /admin/invites/{inviteID}/revoke
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.revoke > handler.(*Handler).RevokeInvite
+POST /admin/orgs/{orgID}/members
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminAddOrgMember
+POST /admin/users
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.create > handler.(*Handler).AdminCreateUser
+POST /admin/users/bulk/ban
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.ban > handler.(*Handler).BulkBanUsers
+POST /admin/users/bulk/delete
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.delete > handler.(*Handler).BulkDeleteUsers
+POST /admin/users/bulk/revoke-sessions
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.sessions.revoke > handler.(*Handler).BulkRevokeUserSessions
+POST /admin/users/bulk/unban
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.unban > handler.(*Handler).BulkUnbanUsers
+POST /admin/users/{userID}/ban
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.ban > handler.(*Handler).BanUser
+POST /admin/users/{userID}/unban
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.unban > handler.(*Handler).UnbanUser
+POST /auth/2fa/disable
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).Disable2FA
+POST /auth/2fa/enable
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).Enable2FA
+POST /auth/2fa/resend
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).ResendTwoFactor
+POST /auth/2fa/settings/challenge
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RequestTwoFactorSettingsChallenge
+POST /auth/2fa/verify
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).VerifyTwoFactor
+POST /auth/account/delete/confirm
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ConfirmDeleteAccount
+POST /auth/account/delete/request
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RequestDeleteAccount
+POST /auth/admin/login
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).AdminLogin
+POST /auth/change-password
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ChangePassword
+POST /auth/email/change/confirm
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ConfirmEmailChange
+POST /auth/email/change/request
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RequestEmailChange
+POST /auth/email/change/resend
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ResendEmailChange
+POST /auth/forgot-password
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).ForgotPassword
+POST /auth/invite/lookup
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).LookupInvite
+POST /auth/invite/register
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).InviteRegister
+POST /auth/login
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).Login
+POST /auth/logout
+    cors > ratelimit > csrftoken > csrf > pending > handler.(*Handler).Logout
+POST /auth/oauth/invite/verify
+    cors > ratelimit > csrftoken > csrf > handler.(*OAuthHandlers).VerifyInviteEmail
+POST /auth/oauth/{provider}/callback
+    cors > ratelimit > handler.(*OAuthHandlers).Callback
+POST /auth/oauth/{provider}/invite
+    cors > ratelimit > csrftoken > csrf > handler.(*OAuthHandlers).InitiateInvite
+POST /auth/oauth/{provider}/link
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*OAuthHandlers).InitiateLink
+POST /auth/oauth/{provider}/unlink
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*OAuthHandlers).Unlink
+POST /auth/orgs
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).CreateOrg
+POST /auth/orgs/invites/accept
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).AcceptOrgInvite
+POST /auth/orgs/{orgID}/authorization/initialize
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > handler.(*Handler).InitializeOrgPermissions
+POST /auth/orgs/{orgID}/authorization/roles
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.roles.create > handler.(*Handler).CreateOrgRole
+POST /auth/orgs/{orgID}/invites
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.invites.create > handler.(*Handler).CreateOrgInvite
+POST /auth/orgs/{orgID}/invites/{inviteID}/resend
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.invites.resend > handler.(*Handler).ResendOrgInvite
+POST /auth/orgs/{orgID}/leave
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > handler.(*Handler).LeaveOrg
+POST /auth/refresh
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).RefreshToken
+POST /auth/register
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).Register
+POST /auth/reset-password
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).ResetPassword
+POST /auth/sessions/revoke
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RevokeManySessions
+POST /auth/set-password/confirm
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).SetPasswordConfirm
+POST /auth/set-password/request
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).SetPasswordRequest
+POST /auth/verify-email
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).VerifyEmail
+POST /auth/verify-email/resend
+    cors > ratelimit > csrftoken > csrf > closure from (*Handler).ResendVerification
+PUT /admin/authorization/roles/{roleID}/permissions
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.update > handler.(*Handler).SetAppRolePermissions
+PUT /admin/authorization/users/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.assign > handler.(*Handler).SetAppUserRole
+PUT /auth/name
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ChangeName
+PUT /auth/orgs/active
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).SetActiveOrg
+PUT /auth/orgs/{orgID}/authorization/members/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.roles.assign > handler.(*Handler).SetOrgMemberRole
+PUT /auth/orgs/{orgID}/authorization/roles/{roleID}/permissions
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > org:goauth.org.roles.update > handler.(*Handler).SetOrgRolePermissions
+
+## Organization permissions off
+
+DELETE /admin/authorization/roles/{roleID}
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.delete > handler.(*Handler).DeleteAppRole
+DELETE /admin/orgs/{orgID}
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminDeleteOrg
+DELETE /admin/orgs/{orgID}/members/{userID}
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminRemoveOrgMember
+DELETE /admin/users/{userID}
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.delete > handler.(*Handler).DeleteUser
+DELETE /admin/users/{userID}/sessions
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.sessions.revoke > handler.(*Handler).RevokeUserSessions
+DELETE /admin/users/{userID}/sessions/{sessionID}
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.sessions.revoke > handler.(*Handler).AdminRevokeUserSession
+DELETE /auth/account
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).DeleteAccount
+DELETE /auth/email/change/{requestID}
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).CancelEmailChange
+DELETE /auth/orgs/active
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ClearActiveOrg
+DELETE /auth/orgs/{orgID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgowner > handler.(*Handler).DeleteOrg
+DELETE /auth/orgs/{orgID}/invites/{inviteID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).DeleteOrgInvite
+DELETE /auth/orgs/{orgID}/members/{userID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).RemoveMember
+DELETE /auth/sessions
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RevokeAllSessions
+DELETE /auth/sessions/{sessionID}
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RevokeSession
+GET /admin/audit-logs
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListAuditLogs
+GET /admin/audit-logs/count
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListAuditLogs
+GET /admin/authorization/library-permissions
+    cors > ratelimit > auth > admin > handler.(*Handler).AppLibraryPermissions
+GET /admin/authorization/permissions
+    cors > ratelimit > auth > app:goauth.app.permissions.read > handler.(*Handler).ListAppPermissions
+GET /admin/authorization/roles
+    cors > ratelimit > auth > app:goauth.app.roles.read > handler.(*Handler).ListAppRoles
+GET /admin/authorization/users/{userID}/access
+    cors > ratelimit > auth > app:goauth.app.roles.read > handler.(*Handler).GetAppUserAccess
+GET /admin/authorization/users/{userID}/role
+    cors > ratelimit > auth > app:goauth.app.roles.read > handler.(*Handler).GetAppUserRole
+GET /admin/invites
+    cors > ratelimit > auth > app:goauth.app.invites.read > handler.(*Handler).ListInvites
+GET /admin/invites/count
+    cors > ratelimit > auth > app:goauth.app.invites.read > handler.(*Handler).CountInvites
+GET /admin/orgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
+GET /admin/orgs/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
+GET /admin/orgs/{orgID}
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminGetOrg
+GET /admin/orgs/{orgID}/members
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
+GET /admin/orgs/{orgID}/members/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
+GET /admin/sessions
+    cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListSessions
+GET /admin/sessions/count
+    cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListSessions
+GET /admin/stats
+    cors > ratelimit > auth > app:goauth.app.stats.read > handler.(*Handler).GetAdminStats
+GET /admin/stats/logins
+    cors > ratelimit > auth > app:goauth.app.stats.read > handler.(*Handler).GetLoginActivity
+GET /admin/stats/registrations
+    cors > ratelimit > auth > app:goauth.app.stats.read > handler.(*Handler).GetRegistrationTrend
+GET /admin/users
+    cors > ratelimit > auth > app:goauth.app.users.read > handler.(*Handler).ListUsers
+GET /admin/users/count
+    cors > ratelimit > auth > app:goauth.app.users.read > handler.(*Handler).CountUsers
+GET /admin/users/{userID}
+    cors > ratelimit > auth > app:goauth.app.users.read > handler.(*Handler).GetUserDetail
+GET /admin/users/{userID}/audit-logs
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListUserAuditLogs
+GET /admin/users/{userID}/audit-logs/count
+    cors > ratelimit > auth > app:goauth.app.audit.read > handler.(*Handler).AdminListUserAuditLogs
+GET /admin/users/{userID}/orgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
+GET /admin/users/{userID}/orgs/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
+GET /admin/users/{userID}/sessions
+    cors > ratelimit > auth > app:goauth.app.sessions.read > handler.(*Handler).AdminListUserSessions
+GET /auth/access
+    cors > ratelimit > auth > handler.(*Handler).AppAccess
+GET /auth/csrf-token
+    cors > csrftoken > handler.(*Handler).GetCSRFToken
+GET /auth/me
+    cors > ratelimit > pending > handler.(*Handler).GetMe
+GET /auth/oauth/providers
+    cors > ratelimit > auth > handler.(*OAuthHandlers).ListConnected
+GET /auth/oauth/{provider}
+    cors > ratelimit > handler.(*OAuthHandlers).Initiate
+GET /auth/oauth/{provider}/callback
+    cors > ratelimit > handler.(*OAuthHandlers).Callback
+GET /auth/orgs
+    cors > ratelimit > auth > handler.(*Handler).ListUserOrgs
+GET /auth/orgs/count
+    cors > ratelimit > auth > handler.(*Handler).CountUserOrgs
+GET /auth/orgs/{orgID}
+    cors > ratelimit > auth > orgmember > handler.(*Handler).GetOrg
+GET /auth/orgs/{orgID}/invites
+    cors > ratelimit > auth > orgmember > orgadmin > handler.(*Handler).ListOrgInvites
+GET /auth/orgs/{orgID}/invites/count
+    cors > ratelimit > auth > orgmember > orgadmin > handler.(*Handler).CountOrgInvites
+GET /auth/orgs/{orgID}/members
+    cors > ratelimit > auth > orgmember > handler.(*Handler).ListOrgMembers
+GET /auth/orgs/{orgID}/members/count
+    cors > ratelimit > auth > orgmember > handler.(*Handler).CountOrgMembers
+GET /auth/sessions
+    cors > ratelimit > auth > handler.(*Handler).ListSessions
+PATCH /admin/authorization/roles/{roleID}
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.update > handler.(*Handler).UpdateAppRole
+PATCH /admin/orgs/{orgID}/members/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminUpdateOrgMemberRole
+PATCH /admin/users/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.assign > handler.(*Handler).UpdateUserRole
+PATCH /auth/orgs/{orgID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).UpdateOrg
+PATCH /auth/orgs/{orgID}/members/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).UpdateMemberRole
+POST /admin/authorization/roles
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.create > handler.(*Handler).CreateAppRole
+POST /admin/invites
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.create > handler.(*Handler).CreateInvite
+POST /admin/invites/bulk/delete
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.delete > handler.(*Handler).BulkDeleteInvites
+POST /admin/invites/bulk/resend
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.resend > handler.(*Handler).BulkResendInvites
+POST /admin/invites/bulk/revoke
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.revoke > handler.(*Handler).BulkRevokeInvites
+POST /admin/invites/bulk/send
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.create > handler.(*Handler).BulkSendInvites
+POST /admin/invites/{inviteID}/delete
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.delete > handler.(*Handler).HardDeleteInvite
+POST /admin/invites/{inviteID}/resend
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.resend > handler.(*Handler).ResendInvite
+POST /admin/invites/{inviteID}/revoke
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.invites.revoke > handler.(*Handler).RevokeInvite
+POST /admin/orgs/{orgID}/members
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminAddOrgMember
+POST /admin/users
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.create > handler.(*Handler).AdminCreateUser
+POST /admin/users/bulk/ban
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.ban > handler.(*Handler).BulkBanUsers
+POST /admin/users/bulk/delete
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.delete > handler.(*Handler).BulkDeleteUsers
+POST /admin/users/bulk/revoke-sessions
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.sessions.revoke > handler.(*Handler).BulkRevokeUserSessions
+POST /admin/users/bulk/unban
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.unban > handler.(*Handler).BulkUnbanUsers
+POST /admin/users/{userID}/ban
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.ban > handler.(*Handler).BanUser
+POST /admin/users/{userID}/unban
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.users.unban > handler.(*Handler).UnbanUser
+POST /auth/2fa/disable
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).Disable2FA
+POST /auth/2fa/enable
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).Enable2FA
+POST /auth/2fa/resend
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).ResendTwoFactor
+POST /auth/2fa/settings/challenge
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RequestTwoFactorSettingsChallenge
+POST /auth/2fa/verify
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).VerifyTwoFactor
+POST /auth/account/delete/confirm
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ConfirmDeleteAccount
+POST /auth/account/delete/request
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RequestDeleteAccount
+POST /auth/admin/login
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).AdminLogin
+POST /auth/change-password
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ChangePassword
+POST /auth/email/change/confirm
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ConfirmEmailChange
+POST /auth/email/change/request
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RequestEmailChange
+POST /auth/email/change/resend
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ResendEmailChange
+POST /auth/forgot-password
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).ForgotPassword
+POST /auth/invite/lookup
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).LookupInvite
+POST /auth/invite/register
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).InviteRegister
+POST /auth/login
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).Login
+POST /auth/logout
+    cors > ratelimit > csrftoken > csrf > pending > handler.(*Handler).Logout
+POST /auth/oauth/invite/verify
+    cors > ratelimit > csrftoken > csrf > handler.(*OAuthHandlers).VerifyInviteEmail
+POST /auth/oauth/{provider}/callback
+    cors > ratelimit > handler.(*OAuthHandlers).Callback
+POST /auth/oauth/{provider}/invite
+    cors > ratelimit > csrftoken > csrf > handler.(*OAuthHandlers).InitiateInvite
+POST /auth/oauth/{provider}/link
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*OAuthHandlers).InitiateLink
+POST /auth/oauth/{provider}/unlink
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*OAuthHandlers).Unlink
+POST /auth/orgs
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).CreateOrg
+POST /auth/orgs/invites/accept
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).AcceptOrgInvite
+POST /auth/orgs/{orgID}/invites
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).CreateOrgInvite
+POST /auth/orgs/{orgID}/invites/{inviteID}/resend
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).ResendOrgInvite
+POST /auth/orgs/{orgID}/leave
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > handler.(*Handler).LeaveOrg
+POST /auth/refresh
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).RefreshToken
+POST /auth/register
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).Register
+POST /auth/reset-password
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).ResetPassword
+POST /auth/sessions/revoke
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RevokeManySessions
+POST /auth/set-password/confirm
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).SetPasswordConfirm
+POST /auth/set-password/request
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).SetPasswordRequest
+POST /auth/verify-email
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).VerifyEmail
+POST /auth/verify-email/resend
+    cors > ratelimit > csrftoken > csrf > closure from (*Handler).ResendVerification
+PUT /admin/authorization/roles/{roleID}/permissions
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.update > handler.(*Handler).SetAppRolePermissions
+PUT /admin/authorization/users/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > app:goauth.app.roles.assign > handler.(*Handler).SetAppUserRole
+PUT /auth/name
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ChangeName
+PUT /auth/orgs/active
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).SetActiveOrg
+
+## No operation middleware
+
+DELETE /admin/authorization/roles/{roleID}
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).DeleteAppRole
+DELETE /admin/orgs/{orgID}
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminDeleteOrg
+DELETE /admin/orgs/{orgID}/members/{userID}
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminRemoveOrgMember
+DELETE /admin/users/{userID}
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).DeleteUser
+DELETE /admin/users/{userID}/sessions
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).RevokeUserSessions
+DELETE /admin/users/{userID}/sessions/{sessionID}
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminRevokeUserSession
+DELETE /auth/account
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).DeleteAccount
+DELETE /auth/email/change/{requestID}
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).CancelEmailChange
+DELETE /auth/orgs/active
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ClearActiveOrg
+DELETE /auth/orgs/{orgID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgowner > handler.(*Handler).DeleteOrg
+DELETE /auth/orgs/{orgID}/authorization/roles/{roleID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgmember > handler.(*Handler).DeleteOrgRole
+DELETE /auth/orgs/{orgID}/invites/{inviteID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).DeleteOrgInvite
+DELETE /auth/orgs/{orgID}/members/{userID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).RemoveMember
+DELETE /auth/sessions
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RevokeAllSessions
+DELETE /auth/sessions/{sessionID}
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RevokeSession
+GET /admin/audit-logs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListAuditLogs
+GET /admin/audit-logs/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListAuditLogs
+GET /admin/authorization/library-permissions
+    cors > ratelimit > auth > admin > handler.(*Handler).AppLibraryPermissions
+GET /admin/authorization/permissions
+    cors > ratelimit > auth > admin > handler.(*Handler).ListAppPermissions
+GET /admin/authorization/roles
+    cors > ratelimit > auth > admin > handler.(*Handler).ListAppRoles
+GET /admin/authorization/users/{userID}/access
+    cors > ratelimit > auth > admin > handler.(*Handler).GetAppUserAccess
+GET /admin/authorization/users/{userID}/role
+    cors > ratelimit > auth > admin > handler.(*Handler).GetAppUserRole
+GET /admin/invites
+    cors > ratelimit > auth > admin > handler.(*Handler).ListInvites
+GET /admin/invites/count
+    cors > ratelimit > auth > admin > handler.(*Handler).CountInvites
+GET /admin/orgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
+GET /admin/orgs/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgs
+GET /admin/orgs/{orgID}
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminGetOrg
+GET /admin/orgs/{orgID}/members
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
+GET /admin/orgs/{orgID}/members/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListOrgMembers
+GET /admin/sessions
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListSessions
+GET /admin/sessions/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListSessions
+GET /admin/stats
+    cors > ratelimit > auth > admin > handler.(*Handler).GetAdminStats
+GET /admin/stats/logins
+    cors > ratelimit > auth > admin > handler.(*Handler).GetLoginActivity
+GET /admin/stats/registrations
+    cors > ratelimit > auth > admin > handler.(*Handler).GetRegistrationTrend
+GET /admin/users
+    cors > ratelimit > auth > admin > handler.(*Handler).ListUsers
+GET /admin/users/count
+    cors > ratelimit > auth > admin > handler.(*Handler).CountUsers
+GET /admin/users/{userID}
+    cors > ratelimit > auth > admin > handler.(*Handler).GetUserDetail
+GET /admin/users/{userID}/audit-logs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserAuditLogs
+GET /admin/users/{userID}/audit-logs/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserAuditLogs
+GET /admin/users/{userID}/orgs
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
+GET /admin/users/{userID}/orgs/count
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserOrgs
+GET /admin/users/{userID}/sessions
+    cors > ratelimit > auth > admin > handler.(*Handler).AdminListUserSessions
+GET /auth/access
+    cors > ratelimit > auth > handler.(*Handler).AppAccess
+GET /auth/csrf-token
+    cors > csrftoken > handler.(*Handler).GetCSRFToken
+GET /auth/me
+    cors > ratelimit > pending > handler.(*Handler).GetMe
+GET /auth/oauth/providers
+    cors > ratelimit > auth > handler.(*OAuthHandlers).ListConnected
+GET /auth/oauth/{provider}
+    cors > ratelimit > handler.(*OAuthHandlers).Initiate
+GET /auth/oauth/{provider}/callback
+    cors > ratelimit > handler.(*OAuthHandlers).Callback
+GET /auth/orgs
+    cors > ratelimit > auth > handler.(*Handler).ListUserOrgs
+GET /auth/orgs/count
+    cors > ratelimit > auth > handler.(*Handler).CountUserOrgs
+GET /auth/orgs/{orgID}
+    cors > ratelimit > auth > orgmember > handler.(*Handler).GetOrg
+GET /auth/orgs/{orgID}/access
+    cors > ratelimit > auth > handler.(*Handler).OrgAccess
+GET /auth/orgs/{orgID}/authorization/library-permissions
+    cors > ratelimit > auth > orgmember > handler.(*Handler).OrgLibraryPermissions
+GET /auth/orgs/{orgID}/authorization/members/{userID}/access
+    cors > ratelimit > auth > orgmember > orgmember > handler.(*Handler).GetOrgMemberAccess
+GET /auth/orgs/{orgID}/authorization/members/{userID}/role
+    cors > ratelimit > auth > orgmember > orgmember > handler.(*Handler).GetOrgMemberRole
+GET /auth/orgs/{orgID}/authorization/permissions
+    cors > ratelimit > auth > orgmember > orgmember > handler.(*Handler).ListOrgPermissions
+GET /auth/orgs/{orgID}/authorization/roles
+    cors > ratelimit > auth > orgmember > orgmember > handler.(*Handler).ListOrgRoles
+GET /auth/orgs/{orgID}/invites
+    cors > ratelimit > auth > orgmember > orgadmin > handler.(*Handler).ListOrgInvites
+GET /auth/orgs/{orgID}/invites/count
+    cors > ratelimit > auth > orgmember > orgadmin > handler.(*Handler).CountOrgInvites
+GET /auth/orgs/{orgID}/members
+    cors > ratelimit > auth > orgmember > handler.(*Handler).ListOrgMembers
+GET /auth/orgs/{orgID}/members/count
+    cors > ratelimit > auth > orgmember > handler.(*Handler).CountOrgMembers
+GET /auth/sessions
+    cors > ratelimit > auth > handler.(*Handler).ListSessions
+PATCH /admin/authorization/roles/{roleID}
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).UpdateAppRole
+PATCH /admin/orgs/{orgID}/members/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminUpdateOrgMemberRole
+PATCH /admin/users/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).UpdateUserRole
+PATCH /auth/orgs/{orgID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).UpdateOrg
+PATCH /auth/orgs/{orgID}/authorization/roles/{roleID}
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgmember > handler.(*Handler).UpdateOrgRole
+PATCH /auth/orgs/{orgID}/members/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).UpdateMemberRole
+POST /admin/authorization/roles
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).CreateAppRole
+POST /admin/invites
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).CreateInvite
+POST /admin/invites/bulk/delete
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).BulkDeleteInvites
+POST /admin/invites/bulk/resend
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).BulkResendInvites
+POST /admin/invites/bulk/revoke
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).BulkRevokeInvites
+POST /admin/invites/bulk/send
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).BulkSendInvites
+POST /admin/invites/{inviteID}/delete
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).HardDeleteInvite
+POST /admin/invites/{inviteID}/resend
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).ResendInvite
+POST /admin/invites/{inviteID}/revoke
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).RevokeInvite
+POST /admin/orgs/{orgID}/members
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminAddOrgMember
+POST /admin/users
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).AdminCreateUser
+POST /admin/users/bulk/ban
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).BulkBanUsers
+POST /admin/users/bulk/delete
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).BulkDeleteUsers
+POST /admin/users/bulk/revoke-sessions
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).BulkRevokeUserSessions
+POST /admin/users/bulk/unban
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).BulkUnbanUsers
+POST /admin/users/{userID}/ban
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).BanUser
+POST /admin/users/{userID}/unban
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).UnbanUser
+POST /auth/2fa/disable
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).Disable2FA
+POST /auth/2fa/enable
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).Enable2FA
+POST /auth/2fa/resend
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).ResendTwoFactor
+POST /auth/2fa/settings/challenge
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RequestTwoFactorSettingsChallenge
+POST /auth/2fa/verify
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).VerifyTwoFactor
+POST /auth/account/delete/confirm
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ConfirmDeleteAccount
+POST /auth/account/delete/request
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RequestDeleteAccount
+POST /auth/admin/login
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).AdminLogin
+POST /auth/change-password
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ChangePassword
+POST /auth/email/change/confirm
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ConfirmEmailChange
+POST /auth/email/change/request
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RequestEmailChange
+POST /auth/email/change/resend
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ResendEmailChange
+POST /auth/forgot-password
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).ForgotPassword
+POST /auth/invite/lookup
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).LookupInvite
+POST /auth/invite/register
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).InviteRegister
+POST /auth/login
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).Login
+POST /auth/logout
+    cors > ratelimit > csrftoken > csrf > pending > handler.(*Handler).Logout
+POST /auth/oauth/invite/verify
+    cors > ratelimit > csrftoken > csrf > handler.(*OAuthHandlers).VerifyInviteEmail
+POST /auth/oauth/{provider}/callback
+    cors > ratelimit > handler.(*OAuthHandlers).Callback
+POST /auth/oauth/{provider}/invite
+    cors > ratelimit > csrftoken > csrf > handler.(*OAuthHandlers).InitiateInvite
+POST /auth/oauth/{provider}/link
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*OAuthHandlers).InitiateLink
+POST /auth/oauth/{provider}/unlink
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*OAuthHandlers).Unlink
+POST /auth/orgs
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).CreateOrg
+POST /auth/orgs/invites/accept
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).AcceptOrgInvite
+POST /auth/orgs/{orgID}/authorization/initialize
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > handler.(*Handler).InitializeOrgPermissions
+POST /auth/orgs/{orgID}/authorization/roles
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgmember > handler.(*Handler).CreateOrgRole
+POST /auth/orgs/{orgID}/invites
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).CreateOrgInvite
+POST /auth/orgs/{orgID}/invites/{inviteID}/resend
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgadmin > handler.(*Handler).ResendOrgInvite
+POST /auth/orgs/{orgID}/leave
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > handler.(*Handler).LeaveOrg
+POST /auth/refresh
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).RefreshToken
+POST /auth/register
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).Register
+POST /auth/reset-password
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).ResetPassword
+POST /auth/sessions/revoke
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).RevokeManySessions
+POST /auth/set-password/confirm
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).SetPasswordConfirm
+POST /auth/set-password/request
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).SetPasswordRequest
+POST /auth/verify-email
+    cors > ratelimit > csrftoken > csrf > handler.(*Handler).VerifyEmail
+POST /auth/verify-email/resend
+    cors > ratelimit > csrftoken > csrf > closure from (*Handler).ResendVerification
+PUT /admin/authorization/roles/{roleID}/permissions
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).SetAppRolePermissions
+PUT /admin/authorization/users/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > admin > handler.(*Handler).SetAppUserRole
+PUT /auth/name
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).ChangeName
+PUT /auth/orgs/active
+    cors > ratelimit > csrftoken > csrf > auth > handler.(*Handler).SetActiveOrg
+PUT /auth/orgs/{orgID}/authorization/members/{userID}/role
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgmember > handler.(*Handler).SetOrgMemberRole
+PUT /auth/orgs/{orgID}/authorization/roles/{roleID}/permissions
+    cors > ratelimit > csrftoken > csrf > auth > orgmember > orgmember > handler.(*Handler).SetOrgRolePermissions
+
+## Routes each feature mounts
+
+EmailChange
+    DELETE /auth/email/change/{requestID}
+    POST /auth/email/change/confirm
+    POST /auth/email/change/request
+    POST /auth/email/change/resend
+OrgPermissions
+    GET /auth/orgs/{orgID}/access
+OrgPermissionManagement
+    DELETE /auth/orgs/{orgID}/authorization/roles/{roleID}
+    GET /auth/orgs/{orgID}/authorization/library-permissions
+    GET /auth/orgs/{orgID}/authorization/members/{userID}/access
+    GET /auth/orgs/{orgID}/authorization/members/{userID}/role
+    GET /auth/orgs/{orgID}/authorization/permissions
+    GET /auth/orgs/{orgID}/authorization/roles
+    PATCH /auth/orgs/{orgID}/authorization/roles/{roleID}
+    POST /auth/orgs/{orgID}/authorization/initialize
+    POST /auth/orgs/{orgID}/authorization/roles
+    PUT /auth/orgs/{orgID}/authorization/members/{userID}/role
+    PUT /auth/orgs/{orgID}/authorization/roles/{roleID}/permissions
+AppPermissions
+    GET /auth/access
+AppPermissionManagement
+    DELETE /admin/authorization/roles/{roleID}
+    GET /admin/authorization/library-permissions
+    GET /admin/authorization/permissions
+    GET /admin/authorization/roles
+    GET /admin/authorization/users/{userID}/access
+    GET /admin/authorization/users/{userID}/role
+    PATCH /admin/authorization/roles/{roleID}
+    POST /admin/authorization/roles
+    PUT /admin/authorization/roles/{roleID}/permissions
+    PUT /admin/authorization/users/{userID}/role
+EmailRegistration
+    POST /auth/register
+Invite
+    GET /admin/invites
+    GET /admin/invites/count
+    POST /admin/invites
+    POST /admin/invites/bulk/delete
+    POST /admin/invites/bulk/resend
+    POST /admin/invites/bulk/revoke
+    POST /admin/invites/bulk/send
+    POST /admin/invites/{inviteID}/delete
+    POST /admin/invites/{inviteID}/resend
+    POST /admin/invites/{inviteID}/revoke
+    POST /auth/invite/lookup
+    POST /auth/invite/register
+OAuth
+    GET /auth/oauth/providers
+    GET /auth/oauth/{provider}
+    GET /auth/oauth/{provider}/callback
+    POST /auth/oauth/invite/verify
+    POST /auth/oauth/{provider}/callback
+    POST /auth/oauth/{provider}/invite
+    POST /auth/oauth/{provider}/link
+    POST /auth/oauth/{provider}/unlink
+Organizations
+    DELETE /admin/orgs/{orgID}
+    DELETE /admin/orgs/{orgID}/members/{userID}
+    DELETE /auth/orgs/active
+    DELETE /auth/orgs/{orgID}
+    DELETE /auth/orgs/{orgID}/invites/{inviteID}
+    DELETE /auth/orgs/{orgID}/members/{userID}
+    GET /admin/orgs
+    GET /admin/orgs/count
+    GET /admin/orgs/{orgID}
+    GET /admin/orgs/{orgID}/members
+    GET /admin/orgs/{orgID}/members/count
+    GET /admin/users/{userID}/orgs
+    GET /admin/users/{userID}/orgs/count
+    GET /auth/orgs
+    GET /auth/orgs/count
+    GET /auth/orgs/{orgID}
+    GET /auth/orgs/{orgID}/invites
+    GET /auth/orgs/{orgID}/invites/count
+    GET /auth/orgs/{orgID}/members
+    GET /auth/orgs/{orgID}/members/count
+    PATCH /admin/orgs/{orgID}/members/{userID}/role
+    PATCH /auth/orgs/{orgID}
+    PATCH /auth/orgs/{orgID}/members/{userID}/role
+    POST /admin/orgs/{orgID}/members
+    POST /auth/orgs
+    POST /auth/orgs/invites/accept
+    POST /auth/orgs/{orgID}/invites
+    POST /auth/orgs/{orgID}/invites/{inviteID}/resend
+    POST /auth/orgs/{orgID}/leave
+    PUT /auth/orgs/active
