@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"cmp"
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/api"
@@ -23,8 +22,8 @@ func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input := listUsersInput(actor.ID, r, query.UserFilter)
-	input.OrderBy = cmp.Or(query.OrderBy, api.UserSortCreatedAt)
-	input.OrderDirection = cmp.Or(query.OrderDirection, api.SortDescending)
+	input.OrderBy = query.OrderBy
+	input.OrderDirection = query.OrderDirection
 	input.Offset, input.Limit = offset, limit
 	result, err := h.services.Admin.ListUsers(r.Context(), input)
 	if err != nil {

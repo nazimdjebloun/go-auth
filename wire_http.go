@@ -111,16 +111,7 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 	orgMemberMW := httpmw.RequireOrgMember(orgRepo, orgUserID)
 	orgAdminMW := httpmw.RequireOrgRole(domain.OrgRoleAdmin)
 	orgOwnerMW := httpmw.RequireOrgRole(domain.OrgRoleOwner)
-	routes := httproutes.Build(httproutes.Features{
-		EmailChange:    cfg.security.AllowEmailChange,
-		AppPermissions: cfg.appPermissions.Enabled,
-		OrgPermissions: cfg.orgPermissions.Enabled, OrgPermissionManagement: cfg.orgPermissions.EnabledManagementHTTP,
-		AppPermissionManagement: cfg.appPermissions.EnabledManagementHTTP,
-		EmailRegistration:       cfg.registration.EmailPassword,
-		Invite:                  cfg.registration.InviteSignup,
-		OAuth:                   cfg.authentication.OAuth && oauthSvc != nil,
-		Organizations:           orgSvc != nil,
-	}, h, oauthHandlers, httproutes.Middleware{
+	routes := httproutes.Build(routeFeatures(cfg), h, oauthHandlers, httproutes.Middleware{
 		OrgOperation: func(key string) func(http.Handler) http.Handler {
 			return httpmw.RequireOrgPermission(svc.OrgPermissions, permission.Org(key, "", ""))
 		},
@@ -142,6 +133,21 @@ func buildHTTP(cfg *Config, wired serviceWiring) httpWiring {
 	return httpWiring{
 		authMW: authMW, adminMW: adminMW, rateLimitMW: rateLimitMW,
 		corsMW: corsMW, orgMemberMW: orgMemberMW, routes: routes,
+	}
+}
+
+// routeFeatures selects the built-in route groups the configuration mounts.
+// The OpenAPI document describes the same selection.
+func routeFeatures(cfg *Config) httproutes.Features {
+	return httproutes.Features{
+		EmailChange:    cfg.security.AllowEmailChange,
+		AppPermissions: cfg.appPermissions.Enabled,
+		OrgPermissions: cfg.orgPermissions.Enabled, OrgPermissionManagement: cfg.orgPermissions.EnabledManagementHTTP,
+		AppPermissionManagement: cfg.appPermissions.EnabledManagementHTTP,
+		EmailRegistration:       cfg.registration.EmailPassword,
+		Invite:                  cfg.registration.InviteSignup,
+		OAuth:                   cfg.authentication.OAuth && len(cfg.providers) > 0,
+		Organizations:           cfg.organizations.Enabled,
 	}
 }
 

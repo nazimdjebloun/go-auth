@@ -32,8 +32,8 @@ type UserFilter struct {
 type ListUsersQuery struct {
 	Page
 	UserFilter
-	OrderBy        api.UserSortField `query:"orderBy"`
-	OrderDirection api.SortDirection `query:"orderDirection"`
+	OrderBy        api.UserSortField `query:"orderBy" default:"created_at"`
+	OrderDirection api.SortDirection `query:"orderDirection" default:"desc"`
 }
 
 // CountUsersQuery is the query of GET /admin/users/count.
@@ -81,8 +81,8 @@ type AdminSessionFilter struct {
 type AdminListSessionsQuery struct {
 	Page
 	AdminSessionFilter
-	OrderBy        api.SessionSortField `query:"orderBy"`
-	OrderDirection api.SortDirection    `query:"orderDirection"`
+	OrderBy        api.SessionSortField `query:"orderBy" default:"created_at"`
+	OrderDirection api.SortDirection    `query:"orderDirection" default:"desc"`
 }
 
 // AdminCountSessionsQuery is the query of GET /admin/sessions/count.
@@ -139,11 +139,10 @@ type CountUserAuditLogsQuery struct {
 	AuditLogFilter
 }
 
-// StatsRangeQuery is the period of a daily statistic. Both ends are
-// required.
+// StatsRangeQuery is the period of a daily statistic.
 type StatsRangeQuery struct {
-	From time.Time `query:"from"`
-	To   time.Time `query:"to"`
+	From time.Time `query:"from" required:"true"`
+	To   time.Time `query:"to" required:"true"`
 }
 
 // LoginActivityQuery is the query of GET /admin/stats/logins. Without

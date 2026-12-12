@@ -41,11 +41,10 @@ type Middleware struct {
 // Build constructs the route registry used by Mount and Handler: every route
 // of an enabled feature, with the middleware its description calls for.
 func Build(features Features, h *handler.Handler, oauthHandlers *handler.OAuthHandlers, mw Middleware) []Entry {
-	entries := make([]Entry, 0, len(table))
-	for _, route := range table {
-		if features.enabled(route.Feature) {
-			entries = append(entries, Entry{route.Pattern, route.chain(features, h, oauthHandlers, mw)})
-		}
+	mounted := Routes(features)
+	entries := make([]Entry, 0, len(mounted))
+	for _, route := range mounted {
+		entries = append(entries, Entry{route.Pattern, route.chain(features, h, oauthHandlers, mw)})
 	}
 	return entries
 }

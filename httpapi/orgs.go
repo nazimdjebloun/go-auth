@@ -34,8 +34,8 @@ type OrgFilter struct {
 type ListOrgsQuery struct {
 	Page
 	OrgFilter
-	OrderBy        api.UserOrgSortField `query:"orderBy"`
-	OrderDirection api.SortDirection    `query:"orderDirection"`
+	OrderBy        api.UserOrgSortField `query:"orderBy" default:"name"`
+	OrderDirection api.SortDirection    `query:"orderDirection" default:"asc"`
 }
 
 // CountOrgsQuery is the query of GET /auth/orgs/count and
@@ -55,8 +55,8 @@ type MemberFilter struct {
 type ListOrgMembersQuery struct {
 	Page
 	MemberFilter
-	OrderBy        api.OrgMemberSortField `query:"orderBy"`
-	OrderDirection api.SortDirection      `query:"orderDirection"`
+	OrderBy        api.OrgMemberSortField `query:"orderBy" default:"joined_at"`
+	OrderDirection api.SortDirection      `query:"orderDirection" default:"asc"`
 }
 
 // CountOrgMembersQuery is the query of the organization member counts.
@@ -120,8 +120,8 @@ type OrgInviteFilter struct {
 type ListOrgInvitesQuery struct {
 	Page
 	OrgInviteFilter
-	OrderBy        api.OrgInviteSortField `query:"orderBy"`
-	OrderDirection api.SortDirection      `query:"orderDirection"`
+	OrderBy        api.OrgInviteSortField `query:"orderBy" default:"created_at"`
+	OrderDirection api.SortDirection      `query:"orderDirection" default:"desc"`
 }
 
 // CountOrgInvitesQuery is the query of GET /auth/orgs/{orgID}/invites/count.
@@ -142,8 +142,8 @@ type AdminOrgFilter struct {
 type AdminListOrgsQuery struct {
 	Page
 	AdminOrgFilter
-	OrderBy        api.OrgSortField  `query:"orderBy"`
-	OrderDirection api.SortDirection `query:"orderDirection"`
+	OrderBy        api.OrgSortField  `query:"orderBy" default:"name"`
+	OrderDirection api.SortDirection `query:"orderDirection" default:"asc"`
 }
 
 // AdminCountOrgsQuery is the query of GET /admin/orgs/count.

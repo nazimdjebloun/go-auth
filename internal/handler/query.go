@@ -23,7 +23,9 @@ var (
 // decodeQuery fills v, a pointer to a struct, from the request's query
 // string. A field tagged `query:"name"` reads that parameter; an untagged
 // embedded struct is read as part of v. A missing or empty parameter leaves
-// the field unset, so a pointer field stays nil. A value of the wrong form is
+// the field unset, so a pointer field stays nil, unless the field is tagged
+// `required:"true"`, which makes it invalid_input, or `default:"value"`,
+// which decodes value in its place. A value of the wrong form is
 // invalid_input naming the parameter, never ignored: a filter that silently
 // did nothing would return more than the caller asked for.
 //
@@ -48,16 +50,24 @@ func decodeQueryValue(query map[string][]string, v reflect.Value) error {
 			}
 			continue
 		}
-		values := query[name]
-		if len(values) == 0 || values[0] == "" {
-			continue
+		raw := ""
+		if values := query[name]; len(values) > 0 {
+			raw = values[0]
+		}
+		if raw == "" {
+			if field.Tag.Get("required") == "true" {
+				return domain.ErrInvalidInput.WithMessage(name + " is required")
+			}
+			if raw = field.Tag.Get("default"); raw == "" {
+				continue
+			}
 		}
 		target := v.Field(i)
 		if target.Kind() == reflect.Pointer {
 			target.Set(reflect.New(target.Type().Elem()))
 			target = target.Elem()
 		}
-		if err := setQueryValue(target, name, values[0], field.Tag.Get("min")); err != nil {
+		if err := setQueryValue(target, name, raw, field.Tag.Get("min")); err != nil {
 			return err
 		}
 	}

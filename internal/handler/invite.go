@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"cmp"
 	"context"
 	"net/http"
 
@@ -111,8 +110,8 @@ func (h *Handler) ListInvites(w http.ResponseWriter, r *http.Request) {
 		Limit:          limit,
 		Search:         query.Search,
 		Status:         string(query.Status),
-		OrderBy:        cmp.Or(query.OrderBy, api.InviteSortCreatedAt),
-		OrderDirection: cmp.Or(query.OrderDirection, api.SortDescending),
+		OrderBy:        query.OrderBy,
+		OrderDirection: query.OrderDirection,
 	})
 	if err != nil {
 		h.writeError(w, err)

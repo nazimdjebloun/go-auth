@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"cmp"
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/api"
@@ -24,8 +23,8 @@ func (h *Handler) AdminListSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input := adminSessionsInput(actor.ID, r, query.AdminSessionFilter)
-	input.OrderBy = cmp.Or(query.OrderBy, api.SessionSortCreatedAt)
-	input.OrderDirection = cmp.Or(query.OrderDirection, api.SortDescending)
+	input.OrderBy = query.OrderBy
+	input.OrderDirection = query.OrderDirection
 	input.Offset, input.Limit = offset, limit
 	result, err := h.services.Admin.ListSessions(r.Context(), input)
 	if err != nil {

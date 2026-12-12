@@ -81,6 +81,34 @@ const (
 	FeatureOrganizations
 )
 
+// String names the feature in the OpenAPI document: the configuration it
+// stands for.
+func (f Feature) String() string {
+	switch f {
+	case Always:
+		return "always"
+	case FeatureEmailChange:
+		return "emailChange"
+	case FeatureOrgPermissions:
+		return "orgPermissions"
+	case FeatureOrgPermissionManagement:
+		return "orgPermissionManagement"
+	case FeatureAppPermissions:
+		return "appPermissions"
+	case FeatureAppPermissionManagement:
+		return "appPermissionManagement"
+	case FeatureEmailRegistration:
+		return "emailRegistration"
+	case FeatureInvite:
+		return "inviteSignup"
+	case FeatureOAuth:
+		return "oauth"
+	case FeatureOrganizations:
+		return "organizations"
+	}
+	return "unknown"
+}
+
 func (f Features) enabled(feature Feature) bool {
 	switch feature {
 	case Always:
@@ -122,6 +150,21 @@ const (
 	AuthSession
 )
 
+// String names the credential in the OpenAPI document.
+func (a Auth) String() string {
+	switch a {
+	case AuthNone:
+		return "none"
+	case AuthOptional:
+		return "optional"
+	case AuthPending:
+		return "pending"
+	case AuthSession:
+		return "session"
+	}
+	return "unknown"
+}
+
 // Scope is what a permission is checked against.
 type Scope uint8
 
@@ -135,6 +178,19 @@ const (
 	OrgScope
 )
 
+// String names the scope in the OpenAPI document.
+func (s Scope) String() string {
+	switch s {
+	case NoScope:
+		return "none"
+	case AppScope:
+		return "app"
+	case OrgScope:
+		return "org"
+	}
+	return "unknown"
+}
+
 // OrgRole is the coarse organization role an organization operation
 // requires when organization permissions are off.
 type OrgRole uint8
@@ -145,6 +201,19 @@ const (
 	OrgAdmin
 	OrgOwner
 )
+
+// String is the role's name, as domain.OrgRole spells it.
+func (r OrgRole) String() string {
+	switch r {
+	case OrgMember:
+		return "member"
+	case OrgAdmin:
+		return "admin"
+	case OrgOwner:
+		return "owner"
+	}
+	return "unknown"
+}
 
 // Permission is the authorization check of a route. An empty Key is the
 // coarse check alone: a full-access administrator in AppScope, membership in

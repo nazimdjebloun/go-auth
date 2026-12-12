@@ -28,19 +28,6 @@ func (h *Handler) GetAdminStats(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, stats)
 }
 
-// statsRange decodes a daily statistic's query into v, whose embedded range
-// is period, and requires both ends.
-func (h *Handler) statsRange(w http.ResponseWriter, r *http.Request, v any, period *httpapi.StatsRangeQuery) bool {
-	if !h.decodeQueryOrFail(w, r, v) {
-		return false
-	}
-	if period.From.IsZero() || period.To.IsZero() {
-		h.writeError(w, domain.ErrInvalidInput.WithMessage("from and to are required"))
-		return false
-	}
-	return true
-}
-
 // GetRegistrationTrend returns registrations per day over [from, to] (both
 // required, RFC3339) — the data behind a registrations-over-time chart.
 func (h *Handler) GetRegistrationTrend(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +37,7 @@ func (h *Handler) GetRegistrationTrend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var query httpapi.StatsRangeQuery
-	if !h.statsRange(w, r, &query, &query) {
+	if !h.decodeQueryOrFail(w, r, &query) {
 		return
 	}
 	counts, err := h.services.Admin.GetRegistrationTrend(r.Context(), api.GetRegistrationTrendInput{
@@ -73,7 +60,7 @@ func (h *Handler) GetLoginActivity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var query httpapi.LoginActivityQuery
-	if !h.statsRange(w, r, &query, &query.StatsRangeQuery) {
+	if !h.decodeQueryOrFail(w, r, &query) {
 		return
 	}
 	counts, err := h.services.Admin.GetLoginActivity(r.Context(), api.GetLoginActivityInput{

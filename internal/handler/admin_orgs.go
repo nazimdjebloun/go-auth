@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"cmp"
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/api"
@@ -35,8 +34,8 @@ func (h *Handler) AdminListOrgs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input := adminOrgsInput(actor.ID, r, query.AdminOrgFilter)
-	input.OrderBy = cmp.Or(query.OrderBy, api.OrgSortName)
-	input.OrderDirection = cmp.Or(query.OrderDirection, api.SortAscending)
+	input.OrderBy = query.OrderBy
+	input.OrderDirection = query.OrderDirection
 	input.Offset, input.Limit = offset, limit
 	result, err := h.services.Org.AdminListOrgs(r.Context(), input)
 	if err != nil {
@@ -116,8 +115,8 @@ func (h *Handler) AdminListOrgMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input := adminOrgMembersInput(actor.ID, r, query.MemberFilter)
-	input.OrderBy = cmp.Or(query.OrderBy, api.OrgMemberSortJoinedAt)
-	input.OrderDirection = cmp.Or(query.OrderDirection, api.SortAscending)
+	input.OrderBy = query.OrderBy
+	input.OrderDirection = query.OrderDirection
 	input.Offset, input.Limit = offset, limit
 	result, err := h.services.Org.AdminListOrgMembers(r.Context(), input)
 	if err != nil {
@@ -275,8 +274,8 @@ func (h *Handler) AdminListUserOrgs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input := adminUserOrgsInput(actor.ID, r, query.OrgFilter)
-	input.OrderBy = cmp.Or(query.OrderBy, api.UserOrgSortName)
-	input.OrderDirection = cmp.Or(query.OrderDirection, api.SortAscending)
+	input.OrderBy = query.OrderBy
+	input.OrderDirection = query.OrderDirection
 	input.Offset, input.Limit = offset, limit
 	result, err := h.services.Org.AdminListUserOrgs(r.Context(), input)
 	if err != nil {

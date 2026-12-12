@@ -703,6 +703,7 @@ goauth: Auth.InitializeOrgPermissions
 goauth: Auth.JSONErrors
 goauth: Auth.Login
 goauth: Auth.Mount
+goauth: Auth.OpenAPI
 goauth: Auth.Protect
 goauth: Auth.ProtectOrg
 goauth: Auth.RateLimit
@@ -737,6 +738,7 @@ goauth: CapabilityDescription
 goauth: CheckSchema
 goauth: Config
 goauth: Config.Describe
+goauth: Config.OpenAPI
 goauth: ConfigConflict
 goauth: ConfigDependency
 goauth: ConfigDescription
@@ -783,6 +785,7 @@ goauth: ErrMigrationChecksum
 goauth: ErrMigrationLockTimeout
 goauth: ErrMigrationPrecondition
 goauth: ErrMigrationRetryUnsupported
+goauth: ErrNoHTTPRoutes
 goauth: ErrNoSessionIssued
 goauth: ErrSchemaDrift
 goauth: ErrSchemaNotInstalled

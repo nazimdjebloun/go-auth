@@ -5,7 +5,11 @@
 // for identical responses to identical failures.
 package httperr
 
-import "net/http"
+import (
+	"maps"
+	"net/http"
+	"slices"
+)
 
 var byCode = map[string]int{
 	"internal_error":           http.StatusInternalServerError,
@@ -150,4 +154,9 @@ func StatusFor(code string) int {
 		return status
 	}
 	return http.StatusInternalServerError
+}
+
+// Codes returns every error code a route can return, sorted.
+func Codes() []string {
+	return slices.Sorted(maps.Keys(byCode))
 }

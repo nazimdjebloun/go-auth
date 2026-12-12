@@ -15,6 +15,6 @@ type CountResponse struct {
 // Page selects a page of a list. A list without Limit returns its default
 // page size; a list rejects a Limit above its maximum.
 type Page struct {
-	Offset int  `query:"offset"`
+	Offset int  `query:"offset" min:"0"`
 	Limit  *int `query:"limit" min:"1"`
 }

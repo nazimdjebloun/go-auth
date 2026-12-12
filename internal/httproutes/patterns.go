@@ -7,3 +7,15 @@ package httproutes
 func AllRoutes() []Route {
 	return append([]Route(nil), table...)
 }
+
+// Routes returns the routes the features mount, in table order: the routes
+// Build serves.
+func Routes(features Features) []Route {
+	var mounted []Route
+	for _, route := range table {
+		if features.enabled(route.Feature) {
+			mounted = append(mounted, route)
+		}
+	}
+	return mounted
+}

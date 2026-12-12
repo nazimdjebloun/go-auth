@@ -41,8 +41,8 @@ type InviteFilter struct {
 type ListInvitesQuery struct {
 	Page
 	InviteFilter
-	OrderBy        api.InviteSortField `query:"orderBy"`
-	OrderDirection api.SortDirection   `query:"orderDirection"`
+	OrderBy        api.InviteSortField `query:"orderBy" default:"created_at"`
+	OrderDirection api.SortDirection   `query:"orderDirection" default:"desc"`
 }
 
 // CountInvitesQuery is the query of GET /admin/invites/count.

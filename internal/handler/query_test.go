@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,5 +114,24 @@ func TestListQueriesRejectUnknownSort(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestDecodeQueryRequiresTaggedFields(t *testing.T) {
+	var q httpapi.StatsRangeQuery
+	r := httptest.NewRequest("GET", "/x?from=2026-01-01T00:00:00Z", nil)
+	err := decodeQuery(r, &q)
+	if !errors.Is(err, domain.ErrInvalidInput) || !strings.Contains(err.Error(), "to is required") {
+		t.Fatalf("decodeQuery = %v, want to is required", err)
+	}
+}
+
+func TestDecodeQueryAppliesDefaults(t *testing.T) {
+	var q httpapi.ListOrgMembersQuery
+	if err := decodeQuery(httptest.NewRequest("GET", "/x?orderBy=", nil), &q); err != nil {
+		t.Fatal(err)
+	}
+	if q.OrderBy != api.OrgMemberSortJoinedAt || q.OrderDirection != api.SortAscending {
+		t.Fatalf("defaults = (%q, %q), want (joined_at, asc)", q.OrderBy, q.OrderDirection)
 	}
 }

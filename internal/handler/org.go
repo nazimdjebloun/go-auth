@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"cmp"
 	"net/http"
 
 	"github.com/nazimdjebloun/go-auth/api"
@@ -130,8 +129,8 @@ func (h *Handler) ListUserOrgs(w http.ResponseWriter, r *http.Request) {
 	result, err := h.services.Org.ListUserOrgs(r.Context(), api.ListUserOrgsInput{
 		UserID: user.ID, ActorSessionID: actorSessionID(r), Offset: offset, Limit: limit,
 		Search: optional(query.Search), Role: optional(query.Role),
-		OrderBy:        cmp.Or(query.OrderBy, api.UserOrgSortName),
-		OrderDirection: cmp.Or(query.OrderDirection, api.SortAscending),
+		OrderBy:        query.OrderBy,
+		OrderDirection: query.OrderDirection,
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -189,8 +188,8 @@ func (h *Handler) ListOrgMembers(w http.ResponseWriter, r *http.Request) {
 	result, err := h.services.Org.ListMembers(r.Context(), api.ListMembersInput{
 		OrgID: orgID, ActorID: user.ID, ActorSessionID: actorSessionID(r), Offset: offset, Limit: limit,
 		Role: optional(query.Role), Search: optional(query.Search),
-		OrderBy:        cmp.Or(query.OrderBy, api.OrgMemberSortJoinedAt),
-		OrderDirection: cmp.Or(query.OrderDirection, api.SortAscending),
+		OrderBy:        query.OrderBy,
+		OrderDirection: query.OrderDirection,
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -426,8 +425,8 @@ func (h *Handler) ListOrgInvites(w http.ResponseWriter, r *http.Request) {
 	result, err := h.services.OrgInvite.ListOrgInvites(r.Context(), api.ListOrgInvitesInput{
 		OrgID: orgID, ActorID: user.ID, ActorSessionID: actorSessionID(r), Offset: offset, Limit: limit,
 		Role: optional(query.Role), Status: optional(string(query.Status)), Search: optional(query.Search),
-		OrderBy:        cmp.Or(query.OrderBy, api.OrgInviteSortCreatedAt),
-		OrderDirection: cmp.Or(query.OrderDirection, api.SortDescending),
+		OrderBy:        query.OrderBy,
+		OrderDirection: query.OrderDirection,
 	})
 	if err != nil {
 		h.writeError(w, err)
