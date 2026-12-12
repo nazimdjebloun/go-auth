@@ -117,7 +117,7 @@ func (r *AuditLogRepository) CountByDay(ctx context.Context, filter storage.Audi
 		return nil, err
 	}
 
-	var counts []api.DailyCount
+	counts := []api.DailyCount{}
 	for rows.Next() {
 		var c api.DailyCount
 		var day time.Time
