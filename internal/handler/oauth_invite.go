@@ -26,19 +26,17 @@ func (h *OAuthHandlers) InitiateInvite(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrSignInMethodDisabled)
 		return
 	}
-	var body struct {
-		InviteToken string `json:"inviteToken"`
-	}
+	var body httpapi.StartOAuthInviteRequest
 	if !(&Handler{log: h.log}).decodeJSON(w, r, &body) {
 		return
 	}
-	flow, err := h.oauth.InitiateInvite(r.Context(), api.InitiateOAuthInviteInput{Provider: r.PathValue("provider"), InviteToken: body.InviteToken})
+	flow, err := h.oauth.InitiateInvite(r.Context(), api.InitiateOAuthInviteInput{Provider: r.PathValue("provider"), InviteToken: body.Code})
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
 	h.setOAuthStateCookie(w, flow.State, 600)
-	h.writeJSON(w, http.StatusOK, map[string]string{"url": flow.URL})
+	h.writeJSON(w, http.StatusOK, httpapi.OAuthURLResponse{URL: flow.URL})
 }
 
 // VerifyInviteEmail completes address proof before creating an OAuth account.
@@ -47,10 +45,7 @@ func (h *OAuthHandlers) VerifyInviteEmail(w http.ResponseWriter, r *http.Request
 		h.writeError(w, domain.ErrSignInMethodDisabled)
 		return
 	}
-	var body struct {
-		ChallengeID string `json:"challengeId"`
-		Code        string `json:"code"`
-	}
+	var body httpapi.VerifyOAuthInviteRequest
 	if !(&Handler{log: h.log}).decodeJSON(w, r, &body) {
 		return
 	}

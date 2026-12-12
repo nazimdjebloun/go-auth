@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 
@@ -15,9 +16,7 @@ import (
 // the body, as in InviteRegister: a query string would put it in access logs,
 // proxy logs and browser history.
 func (h *Handler) LookupInvite(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Code string `json:"code"`
-	}
+	var body httpapi.LookupInviteRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -32,7 +31,7 @@ func (h *Handler) LookupInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.writeJSON(w, http.StatusOK, map[string]string{"email": invite.Email})
+	h.writeJSON(w, http.StatusOK, httpapi.InviteLookupResponse{Email: invite.Email})
 }
 
 // InviteRegister registers a user from an invitation.
@@ -41,12 +40,7 @@ func (h *Handler) InviteRegister(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrInvalidSessionContext)
 		return
 	}
-	var body struct {
-		Code            string `json:"code"`
-		Name            string `json:"name"`
-		Password        string `json:"password"`
-		ConfirmPassword string `json:"confirmPassword"`
-	}
+	var body httpapi.RegisterWithInviteRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -82,9 +76,7 @@ func (h *Handler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Email string `json:"email"`
-	}
+	var body httpapi.CreateInviteRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -107,14 +99,9 @@ func (h *Handler) ListInvites(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	offset, limit, ok := h.pageQuery(w, r)
+	var query httpapi.ListInvitesQuery
+	offset, limit, ok := h.pagedQuery(w, r, &query, &query.Page)
 	if !ok {
-		return
-	}
-
-	orderBy, orderDirection, err := parseInviteSort(r.URL.Query())
-	if err != nil {
-		h.writeError(w, err)
 		return
 	}
 
@@ -122,16 +109,16 @@ func (h *Handler) ListInvites(w http.ResponseWriter, r *http.Request) {
 		ActorID: actor.ID, ActorSessionID: actorSessionID(r),
 		Offset:         offset,
 		Limit:          limit,
-		Search:         r.URL.Query().Get("search"),
-		Status:         r.URL.Query().Get("status"),
-		OrderBy:        orderBy,
-		OrderDirection: orderDirection,
+		Search:         query.Search,
+		Status:         string(query.Status),
+		OrderBy:        cmp.Or(query.OrderBy, api.InviteSortCreatedAt),
+		OrderDirection: cmp.Or(query.OrderDirection, api.SortDescending),
 	})
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"invites": invites, "limit": appliedLimit(offset, limit), "offset": offset})
+	h.writeJSON(w, http.StatusOK, httpapi.InviteListResponse{Invites: invites, Limit: appliedLimit(offset, limit), Offset: offset})
 }
 
 // CountInvites — GET /admin/invites/count
@@ -141,10 +128,14 @@ func (h *Handler) CountInvites(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
+	var query httpapi.CountInvitesQuery
+	if !h.decodeQueryOrFail(w, r, &query) {
+		return
+	}
 	n, err := h.services.Invite.CountInvites(r.Context(), api.ListInvitesInput{
 		ActorID: actor.ID, ActorSessionID: actorSessionID(r),
-		Search: r.URL.Query().Get("search"),
-		Status: r.URL.Query().Get("status"),
+		Search: query.Search,
+		Status: string(query.Status),
 	})
 	if err != nil {
 		h.writeError(w, err)
@@ -207,12 +198,6 @@ func (h *Handler) ResendInvite(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, httpapi.MessageResponse{Message: "Invite resent"})
 }
 
-// bulkInviteIDsBody is the shared request body for the ID-keyed bulk invite
-// endpoints.
-type bulkInviteIDsBody struct {
-	InviteIDs []string `json:"inviteIds"`
-}
-
 // BulkSendInvites sends invitations to multiple email addresses.
 func (h *Handler) BulkSendInvites(w http.ResponseWriter, r *http.Request) {
 	actor := httpmw.User(r.Context())
@@ -220,9 +205,7 @@ func (h *Handler) BulkSendInvites(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	var body struct {
-		Emails []string `json:"emails"`
-	}
+	var body httpapi.BulkSendInvitesRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -263,7 +246,7 @@ func (h *Handler) bulkInviteAction(
 		h.writeError(w, domain.ErrUnauthorized)
 		return
 	}
-	var body bulkInviteIDsBody
+	var body httpapi.BulkInviteIDsRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}

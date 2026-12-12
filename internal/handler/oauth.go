@@ -69,7 +69,7 @@ func (h *OAuthHandlers) Initiate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.setOAuthStateCookie(w, flow.State, 600)
-	h.writeJSON(w, http.StatusOK, map[string]string{"url": flow.URL})
+	h.writeJSON(w, http.StatusOK, httpapi.OAuthURLResponse{URL: flow.URL})
 }
 
 // InitiateLink starts linking an OAuth provider.
@@ -97,7 +97,7 @@ func (h *OAuthHandlers) InitiateLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.setOAuthStateCookie(w, flow.State, 600)
-	h.writeJSON(w, http.StatusOK, map[string]string{"url": flow.URL})
+	h.writeJSON(w, http.StatusOK, httpapi.OAuthURLResponse{URL: flow.URL})
 }
 
 func (h *OAuthHandlers) oauthStateCookie(state string, maxAge int) *http.Cookie {
@@ -316,25 +316,18 @@ func (h *OAuthHandlers) ListConnected(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Return only safe fields — no access/refresh tokens
-	type safeAccount struct {
-		Provider      string `json:"provider"`
-		ProviderEmail string `json:"email"`
-		ProviderName  string `json:"name"`
-		AvatarURL     string `json:"avatarUrl"`
-		CreatedAt     string `json:"createdAt"`
-	}
-	safe := make([]safeAccount, len(accounts))
+	// Only what the account holder needs: no tokens, no provider user ID.
+	providers := make([]httpapi.ConnectedProvider, len(accounts))
 	for i, a := range accounts {
-		safe[i] = safeAccount{
-			Provider:      a.Provider,
-			ProviderEmail: a.ProviderEmail,
-			ProviderName:  a.ProviderName,
-			AvatarURL:     a.AvatarURL,
-			CreatedAt:     a.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		providers[i] = httpapi.ConnectedProvider{
+			Provider:  a.Provider,
+			Email:     a.ProviderEmail,
+			Name:      a.ProviderName,
+			AvatarURL: a.AvatarURL,
+			CreatedAt: a.CreatedAt,
 		}
 	}
-	h.writeJSON(w, http.StatusOK, map[string]interface{}{"providers": safe})
+	h.writeJSON(w, http.StatusOK, httpapi.ConnectedProvidersResponse{Providers: providers})
 }
 
 func (h *OAuthHandlers) rotateCSRF(w http.ResponseWriter, r *http.Request) bool {

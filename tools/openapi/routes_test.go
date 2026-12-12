@@ -294,7 +294,7 @@ func (h *harness) oauth(admin *goauthtest.Browser) {
 	do(admin, routes.AdminCreateInvite, nil, map[string]any{"email": "oauth-invited@example.com"}, http.StatusCreated)
 	token := h.linkToken("oauth-invited@example.com")
 	b = h.browser()
-	authURL = field(t, object(t, do(b, routes.StartOAuthInvite, p("dev"), map[string]any{"inviteToken": token}, http.StatusOK)), "url")
+	authURL = field(t, object(t, do(b, routes.StartOAuthInvite, p("dev"), map[string]any{"code": token}, http.StatusOK)), "url")
 	res := b.Expect(http.MethodGet, "/auth/oauth/dev/callback?code=unverified:oauth-invited@example.com&state="+url.QueryEscape(stateOf(t, authURL)), nil, http.StatusFound)
 	location, err := url.Parse(res.Header.Get("Location"))
 	if err != nil {
