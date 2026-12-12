@@ -30,6 +30,8 @@ operations through Go service APIs.
 - Optional email 2FA and mandatory admin-account 2FA by default
 - Multi-tenant organizations, roles, invitations, and active-organization sessions
 - Administrative user, session, organization, invitation, and audit-log APIs
+- An [OpenAPI 3.1 document](docs/routes/openapi.mdx) of the routes your
+  configuration mounts, for generated clients and API references
 - Opt-in [application roles and granular permissions](docs/guides/app-permissions.mdx),
   with one role per account and selective delegation of library actions
 - Opt-in [organization roles and granular permissions](docs/guides/org-permissions.mdx),
@@ -259,6 +261,24 @@ auth.HandleOrg(mux, "GET /orgs/{orgID}/invoices/export",
 See the [app](docs/guides/app-permissions.mdx) and [org](docs/guides/org-permissions.mdx)
 permission guides for roles, defaults, and larger catalogs.
 
+### OpenAPI
+
+`auth.OpenAPI()` returns an OpenAPI 3.1 document of the routes this
+configuration mounts, built from the same route table and wire types as the
+handlers. go-auth does not serve it; mount it yourself if you want it public:
+
+```go
+openAPI, err := auth.OpenAPIHandler()
+if err != nil {
+    log.Fatal(err)
+}
+mux.Handle("GET /openapi.json", openAPI)
+```
+
+`goauth openapi` prints the reference document with every feature on, also
+committed as [`openapi/openapi.json`](openapi/openapi.json). See
+[OpenAPI](docs/routes/openapi.mdx).
+
 ## Using the library without HTTP
 
 Select `WithTransport(TransportServices)` to construct Go services without
@@ -360,6 +380,8 @@ Notable recent changes:
 - [Security](docs/security.mdx) — password hashing, peppers, tokens, CSRF, 2FA,
   and enumeration protection
 - [Routes](docs/routes/) — HTTP methods, paths, authentication, and bodies
+- [OpenAPI](docs/routes/openapi.mdx) — the OpenAPI 3.1 document, serving it,
+  and generating clients
 - [Schemas](docs/schemas.mdx) — tables, indexes, and driver differences
 - [Migrations](docs/migrations.mdx) — separate auth history, adoption, exports, and recovery
 - [Guides](docs/guides/) — authentication, sessions, organizations, OAuth,

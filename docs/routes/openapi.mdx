@@ -1,0 +1,132 @@
+---
+title: "OpenAPI"
+description: "An OpenAPI 3.1 document of the built-in routes: get it from your configuration, serve it, or use the published reference."
+icon: "FileJson"
+---
+
+# OpenAPI
+
+go-auth describes its built-in HTTP routes in an OpenAPI 3.1 document. The
+document is built from the same route table that mounts the routes, and its
+schemas come from the request, query and response types in the `httpapi`
+package, so it cannot drift from what the server accepts and returns. A
+contract test drives every route and validates each request and response
+against it.
+
+There are three ways to get it:
+
+| Source | Routes | Cookie names | Server URL |
+|---|---|---|---|
+| `Config.OpenAPI()` / `Auth.OpenAPI()` | the routes your configuration mounts | yours | `BrowserConfig.APIURL`, or the origin of `AppConfig.BaseURL` |
+| `goauth openapi` | every route, with every feature on | the defaults | `--server-url`, or none |
+| [`openapi/openapi.json`](https://github.com/nazimdjebloun/go-auth/blob/main/openapi/openapi.json) | the same as `goauth openapi` | the defaults | none |
+
+Use your configuration's document for anything that talks to your server,
+such as generated clients and API references. Use the published reference to
+read about routes you have not turned on.
+
+## From your configuration
+
+```go
+doc, err := auth.OpenAPI() // []byte, indented JSON
+```
+
+`Config.OpenAPI()` returns the same document before `goauth.New`, without
+opening any connection, so a build step can write it to a file. Both return
+`goauth.ErrNoHTTPRoutes` for `TransportServices`, which mounts no routes.
+
+## Serving it
+
+go-auth mounts no route for the document, because the list of routes reveals
+which features are on. To publish it, mount `Auth.OpenAPIHandler` where you
+choose:
+
+```go
+openAPI, err := auth.OpenAPIHandler()
+if err != nil {
+    return err
+}
+mux.Handle("GET /openapi.json", openAPI)
+```
+
+The handler answers with `Content-Type: application/json` and an `ETag`, and
+answers a matching `If-None-Match` with `304 Not Modified`. Put it behind your
+own authentication if the route list should stay private.
+
+### An API reference page
+
+Any OpenAPI 3.1 viewer can render the document. With
+[Scalar](https://github.com/scalar/scalar), one static page is enough:
+
+```html
+<!doctype html>
+<html>
+  <head>
+    <title>API reference</title>
+    <meta charset="utf-8" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+    <script>
+      Scalar.createApiReference('#app', { url: '/openapi.json' })
+    </script>
+  </body>
+</html>
+```
+
+Pin the script to a version in production.
+
+## From the command line
+
+```sh
+goauth openapi                                           # standard output
+goauth openapi --server-url https://api.example.com -o openapi.json
+```
+
+The command prints the reference document: every route, the default cookie
+names and go-auth's error codes. It needs no configuration or database.
+
+## What the document says
+
+- **Operations.** Each operation has an `operationId` made of dot-separated
+  groups and a verb, such as `signIn.email` or `orgs.members.list`, a
+  `summary`, and a tag named after its first group.
+- **Bodies.** Request bodies are `application/json` and closed
+  (`additionalProperties: false`): the server rejects an unknown field. The
+  one exception is the OAuth `form_post` callback, which takes an
+  `application/x-www-form-urlencoded` body from the provider. A field is
+  required unless the server works without it. Fields that can be `null` say
+  so.
+- **Query parameters.** Each parameter lists its type, minimum, default and
+  allowed values. A list, such as `eventType`, is one comma-separated value.
+  See [query parameters](./index.mdx#query-parameters).
+- **Errors.** Every operation answers failures with the `default` response,
+  the `Error` schema `{"error": code, "message": text}`. Its `error` enum lists
+  every code go-auth returns; see [Error handling](../error-handling.mdx).
+- **Credentials.** The `session` and `adminSession` security schemes name the
+  session cookies, and `csrfToken` is the `X-CSRF-Token` header that writes
+  need. Public operations have `security: []`. The `SessionContext` header
+  parameter selects the admin context. See [Security](../security.mdx).
+
+go-auth adds these extensions to each operation:
+
+| Extension | Value |
+|---|---|
+| `x-goauth-auth` | The session the route needs: `none`, `optional` (works signed in or out), `pending` (a session whose email may still be unverified) or `session` (a verified account). |
+| `x-goauth-feature` | The feature that mounts the route, such as `organizations` or `oauth`. Absent on routes that are always mounted. |
+| `x-goauth-permission` | The permission check after authentication: `scope` (`app` or `org`), `key` when one permission is checked, and for organization routes the `fallbackRole` that grants it when organization permissions are off. |
+| `x-goauth-revision` | `true` when the route requires the revision the caller last read in an `If-Match` header, such as `"3"`. A stale revision is `412 revision_mismatch`. |
+
+## Generating a client
+
+Generators that support OpenAPI 3.1 work from the document, for example
+[openapi-typescript](https://openapi-ts.dev):
+
+```sh
+npx openapi-typescript openapi.json -o go-auth.d.ts
+```
+
+Browsers send the session cookies themselves. A generated client must send
+cookies (`credentials: "include"` with `fetch`), and on writes the `Origin`
+header and the CSRF token from `GET /auth/csrf-token` in `X-CSRF-Token`.

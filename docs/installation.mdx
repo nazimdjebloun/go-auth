@@ -90,6 +90,7 @@ migration deployment: it can run a different schema catalog from your binary.
 | `migrate repair --id N` | Verifies the specified incomplete step before recording completion; executes no migration SQL. |
 | `generate` | Exports `auth.schema.sql`, `reference.md`, and published migrations. Requires `--driver`; `--out` is a directory, default `goauth`. |
 | `permissions catalog` | Prints go-auth's built-in permissions as JSON. Your application's own permissions are not included. |
+| `openapi` | Prints the OpenAPI 3.1 document of every built-in route. `--server-url` sets `servers`; `-o` writes a file. See [OpenAPI](./routes/openapi.mdx). |
 
 Each command takes `--help`. [Migrations](./migrations.mdx) covers deployment,
 adoption, recovery and the Go API. Keep auth migration ownership separate from

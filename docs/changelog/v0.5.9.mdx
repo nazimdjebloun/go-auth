@@ -4,11 +4,31 @@ description: "An OpenAPI 3.1 spec for every route, named HTTP request and respon
 date: "2026-12-12"
 ---
 
-Changes since v0.5.8. There are breaking HTTP changes to `GET /auth/me`,
-OAuth invited signup, the audit log filters and malformed query filters, and
-one breaking Go change: `api.AuthenticationResponse` moved to the new
-`httpapi` package. See [HTTP API](#http-api) and [Go API](#go-api). There are
-no schema or configuration changes.
+Changes since v0.5.8. go-auth now describes its routes in an
+[OpenAPI 3.1 document](#openapi). There are breaking HTTP changes to
+`GET /auth/me`, OAuth invited signup, the audit log filters and malformed
+query filters, and one breaking Go change: `api.AuthenticationResponse` moved
+to the new `httpapi` package. See [HTTP API](#http-api) and [Go API](#go-api).
+There are no schema or configuration changes.
+
+## OpenAPI
+
+- `Config.OpenAPI()` and `Auth.OpenAPI()` return an OpenAPI 3.1 document of
+  the routes the configuration mounts, with its cookie names and API URL.
+  The document is built from the route table that mounts the routes and from
+  the `httpapi` types the handlers decode and encode, and a contract test
+  validates every route's requests and responses against it. Both return
+  the new `goauth.ErrNoHTTPRoutes` for `TransportServices`.
+- `Auth.OpenAPIHandler()` serves the document as `application/json` with an
+  `ETag`. go-auth mounts no route for it, because the document reveals which
+  features are on; mount it yourself, such as at `GET /openapi.json`.
+- `goauth openapi` prints the reference document, with every feature on and
+  the default cookie names; `--server-url` fills `servers` and `-o` writes a
+  file. The same document is committed as `openapi/openapi.json`.
+- Each operation has a dotted `operationId`, such as `orgs.members.list`, a
+  summary, and `x-goauth-*` extensions for the session it needs, the feature
+  that mounts it, its permission check and its `If-Match` revision. See
+  [OpenAPI](../routes/openapi.mdx).
 
 ## HTTP API
 
@@ -50,6 +70,8 @@ no schema or configuration changes.
   like every other timestamp. Before, it was cut to whole seconds.
 - `GET /admin/sessions` `search` matches part of the IP or user agent. The
   routes reference said it matched the account's name or email; it never did.
+- `GET /admin/stats/registrations` and `GET /admin/stats/logins` return an
+  empty list for a period without activity. Before, they returned `null`.
 
 ## Go API
 
@@ -60,6 +82,8 @@ no schema or configuration changes.
   them.
 - `api.AuthenticationResponse` is now `httpapi.AuthenticationResponse`, with
   the same fields and JSON. `api.AuthStep` and its constants stay in `api`.
+- `httpapi.OAuthCallbackParams` describes the `code` and `state` a provider
+  sends to the OAuth callback.
 - The string enums in `api` and `domain`, such as `api.SortDirection`,
   `api.UserSortField`, `api.AuthStep`, `domain.Role` and `domain.OrgRole`,
   gain an `Enum() []string` method that lists their values.

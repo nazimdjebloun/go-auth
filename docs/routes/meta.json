@@ -2,6 +2,7 @@
   "title": "Routes",
   "pages": [
     "index",
+    "openapi",
     "auth",
     "oauth",
     "sessions",
