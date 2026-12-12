@@ -155,13 +155,19 @@ func ClearRefreshCookie(w http.ResponseWriter, cfg CookieSettings) {
 	}))
 }
 
+// The default names of the session cookies of the app and admin contexts.
+const (
+	SessionCookieName      = "goauth_session"
+	AdminSessionCookieName = "goauth_admin_session"
+)
+
 // DefaultCookieSettings mirrors the service layer's built-in session
 // defaults for tests and zero-value handlers. Production code never uses
 // this — New() builds the real value from the resolved config via
 // cookiesFromSession in wire.go.
 func DefaultCookieSettings() CookieSettings {
 	return CookieSettings{
-		Name:        "goauth_session",
+		Name:        SessionCookieName,
 		RefreshName: "goauth_refresh",
 		Path:        "/",
 		Secure:      true,

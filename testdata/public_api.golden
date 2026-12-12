@@ -704,6 +704,7 @@ goauth: Auth.JSONErrors
 goauth: Auth.Login
 goauth: Auth.Mount
 goauth: Auth.OpenAPI
+goauth: Auth.OpenAPIHandler
 goauth: Auth.Protect
 goauth: Auth.ProtectOrg
 goauth: Auth.RateLimit

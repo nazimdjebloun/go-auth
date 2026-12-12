@@ -65,10 +65,16 @@ func describe(h http.Handler) string {
 	return strings.Join(append(parts, name), " > ")
 }
 
-var allFeatures = Features{
-	EmailChange: true, OrgPermissions: true, OrgPermissionManagement: true,
-	AppPermissions: true, AppPermissionManagement: true, EmailRegistration: true,
-	Invite: true, OAuth: true, Organizations: true,
+var allFeatures = AllFeatures()
+
+// A feature added to Features must be on in AllFeatures.
+func TestAllFeaturesTurnsEveryFeatureOn(t *testing.T) {
+	v := reflect.ValueOf(AllFeatures())
+	for i := range v.NumField() {
+		if !v.Field(i).Bool() {
+			t.Errorf("AllFeatures leaves %s off", v.Type().Field(i).Name)
+		}
+	}
 }
 
 func markedMiddleware(withOperations bool) Middleware {

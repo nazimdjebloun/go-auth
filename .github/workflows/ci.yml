@@ -236,6 +236,18 @@ jobs:
       - run: go vet ./...
       - run: go test -count=1 -race -shuffle=on -timeout 10m ./...
 
+  # The unit job keeps openapi/openapi.json current; this lints it.
+  openapi-lint:
+    needs: [check, lint]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npx --yes @redocly/cli@2.91.0 lint openapi/openapi.json
+
   security:
     needs: [check, lint]
     runs-on: ubuntu-26.04

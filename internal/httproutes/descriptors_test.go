@@ -57,6 +57,9 @@ func TestOperationNamesFormATree(t *testing.T) {
 		if !operationName.MatchString(r.Name) {
 			t.Errorf("%s: name %q must be dot-separated camelCase words", r.Pattern, r.Name)
 		}
+		if r.Summary == "" || strings.HasSuffix(r.Summary, ".") {
+			t.Errorf("%s: summary %q must be a few words without a final period", r.Pattern, r.Summary)
+		}
 		if other, ok := names[r.Name]; ok {
 			t.Errorf("%s and %s are both named %q", other, r.Pattern, r.Name)
 		}

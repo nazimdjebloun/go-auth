@@ -91,6 +91,7 @@ func build(opts Options) (map[string]any, error) {
 		"info": map[string]any{
 			"title":   "go-auth",
 			"version": opts.Version,
+			"license": map[string]any{"name": "MIT", "identifier": "MIT"},
 			"description": "The built-in HTTP routes of go-auth for this configuration. " +
 				"Sessions travel in cookies. Writes need the Origin header and the CSRF token from " +
 				"GET /auth/csrf-token in " + opts.CSRFHeader + ". Send " + opts.SessionContextHeader +
@@ -140,6 +141,7 @@ var pathParam = regexp.MustCompile(`\{([A-Za-z]+)\}`)
 func operation(s *schemas, route httproutes.Route, path string) (map[string]any, error) {
 	op := map[string]any{
 		"operationId":   route.Name,
+		"summary":       route.Summary,
 		"tags":          []any{tag(route.Name)},
 		"x-goauth-auth": route.Auth.String(),
 	}
@@ -159,9 +161,7 @@ func operation(s *schemas, route httproutes.Route, path string) (map[string]any,
 	if route.IfMatch {
 		op["x-goauth-revision"] = true
 	}
-	if security := securityOf(route); security != nil {
-		op["security"] = security
-	}
+	op["security"] = securityOf(route)
 
 	params := []any{map[string]any{"$ref": "#/components/parameters/SessionContext"}}
 	for _, m := range pathParam.FindAllStringSubmatch(path, -1) {
@@ -264,7 +264,7 @@ func securityOf(route httproutes.Route) []any {
 	switch route.Auth {
 	case httproutes.AuthNone:
 		if !csrf {
-			return nil
+			return []any{} // public: no credentials at all
 		}
 		return []any{with("")}
 	case httproutes.AuthOptional:

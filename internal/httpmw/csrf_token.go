@@ -69,7 +69,7 @@ func (c *CSRFTokenConfig) forRequest(r *http.Request) *CSRFTokenConfig {
 	if resolved.scope == sessioncontext.Admin {
 		resolved.SessionCookie, resolved.RefreshCookie = c.AdminSessionCookie, c.AdminRefreshCookie
 		if resolved.SessionCookie == "" {
-			resolved.SessionCookie = "goauth_admin_session"
+			resolved.SessionCookie = AdminSessionCookieName
 		}
 		if resolved.RefreshCookie == "" {
 			resolved.RefreshCookie = "goauth_admin_refresh"

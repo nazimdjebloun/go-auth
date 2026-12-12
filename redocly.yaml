@@ -1,0 +1,10 @@
+# Redocly CLI lints openapi/openapi.json in CI.
+extends:
+  - recommended
+rules:
+  # Every operation answers failures with the shared Error response under
+  # `default`, so no operation lists a 4XX code of its own.
+  operation-4xx-response: off
+  # The API's URL belongs to each deployment: Config.OpenAPI fills servers
+  # from the configured API URL, and the published reference has none.
+  no-empty-servers: off

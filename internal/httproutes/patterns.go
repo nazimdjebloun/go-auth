@@ -8,6 +8,15 @@ func AllRoutes() []Route {
 	return append([]Route(nil), table...)
 }
 
+// AllFeatures turns every feature on: the features that mount AllRoutes.
+func AllFeatures() Features {
+	return Features{
+		EmailChange: true, OrgPermissions: true, OrgPermissionManagement: true,
+		AppPermissions: true, AppPermissionManagement: true, EmailRegistration: true,
+		Invite: true, OAuth: true, Organizations: true,
+	}
+}
+
 // Routes returns the routes the features mount, in table order: the routes
 // Build serves.
 func Routes(features Features) []Route {

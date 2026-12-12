@@ -1065,8 +1065,119 @@
         "properties": {
           "error": {
             "enum": [
+              "active_org_required",
+              "admin_exists",
+              "app_permissions_already_initialized",
+              "app_permissions_disabled",
+              "app_permissions_not_initialized",
+              "audit_log_not_found",
+              "authorization_conflict",
+              "challenge_invalid",
+              "code_expired",
+              "code_invalid",
+              "code_required",
+              "code_used",
+              "credentials_invalid",
+              "csrf_origin_denied",
+              "csrf_origin_required",
+              "csrf_token_invalid",
+              "csrf_token_mismatch",
+              "csrf_token_required",
+              "email_already_verified",
+              "email_change_disabled",
+              "email_change_expired",
+              "email_change_invalid",
+              "email_change_unavailable",
+              "email_exists",
+              "email_failed",
+              "email_not_configured",
+              "email_not_verified",
+              "forbidden",
+              "http_disabled",
+              "internal_error",
+              "invalid_email",
               "invalid_input",
-              "unauthorized"
+              "invalid_json",
+              "invalid_name",
+              "invalid_org_role",
+              "invalid_permission_key",
+              "invalid_role",
+              "invalid_session_context",
+              "invalid_slug",
+              "invite_exists",
+              "invite_expired",
+              "invite_not_found",
+              "invite_revoked",
+              "invite_used",
+              "last_admin",
+              "last_sign_in_method",
+              "method_not_allowed",
+              "name_required",
+              "oauth_disabled",
+              "oauth_state_expired",
+              "oauth_state_invalid",
+              "oauth_state_used",
+              "org_authorization_conflict",
+              "org_forbidden",
+              "org_invite_email_mismatch",
+              "org_invite_expired",
+              "org_invite_role_changed",
+              "org_last_owner",
+              "org_limit_reached",
+              "org_member_conflict",
+              "org_member_exists",
+              "org_member_limit_reached",
+              "org_member_not_found",
+              "org_not_found",
+              "org_permission_not_found",
+              "org_permissions_already_initialized",
+              "org_permissions_disabled",
+              "org_permissions_not_initialized",
+              "org_role_exists",
+              "org_role_in_use",
+              "org_role_not_found",
+              "org_role_protected",
+              "org_slug_exists",
+              "org_slug_reserved",
+              "organizations_disabled",
+              "password_already_set",
+              "password_invalid",
+              "password_mismatch",
+              "password_not_set",
+              "password_required",
+              "password_update_conflict",
+              "password_weak",
+              "password_work_busy",
+              "permission_not_found",
+              "provider_already_linked",
+              "provider_error",
+              "provider_in_use",
+              "provider_not_found",
+              "provider_not_linked",
+              "rate_limit_exceeded",
+              "rate_limit_unavailable",
+              "refresh_token_expired",
+              "refresh_token_invalid",
+              "refresh_token_required",
+              "refresh_token_used",
+              "revision_mismatch",
+              "role_exists",
+              "role_in_use",
+              "role_not_found",
+              "role_protected",
+              "route_not_found",
+              "session_expired",
+              "session_lifetime_exceeded",
+              "session_not_found",
+              "session_revoked",
+              "sign_in_method_disabled",
+              "two_factor_already_enforced",
+              "two_factor_required",
+              "unauthorized",
+              "user_already_banned",
+              "user_banned",
+              "user_not_banned",
+              "user_not_found"
             ],
             "type": "string"
           },
@@ -2501,8 +2612,12 @@
   },
   "info": {
     "description": "The built-in HTTP routes of go-auth for this configuration. Sessions travel in cookies. Writes need the Origin header and the CSRF token from GET /auth/csrf-token in X-CSRF-Token. Send X-GoAuth-Session: admin to use the admin session context.",
+    "license": {
+      "identifier": "MIT",
+      "name": "MIT"
+    },
     "title": "go-auth",
-    "version": "v0.0.0-test"
+    "version": "v0.5.8"
   },
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "openapi": "3.1.0",
@@ -2652,6 +2767,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List audit logs",
         "tags": [
           "admin.auditLogs"
         ],
@@ -2791,6 +2907,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count audit logs",
         "tags": [
           "admin.auditLogs"
         ],
@@ -2832,6 +2949,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List go-auth's app permissions",
         "tags": [
           "admin.permissions"
         ],
@@ -2889,6 +3007,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List app permissions",
         "tags": [
           "admin.permissions"
         ],
@@ -2947,6 +3066,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List app roles",
         "tags": [
           "admin.roles"
         ],
@@ -2999,6 +3119,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Create an app role",
         "tags": [
           "admin.roles"
         ],
@@ -3054,6 +3175,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete an app role",
         "tags": [
           "admin.roles"
         ],
@@ -3125,6 +3247,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Update an app role",
         "tags": [
           "admin.roles"
         ],
@@ -3198,6 +3321,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Set an app role's permissions",
         "tags": [
           "admin.roles"
         ],
@@ -3249,6 +3373,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get a user's app access",
         "tags": [
           "admin.users"
         ],
@@ -3299,6 +3424,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get a user's app role",
         "tags": [
           "admin.users"
         ],
@@ -3359,6 +3485,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Assign a user's app role",
         "tags": [
           "admin.users"
         ],
@@ -3447,6 +3574,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List invites",
         "tags": [
           "admin.invites"
         ],
@@ -3499,6 +3627,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Create an invite",
         "tags": [
           "admin.invites"
         ],
@@ -3553,6 +3682,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete several invites",
         "tags": [
           "admin.invites"
         ],
@@ -3607,6 +3737,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Resend several invites",
         "tags": [
           "admin.invites"
         ],
@@ -3661,6 +3792,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Revoke several invites",
         "tags": [
           "admin.invites"
         ],
@@ -3715,6 +3847,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Send several invites",
         "tags": [
           "admin.invites"
         ],
@@ -3771,6 +3904,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count invites",
         "tags": [
           "admin.invites"
         ],
@@ -3823,6 +3957,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete an invite",
         "tags": [
           "admin.invites"
         ],
@@ -3875,6 +4010,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Resend an invite",
         "tags": [
           "admin.invites"
         ],
@@ -3927,6 +4063,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Revoke an invite",
         "tags": [
           "admin.invites"
         ],
@@ -4024,6 +4161,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List organizations",
         "tags": [
           "admin.orgs"
         ],
@@ -4088,6 +4226,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count organizations",
         "tags": [
           "admin.orgs"
         ],
@@ -4139,6 +4278,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete an organization",
         "tags": [
           "admin.orgs"
         ],
@@ -4186,6 +4326,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get an organization",
         "tags": [
           "admin.orgs"
         ],
@@ -4281,6 +4422,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List an organization's members",
         "tags": [
           "admin.orgs"
         ],
@@ -4340,6 +4482,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Add an organization member",
         "tags": [
           "admin.orgs"
         ],
@@ -4403,6 +4546,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count an organization's members",
         "tags": [
           "admin.orgs"
         ],
@@ -4462,6 +4606,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Remove an organization member",
         "tags": [
           "admin.orgs"
         ],
@@ -4531,6 +4676,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Set an organization member's role",
         "tags": [
           "admin.orgs"
         ],
@@ -4673,6 +4819,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List sessions",
         "tags": [
           "admin.sessions"
         ],
@@ -4783,6 +4930,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count sessions",
         "tags": [
           "admin.sessions"
         ],
@@ -4824,6 +4972,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get overview statistics",
         "tags": [
           "admin.stats"
         ],
@@ -4890,6 +5039,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get login activity",
         "tags": [
           "admin.stats"
         ],
@@ -4949,6 +5099,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get the registration trend",
         "tags": [
           "admin.stats"
         ],
@@ -5086,6 +5237,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List users",
         "tags": [
           "admin.users"
         ],
@@ -5137,6 +5289,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Create a user",
         "tags": [
           "admin.users"
         ],
@@ -5190,6 +5343,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Ban several users",
         "tags": [
           "admin.users"
         ],
@@ -5243,6 +5397,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete several users",
         "tags": [
           "admin.users"
         ],
@@ -5296,6 +5451,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Revoke the sessions of several users",
         "tags": [
           "admin.users"
         ],
@@ -5349,6 +5505,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Unban several users",
         "tags": [
           "admin.users"
         ],
@@ -5454,6 +5611,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count users",
         "tags": [
           "admin.users"
         ],
@@ -5505,6 +5663,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete a user",
         "tags": [
           "admin.users"
         ],
@@ -5552,6 +5711,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get a user",
         "tags": [
           "admin.users"
         ],
@@ -5701,6 +5861,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List a user's audit logs",
         "tags": [
           "admin.users"
         ],
@@ -5834,6 +5995,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count a user's audit logs",
         "tags": [
           "admin.users"
         ],
@@ -5885,6 +6047,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Ban a user",
         "tags": [
           "admin.users"
         ],
@@ -5980,6 +6143,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List a user's organizations",
         "tags": [
           "admin.users"
         ],
@@ -6043,6 +6207,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count a user's organizations",
         "tags": [
           "admin.users"
         ],
@@ -6104,6 +6269,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Set a user's role",
         "tags": [
           "admin.users"
         ],
@@ -6155,6 +6321,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Revoke all of a user's sessions",
         "tags": [
           "admin.users"
         ],
@@ -6218,6 +6385,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List a user's sessions",
         "tags": [
           "admin.users"
         ],
@@ -6277,6 +6445,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Revoke a user's session",
         "tags": [
           "admin.users"
         ],
@@ -6328,6 +6497,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Unban a user",
         "tags": [
           "admin.users"
         ],
@@ -6381,6 +6551,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Disable 2FA",
         "tags": [
           "twoFactor"
         ],
@@ -6430,6 +6601,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Enable 2FA",
         "tags": [
           "twoFactor"
         ],
@@ -6474,6 +6646,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Resend a 2FA sign-in code",
         "tags": [
           "twoFactor"
         ],
@@ -6523,6 +6696,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Request a code to change 2FA",
         "tags": [
           "twoFactor"
         ],
@@ -6567,6 +6741,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Verify a 2FA sign-in code",
         "tags": [
           "twoFactor"
         ],
@@ -6604,6 +6779,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get your app access",
         "tags": [
           "access"
         ],
@@ -6654,6 +6830,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete your account with your password",
         "tags": [
           "account"
         ],
@@ -6703,6 +6880,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete your account with a code",
         "tags": [
           "account"
         ],
@@ -6742,6 +6920,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Request a code to delete your account",
         "tags": [
           "account"
         ],
@@ -6786,6 +6965,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Sign in to the admin context",
         "tags": [
           "admin.signIn"
         ],
@@ -6835,6 +7015,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Change your password",
         "tags": [
           "password"
         ],
@@ -6864,6 +7045,8 @@
             "$ref": "#/components/responses/Error"
           }
         },
+        "security": [],
+        "summary": "Get a CSRF token",
         "tags": [
           "csrf"
         ],
@@ -6913,6 +7096,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Confirm an email change",
         "tags": [
           "email"
         ],
@@ -6963,6 +7147,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Request an email change",
         "tags": [
           "email"
         ],
@@ -7013,6 +7198,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Resend an email change code",
         "tags": [
           "email"
         ],
@@ -7054,6 +7240,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Cancel an email change",
         "tags": [
           "email"
         ],
@@ -7099,6 +7286,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Send a password reset code",
         "tags": [
           "password"
         ],
@@ -7143,6 +7331,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Look up an invite",
         "tags": [
           "invites"
         ],
@@ -7188,6 +7377,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Register from an invite",
         "tags": [
           "invites"
         ],
@@ -7233,6 +7423,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Sign in with email and password",
         "tags": [
           "signIn"
         ],
@@ -7272,6 +7463,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Sign out",
         "tags": [
           "auth"
         ],
@@ -7309,6 +7501,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get the signed-in user",
         "tags": [
           "auth"
         ],
@@ -7358,6 +7551,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Change your name",
         "tags": [
           "account"
         ],
@@ -7402,6 +7596,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Confirm an invited provider email",
         "tags": [
           "oauth"
         ],
@@ -7440,6 +7635,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List connected providers",
         "tags": [
           "oauth"
         ],
@@ -7478,6 +7674,8 @@
             "$ref": "#/components/responses/Error"
           }
         },
+        "security": [],
+        "summary": "Start signing in with a provider",
         "tags": [
           "oauth"
         ],
@@ -7542,6 +7740,8 @@
             "$ref": "#/components/responses/Error"
           }
         },
+        "security": [],
+        "summary": "Complete a provider flow",
         "tags": [
           "oauth"
         ],
@@ -7598,6 +7798,8 @@
             "$ref": "#/components/responses/Error"
           }
         },
+        "security": [],
+        "summary": "Complete a provider flow (form post)",
         "tags": [
           "oauth"
         ],
@@ -7651,6 +7853,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Start an invited sign-up with a provider",
         "tags": [
           "oauth"
         ],
@@ -7699,6 +7902,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Start linking a provider",
         "tags": [
           "oauth"
         ],
@@ -7747,6 +7951,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Unlink a provider",
         "tags": [
           "oauth"
         ],
@@ -7831,6 +8036,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List your organizations",
         "tags": [
           "orgs"
         ],
@@ -7879,6 +8085,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Create an organization",
         "tags": [
           "orgs"
         ],
@@ -7919,6 +8126,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Clear the active organization",
         "tags": [
           "orgs"
         ],
@@ -7967,6 +8175,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Set the active organization",
         "tags": [
           "orgs"
         ],
@@ -8019,6 +8228,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count your organizations",
         "tags": [
           "orgs"
         ],
@@ -8069,6 +8279,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Accept an organization invite",
         "tags": [
           "orgs"
         ],
@@ -8117,6 +8328,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete an organization",
         "tags": [
           "orgs"
         ],
@@ -8166,6 +8378,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get an organization",
         "tags": [
           "orgs"
         ],
@@ -8225,6 +8438,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Update an organization",
         "tags": [
           "orgs"
         ],
@@ -8276,6 +8490,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get your access in an organization",
         "tags": [
           "orgs"
         ],
@@ -8317,6 +8532,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Initialize an organization's permissions",
         "tags": [
           "orgs"
         ],
@@ -8366,6 +8582,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List go-auth's organization permissions",
         "tags": [
           "orgs"
         ],
@@ -8423,6 +8640,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get a member's organization access",
         "tags": [
           "orgs"
         ],
@@ -8482,6 +8700,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Get a member's organization role",
         "tags": [
           "orgs"
         ],
@@ -8551,6 +8770,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Assign a member's organization role",
         "tags": [
           "orgs"
         ],
@@ -8618,6 +8838,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List organization permissions",
         "tags": [
           "orgs"
         ],
@@ -8685,6 +8906,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List organization roles",
         "tags": [
           "orgs"
         ],
@@ -8746,6 +8968,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Create an organization role",
         "tags": [
           "orgs"
         ],
@@ -8810,6 +9033,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete an organization role",
         "tags": [
           "orgs"
         ],
@@ -8890,6 +9114,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Update an organization role",
         "tags": [
           "orgs"
         ],
@@ -8972,6 +9197,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Set an organization role's permissions",
         "tags": [
           "orgs"
         ],
@@ -9077,6 +9303,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List organization invites",
         "tags": [
           "orgs"
         ],
@@ -9138,6 +9365,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Invite someone to an organization",
         "tags": [
           "orgs"
         ],
@@ -9210,6 +9438,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count organization invites",
         "tags": [
           "orgs"
         ],
@@ -9271,6 +9500,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Delete an organization invite",
         "tags": [
           "orgs"
         ],
@@ -9332,6 +9562,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Resend an organization invite",
         "tags": [
           "orgs"
         ],
@@ -9385,6 +9616,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Leave an organization",
         "tags": [
           "orgs"
         ],
@@ -9480,6 +9712,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List organization members",
         "tags": [
           "orgs"
         ],
@@ -9543,6 +9776,7 @@
             "adminSession": []
           }
         ],
+        "summary": "Count organization members",
         "tags": [
           "orgs"
         ],
@@ -9602,6 +9836,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Remove an organization member",
         "tags": [
           "orgs"
         ],
@@ -9673,6 +9908,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Set a member's role",
         "tags": [
           "orgs"
         ],
@@ -9713,6 +9949,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Refresh the session",
         "tags": [
           "sessions"
         ],
@@ -9757,6 +9994,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Register with email and password",
         "tags": [
           "signUp"
         ],
@@ -9802,6 +10040,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Reset a password with a code",
         "tags": [
           "password"
         ],
@@ -9841,6 +10080,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Revoke your other sessions",
         "tags": [
           "sessions"
         ],
@@ -9892,6 +10132,7 @@
             "adminSession": []
           }
         ],
+        "summary": "List your sessions",
         "tags": [
           "sessions"
         ],
@@ -9941,6 +10182,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Revoke several of your sessions",
         "tags": [
           "sessions"
         ],
@@ -9988,6 +10230,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Revoke one of your sessions",
         "tags": [
           "sessions"
         ],
@@ -10032,6 +10275,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Set a password with a code",
         "tags": [
           "password"
         ],
@@ -10071,6 +10315,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Request a code to set a password",
         "tags": [
           "password"
         ],
@@ -10115,6 +10360,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Verify an email address",
         "tags": [
           "email"
         ],
@@ -10167,6 +10413,7 @@
             "csrfToken": []
           }
         ],
+        "summary": "Resend the verification email",
         "tags": [
           "email"
         ],

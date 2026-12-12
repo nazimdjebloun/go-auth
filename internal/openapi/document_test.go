@@ -11,15 +11,12 @@ import (
 	"github.com/nazimdjebloun/go-auth/internal/httproutes"
 )
 
-var update = flag.Bool("update", false, "rewrite testdata/openapi.json")
+var update = flag.Bool("update", false, "rewrite openapi/openapi.json")
 
-const golden = "testdata/openapi.json"
+// published is the committed reference document, at the repository root.
+const published = "../../openapi/openapi.json"
 
-var allFeatures = httproutes.Features{
-	EmailChange: true, OrgPermissions: true, OrgPermissionManagement: true,
-	AppPermissions: true, AppPermissionManagement: true, EmailRegistration: true,
-	Invite: true, OAuth: true, Organizations: true,
-}
+var allFeatures = httproutes.AllFeatures()
 
 func testOptions(features httproutes.Features) Options {
 	return Options{
@@ -30,27 +27,24 @@ func testOptions(features httproutes.Features) Options {
 	}
 }
 
-// The document of every route is pinned, so each change to a route's wire
-// shows up as a reviewed diff.
-func TestDocumentMatchesGolden(t *testing.T) {
-	got, err := Document(testOptions(allFeatures))
+// The published document is the reference, so each change to a route's wire
+// shows up as a reviewed diff of openapi/openapi.json.
+func TestReferenceIsPublished(t *testing.T) {
+	got, err := Reference("")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if *update {
-		if err := os.MkdirAll("testdata", 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(golden, got, 0o600); err != nil {
+		if err := os.WriteFile(published, got, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	want, err := os.ReadFile(golden)
+	want, err := os.ReadFile(published)
 	if err != nil {
 		t.Fatalf("%v (run go test ./internal/openapi -update)", err)
 	}
-	if !bytes.Equal(got, want) {
-		t.Fatal("the document differs from testdata/openapi.json; run go test ./internal/openapi -update and review the diff")
+	if !bytes.Equal(got, bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))) {
+		t.Fatal("openapi/openapi.json is out of date; run go test ./internal/openapi -update and review the diff")
 	}
 }
 

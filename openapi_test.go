@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"sort"
 	"strings"
 	"testing"
@@ -98,5 +100,42 @@ func TestOpenAPIWithoutHTTPRoutes(t *testing.T) {
 func TestOpenAPIRejectsAnInvalidConfig(t *testing.T) {
 	if doc, err := (&Config{}).OpenAPI(); err == nil || doc != nil {
 		t.Fatalf("an unvalidated configuration produced a document: %d bytes, %v", len(doc), err)
+	}
+}
+
+func TestOpenAPIHandlerServesTheDocument(t *testing.T) {
+	a := buildAuth(t, minimalOpts()...)
+	want, err := a.OpenAPI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := a.OpenAPIHandler()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
+	if res.Code != http.StatusOK || res.Header().Get("Content-Type") != "application/json" || !bytes.Equal(res.Body.Bytes(), want) {
+		t.Fatalf("GET = %d %q with %d bytes; want 200 application/json with the document", res.Code, res.Header().Get("Content-Type"), res.Body.Len())
+	}
+	etag := res.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("no ETag")
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/openapi.json", nil)
+	req.Header.Set("If-None-Match", etag)
+	res = httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusNotModified || res.Body.Len() != 0 {
+		t.Fatalf("a revalidation = %d with %d bytes; want 304 without a body", res.Code, res.Body.Len())
+	}
+}
+
+func TestOpenAPIHandlerWithoutHTTPRoutes(t *testing.T) {
+	a := buildAuth(t, minimalOpts(WithTransport(TransportServices))...)
+	if handler, err := a.OpenAPIHandler(); !errors.Is(err, ErrNoHTTPRoutes) || handler != nil {
+		t.Fatalf("OpenAPIHandler() = %v, %v; want ErrNoHTTPRoutes", handler, err)
 	}
 }

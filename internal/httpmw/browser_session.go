@@ -35,7 +35,7 @@ func (c CookieSettings) ForRequest(r *http.Request) CookieSettings {
 	if sessioncontext.Current(r.Context()) == sessioncontext.Admin {
 		c.Name, c.RefreshName, c.ChallengeName = c.AdminName, c.AdminRefreshName, c.AdminChallengeName
 		if c.Name == "" {
-			c.Name = "goauth_admin_session"
+			c.Name = AdminSessionCookieName
 		}
 		if c.RefreshName == "" {
 			c.RefreshName = "goauth_admin_refresh"

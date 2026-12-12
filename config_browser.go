@@ -98,7 +98,7 @@ func (c *Config) applyBrowserDefaults() {
 	}
 	b := &c.browser.Cookies
 	if b.Name == "" {
-		b.Name = "goauth_session"
+		b.Name = httpmw.SessionCookieName
 	}
 	if b.RefreshName == "" {
 		b.RefreshName = "goauth_refresh"
@@ -110,7 +110,7 @@ func (c *Config) applyBrowserDefaults() {
 		b.CSRFName = "_csrf"
 	}
 	if b.AdminName == "" {
-		b.AdminName = "goauth_admin_session"
+		b.AdminName = httpmw.AdminSessionCookieName
 	}
 	if b.AdminRefreshName == "" {
 		b.AdminRefreshName = "goauth_admin_refresh"
