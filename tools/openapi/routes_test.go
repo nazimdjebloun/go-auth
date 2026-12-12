@@ -24,7 +24,8 @@ const (
 
 // TestEveryRoute drives every built-in route through its successful path, and
 // some through their common failures, then checks the shape of each response
-// against testdata/shapes.json and that no route was left out.
+// against testdata/shapes.json, that no route was left out, and that the
+// OpenAPI document describes every request and response.
 func TestEveryRoute(t *testing.T) {
 	h := newHarness(t)
 	admin := h.signedInAdmin()
@@ -45,6 +46,7 @@ func TestEveryRoute(t *testing.T) {
 
 	h.rec.checkShapes(t)
 	h.checkCoverage()
+	h.checkContract()
 }
 
 // checkCoverage fails for every built-in route that never answered with a
@@ -193,17 +195,18 @@ func (h *harness) twoFactor() {
 	t := h.t
 	user := h.user("2fa@example.com")
 	b := h.browser().SignIn(user)
-	challenge := field(t, object(t, do(b, routes.RequestTwoFactorSettingsChallenge, nil, map[string]any{"action": "enable"}, http.StatusOK)), "challengeId")
-	do(b, routes.EnableTwoFactor, nil, map[string]any{"challengeId": challenge, "code": h.code("2fa@example.com"), "password": password, "keepOtherSessions": true}, http.StatusOK)
+	// Enable proves the caller with the password and disable with a mailed
+	// code, so the contract sees both ways.
+	do(b, routes.EnableTwoFactor, nil, map[string]any{"password": password}, http.StatusOK)
 
 	b = h.browser()
 	res := object(t, do(b, routes.Login, nil, map[string]any{"email": "2fa@example.com", "password": password}, http.StatusOK))
-	challenge = field(t, res, "challengeId")
+	challenge := field(t, res, "challengeId")
 	do(b, routes.ResendTwoFactor, nil, map[string]any{"challengeId": challenge}, http.StatusOK)
 	do(b, routes.VerifyTwoFactor, nil, map[string]any{"challengeId": challenge, "code": h.code("2fa@example.com")}, http.StatusOK)
 
 	challenge = field(t, object(t, do(b, routes.RequestTwoFactorSettingsChallenge, nil, map[string]any{"action": "disable"}, http.StatusOK)), "challengeId")
-	do(b, routes.DisableTwoFactor, nil, map[string]any{"challengeId": challenge, "code": h.code("2fa@example.com"), "password": password}, http.StatusOK)
+	do(b, routes.DisableTwoFactor, nil, map[string]any{"challengeId": challenge, "code": h.code("2fa@example.com")}, http.StatusOK)
 }
 
 func (h *harness) emailChange() {
@@ -371,14 +374,14 @@ func (h *harness) appPermissions(admin *goauthtest.Browser) {
 
 	// The older admin route assigns a role too.
 	assignment = object(t, do(admin, routes.AdminGetAppUserRole, p(user.ID), nil, http.StatusOK))
-	other := object(t, do(admin, routes.AdminCreateAppRole, nil, map[string]any{"slug": "billing", "name": "Billing", "permissionKeys": []string{"billing.manage"}}, http.StatusCreated))
+	other := object(t, do(admin, routes.AdminCreateAppRole, nil, map[string]any{"slug": "billing", "name": "Billing", "description": "Pays the bills", "permissionKeys": []string{"billing.manage"}}, http.StatusCreated))
 	do(admin, routes.AdminUpdateUserRole, p(user.ID), map[string]any{
 		"appRoleId":                  field(t, other, "id"),
 		"expectedRoleRevision":       other["revision"],
 		"expectedAssignmentRevision": assignment["assignmentRevision"],
 	}, http.StatusOK)
 
-	unused := object(t, do(admin, routes.AdminCreateAppRole, nil, map[string]any{"slug": "unused", "name": "Unused", "permissionKeys": []string{"reports.read"}}, http.StatusCreated))
+	unused := object(t, do(admin, routes.AdminCreateAppRole, nil, map[string]any{"slug": "unused", "name": "Unused"}, http.StatusCreated))
 	h.revised(admin, routes.AdminDeleteAppRole, p(field(t, unused, "id")), nil, unused["revision"], http.StatusNoContent)
 }
 

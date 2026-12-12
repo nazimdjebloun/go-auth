@@ -32,18 +32,21 @@ type TwoFactorChallengeResponse struct {
 	ExpiresAt   time.Time `json:"expiresAt"`
 }
 
-// EnableTwoFactorRequest is the body of POST /auth/2fa/enable. Without
+// EnableTwoFactorRequest is the body of POST /auth/2fa/enable. It proves the
+// caller with either Password or, for an account without one, ChallengeID
+// and Code from POST /auth/2fa/settings/challenge. Without
 // KeepOtherSessions, enabling signs out every other session.
 type EnableTwoFactorRequest struct {
-	ChallengeID       string `json:"challengeId"`
-	Code              string `json:"code"`
-	Password          string `json:"password"`
-	KeepOtherSessions bool   `json:"keepOtherSessions"`
+	ChallengeID       string `json:"challengeId,omitempty"`
+	Code              string `json:"code,omitempty"`
+	Password          string `json:"password,omitempty"`
+	KeepOtherSessions bool   `json:"keepOtherSessions,omitempty"`
 }
 
-// DisableTwoFactorRequest is the body of POST /auth/2fa/disable.
+// DisableTwoFactorRequest is the body of POST /auth/2fa/disable. It proves
+// the caller the same way as EnableTwoFactorRequest.
 type DisableTwoFactorRequest struct {
-	ChallengeID string `json:"challengeId"`
-	Code        string `json:"code"`
-	Password    string `json:"password"`
+	ChallengeID string `json:"challengeId,omitempty"`
+	Code        string `json:"code,omitempty"`
+	Password    string `json:"password,omitempty"`
 }

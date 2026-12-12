@@ -8,6 +8,15 @@ type OAuthURLResponse struct {
 	URL string `json:"url"`
 }
 
+// OAuthCallbackParams is what a provider sends back to the OAuth callback:
+// the query of GET /auth/oauth/{provider}/callback, or the form body of its
+// POST for providers that use response_mode=form_post. Without either value
+// the callback redirects with error=invalid_request.
+type OAuthCallbackParams struct {
+	Code  string `json:"code" query:"code" required:"true"`
+	State string `json:"state" query:"state" required:"true"`
+}
+
 // StartOAuthInviteRequest is the body of POST /auth/oauth/{provider}/invite.
 // Code is the token from the invitation link.
 type StartOAuthInviteRequest struct {

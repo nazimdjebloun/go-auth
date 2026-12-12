@@ -52,7 +52,7 @@ func Document(opts Options) ([]byte, error) {
 func build(opts Options) (map[string]any, error) {
 	s := newSchemas()
 	for _, route := range httproutes.AllRoutes() {
-		if route.Request != nil {
+		if route.Request != nil && !route.Form {
 			s.closed[route.Request] = true
 		}
 	}
@@ -190,9 +190,13 @@ func operation(s *schemas, route httproutes.Route, path string) (map[string]any,
 		if err != nil {
 			return nil, err
 		}
+		mediaType := "application/json"
+		if route.Form {
+			mediaType = "application/x-www-form-urlencoded"
+		}
 		op["requestBody"] = map[string]any{
 			"required": true,
-			"content":  map[string]any{"application/json": map[string]any{"schema": schema}},
+			"content":  map[string]any{mediaType: map[string]any{"schema": schema}},
 		}
 	}
 
@@ -303,7 +307,11 @@ func queryParams(s *schemas, t reflect.Type) ([]any, error) {
 			schema["minimum"] = n
 		}
 		if def := field.Tag.Get("default"); def != "" {
-			schema["default"] = def
+			value, err := tagValue(typ, def)
+			if err != nil {
+				return nil, fmt.Errorf("query %s: default: %w", name, err)
+			}
+			schema["default"] = value
 		}
 		param := map[string]any{"name": name, "in": "query", "schema": schema}
 		if field.Tag.Get("required") == "true" {
@@ -317,4 +325,19 @@ func queryParams(s *schemas, t reflect.Type) ([]any, error) {
 		params = append(params, param)
 	}
 	return params, nil
+}
+
+// tagValue converts a struct tag's text to a JSON value of the field's kind.
+func tagValue(t reflect.Type, text string) (any, error) {
+	switch t.Kind() {
+	case reflect.String:
+		return text, nil
+	case reflect.Bool:
+		return strconv.ParseBool(text)
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return strconv.ParseInt(text, 10, 64)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return strconv.ParseUint(text, 10, 64)
+	}
+	return nil, fmt.Errorf("unsupported kind %s", t.Kind())
 }

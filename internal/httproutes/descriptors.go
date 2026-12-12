@@ -23,6 +23,9 @@ type Route struct {
 	// Request is the JSON body type, Query the query parameter type and
 	// Response the JSON body of a success. A nil type is none.
 	Request, Query, Response reflect.Type
+	// Form marks a Request sent as an application/x-www-form-urlencoded body
+	// that may carry fields beyond the type's own, as OAuth providers send.
+	Form bool
 	// Status is the success status; zero is 200.
 	Status int
 	// IfMatch marks a route that requires the revision the caller last read
@@ -353,8 +356,8 @@ var table = []Route{
 	{Pattern: routes.StartOAuthInvite, Name: "oauth.inviteUrl", Request: typeOf[httpapi.StartOAuthInviteRequest](), Response: typeOf[httpapi.OAuthURLResponse](), Feature: FeatureOAuth, oauth: (*o).InitiateInvite},
 	{Pattern: routes.VerifyOAuthInvite, Name: "oauth.verifyInvite", Request: typeOf[httpapi.VerifyOAuthInviteRequest](), Response: typeOf[httpapi.AuthenticationResponse](), Feature: FeatureOAuth, oauth: (*o).VerifyInviteEmail},
 	{Pattern: routes.StartOAuth, Name: "oauth.authorizationUrl", Response: typeOf[httpapi.OAuthURLResponse](), Feature: FeatureOAuth, oauth: (*o).Initiate},
-	{Pattern: routes.OAuthCallback, Name: "oauth.callback", Status: http.StatusFound, Feature: FeatureOAuth, oauth: (*o).Callback},
-	{Pattern: routes.OAuthCallbackPost, Name: "oauth.callbackPost", Status: http.StatusFound, Feature: FeatureOAuth, CSRFExempt: true, oauth: (*o).Callback},
+	{Pattern: routes.OAuthCallback, Name: "oauth.callback", Query: typeOf[httpapi.OAuthCallbackParams](), Status: http.StatusFound, Feature: FeatureOAuth, oauth: (*o).Callback},
+	{Pattern: routes.OAuthCallbackPost, Name: "oauth.callbackPost", Request: typeOf[httpapi.OAuthCallbackParams](), Form: true, Status: http.StatusFound, Feature: FeatureOAuth, CSRFExempt: true, oauth: (*o).Callback},
 	{Pattern: routes.LinkOAuth, Name: "oauth.linkUrl", Response: typeOf[httpapi.OAuthURLResponse](), Feature: FeatureOAuth, Auth: AuthSession, oauth: (*o).InitiateLink},
 	{Pattern: routes.UnlinkOAuth, Name: "oauth.unlink", Response: typeOf[httpapi.MessageResponse](), Feature: FeatureOAuth, Auth: AuthSession, oauth: (*o).Unlink},
 	{Pattern: routes.ListOAuthProviders, Name: "oauth.connected", Response: typeOf[httpapi.ConnectedProvidersResponse](), Feature: FeatureOAuth, Auth: AuthSession, oauth: (*o).ListConnected},

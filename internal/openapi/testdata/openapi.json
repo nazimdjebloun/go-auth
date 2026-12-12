@@ -941,9 +941,7 @@
         },
         "required": [
           "slug",
-          "name",
-          "description",
-          "permissionKeys"
+          "name"
         ],
         "type": "object"
       },
@@ -1019,11 +1017,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "challengeId",
-          "code",
-          "password"
-        ],
         "type": "object"
       },
       "EmailChangeDestination": {
@@ -1065,12 +1058,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "challengeId",
-          "code",
-          "password",
-          "keepOtherSessions"
-        ],
         "type": "object"
       },
       "Error": {
@@ -1373,6 +1360,21 @@
         },
         "required": [
           "message"
+        ],
+        "type": "object"
+      },
+      "OAuthCallbackParams": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "state"
         ],
         "type": "object"
       },
@@ -7497,6 +7499,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7545,6 +7563,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthCallbackParams"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

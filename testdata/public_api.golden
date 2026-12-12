@@ -1161,6 +1161,7 @@ httpapi: LookupInviteRequest
 httpapi: MeResponse
 httpapi: MemberFilter
 httpapi: MessageResponse
+httpapi: OAuthCallbackParams
 httpapi: OAuthURLResponse
 httpapi: OrgFilter
 httpapi: OrgInviteExpired

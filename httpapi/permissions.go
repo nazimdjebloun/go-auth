@@ -7,8 +7,8 @@ import "github.com/nazimdjebloun/go-auth/domain"
 type CreateRoleRequest struct {
 	Slug           string   `json:"slug"`
 	Name           string   `json:"name"`
-	Description    string   `json:"description"`
-	PermissionKeys []string `json:"permissionKeys"`
+	Description    string   `json:"description,omitempty"`
+	PermissionKeys []string `json:"permissionKeys,omitempty"`
 }
 
 // UpdateRoleRequest is the body of the routes that change an app or

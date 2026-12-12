@@ -6,6 +6,7 @@ toolchain go1.26.12
 
 require (
 	github.com/nazimdjebloun/go-auth v0.0.0
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	modernc.org/sqlite v1.52.0
 )
 

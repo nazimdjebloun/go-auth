@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -48,7 +49,7 @@ var appPermissions = goauth.AppPermissionsConfig{
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	app := goauthtest.New(t, goauthtest.SQLite(t),
+	return serve(t, goauthtest.New(t, goauthtest.SQLite(t),
 		goauth.WithAuthentication(goauth.AuthenticationConfig{EmailPassword: true, OAuth: true}),
 		goauth.WithRegistration(goauth.RegistrationConfig{
 			EmailPassword:              true,
@@ -72,7 +73,12 @@ func newHarness(t *testing.T) *harness {
 		}),
 		goauth.WithAudit(goauth.AuditConfig{Enabled: true}),
 		goauth.WithRateLimit(goauth.RateLimitConfig{Disabled: true}),
-	)
+	))
+}
+
+// serve mounts app's routes behind a recorder.
+func serve(t *testing.T, app *goauthtest.App) *harness {
+	t.Helper()
 	mux := http.NewServeMux()
 	if err := app.Auth.Mount(mux); err != nil {
 		t.Fatal(err)
@@ -222,9 +228,12 @@ type recorder struct {
 	calls  []call
 }
 
-// call is one response, kept raw for contract validation.
+// call is one exchange, kept raw for contract validation.
 type call struct {
 	Pattern     string
+	Query       url.Values
+	Request     []byte
+	RequestType string
 	Status      int
 	ContentType string
 	Body        []byte
@@ -232,6 +241,15 @@ type call struct {
 
 func (r *recorder) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	_, pattern := r.mux.Handler(req)
+	var request []byte
+	if req.Body != nil {
+		var err error
+		if request, err = io.ReadAll(req.Body); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		req.Body = io.NopCloser(bytes.NewReader(request))
+	}
 	c := &capture{ResponseWriter: w}
 	r.next.ServeHTTP(c, req)
 	if c.status == 0 {
@@ -256,7 +274,15 @@ func (r *recorder) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		shape = merge(old, shape)
 	}
 	byStatus[status] = shape
-	r.calls = append(r.calls, call{Pattern: pattern, Status: c.status, ContentType: c.Header().Get("Content-Type"), Body: bytes.Clone(c.body.Bytes())})
+	r.calls = append(r.calls, call{
+		Pattern:     pattern,
+		Query:       req.URL.Query(),
+		Request:     request,
+		RequestType: req.Header.Get("Content-Type"),
+		Status:      c.status,
+		ContentType: c.Header().Get("Content-Type"),
+		Body:        bytes.Clone(c.body.Bytes()),
+	})
 }
 
 type capture struct {
