@@ -137,7 +137,7 @@ for the expired-token sweep. It changes no rows. On MySQL the first index
 replaces the index InnoDB created implicitly for the `user_id` foreign key, in
 one `ALTER TABLE`; the foreign key and its cascade are unchanged.
 
-Apply it before starting a v0.5.8 binary. Startup accepts only the library's
+Apply it before starting a v0.5.8 or later binary. Startup accepts only the library's
 target revision, so a v0.5.7 instance that restarts after the migration refuses
 to start; instances that are already running are unaffected. PostgreSQL and
 SQLite build the indexes inside the migration transaction, and PostgreSQL blocks

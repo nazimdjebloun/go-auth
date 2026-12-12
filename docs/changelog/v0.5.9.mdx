@@ -9,7 +9,9 @@ Changes since v0.5.8. go-auth now describes its routes in an
 `GET /auth/me`, OAuth invited signup, the audit log filters and malformed
 query filters, and one breaking Go change: `api.AuthenticationResponse` moved
 to the new `httpapi` package. See [HTTP API](#http-api) and [Go API](#go-api).
-There are no schema or configuration changes.
+There are no configuration changes. The schema stays at revision 7, so
+upgrading from v0.5.8 needs no migration; from v0.5.7 or earlier, apply
+[revision 7](../migrations.mdx#revision-7-token-lookup-indexes) first.
 
 ## OpenAPI
 

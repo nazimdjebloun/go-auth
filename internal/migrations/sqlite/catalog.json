@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "release": "v0.5.8",
+  "release": "v0.5.9",
   "dialect": "sqlite",
   "targetRevision": 7,
   "bootstrapRevision": 1,
