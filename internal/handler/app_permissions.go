@@ -5,6 +5,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -30,23 +31,19 @@ func appRequestActor(r *http.Request) api.AppPermissionActor {
 	return actor
 }
 
-func (h *Handler) appPage(w http.ResponseWriter, r *http.Request) (int, int, bool) {
-	offset, limit, ok := h.pageQuery(w, r)
-	return limit, offset, ok
-}
-
 // AppLibraryPermissions returns only the fixed catalog; it never queries definitions.
 func (h *Handler) AppLibraryPermissions(w http.ResponseWriter, r *http.Request) {
 	if err := h.services.AppPermissions.RequireProtectedAdmin(r.Context(), appRequestActor(r)); err != nil {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": h.services.AppPermissions.LibraryPermissionCatalog()})
+	h.writeJSON(w, http.StatusOK, httpapi.AppLibraryPermissionsResponse{Permissions: h.services.AppPermissions.LibraryPermissionCatalog()})
 }
 
 // ListAppPermissions lists installed definitions, independently of the catalog.
 func (h *Handler) ListAppPermissions(w http.ResponseWriter, r *http.Request) {
-	limit, offset, ok := h.appPage(w, r)
+	var page httpapi.Page
+	offset, limit, ok := h.pagedQuery(w, r, &page, &page)
 	if !ok {
 		return
 	}
@@ -55,12 +52,13 @@ func (h *Handler) ListAppPermissions(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": result, "limit": appliedLimit(offset, limit), "offset": offset})
+	h.writeJSON(w, http.StatusOK, httpapi.AppPermissionListResponse{Permissions: result, Limit: appliedLimit(offset, limit), Offset: offset})
 }
 
 // ListAppRoles includes the explicit grant keys for each role.
 func (h *Handler) ListAppRoles(w http.ResponseWriter, r *http.Request) {
-	limit, offset, ok := h.appPage(w, r)
+	var page httpapi.Page
+	offset, limit, ok := h.pagedQuery(w, r, &page, &page)
 	if !ok {
 		return
 	}
@@ -69,17 +67,12 @@ func (h *Handler) ListAppRoles(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"roles": result, "limit": appliedLimit(offset, limit), "offset": offset})
+	h.writeJSON(w, http.StatusOK, httpapi.AppRoleListResponse{Roles: result, Limit: appliedLimit(offset, limit), Offset: offset})
 }
 
 // CreateAppRole creates one custom role and its initial explicit grant set.
 func (h *Handler) CreateAppRole(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Slug           string   `json:"slug"`
-		Name           string   `json:"name"`
-		Description    string   `json:"description"`
-		PermissionKeys []string `json:"permissionKeys"`
-	}
+	var body httpapi.CreateRoleRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -98,11 +91,7 @@ func (h *Handler) UpdateAppRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Name        *string `json:"name"`
-		Description *string `json:"description"`
-		IsEnabled   *bool   `json:"isEnabled"`
-	}
+	var body httpapi.UpdateRoleRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -121,9 +110,7 @@ func (h *Handler) SetAppRolePermissions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	var body struct {
-		PermissionKeys *[]string `json:"permissionKeys"`
-	}
+	var body httpapi.SetRolePermissionsRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -131,7 +118,7 @@ func (h *Handler) SetAppRolePermissions(w http.ResponseWriter, r *http.Request) 
 		h.writeError(w, domain.ErrInvalidInput.WithMessage("permissionKeys must be an array; use [] to clear grants"))
 		return
 	}
-	result, err := h.services.AppPermissions.SetRolePermissions(r.Context(), api.SetAppRolePermissionsInput{Actor: appRequestActor(r), RoleID: r.PathValue("roleID"), ExpectedRevision: revision, PermissionKeys: *body.PermissionKeys})
+	result, err := h.services.AppPermissions.SetRolePermissions(r.Context(), api.SetAppRolePermissionsInput{Actor: appRequestActor(r), RoleID: r.PathValue("roleID"), ExpectedRevision: revision, PermissionKeys: body.PermissionKeys})
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -177,11 +164,7 @@ func (h *Handler) GetAppUserAccess(w http.ResponseWriter, r *http.Request) {
 
 // SetAppUserRole replaces exactly one role assignment.
 func (h *Handler) SetAppUserRole(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		RoleID                     string `json:"roleId"`
-		ExpectedRoleRevision       uint64 `json:"expectedRoleRevision"`
-		ExpectedAssignmentRevision uint64 `json:"expectedAssignmentRevision"`
-	}
+	var body httpapi.AssignRoleRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}

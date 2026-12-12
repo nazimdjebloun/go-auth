@@ -1098,6 +1098,10 @@ httpapi: AddOrgMemberRequest
 httpapi: AdminCountOrgsQuery
 httpapi: AdminListOrgsQuery
 httpapi: AdminOrgFilter
+httpapi: AppLibraryPermissionsResponse
+httpapi: AppPermissionListResponse
+httpapi: AppRoleListResponse
+httpapi: AssignRoleRequest
 httpapi: AuthenticationResponse
 httpapi: BulkInviteIDsRequest
 httpapi: BulkSendInvitesRequest
@@ -1117,6 +1121,7 @@ httpapi: CountResponse
 httpapi: CreateInviteRequest
 httpapi: CreateOrgInviteRequest
 httpapi: CreateOrgRequest
+httpapi: CreateRoleRequest
 httpapi: DeleteAccountRequest
 httpapi: DisableTwoFactorRequest
 httpapi: EmailChangeCurrent
@@ -1145,6 +1150,9 @@ httpapi: OrgInviteFilter
 httpapi: OrgInvitePending
 httpapi: OrgInviteStatus
 httpapi: OrgInviteStatus.Enum
+httpapi: OrgLibraryPermissionsResponse
+httpapi: OrgPermissionListResponse
+httpapi: OrgRoleListResponse
 httpapi: Page
 httpapi: RegisterRequest
 httpapi: RegisterWithInviteRequest
@@ -1158,11 +1166,13 @@ httpapi: RevokeSessionsRequest
 httpapi: RevokeSessionsResponse
 httpapi: SessionListResponse
 httpapi: SetActiveOrgRequest
+httpapi: SetRolePermissionsRequest
 httpapi: StartOAuthInviteRequest
 httpapi: TwoFactorChallengeResponse
 httpapi: TwoFactorSettingsChallengeRequest
 httpapi: UpdateMemberRoleRequest
 httpapi: UpdateOrgRequest
+httpapi: UpdateRoleRequest
 httpapi: VerifyEmailRequest
 httpapi: VerifyOAuthInviteRequest
 httpapi: VerifyTwoFactorRequest

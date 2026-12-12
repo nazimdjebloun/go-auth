@@ -5,6 +5,7 @@ import (
 
 	"github.com/nazimdjebloun/go-auth/api"
 	"github.com/nazimdjebloun/go-auth/domain"
+	"github.com/nazimdjebloun/go-auth/httpapi"
 	"github.com/nazimdjebloun/go-auth/internal/httpmw"
 )
 
@@ -31,12 +32,13 @@ func (h *Handler) OrgLibraryPermissions(w http.ResponseWriter, r *http.Request) 
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": h.services.OrgPermissions.LibraryPermissionCatalog()})
+	h.writeJSON(w, http.StatusOK, httpapi.OrgLibraryPermissionsResponse{Permissions: h.services.OrgPermissions.LibraryPermissionCatalog()})
 }
 
 // ListOrgPermissions lists installed definitions, independently of the catalog.
 func (h *Handler) ListOrgPermissions(w http.ResponseWriter, r *http.Request) {
-	limit, offset, ok := h.appPage(w, r)
+	var page httpapi.Page
+	offset, limit, ok := h.pagedQuery(w, r, &page, &page)
 	if !ok {
 		return
 	}
@@ -45,12 +47,13 @@ func (h *Handler) ListOrgPermissions(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"permissions": result, "limit": appliedLimit(offset, limit), "offset": offset})
+	h.writeJSON(w, http.StatusOK, httpapi.OrgPermissionListResponse{Permissions: result, Limit: appliedLimit(offset, limit), Offset: offset})
 }
 
 // ListOrgRoles includes the explicit grant keys for each role.
 func (h *Handler) ListOrgRoles(w http.ResponseWriter, r *http.Request) {
-	limit, offset, ok := h.appPage(w, r)
+	var page httpapi.Page
+	offset, limit, ok := h.pagedQuery(w, r, &page, &page)
 	if !ok {
 		return
 	}
@@ -59,17 +62,12 @@ func (h *Handler) ListOrgRoles(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]any{"roles": result, "limit": appliedLimit(offset, limit), "offset": offset})
+	h.writeJSON(w, http.StatusOK, httpapi.OrgRoleListResponse{Roles: result, Limit: appliedLimit(offset, limit), Offset: offset})
 }
 
 // CreateOrgRole creates one custom role and its initial explicit grant set.
 func (h *Handler) CreateOrgRole(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Slug           string   `json:"slug"`
-		Name           string   `json:"name"`
-		Description    string   `json:"description"`
-		PermissionKeys []string `json:"permissionKeys"`
-	}
+	var body httpapi.CreateRoleRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -88,11 +86,7 @@ func (h *Handler) UpdateOrgRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var body struct {
-		Name        *string `json:"name"`
-		Description *string `json:"description"`
-		IsEnabled   *bool   `json:"isEnabled"`
-	}
+	var body httpapi.UpdateRoleRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -111,9 +105,7 @@ func (h *Handler) SetOrgRolePermissions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	var body struct {
-		PermissionKeys *[]string `json:"permissionKeys"`
-	}
+	var body httpapi.SetRolePermissionsRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
@@ -121,7 +113,7 @@ func (h *Handler) SetOrgRolePermissions(w http.ResponseWriter, r *http.Request) 
 		h.writeError(w, domain.ErrInvalidInput.WithMessage("permissionKeys must be an array; use [] to clear grants"))
 		return
 	}
-	result, err := h.services.OrgPermissions.SetRolePermissions(r.Context(), api.SetOrgRolePermissionsInput{Actor: orgRequestActor(r), RoleID: r.PathValue("roleID"), ExpectedRevision: revision, PermissionKeys: *body.PermissionKeys})
+	result, err := h.services.OrgPermissions.SetRolePermissions(r.Context(), api.SetOrgRolePermissionsInput{Actor: orgRequestActor(r), RoleID: r.PathValue("roleID"), ExpectedRevision: revision, PermissionKeys: body.PermissionKeys})
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -167,11 +159,7 @@ func (h *Handler) GetOrgMemberAccess(w http.ResponseWriter, r *http.Request) {
 
 // SetOrgMemberRole replaces exactly one role assignment.
 func (h *Handler) SetOrgMemberRole(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		RoleID                     string `json:"roleId"`
-		ExpectedRoleRevision       uint64 `json:"expectedRoleRevision"`
-		ExpectedAssignmentRevision uint64 `json:"expectedAssignmentRevision"`
-	}
+	var body httpapi.AssignRoleRequest
 	if !h.decodeJSON(w, r, &body) {
 		return
 	}
