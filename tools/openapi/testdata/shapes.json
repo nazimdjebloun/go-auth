@@ -1,0 +1,1679 @@
+{
+  "DELETE /admin/authorization/roles/{roleID}": {
+    "204": "empty"
+  },
+  "DELETE /admin/orgs/{orgID}": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /admin/orgs/{orgID}/members/{userID}": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /admin/users/{userID}": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /admin/users/{userID}/sessions": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /admin/users/{userID}/sessions/{sessionID}": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /auth/account": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /auth/email/change/{requestID}": {
+    "204": "empty"
+  },
+  "DELETE /auth/orgs/active": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /auth/orgs/{orgID}": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /auth/orgs/{orgID}/authorization/roles/{roleID}": {
+    "204": "empty"
+  },
+  "DELETE /auth/orgs/{orgID}/invites/{inviteID}": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /auth/orgs/{orgID}/members/{userID}": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /auth/sessions": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "DELETE /auth/sessions/{sessionID}": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "GET /admin/audit-logs": {
+    "200": {
+      "events": [
+        {
+          "actorEmail": {
+            "|": [
+              "absent",
+              "string"
+            ]
+          },
+          "actorId": {
+            "|": [
+              "absent",
+              "string"
+            ]
+          },
+          "createdAt": "date-time",
+          "id": "string",
+          "ip": {
+            "|": [
+              "absent",
+              "string"
+            ]
+          },
+          "metadata": {
+            "|": [
+              "null",
+              {
+                "email": "string",
+                "inviteId": "string"
+              },
+              {
+                "error": "string"
+              },
+              {
+                "provider": "string"
+              },
+              {
+                "revokedSessionId": "string"
+              }
+            ]
+          },
+          "parsedUA": {
+            "|": [
+              "null",
+              {
+                "browser": "string",
+                "deviceType": "string",
+                "os": "string"
+              }
+            ]
+          },
+          "sessionId": {
+            "|": [
+              "absent",
+              "string"
+            ]
+          },
+          "severity": "string",
+          "success": "boolean",
+          "targetEmail": {
+            "|": [
+              "absent",
+              "string"
+            ]
+          },
+          "targetUserId": {
+            "|": [
+              "absent",
+              "string"
+            ]
+          },
+          "type": "string",
+          "userAgent": {
+            "|": [
+              "absent",
+              "string"
+            ]
+          }
+        }
+      ],
+      "limit": "integer",
+      "offset": "integer"
+    }
+  },
+  "GET /admin/audit-logs/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /admin/authorization/library-permissions": {
+    "200": {
+      "permissions": [
+        {
+          "description": "string",
+          "key": "string",
+          "name": "string"
+        }
+      ]
+    }
+  },
+  "GET /admin/authorization/permissions": {
+    "200": {
+      "limit": "integer",
+      "offset": "integer",
+      "permissions": [
+        {
+          "createdAt": "date-time",
+          "description": "string",
+          "id": "string",
+          "isDeclared": "boolean",
+          "isEnabled": "boolean",
+          "isSystem": "boolean",
+          "key": "string",
+          "name": "string",
+          "revision": "integer",
+          "updatedAt": "date-time"
+        }
+      ]
+    }
+  },
+  "GET /admin/authorization/roles": {
+    "200": {
+      "limit": "integer",
+      "offset": "integer",
+      "roles": [
+        {
+          "createdAt": "date-time",
+          "description": "string",
+          "id": "string",
+          "isEnabled": "boolean",
+          "name": "string",
+          "permissionKeys": [
+            "string"
+          ],
+          "revision": "integer",
+          "slug": "string",
+          "systemKey": "string",
+          "updatedAt": "date-time"
+        }
+      ]
+    }
+  },
+  "GET /admin/authorization/users/{userID}/access": {
+    "200": {
+      "assignmentRevision": "integer",
+      "isFullAccess": "boolean",
+      "permissionKeys": [
+        "string"
+      ],
+      "revision": "integer",
+      "role": {
+        "createdAt": "date-time",
+        "description": "string",
+        "id": "string",
+        "isEnabled": "boolean",
+        "name": "string",
+        "permissionKeys": "[]",
+        "revision": "integer",
+        "slug": "string",
+        "updatedAt": "date-time"
+      }
+    }
+  },
+  "GET /admin/authorization/users/{userID}/role": {
+    "200": {
+      "assignmentRevision": "integer",
+      "role": {
+        "createdAt": "date-time",
+        "description": "string",
+        "id": "string",
+        "isEnabled": "boolean",
+        "name": "string",
+        "permissionKeys": [
+          "string"
+        ],
+        "revision": "integer",
+        "slug": "string",
+        "systemKey": {
+          "|": [
+            "absent",
+            "string"
+          ]
+        },
+        "updatedAt": "date-time"
+      }
+    }
+  },
+  "GET /admin/invites": {
+    "200": {
+      "invites": [
+        {
+          "acceptedAt": {
+            "|": [
+              "absent",
+              "date-time"
+            ]
+          },
+          "createdAt": "date-time",
+          "createdBy": "string",
+          "email": "string",
+          "expiresAt": "date-time",
+          "id": "string",
+          "status": "string"
+        }
+      ],
+      "limit": "integer",
+      "offset": "integer"
+    }
+  },
+  "GET /admin/invites/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /admin/orgs": {
+    "200": {
+      "limit": "integer",
+      "offset": "integer",
+      "orgs": [
+        {
+          "createdAt": "date-time",
+          "createdBy": "string",
+          "id": "string",
+          "memberCount": "integer",
+          "name": "string",
+          "ownerCount": "integer",
+          "slug": "string",
+          "updatedAt": "date-time"
+        }
+      ]
+    }
+  },
+  "GET /admin/orgs/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /admin/orgs/{orgID}": {
+    "200": {
+      "createdAt": "date-time",
+      "createdBy": "string",
+      "id": "string",
+      "memberCount": "integer",
+      "name": "string",
+      "ownerCount": "integer",
+      "slug": "string",
+      "updatedAt": "date-time"
+    }
+  },
+  "GET /admin/orgs/{orgID}/members": {
+    "200": {
+      "limit": "integer",
+      "members": [
+        {
+          "joinedAt": "date-time",
+          "orgId": "string",
+          "role": "string",
+          "user": {
+            "appRoleAssignmentRevision": "integer",
+            "appRoleId": "string",
+            "createdAt": "date-time",
+            "email": "string",
+            "id": "string",
+            "isBanned": "boolean",
+            "isVerified": "boolean",
+            "name": "string",
+            "orgOwnerCount": "integer",
+            "twoFactorEnabled": "boolean",
+            "updatedAt": "date-time",
+            "verifiedAt": "date-time"
+          },
+          "userId": "string"
+        }
+      ],
+      "offset": "integer"
+    }
+  },
+  "GET /admin/orgs/{orgID}/members/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /admin/sessions": {
+    "200": {
+      "limit": "integer",
+      "offset": "integer",
+      "sessions": [
+        {
+          "createdAt": "date-time",
+          "expiresAt": "date-time",
+          "id": "string",
+          "ipAddress": "string",
+          "isRevoked": "boolean",
+          "lastActiveAt": "date-time",
+          "parsedUA": {
+            "|": [
+              "absent",
+              {
+                "browser": "string",
+                "deviceType": "string",
+                "os": "string"
+              }
+            ]
+          },
+          "refreshExpiresAt": "date-time",
+          "refreshRotatedAt": {
+            "|": [
+              "absent",
+              "date-time"
+            ]
+          },
+          "userAgent": {
+            "|": [
+              "absent",
+              "string"
+            ]
+          },
+          "userId": "string"
+        }
+      ]
+    }
+  },
+  "GET /admin/sessions/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /admin/stats": {
+    "200": {
+      "activeSessions": "integer",
+      "bannedUsers": "integer",
+      "neverLoggedInUsers": "integer",
+      "totalUsers": "integer",
+      "twoFactorEnabledUsers": "integer",
+      "verifiedUsers": "integer"
+    }
+  },
+  "GET /admin/stats/logins": {
+    "200": {
+      "logins": [
+        {
+          "count": "integer",
+          "date": "date-time"
+        }
+      ]
+    }
+  },
+  "GET /admin/stats/registrations": {
+    "200": {
+      "registrations": [
+        {
+          "count": "integer",
+          "date": "date-time"
+        }
+      ]
+    }
+  },
+  "GET /admin/users": {
+    "200": {
+      "limit": "integer",
+      "offset": "integer",
+      "users": [
+        {
+          "appRoleAssignmentRevision": "integer",
+          "appRoleId": "string",
+          "createdAt": "date-time",
+          "email": "string",
+          "id": "string",
+          "isBanned": "boolean",
+          "isVerified": "boolean",
+          "lastLoginAt": {
+            "|": [
+              "absent",
+              "date-time"
+            ]
+          },
+          "name": "string",
+          "orgOwnerCount": "integer",
+          "twoFactorEnabled": "boolean",
+          "updatedAt": "date-time",
+          "verifiedAt": {
+            "|": [
+              "absent",
+              "date-time"
+            ]
+          }
+        }
+      ]
+    },
+    "403": {
+      "error": "string",
+      "message": "string"
+    }
+  },
+  "GET /admin/users/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /admin/users/{userID}": {
+    "200": {
+      "activeSessionCount": "integer",
+      "hasPassword": "boolean",
+      "providers": [
+        {
+          "avatarUrl": "string",
+          "createdAt": "date-time",
+          "id": "string",
+          "provider": "string",
+          "providerEmail": "string",
+          "providerName": "string",
+          "providerUserId": "string",
+          "updatedAt": "date-time",
+          "userId": "string"
+        }
+      ],
+      "user": {
+        "appRoleAssignmentRevision": "integer",
+        "appRoleId": "string",
+        "createdAt": "date-time",
+        "email": "string",
+        "id": "string",
+        "isBanned": "boolean",
+        "isVerified": "boolean",
+        "lastLoginAt": {
+          "|": [
+            "absent",
+            "date-time"
+          ]
+        },
+        "name": "string",
+        "orgOwnerCount": "integer",
+        "twoFactorEnabled": "boolean",
+        "updatedAt": "date-time",
+        "verifiedAt": "date-time"
+      }
+    }
+  },
+  "GET /admin/users/{userID}/audit-logs": {
+    "200": {
+      "events": [
+        {
+          "actorEmail": "string",
+          "actorId": "string",
+          "createdAt": "date-time",
+          "id": "string",
+          "metadata": "null",
+          "parsedUA": "null",
+          "severity": "string",
+          "success": "boolean",
+          "targetEmail": "string",
+          "targetUserId": "string",
+          "type": "string"
+        }
+      ],
+      "limit": "integer",
+      "offset": "integer"
+    }
+  },
+  "GET /admin/users/{userID}/audit-logs/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /admin/users/{userID}/orgs": {
+    "200": {
+      "limit": "integer",
+      "offset": "integer",
+      "orgs": [
+        {
+          "createdAt": "date-time",
+          "createdBy": "string",
+          "id": "string",
+          "memberCount": "integer",
+          "name": "string",
+          "ownerCount": "integer",
+          "slug": "string",
+          "updatedAt": "date-time"
+        }
+      ]
+    }
+  },
+  "GET /admin/users/{userID}/orgs/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /admin/users/{userID}/sessions": {
+    "200": {
+      "limit": "integer",
+      "offset": "integer",
+      "sessions": [
+        {
+          "createdAt": "date-time",
+          "expiresAt": "date-time",
+          "id": "string",
+          "ipAddress": "string",
+          "isRevoked": "boolean",
+          "lastActiveAt": "date-time",
+          "refreshExpiresAt": "date-time",
+          "userId": "string"
+        }
+      ],
+      "total": "integer"
+    }
+  },
+  "GET /auth/access": {
+    "200": {
+      "assignmentRevision": "integer",
+      "isFullAccess": "boolean",
+      "permissionKeys": [
+        "string"
+      ],
+      "revision": "integer",
+      "role": {
+        "createdAt": "date-time",
+        "description": "string",
+        "id": "string",
+        "isEnabled": "boolean",
+        "name": "string",
+        "permissionKeys": "[]",
+        "revision": "integer",
+        "slug": "string",
+        "systemKey": "string",
+        "updatedAt": "date-time"
+      }
+    }
+  },
+  "GET /auth/csrf-token": {
+    "200": {
+      "token": "string"
+    }
+  },
+  "GET /auth/me": {
+    "200": {
+      "appRoleAssignmentRevision": {
+        "|": [
+          "absent",
+          "integer"
+        ]
+      },
+      "appRoleId": {
+        "|": [
+          "absent",
+          "string"
+        ]
+      },
+      "createdAt": {
+        "|": [
+          "absent",
+          "date-time"
+        ]
+      },
+      "email": "string",
+      "hasPassword": {
+        "|": [
+          "absent",
+          "boolean"
+        ]
+      },
+      "id": "string",
+      "isBanned": {
+        "|": [
+          "absent",
+          "boolean"
+        ]
+      },
+      "isVerified": "boolean",
+      "lastLoginAt": {
+        "|": [
+          "absent",
+          "date-time"
+        ]
+      },
+      "name": {
+        "|": [
+          "absent",
+          "string"
+        ]
+      },
+      "orgOwnerCount": {
+        "|": [
+          "absent",
+          "integer"
+        ]
+      },
+      "session": {
+        "|": [
+          "absent",
+          {
+            "createdAt": "date-time",
+            "expiresAt": "date-time",
+            "id": "string",
+            "ipAddress": "string",
+            "isRevoked": "boolean",
+            "lastActiveAt": "date-time",
+            "parsedUA": {
+              "browser": "string",
+              "deviceType": "string",
+              "os": "string"
+            },
+            "refreshExpiresAt": "date-time",
+            "userAgent": "string",
+            "userId": "string"
+          },
+          {
+            "createdAt": "date-time",
+            "expiresAt": "date-time",
+            "id": "string",
+            "ipAddress": "string",
+            "isRevoked": "boolean",
+            "lastActiveAt": "date-time",
+            "refreshExpiresAt": "date-time",
+            "userId": "string"
+          }
+        ]
+      },
+      "step": "string",
+      "twoFactorEnabled": {
+        "|": [
+          "absent",
+          "boolean"
+        ]
+      },
+      "updatedAt": {
+        "|": [
+          "absent",
+          "date-time"
+        ]
+      },
+      "verifiedAt": {
+        "|": [
+          "absent",
+          "date-time"
+        ]
+      }
+    },
+    "401": {
+      "error": "string",
+      "message": "string"
+    }
+  },
+  "GET /auth/oauth/providers": {
+    "200": {
+      "providers": [
+        {
+          "avatarUrl": "string",
+          "createdAt": "date-time",
+          "email": "string",
+          "name": "string",
+          "provider": "string"
+        }
+      ]
+    }
+  },
+  "GET /auth/oauth/{provider}": {
+    "200": {
+      "url": "string"
+    }
+  },
+  "GET /auth/oauth/{provider}/callback": {
+    "200": "media:text/html",
+    "302": {
+      "redirect": {
+        "|": [
+          "/auth/callback?challengeId\u0026step=verify_invite_email",
+          "/auth/callback?step=linked"
+        ]
+      }
+    }
+  },
+  "GET /auth/orgs": {
+    "200": {
+      "limit": "integer",
+      "offset": "integer",
+      "orgs": [
+        {
+          "createdAt": "date-time",
+          "createdBy": "string",
+          "id": "string",
+          "memberCount": "integer",
+          "name": "string",
+          "ownerCount": "integer",
+          "slug": "string",
+          "updatedAt": "date-time"
+        }
+      ]
+    }
+  },
+  "GET /auth/orgs/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /auth/orgs/{orgID}": {
+    "200": {
+      "createdAt": "date-time",
+      "createdBy": "string",
+      "id": "string",
+      "memberCount": "integer",
+      "name": "string",
+      "ownerCount": "integer",
+      "slug": "string",
+      "updatedAt": "date-time"
+    }
+  },
+  "GET /auth/orgs/{orgID}/access": {
+    "200": {
+      "assignmentRevision": "integer",
+      "isFullAccess": "boolean",
+      "permissionKeys": [
+        "string"
+      ],
+      "revision": "integer",
+      "role": {
+        "createdAt": "date-time",
+        "description": "string",
+        "id": "string",
+        "isEnabled": "boolean",
+        "name": "string",
+        "orgId": "string",
+        "permissionKeys": "[]",
+        "revision": "integer",
+        "slug": "string",
+        "systemKey": "string",
+        "updatedAt": "date-time"
+      }
+    }
+  },
+  "GET /auth/orgs/{orgID}/authorization/library-permissions": {
+    "200": {
+      "permissions": [
+        {
+          "description": "string",
+          "key": "string",
+          "name": "string"
+        }
+      ]
+    }
+  },
+  "GET /auth/orgs/{orgID}/authorization/members/{userID}/access": {
+    "200": {
+      "assignmentRevision": "integer",
+      "isFullAccess": "boolean",
+      "permissionKeys": [
+        "string"
+      ],
+      "revision": "integer",
+      "role": {
+        "createdAt": "date-time",
+        "description": "string",
+        "id": "string",
+        "isEnabled": "boolean",
+        "name": "string",
+        "orgId": "string",
+        "permissionKeys": [
+          "string"
+        ],
+        "revision": "integer",
+        "slug": "string",
+        "updatedAt": "date-time"
+      }
+    }
+  },
+  "GET /auth/orgs/{orgID}/authorization/members/{userID}/role": {
+    "200": {
+      "assignmentRevision": "integer",
+      "role": {
+        "createdAt": "date-time",
+        "description": "string",
+        "id": "string",
+        "isEnabled": "boolean",
+        "name": "string",
+        "orgId": "string",
+        "permissionKeys": [
+          "string"
+        ],
+        "revision": "integer",
+        "slug": "string",
+        "systemKey": "string",
+        "updatedAt": "date-time"
+      }
+    }
+  },
+  "GET /auth/orgs/{orgID}/authorization/permissions": {
+    "200": {
+      "limit": "integer",
+      "offset": "integer",
+      "permissions": [
+        {
+          "createdAt": "date-time",
+          "description": "string",
+          "id": "string",
+          "isDeclared": "boolean",
+          "isEnabled": "boolean",
+          "isSystem": "boolean",
+          "key": "string",
+          "name": "string",
+          "revision": "integer",
+          "updatedAt": "date-time"
+        }
+      ]
+    }
+  },
+  "GET /auth/orgs/{orgID}/authorization/roles": {
+    "200": {
+      "limit": "integer",
+      "offset": "integer",
+      "roles": [
+        {
+          "createdAt": "date-time",
+          "description": "string",
+          "id": "string",
+          "isEnabled": "boolean",
+          "name": "string",
+          "orgId": "string",
+          "permissionKeys": [
+            "string"
+          ],
+          "revision": "integer",
+          "slug": "string",
+          "systemKey": "string",
+          "updatedAt": "date-time"
+        }
+      ]
+    }
+  },
+  "GET /auth/orgs/{orgID}/invites": {
+    "200": {
+      "invites": [
+        {
+          "createdAt": "date-time",
+          "email": "string",
+          "expiresAt": "date-time",
+          "id": "string",
+          "invitedBy": "string",
+          "orgId": "string",
+          "orgRoleId": "string",
+          "orgRoleRevision": "integer",
+          "role": "string"
+        }
+      ],
+      "limit": "integer",
+      "offset": "integer"
+    }
+  },
+  "GET /auth/orgs/{orgID}/invites/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /auth/orgs/{orgID}/members": {
+    "200": {
+      "limit": "integer",
+      "members": [
+        {
+          "joinedAt": "date-time",
+          "orgId": "string",
+          "orgRoleAssignmentRevision": {
+            "|": [
+              "absent",
+              "integer"
+            ]
+          },
+          "orgRoleId": "string",
+          "role": "string",
+          "user": {
+            "email": "string",
+            "id": "string",
+            "name": "string"
+          },
+          "userId": "string"
+        }
+      ],
+      "offset": "integer"
+    }
+  },
+  "GET /auth/orgs/{orgID}/members/count": {
+    "200": {
+      "count": "integer"
+    }
+  },
+  "GET /auth/sessions": {
+    "200": {
+      "currentSessionId": "string",
+      "limit": "integer",
+      "offset": "integer",
+      "sessions": [
+        {
+          "createdAt": "date-time",
+          "expiresAt": "date-time",
+          "id": "string",
+          "ipAddress": "string",
+          "isRevoked": "boolean",
+          "lastActiveAt": "date-time",
+          "parsedUA": {
+            "browser": "string",
+            "deviceType": "string",
+            "os": "string"
+          },
+          "refreshExpiresAt": "date-time",
+          "userAgent": "string",
+          "userId": "string"
+        }
+      ],
+      "total": "integer"
+    }
+  },
+  "PATCH /admin/authorization/roles/{roleID}": {
+    "200": {
+      "createdAt": "date-time",
+      "description": "string",
+      "id": "string",
+      "isEnabled": "boolean",
+      "name": "string",
+      "permissionKeys": [
+        "string"
+      ],
+      "revision": "integer",
+      "slug": "string",
+      "updatedAt": "date-time"
+    }
+  },
+  "PATCH /admin/orgs/{orgID}/members/{userID}/role": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "PATCH /admin/users/{userID}/role": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "PATCH /auth/orgs/{orgID}": {
+    "200": {
+      "createdAt": "date-time",
+      "createdBy": "string",
+      "id": "string",
+      "memberCount": "integer",
+      "name": "string",
+      "ownerCount": "integer",
+      "slug": "string",
+      "updatedAt": "date-time"
+    }
+  },
+  "PATCH /auth/orgs/{orgID}/authorization/roles/{roleID}": {
+    "200": {
+      "createdAt": "date-time",
+      "description": "string",
+      "id": "string",
+      "isEnabled": "boolean",
+      "name": "string",
+      "orgId": "string",
+      "permissionKeys": [
+        "string"
+      ],
+      "revision": "integer",
+      "slug": "string",
+      "updatedAt": "date-time"
+    }
+  },
+  "PATCH /auth/orgs/{orgID}/members/{userID}/role": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /admin/authorization/roles": {
+    "201": {
+      "createdAt": "date-time",
+      "description": "string",
+      "id": "string",
+      "isEnabled": "boolean",
+      "name": "string",
+      "permissionKeys": [
+        "string"
+      ],
+      "revision": "integer",
+      "slug": "string",
+      "updatedAt": "date-time"
+    }
+  },
+  "POST /admin/invites": {
+    "201": {
+      "createdAt": "date-time",
+      "createdBy": "string",
+      "email": "string",
+      "expiresAt": "date-time",
+      "id": "string",
+      "status": "string"
+    }
+  },
+  "POST /admin/invites/bulk/delete": {
+    "200": {
+      "failed": "[]",
+      "succeeded": [
+        "string"
+      ]
+    }
+  },
+  "POST /admin/invites/bulk/resend": {
+    "200": {
+      "failed": [
+        {
+          "code": "string",
+          "inviteId": "string",
+          "message": "string"
+        }
+      ],
+      "succeeded": [
+        "string"
+      ]
+    }
+  },
+  "POST /admin/invites/bulk/revoke": {
+    "200": {
+      "failed": "[]",
+      "succeeded": [
+        "string"
+      ]
+    }
+  },
+  "POST /admin/invites/bulk/send": {
+    "200": {
+      "failed": "[]",
+      "succeeded": [
+        "string"
+      ]
+    }
+  },
+  "POST /admin/invites/{inviteID}/delete": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /admin/invites/{inviteID}/resend": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /admin/invites/{inviteID}/revoke": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /admin/orgs/{orgID}/members": {
+    "201": {
+      "message": "string"
+    }
+  },
+  "POST /admin/users": {
+    "201": {
+      "appRoleAssignmentRevision": "integer",
+      "appRoleId": "string",
+      "createdAt": "date-time",
+      "email": "string",
+      "id": "string",
+      "isBanned": "boolean",
+      "isVerified": "boolean",
+      "name": "string",
+      "orgOwnerCount": "integer",
+      "twoFactorEnabled": "boolean",
+      "updatedAt": "date-time",
+      "verifiedAt": "date-time"
+    }
+  },
+  "POST /admin/users/bulk/ban": {
+    "200": {
+      "failed": [
+        {
+          "code": "string",
+          "message": "string",
+          "userId": "string"
+        }
+      ],
+      "succeeded": [
+        "string"
+      ]
+    }
+  },
+  "POST /admin/users/bulk/delete": {
+    "200": {
+      "failed": "[]",
+      "succeeded": [
+        "string"
+      ]
+    }
+  },
+  "POST /admin/users/bulk/revoke-sessions": {
+    "200": {
+      "failed": "[]",
+      "succeeded": [
+        "string"
+      ]
+    }
+  },
+  "POST /admin/users/bulk/unban": {
+    "200": {
+      "failed": "[]",
+      "succeeded": [
+        "string"
+      ]
+    }
+  },
+  "POST /admin/users/{userID}/ban": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /admin/users/{userID}/unban": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/2fa/disable": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/2fa/enable": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/2fa/resend": {
+    "200": {
+      "challengeId": "string",
+      "codeSent": "boolean",
+      "expiresAt": "date-time",
+      "message": "string",
+      "step": "string"
+    }
+  },
+  "POST /auth/2fa/settings/challenge": {
+    "200": {
+      "challengeId": "string",
+      "codeSent": "boolean",
+      "expiresAt": "date-time"
+    }
+  },
+  "POST /auth/2fa/verify": {
+    "200": {
+      "session": {
+        "createdAt": "date-time",
+        "expiresAt": "date-time",
+        "id": "string",
+        "ipAddress": "string",
+        "isRevoked": "boolean",
+        "lastActiveAt": "date-time",
+        "parsedUA": {
+          "browser": "string",
+          "deviceType": "string",
+          "os": "string"
+        },
+        "refreshExpiresAt": "date-time",
+        "userId": "string"
+      },
+      "step": "string",
+      "user": {
+        "appRoleAssignmentRevision": "integer",
+        "appRoleId": "string",
+        "createdAt": "date-time",
+        "email": "string",
+        "id": "string",
+        "isBanned": "boolean",
+        "isVerified": "boolean",
+        "name": "string",
+        "orgOwnerCount": "integer",
+        "twoFactorEnabled": "boolean",
+        "updatedAt": "date-time",
+        "verifiedAt": "date-time"
+      }
+    }
+  },
+  "POST /auth/account/delete/confirm": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/account/delete/request": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/admin/login": {
+    "200": {
+      "challengeId": "string",
+      "codeSent": "boolean",
+      "expiresAt": "date-time",
+      "message": "string",
+      "step": "string",
+      "user": {
+        "appRoleAssignmentRevision": "integer",
+        "appRoleId": "string",
+        "createdAt": "date-time",
+        "email": "string",
+        "id": "string",
+        "isBanned": "boolean",
+        "isVerified": "boolean",
+        "name": "string",
+        "orgOwnerCount": "integer",
+        "twoFactorEnabled": "boolean",
+        "updatedAt": "date-time",
+        "verifiedAt": "date-time"
+      }
+    }
+  },
+  "POST /auth/change-password": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/email/change/confirm": {
+    "200": {
+      "message": "string",
+      "step": "string"
+    }
+  },
+  "POST /auth/email/change/request": {
+    "200": {
+      "expiresAt": "date-time",
+      "requestId": "string"
+    }
+  },
+  "POST /auth/email/change/resend": {
+    "200": {
+      "expiresAt": "date-time",
+      "requestId": "string"
+    }
+  },
+  "POST /auth/forgot-password": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/invite/lookup": {
+    "200": {
+      "email": "string"
+    }
+  },
+  "POST /auth/invite/register": {
+    "201": {
+      "session": {
+        "createdAt": "date-time",
+        "expiresAt": "date-time",
+        "id": "string",
+        "ipAddress": "string",
+        "isRevoked": "boolean",
+        "lastActiveAt": "date-time",
+        "parsedUA": {
+          "browser": "string",
+          "deviceType": "string",
+          "os": "string"
+        },
+        "refreshExpiresAt": "date-time",
+        "userId": "string"
+      },
+      "step": "string",
+      "user": {
+        "appRoleAssignmentRevision": "integer",
+        "appRoleId": "string",
+        "createdAt": "date-time",
+        "email": "string",
+        "id": "string",
+        "isBanned": "boolean",
+        "isVerified": "boolean",
+        "name": "string",
+        "orgOwnerCount": "integer",
+        "twoFactorEnabled": "boolean",
+        "updatedAt": "date-time"
+      }
+    }
+  },
+  "POST /auth/login": {
+    "200": {
+      "challengeId": {
+        "|": [
+          "absent",
+          "string"
+        ]
+      },
+      "codeSent": {
+        "|": [
+          "absent",
+          "boolean"
+        ]
+      },
+      "expiresAt": {
+        "|": [
+          "absent",
+          "date-time"
+        ]
+      },
+      "message": {
+        "|": [
+          "absent",
+          "string"
+        ]
+      },
+      "session": {
+        "|": [
+          "absent",
+          {
+            "createdAt": "date-time",
+            "expiresAt": "date-time",
+            "id": "string",
+            "ipAddress": "string",
+            "isRevoked": "boolean",
+            "lastActiveAt": "date-time",
+            "parsedUA": {
+              "browser": "string",
+              "deviceType": "string",
+              "os": "string"
+            },
+            "refreshExpiresAt": "date-time",
+            "userId": "string"
+          }
+        ]
+      },
+      "step": "string",
+      "user": {
+        "appRoleAssignmentRevision": "integer",
+        "appRoleId": "string",
+        "createdAt": "date-time",
+        "email": "string",
+        "id": "string",
+        "isBanned": "boolean",
+        "isVerified": "boolean",
+        "name": "string",
+        "orgOwnerCount": "integer",
+        "twoFactorEnabled": "boolean",
+        "updatedAt": "date-time",
+        "verifiedAt": {
+          "|": [
+            "absent",
+            "date-time"
+          ]
+        }
+      }
+    },
+    "400": {
+      "error": "string",
+      "message": "string"
+    },
+    "401": {
+      "error": "string",
+      "message": "string"
+    }
+  },
+  "POST /auth/logout": {
+    "200": {
+      "message": "string",
+      "step": "string"
+    }
+  },
+  "POST /auth/oauth/invite/verify": {
+    "200": {
+      "isNewUser": "boolean",
+      "step": "string"
+    }
+  },
+  "POST /auth/oauth/{provider}/callback": {
+    "200": "media:text/html"
+  },
+  "POST /auth/oauth/{provider}/invite": {
+    "200": {
+      "url": "string"
+    }
+  },
+  "POST /auth/oauth/{provider}/link": {
+    "200": {
+      "url": "string"
+    }
+  },
+  "POST /auth/oauth/{provider}/unlink": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/orgs": {
+    "201": {
+      "createdAt": "date-time",
+      "createdBy": "string",
+      "id": "string",
+      "memberCount": "integer",
+      "name": "string",
+      "ownerCount": "integer",
+      "slug": "string",
+      "updatedAt": "date-time"
+    }
+  },
+  "POST /auth/orgs/invites/accept": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/orgs/{orgID}/authorization/initialize": {
+    "204": "empty"
+  },
+  "POST /auth/orgs/{orgID}/authorization/roles": {
+    "201": {
+      "createdAt": "date-time",
+      "description": "string",
+      "id": "string",
+      "isEnabled": "boolean",
+      "name": "string",
+      "orgId": "string",
+      "permissionKeys": [
+        "string"
+      ],
+      "revision": "integer",
+      "slug": "string",
+      "updatedAt": "date-time"
+    }
+  },
+  "POST /auth/orgs/{orgID}/invites": {
+    "201": {
+      "createdAt": "date-time",
+      "email": "string",
+      "expiresAt": "date-time",
+      "id": "string",
+      "invitedBy": "string",
+      "orgId": "string",
+      "orgRoleId": "string",
+      "orgRoleRevision": "integer",
+      "rawCode": "string",
+      "role": "string"
+    }
+  },
+  "POST /auth/orgs/{orgID}/invites/{inviteID}/resend": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/orgs/{orgID}/leave": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/refresh": {
+    "200": {
+      "email": {
+        "|": [
+          "absent",
+          "string"
+        ]
+      },
+      "session": {
+        "|": [
+          "absent",
+          {
+            "createdAt": "date-time",
+            "expiresAt": "date-time",
+            "id": "string",
+            "ipAddress": "string",
+            "isRevoked": "boolean",
+            "lastActiveAt": "date-time",
+            "refreshExpiresAt": "date-time",
+            "refreshRotatedAt": "date-time",
+            "userId": "string"
+          }
+        ]
+      },
+      "step": "string"
+    }
+  },
+  "POST /auth/register": {
+    "201": {
+      "message": "string",
+      "step": "string",
+      "user": {
+        "appRoleAssignmentRevision": "integer",
+        "appRoleId": "string",
+        "createdAt": "date-time",
+        "email": "string",
+        "id": "string",
+        "isBanned": "boolean",
+        "isVerified": "boolean",
+        "name": "string",
+        "orgOwnerCount": "integer",
+        "twoFactorEnabled": "boolean",
+        "updatedAt": "date-time"
+      },
+      "verificationDelivery": "string"
+    }
+  },
+  "POST /auth/reset-password": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/sessions/revoke": {
+    "200": {
+      "revoked": "integer"
+    }
+  },
+  "POST /auth/set-password/confirm": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/set-password/request": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "POST /auth/verify-email": {
+    "200": {
+      "step": "string",
+      "user": {
+        "appRoleAssignmentRevision": "integer",
+        "appRoleId": "string",
+        "createdAt": "date-time",
+        "email": "string",
+        "id": "string",
+        "isBanned": "boolean",
+        "isVerified": "boolean",
+        "name": "string",
+        "orgOwnerCount": "integer",
+        "twoFactorEnabled": "boolean",
+        "updatedAt": "date-time",
+        "verifiedAt": "date-time"
+      }
+    }
+  },
+  "POST /auth/verify-email/resend": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "PUT /admin/authorization/roles/{roleID}/permissions": {
+    "200": {
+      "createdAt": "date-time",
+      "description": "string",
+      "id": "string",
+      "isEnabled": "boolean",
+      "name": "string",
+      "permissionKeys": [
+        "string"
+      ],
+      "revision": "integer",
+      "slug": "string",
+      "updatedAt": "date-time"
+    }
+  },
+  "PUT /admin/authorization/users/{userID}/role": {
+    "200": {
+      "assignmentRevision": "integer",
+      "role": {
+        "createdAt": "date-time",
+        "description": "string",
+        "id": "string",
+        "isEnabled": "boolean",
+        "name": "string",
+        "permissionKeys": [
+          "string"
+        ],
+        "revision": "integer",
+        "slug": "string",
+        "updatedAt": "date-time"
+      }
+    }
+  },
+  "PUT /auth/name": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "PUT /auth/orgs/active": {
+    "200": {
+      "message": "string"
+    }
+  },
+  "PUT /auth/orgs/{orgID}/authorization/members/{userID}/role": {
+    "200": {
+      "assignmentRevision": "integer",
+      "role": {
+        "createdAt": "date-time",
+        "description": "string",
+        "id": "string",
+        "isEnabled": "boolean",
+        "name": "string",
+        "orgId": "string",
+        "permissionKeys": [
+          "string"
+        ],
+        "revision": "integer",
+        "slug": "string",
+        "updatedAt": "date-time"
+      }
+    }
+  },
+  "PUT /auth/orgs/{orgID}/authorization/roles/{roleID}/permissions": {
+    "200": {
+      "createdAt": "date-time",
+      "description": "string",
+      "id": "string",
+      "isEnabled": "boolean",
+      "name": "string",
+      "orgId": "string",
+      "permissionKeys": [
+        "string"
+      ],
+      "revision": "integer",
+      "slug": "string",
+      "updatedAt": "date-time"
+    }
+  }
+}
