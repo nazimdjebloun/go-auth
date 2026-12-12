@@ -122,7 +122,13 @@ go build ./...
 go test -count=1 ./...
 golangci-lint run ./...
 python3 -m unittest discover -s .github/scripts -p '*_test.py'
+(cd tools/openapi && go test -count=1 ./...)
 ```
+
+`tools/openapi` is a separate module, so the root `./...` commands skip it. It
+drives every built-in route and compares each response's JSON shape with
+`tools/openapi/testdata/shapes.json`; after an intended change, regenerate that
+file with `go test ./... -update` from the same directory.
 
 Plain `go test` defaults shared fixtures to SQLite. Existing standalone server
 tests may skip when their DSNs are absent; use the backend runner for mandatory

@@ -39,7 +39,9 @@ Read each applicable file completely before making changes.
 
 go-auth is an importable authentication library with an optional HTTP surface
 and a schema/bootstrap CLI. The library and `cmd/goauth` share the root Go
-module; `go build ./...` and `go test ./...` verify both together.
+module; `go build ./...` and `go test ./...` verify both together. The HTTP
+contract tests in `tools/openapi` are a separate module, which `./...` skips;
+run them from that directory.
 
 The usual request path is:
 

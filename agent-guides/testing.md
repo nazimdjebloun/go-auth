@@ -24,6 +24,24 @@ The maintainer migration tool is covered too; its tests need readable Git
 history. Documentation-only edits can be checked with reference verification
 and `git diff --check` without rerunning the Go suite when no behavior changes.
 
+## HTTP contract module
+
+`tools/openapi` is its own Go module, so its tools never become go-auth
+dependencies and root `./...` commands skip it. It drives every built-in route
+on an in-process SQLite instance with every feature on, records the JSON shape
+of each response in `testdata/shapes.json`, and fails when a route was never
+exercised successfully. Run it whenever a handler, route or response type
+changes:
+
+```sh
+cd tools/openapi
+go test ./... -count=1
+```
+
+A failure lists each route whose shape changed. When the change is intended,
+regenerate the golden with `go test ./... -update` and review its diff like
+code. A new route needs a step in `routes_test.go`.
+
 ## Required backend evidence
 
 Run through WSL, with dedicated PostgreSQL/MySQL services and the DSNs described

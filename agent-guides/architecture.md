@@ -21,6 +21,7 @@
 | Request accessors | `middleware/`, `middleware/middlewaretest/` | Public read-only accessors over `internal/httpmw` (`Actor`, `User`, `Session`, `OrgID`, `OrgRole`) and test-only context builders |
 | Adapters and support | `audit/`, `domain/`, `emailtemplate/`, `hasher/`, `mailer/`, `provider/`, `ratelimit/`, `internal/{token,crypto,keyring,otp,httperr}` | Domain types and built-in implementations |
 | CLI | `cmd/goauth/` | Schema operations/exports, initial-admin seeding, and read-only `permissions catalog` (part of the root module) |
+| HTTP contract tests | `tools/openapi/` | A separate module that drives every built-in route and checks each response's shape against a golden |
 
 ## Request flow
 
