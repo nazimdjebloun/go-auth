@@ -11,6 +11,7 @@
 *.json text eol=lf
 *.mod text eol=lf
 *.sum text eol=lf
+*.golden text eol=lf
 tools/migrations/install-atlas.sh text eol=lf
 tools/check-published-release.sh text eol=lf
 .github/scripts/test_redis.sh text eol=lf
