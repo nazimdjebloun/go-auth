@@ -1,0 +1,100 @@
+{
+  "name": "@go-auth/nextjs",
+  "version": "0.0.0",
+  "description": "go-auth for Next.js: the React bindings with Next.js redirects for client components, and a server entry for server components, server actions, route handlers and proxy.ts. Includes @go-auth/react and @go-auth/ssr.",
+  "license": "MIT",
+  "homepage": "https://github.com/nazimdjebloun/go-auth/tree/main/clients/ts/packages/nextjs#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nazimdjebloun/go-auth.git",
+    "directory": "clients/ts/packages/nextjs"
+  },
+  "bugs": {
+    "url": "https://github.com/nazimdjebloun/go-auth/issues"
+  },
+  "keywords": [
+    "go-auth",
+    "auth",
+    "nextjs",
+    "react",
+    "server-components",
+    "server-actions"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@go-auth/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "@go-auth/source": "./src/server/index.ts",
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./testing": {
+      "@go-auth/source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "server": [
+        "./dist/server/index.d.ts"
+      ],
+      "testing": [
+        "./dist/testing.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "go-auth": "./dist/cli.js"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "pnpm clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@go-auth/client": "workspace:*",
+    "@go-auth/react": "workspace:*",
+    "@go-auth/ssr": "workspace:*",
+    "server-only": "^0.0.1"
+  },
+  "peerDependencies": {
+    "next": ">=16",
+    "react": ">=19",
+    "react-dom": ">=19"
+  },
+  "devDependencies": {
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,118 @@
+name: SDK release
+
+# Versions and publishes the @go-auth/* packages with changesets.
+#
+# On main, with pending changesets, it opens (or updates) a "version
+# packages" pull request. When that pull request is merged, the versions in
+# package.json are new and unpublished, and it publishes them to npm.
+# Nothing is published without a merged version bump.
+#
+# Publishing uses npm trusted publishing (OIDC): no npm token is stored in
+# the repository, and every package gets a provenance statement naming this
+# workflow run. Each package must list this repository, this workflow file
+# (sdk-release.yml) and the "npm" environment as its trusted publisher on
+# npmjs.com.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "clients/ts/.changeset/**"
+      - "clients/ts/packages/*/package.json"
+  workflow_dispatch:
+
+concurrency:
+  group: sdk-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: clients/ts
+
+jobs:
+  # "version" when changesets are pending, "publish" when package.json holds
+  # versions npm does not have yet, otherwise "none".
+  mode:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: clients/ts/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - id: select
+        uses: changesets/action/select-mode@v2
+        with:
+          cwd: clients/ts
+
+  version:
+    needs: mode
+    if: needs.mode.outputs.mode == 'version'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: clients/ts/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action/version@v2
+        with:
+          cwd: clients/ts
+          script: pnpm version-packages
+          pr-title: "chore(sdk): version packages"
+          commit-message: "chore(sdk): version packages"
+
+  publish:
+    needs: mode
+    if: needs.mode.outputs.mode == 'publish'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    # The trusted publisher on npmjs.com names this environment, so a
+    # publish can only come from this job. Add required reviewers to it in
+    # the repository settings to approve each publish by hand.
+    environment: npm
+    permissions:
+      # Git tags for the published versions.
+      contents: write
+      # The OIDC token npm exchanges for a publish token, and provenance.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: clients/ts/package.json
+      # No dependency cache here: a release build installs from scratch.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm check:packages
+      - uses: changesets/action/publish@v2
+        with:
+          cwd: clients/ts
+          script: pnpm changeset publish
+          # Tags like @go-auth/client@1.0.0, but no GitHub releases: the
+          # repository's releases page stays about the Go library.
+          create-github-releases: false
+          push-git-tags: true

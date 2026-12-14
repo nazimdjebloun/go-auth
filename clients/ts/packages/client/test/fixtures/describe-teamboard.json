@@ -1,0 +1,152 @@
+{
+  "appPermissions": {
+    "enabled": false,
+    "managementHttp": false,
+    "defaultRoleSlug": "user",
+    "permissions": []
+  },
+  "orgPermissions": {
+    "enabled": true,
+    "managementHttp": true,
+    "permissions": [
+      {
+        "key": "projects.read",
+        "name": "Read projects",
+        "description": "See the team's projects and tasks",
+        "defaultFor": [
+          "org:admin",
+          "org:member"
+        ]
+      },
+      {
+        "key": "projects.manage",
+        "name": "Manage projects",
+        "description": "Create, rename and delete projects",
+        "defaultFor": [
+          "org:admin"
+        ]
+      },
+      {
+        "key": "tasks.write",
+        "name": "Edit tasks",
+        "description": "Create, move and delete tasks",
+        "defaultFor": [
+          "org:admin",
+          "org:member"
+        ]
+      }
+    ]
+  },
+  "environment": "dev",
+  "transport": "browser",
+  "browser": {
+    "apiUrl": "http://localhost:3000",
+    "allowedOrigins": [
+      "http://localhost:3000"
+    ],
+    "cookies": {
+      "name": "goauth_session",
+      "refreshName": "goauth_refresh",
+      "challengeName": "_2fa_challenge",
+      "csrfName": "_csrf",
+      "adminName": "goauth_admin_session",
+      "adminRefreshName": "goauth_admin_refresh",
+      "adminChallengeName": "_goauth_admin_2fa_challenge",
+      "adminCsrfName": "_goauth_admin_csrf",
+      "domain": "",
+      "path": "/",
+      "sameSite": "lax",
+      "secure": false,
+      "httpOnly": true
+    }
+  },
+  "session": {
+    "ttl": "720h0m0s",
+    "idleTtl": "168h0m0s",
+    "refreshTokenTtl": "720h0m0s",
+    "maxLifetime": "0s",
+    "tokenTtl": "1h0m0s",
+    "graceWindow": "5s",
+    "touchDebounce": "5m0s"
+  },
+  "authentication": {
+    "emailPassword": true,
+    "oauth": false,
+    "emailPasswordRegistration": true,
+    "oauthRegistration": false,
+    "publicRegistration": true,
+    "inviteSignup": true,
+    "requireEmailVerification": true,
+    "requireEmail2FA": false,
+    "defaultTwoFactor": false,
+    "adminTwoFactor": true,
+    "passwordPolicy": {
+      "minLength": 8,
+      "maxLength": 128,
+      "requireLetter": true,
+      "requireUppercase": false,
+      "requireDigit": true,
+      "requireSpecial": false
+    }
+  },
+  "capabilities": {
+    "emailChange": false,
+    "oauth": false,
+    "oauthProviders": [],
+    "organizations": true,
+    "appPermissions": false,
+    "appPermissionManagementHttp": false,
+    "orgPermissions": true,
+    "orgPermissionManagementHttp": true,
+    "audit": false
+  },
+  "database": {
+    "driver": "sqlite3",
+    "source": "db",
+    "closeSqlHandle": false,
+    "closeSuppliedPool": false
+  },
+  "rateLimit": {
+    "enabled": false,
+    "store": "disabled",
+    "closeStoreOnShutdown": false,
+    "default": {
+      "requests": 60,
+      "window": "1m0s"
+    },
+    "routes": {
+      "DELETE /admin/authorization/roles/{roleID}": {
+        "requests": 10,
+        "window": "1m0s"
+      },
+      "DELETE /admin/users/{userID}": {
+        "requests": 10,
+        "window": "1m0s"
+      }
+    },
+    "disabledRoutes": null,
+    "ipv6Subnet": 64
+  },
+  "proxy": {
+    "trustedIps": [
+      "127.0.0.1",
+      "::1"
+    ],
+    "ipAddressHeader": "X-Forwarded-For"
+  },
+  "redis": {
+    "sessions": false,
+    "tokens": false,
+    "rateLimits": false,
+    "twoFactorNotifications": false
+  },
+  "background": {
+    "maintenance": true,
+    "maintenanceInterval": "1h0m0s",
+    "recoveryEmail": true,
+    "auditDelivery": false,
+    "auditRetention": false,
+    "rateLimitCleanup": false,
+    "twoFactorCleanup": true
+  }
+}

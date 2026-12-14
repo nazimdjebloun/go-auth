@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tgz
+.test-results/
+*.db
+*.db-shm
+*.db-wal
+coverage/

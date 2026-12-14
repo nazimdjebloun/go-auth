@@ -1,0 +1,108 @@
+{
+  "name": "@go-auth/client",
+  "version": "0.0.0",
+  "description": "Framework-agnostic TypeScript client for go-auth's browser HTTP API.",
+  "license": "MIT",
+  "homepage": "https://github.com/nazimdjebloun/go-auth/tree/main/clients/ts/packages/client#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nazimdjebloun/go-auth.git",
+    "directory": "clients/ts/packages/client"
+  },
+  "bugs": {
+    "url": "https://github.com/nazimdjebloun/go-auth/issues"
+  },
+  "keywords": [
+    "go-auth",
+    "auth",
+    "authentication",
+    "session",
+    "csrf",
+    "client",
+    "sdk"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@go-auth/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./admin": {
+      "@go-auth/source": "./src/admin.ts",
+      "types": "./dist/admin.d.ts",
+      "default": "./dist/admin.js"
+    },
+    "./cookies": {
+      "@go-auth/source": "./src/cookies.ts",
+      "types": "./dist/cookies.d.ts",
+      "default": "./dist/cookies.js"
+    },
+    "./testing": {
+      "@go-auth/source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./cli": {
+      "@go-auth/source": "./src/cli/run.ts",
+      "types": "./dist/cli/run.d.ts",
+      "default": "./dist/cli/run.js"
+    },
+    "./resources": {
+      "@go-auth/source": "./src/resources/index.ts",
+      "types": "./dist/resources/index.d.ts",
+      "default": "./dist/resources/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "admin": [
+        "./dist/admin.d.ts"
+      ],
+      "cli": [
+        "./dist/cli/run.d.ts"
+      ],
+      "cookies": [
+        "./dist/cookies.d.ts"
+      ],
+      "testing": [
+        "./dist/testing.d.ts"
+      ],
+      "resources": [
+        "./dist/resources/index.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "go-auth": "./dist/cli/main.js"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "pnpm clean && tsc -p tsconfig.build.json && tsc -p tsconfig.cli.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run test/unit",
+    "test:contract": "vitest run test/contract --no-file-parallelism"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

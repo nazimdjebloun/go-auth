@@ -1,0 +1,334 @@
+// ---- admin.d.ts
+/**
+ * The helpers for the admin panel's session (`X-GoAuth-Session: admin`,
+ * cookies `goauth_admin_session` / `goauth_admin_refresh`). They work like
+ * the app versions in `index.ts`, over `createGoAuthAdminClient`.
+ */
+import type { FeaturesOf, GoAuthConfig, PermissionKeysOf, User } from "@go-auth/client";
+import { createGoAuthAdminClient, type AdminFeatureFlags, type GoAuthAdminClient, type GoAuthAdminClientConfig } from "@go-auth/client/admin";
+import { type IncomingRequest, type ReadOnlyClientExtras, type ReadOnlyExtras, type RefreshedSession, type ServerSession, type WritingExtras } from "./server.js";
+export { createGoAuthAdminClient };
+export type { AdminFeatureFlags, AnyGoAuthAdminClient, GoAuthAdminClient, GoAuthAdminClientConfig } from "@go-auth/client/admin";
+type Cfg = GoAuthConfig | undefined;
+type AdminBaseConfig<F extends AdminFeatureFlags, C extends Cfg> = Omit<GoAuthAdminClientConfig<F, C>, "cookies" | "crossTab" | "initialState" | "origin" | "on">;
+/** {@link getAdminSession}'s options. */
+export type AdminReadOnlyOptions<F extends AdminFeatureFlags = {}, C extends Cfg = undefined> = AdminBaseConfig<F, C> & ReadOnlyExtras;
+/** {@link createReadOnlyAdminClient}'s options: {@link AdminReadOnlyOptions}, plus `dedupe`. */
+export type AdminReadOnlyClientOptions<F extends AdminFeatureFlags = {}, C extends Cfg = undefined> = AdminBaseConfig<F, C> & ReadOnlyClientExtras;
+/** {@link createServerAdminClient}'s options. */
+export type AdminServerClientOptions<F extends AdminFeatureFlags = {}, C extends Cfg = undefined> = AdminBaseConfig<F, C> & Pick<GoAuthAdminClientConfig<F, C>, "on"> & WritingExtras;
+/** {@link refreshAdminSession}'s options. */
+export type AdminRefreshSessionOptions<F extends AdminFeatureFlags = {}, C extends Cfg = undefined> = AdminBaseConfig<F, C> & WritingExtras & ReadOnlyExtras;
+type AdminClient<F extends AdminFeatureFlags, C extends Cfg> = GoAuthAdminClient<FeaturesOf<F, C>, PermissionKeysOf<C>>;
+/** {@link getSession} for the admin panel's session. */
+export declare function getAdminSession<const F extends AdminFeatureFlags = {}, const C extends Cfg = undefined>(request: IncomingRequest, options: AdminReadOnlyOptions<F, C>): Promise<ServerSession<User>>;
+/** {@link createReadOnlyClient} for the admin panel's session: reads only. */
+export declare function createReadOnlyAdminClient<const F extends AdminFeatureFlags = {}, const C extends Cfg = undefined>(request: IncomingRequest, options: AdminReadOnlyClientOptions<F, C>): AdminClient<F, C>;
+/** {@link createServerClient} for the admin panel's session. */
+export declare function createServerAdminClient<const F extends AdminFeatureFlags = {}, const C extends Cfg = undefined>(request: IncomingRequest, options: AdminServerClientOptions<F, C>): AdminClient<F, C>;
+/** {@link refreshSession} for the admin panel's session. */
+export declare function refreshAdminSession<const F extends AdminFeatureFlags = {}, const C extends Cfg = undefined>(request: IncomingRequest, options: AdminRefreshSessionOptions<F, C>): Promise<RefreshedSession<User>>;
+
+// ---- cli.d.ts
+#!/usr/bin/env node
+export {};
+
+// ---- dedupe.d.ts
+import type { FetchLike } from "@go-auth/client";
+/**
+ * `fetchFn`, with each distinct GET or HEAD sent once: later identical calls
+ * get a copy of the first one's response (`Response.clone()`, so each caller
+ * reads its own body). Other methods pass through.
+ *
+ * Calls are identical when method, URL, headers and the other `fetch` init
+ * fields match. The response is kept for as long as this function is, so it
+ * belongs to one client used for one request: a write made elsewhere in
+ * between is not seen by a repeated read.
+ *
+ * Each caller's own `signal` still ends its own wait (a timeout, an abort);
+ * the shared request is aborted only once no caller is waiting for it. A
+ * request that fails is forgotten, so the next identical call sends it again.
+ */
+export declare function dedupeReads(fetchFn: FetchLike): FetchLike;
+
+// ---- index.d.ts
+/**
+ * `@go-auth/ssr`: go-auth from a JS server (route handlers, server actions,
+ * middleware, server-rendered pages), the foundation framework packages such
+ * as `@go-auth/nextjs` build on.
+ *
+ * - `getSession(request, options)`: who is signed in, read-only.
+ * - `createReadOnlyClient(request, options)`: the client for code that cannot
+ *   write cookies (a server-rendered page): reads only.
+ * - `createServerClient(request, options)`: the full client, with the
+ *   browser's cookies forwarded and go-auth's `Set-Cookie` relayed back.
+ * - `refreshSession(request, options)`: middleware's session check, which
+ *   refreshes an expired session and relays the new cookies.
+ * - The same four for the admin panel's session: `getAdminSession`,
+ *   `createReadOnlyAdminClient`, `createServerAdminClient`,
+ *   `refreshAdminSession`.
+ * - `prefetch(client, queries)` with `goAuthQueries`: data for the browser's
+ *   data hooks, loaded during the server render.
+ *
+ * All take web-standard `Request` / `Headers`, so they run in any runtime.
+ * Everything from `@go-auth/client` is re-exported.
+ */
+import { type FeatureFlags, type FeaturesOf, type GoAuthClient, type GoAuthClientConfig, type GoAuthConfig, type PermissionKeysOf, type UserFor } from "@go-auth/client";
+import { type IncomingRequest, type ReadOnlyClientExtras, type ReadOnlyExtras, type RefreshedSession, type ServerSession, type WritingExtras } from "./server.js";
+export * from "@go-auth/client";
+export * from "./admin.js";
+export { initialStateOf } from "./server.js";
+export { applySetCookies, parseSetCookie, removesCookie, type SetCookie } from "@go-auth/client/cookies";
+export { goAuthQueries, prefetch, type PagedQuery, type PrefetchedData, type PrefetchedEntry, type Query, } from "@go-auth/client/resources";
+export type { AdminAuditLogFilterParams, AdminAuditLogsParams, AdminInviteFilterParams, AdminInvitesParams, AdminOrgFilterParams, AdminOrgMembersParams, AdminOrgsParams, AdminSessionFilterParams, AdminSessionsParams, AdminUserAuditLogsParams, AdminUserFilterParams, AdminUserOrgsParams, AdminUsersParams, LoginStatsParams, OrgInvitesParams, OrgMembersParams, OrganizationsParams, StatsRangeParams, } from "@go-auth/client/resources";
+export type { CookieNames, ForwardingOptions, HeadersLike, IncomingRequest, ReadOnlyClientExtras, ReadOnlyExtras, RefreshedSession, ServerSession, SetCookieSink, WritingExtras, } from "./server.js";
+type BaseConfig<F extends FeatureFlags, C extends GoAuthConfig | undefined> = Omit<GoAuthClientConfig<F, C>, "cookies" | "crossTab" | "initialState" | "origin" | "on">;
+/** {@link getSession}'s options: the client options plus cookie names and the visitor's IP. */
+export type ReadOnlyOptions<F extends FeatureFlags = {}, C extends GoAuthConfig | undefined = undefined> = BaseConfig<F, C> & ReadOnlyExtras;
+/** {@link createReadOnlyClient}'s options: {@link ReadOnlyOptions}, plus `dedupe`. */
+export type ReadOnlyClientOptions<F extends FeatureFlags = {}, C extends GoAuthConfig | undefined = undefined> = BaseConfig<F, C> & ReadOnlyClientExtras;
+/** {@link createServerClient}'s options. */
+export type ServerClientOptions<F extends FeatureFlags = {}, C extends GoAuthConfig | undefined = undefined> = BaseConfig<F, C> & Pick<GoAuthClientConfig<F, C>, "on"> & WritingExtras;
+/** {@link refreshSession}'s options. */
+export type RefreshSessionOptions<F extends FeatureFlags = {}, C extends GoAuthConfig | undefined = undefined> = BaseConfig<F, C> & WritingExtras & ReadOnlyExtras;
+type Client<F extends FeatureFlags, C extends GoAuthConfig | undefined> = GoAuthClient<FeaturesOf<F, C>, PermissionKeysOf<C>, C>;
+type User<F extends FeatureFlags, C extends GoAuthConfig | undefined> = UserFor<FeaturesOf<F, C>>;
+/**
+ * Who is signed in, for code that cannot write cookies (a server-rendered
+ * page or layout). Read-only by design: it sends go-auth the session cookie
+ * only, never the refresh cookie, so go-auth cannot rotate a token this call
+ * could not deliver to the browser.
+ *
+ * ```ts
+ * const { status, user } = await getSession(request, { baseUrl: process.env.GOAUTH_URL!, config: goAuthConfig });
+ * if (status === "signedOut") return redirect("/login");
+ * ```
+ *
+ * Resolves `signedIn` with the user, or `signedOut`, `refreshRequired` or
+ * `verificationRequired`. Visitors with no session cookie cost no request.
+ *
+ * @throws {GoAuthNetworkError} when go-auth cannot be reached, and a
+ * `GoAuthError` for anything that is not a session answer (a 5xx, ...).
+ */
+export declare function getSession<const F extends FeatureFlags = {}, const C extends GoAuthConfig | undefined = undefined>(request: IncomingRequest, options: ReadOnlyOptions<F, C>): Promise<ServerSession<User<F, C>>>;
+/**
+ * The go-auth client for code that cannot write cookies (a server-rendered
+ * page or layout), to read more than the session: organizations, access,
+ * ... It sends the session cookie only, so go-auth never refreshes (and
+ * rotates) a session through it, and it rejects writes.
+ *
+ * ```ts
+ * const goAuth = createReadOnlyClient(request, { baseUrl: process.env.GOAUTH_URL!, config: goAuthConfig });
+ * const access = await goAuth.orgs.getAccess({ orgId });
+ * if (!access.can("projects.manage")) return notFound();
+ * ```
+ *
+ * An expired session rejects with a `session_expired` error: check
+ * {@link getSession} first, or run {@link refreshSession} in middleware.
+ * Create one per request: it holds that visitor's cookie. With `dedupe`,
+ * identical reads through it cost one request.
+ */
+export declare function createReadOnlyClient<const F extends FeatureFlags = {}, const C extends GoAuthConfig | undefined = undefined>(request: IncomingRequest, options: ReadOnlyClientOptions<F, C>): Client<F, C>;
+/**
+ * The go-auth client for one incoming request, in code that can write
+ * cookies: route handlers, server actions, middleware. It sends the
+ * browser's cookies and relays every `Set-Cookie` go-auth answers with
+ * (a sign-in, a refreshed session) to `setCookie`.
+ *
+ * ```ts
+ * export async function POST(request: Request) {
+ *   const headers = new Headers();
+ *   const goAuth = createServerClient(request, { baseUrl: process.env.GOAUTH_URL!, config: goAuthConfig, setCookie: headers });
+ *   const { orgs } = await goAuth.orgs.list();
+ *   return Response.json(orgs, { headers });
+ * }
+ * ```
+ *
+ * Create one per request: it holds that visitor's cookies.
+ */
+export declare function createServerClient<const F extends FeatureFlags = {}, const C extends GoAuthConfig | undefined = undefined>(request: IncomingRequest, options: ServerClientOptions<F, C>): Client<F, C>;
+/**
+ * Middleware's session check: who is signed in, refreshing an expired
+ * session on the way. go-auth's new cookies go to `setCookie`, and the
+ * result's `cookie` is the `Cookie` header the rest of this request must use.
+ *
+ * ```ts
+ * const headers = new Headers();
+ * const result = await refreshSession(request, { baseUrl, config: goAuthConfig, setCookie: headers });
+ * if (result.status === "signedOut") return redirect("/login", { headers });
+ * // hand result.cookie to the page, and `headers` to the browser
+ * ```
+ *
+ * Resolves `signedIn`, `signedOut` or `verificationRequired`, never
+ * `refreshRequired`. One request to go-auth when the visitor has a session
+ * or refresh cookie, none otherwise.
+ *
+ * @throws {GoAuthNetworkError} when go-auth cannot be reached, and a
+ * `GoAuthError` for anything that is not a session answer (a 5xx, ...).
+ */
+export declare function refreshSession<const F extends FeatureFlags = {}, const C extends GoAuthConfig | undefined = undefined>(request: IncomingRequest, options: RefreshSessionOptions<F, C>): Promise<RefreshedSession<User<F, C>>>;
+
+// ---- server.d.ts
+/**
+ * The machinery behind the app helpers (`index.ts`) and the admin helpers
+ * (`admin.ts`): both run the same logic over a different client and cookie
+ * names. Not exported from the package.
+ */
+import { type CurrentUser, type FetchLike, type GoAuthConfig, type InitialAuthState, type MeResponse, type Session, type TransportConfig } from "@go-auth/client";
+/** Anything that reads request headers: a Fetch `Headers`, or Next.js's `headers()`. */
+export interface HeadersLike {
+    get(name: string): string | null;
+}
+/** The incoming request: a Fetch `Request` (or anything with `headers`), or its headers alone. */
+export type IncomingRequest = HeadersLike | {
+    readonly headers: HeadersLike;
+    readonly url?: string | undefined;
+};
+/**
+ * go-auth's cookie names, when the backend renamed them (`BrowserConfig.Name` /
+ * `RefreshName`) and the client has no generated `config` (which carries them).
+ */
+export interface CookieNames {
+    /** Default `goauth_session` (admin: `goauth_admin_session`). */
+    session?: string | undefined;
+    /** Default `goauth_refresh` (admin: `goauth_admin_refresh`). */
+    refresh?: string | undefined;
+}
+/** Where go-auth's `Set-Cookie` headers go: the response's `Headers`, or a function. */
+export type SetCookieSink = Headers | ((setCookies: string[]) => void | Promise<void>);
+/** The options every helper adds to the client's own. */
+export interface ForwardingOptions {
+    /**
+     * The visitor's IP address, sent as `X-Forwarded-For`. Without it go-auth
+     * sees every visitor as this server and rate-limits them together. go-auth
+     * reads it only from a trusted proxy: list this server in its
+     * `TrustedProxies`. Take the IP from your platform (a header your proxy or
+     * host sets), never from a header the visitor can send.
+     */
+    clientIp?: string | undefined;
+}
+/** The read-only helpers' extra options. */
+export interface ReadOnlyExtras extends ForwardingOptions {
+    /**
+     * go-auth's cookie names. Default: the generated `config`'s, else go-auth's
+     * defaults. Only needed without a config when the backend renamed them.
+     */
+    cookieNames?: CookieNames | undefined;
+}
+/** The read-only clients' extra options. */
+export interface ReadOnlyClientExtras extends ReadOnlyExtras {
+    /**
+     * Send each distinct read once: an identical later call (same method,
+     * path, query and headers) gets a copy of the first one's answer, so
+     * several components asking for the same data cost one request. Default
+     * `false`.
+     *
+     * The answers are kept for the client's life, so turn it on only for a
+     * client that lives for one request in which nothing is written, such as
+     * one server render: a write made through another client in between is not
+     * seen by a repeated read.
+     */
+    dedupe?: boolean | undefined;
+}
+/** The cookie-writing helpers' extra options. */
+export interface WritingExtras extends ForwardingOptions {
+    /**
+     * Where go-auth's `Set-Cookie` headers go: the `Headers` of the response
+     * you return (each is appended), or a function. Required: a refreshed
+     * session rotates its refresh token, and the browser must receive the
+     * new one or it is signed out later.
+     */
+    setCookie: SetCookieSink;
+    /**
+     * The browser origin go-auth checks on writes. Default: the request's
+     * `Origin` header, else the origin of the request URL. Set it when this
+     * server sees an internal URL (behind a proxy).
+     */
+    origin?: string | undefined;
+}
+/** Who is signed in, as `getSession` found out. */
+export type ServerSession<U = CurrentUser> = {
+    readonly status: "signedIn";
+    readonly user: CurrentUser<U>;
+    readonly session: Session | null;
+} | {
+    /**
+     * - `signedOut`: no session.
+     * - `refreshRequired`: the session needs a refresh, which only code that
+     *   can write cookies may do (middleware with `refreshSession`, a route
+     *   handler, or the browser client). Not the same as signed out: do not
+     *   redirect to sign-in.
+     * - `verificationRequired`: signed in, but the email address must be
+     *   verified first.
+     */
+    readonly status: "signedOut" | "refreshRequired" | "verificationRequired";
+    readonly user: null;
+    readonly session: null;
+};
+/** Who is signed in after `refreshSession`, and the `Cookie` header the rest of this request should use. */
+export type RefreshedSession<U = CurrentUser> = ({
+    readonly status: "signedIn";
+    readonly user: CurrentUser<U>;
+    readonly session: Session | null;
+} | {
+    readonly status: "signedOut" | "verificationRequired";
+    readonly user: null;
+    readonly session: null;
+}) & {
+    /**
+     * The request's `Cookie` header with go-auth's new cookies applied (`null`
+     * when none are left). Code later in this request (the page a middleware
+     * hands over to) must read the session with it, not with the cookies the
+     * browser sent, which may hold a token go-auth just replaced.
+     */
+    readonly cookie: string | null;
+};
+/** How one kind of session (the app's, the admin panel's) is reached. */
+export interface Flavor {
+    /** The client factory: `createGoAuthClient` or `createGoAuthAdminClient`. */
+    create(config: object): SessionClient;
+    /** go-auth's default cookie names. */
+    cookies: {
+        session: string;
+        refresh: string;
+    };
+    /** The names a generated config reports for this kind of session. */
+    configCookies(config: GoAuthConfig | undefined): {
+        session?: string | undefined;
+        refresh?: string | undefined;
+    };
+    /** The read-only and the cookie-writing client functions, for error messages. */
+    readOnlyName: string;
+    writerName: string;
+}
+interface SessionClient {
+    getSession(): Promise<MeResponse<unknown>>;
+    dispose(): void;
+}
+/** The client options the helpers pass through; only these are read here. */
+interface Options {
+    baseUrl?: string;
+    fetch?: FetchLike | undefined;
+    headers?: TransportConfig["headers"];
+    onRequest?: TransportConfig["onRequest"];
+    config?: GoAuthConfig | undefined;
+}
+export declare function readOnlyClient<T>(flavor: Flavor, request: IncomingRequest, options: ReadOnlyClientExtras & Options): T;
+export declare function serverClient<T>(flavor: Flavor, request: IncomingRequest, options: WritingExtras & Options): T;
+export declare function readSession(flavor: Flavor, request: IncomingRequest, options: ReadOnlyExtras & Options): Promise<ServerSession<unknown>>;
+export declare function refresh(flavor: Flavor, request: IncomingRequest, options: WritingExtras & ReadOnlyExtras & Options): Promise<RefreshedSession<unknown>>;
+/**
+ * The client's `initialState` for a {@link ServerSession}, so the browser
+ * starts settled without loading the session again. `undefined` for
+ * `refreshRequired` and `verificationRequired`: the browser client loads
+ * those itself (and refreshes the session if it can).
+ */
+export declare function initialStateOf<U>(result: ServerSession<U> | RefreshedSession<U>): InitialAuthState<U> | undefined;
+export {};
+
+// ---- testing.d.ts
+/**
+ * A fake go-auth backend for your app's tests: `@go-auth/client/testing`,
+ * re-exported so an app imports it from the one package it installs.
+ */
+export * from "@go-auth/client/testing";

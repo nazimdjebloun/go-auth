@@ -1,0 +1,89 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "go-auth", "version": "v9.9.9" },
+  "components": {
+    "parameters": {
+      "SessionContext": { "in": "header", "name": "X-GoAuth-Session", "schema": { "enum": ["app", "admin"], "type": "string" } }
+    },
+    "schemas": {
+      "Error": {
+        "description": "Every failure has this body.",
+        "properties": { "error": { "enum": ["revision_mismatch", "forbidden"], "type": "string" }, "message": { "type": "string" } },
+        "required": ["error", "message"],
+        "type": "object"
+      },
+      "Member": {
+        "properties": {
+          "user": { "anyOf": [{ "$ref": "#/components/schemas/Profile" }, { "type": "null" }] },
+          "metadata": { "type": ["object", "null"] },
+          "labels": { "additionalProperties": { "type": "string" }, "type": "object" },
+          "role": { "$ref": "#/components/schemas/OrgRole" }
+        },
+        "required": ["user", "role"],
+        "type": "object"
+      },
+      "MemberList": {
+        "properties": { "members": { "items": { "$ref": "#/components/schemas/Member" }, "type": "array" }, "limit": { "type": "integer" } },
+        "required": ["members", "limit"],
+        "type": "object"
+      },
+      "OrgRole": { "enum": ["owner", "admin", "member"], "type": "string" },
+      "Profile": { "properties": { "name": { "description": "Shown to other members.", "type": "string" } }, "required": ["name"], "type": "object" },
+      "Role": { "properties": { "name": { "type": "string" }, "revision": { "type": "integer" } }, "required": ["name", "revision"], "type": "object" },
+      "UpdateRoleRequest": { "additionalProperties": false, "properties": { "name": { "type": "string" }, "isEnabled": { "type": "boolean" } }, "type": "object" }
+    }
+  },
+  "paths": {
+    "/auth/csrf-token": {
+      "get": { "operationId": "csrf.token", "responses": { "200": { "description": "OK" } }, "x-goauth-auth": "none" }
+    },
+    "/auth/oauth/callback": {
+      "get": { "operationId": "oauth.callback", "responses": { "302": { "description": "Found" } }, "x-goauth-auth": "none" },
+      "post": { "operationId": "oauth.callbackPost", "responses": { "302": { "description": "Found" } }, "x-goauth-auth": "none" }
+    },
+    "/auth/logout": {
+      "post": { "operationId": "signOut", "summary": "Sign out", "parameters": [{ "$ref": "#/components/parameters/SessionContext" }], "responses": { "204": { "description": "No Content" } }, "x-goauth-auth": "optional" }
+    },
+    "/auth/orgs/{orgID}/members": {
+      "get": {
+        "operationId": "orgs.members.list",
+        "summary": "List the members of an organization",
+        "parameters": [
+          { "in": "path", "name": "orgID", "required": true, "schema": { "type": "string" } },
+          { "in": "query", "name": "limit", "schema": { "minimum": 1, "type": "integer" } },
+          { "in": "query", "name": "role", "schema": { "$ref": "#/components/schemas/OrgRole" } }
+        ],
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MemberList" } } }, "description": "OK" } },
+        "x-goauth-auth": "session",
+        "x-goauth-feature": "organizations",
+        "x-goauth-permission": { "scope": "org", "key": "goauth.org.members.read", "fallbackRole": "member" }
+      }
+    },
+    "/auth/orgs/{orgID}/roles/{roleID}": {
+      "patch": {
+        "operationId": "orgs.roles.update",
+        "summary": "Update an organization role",
+        "parameters": [
+          { "in": "path", "name": "orgID", "required": true, "schema": { "type": "string" } },
+          { "in": "path", "name": "roleID", "required": true, "schema": { "type": "string" } },
+          { "in": "header", "name": "If-Match", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateRoleRequest" } } }, "required": true },
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Role" } } }, "description": "OK" } },
+        "x-goauth-auth": "session",
+        "x-goauth-feature": "orgPermissionManagement",
+        "x-goauth-permission": { "scope": "org", "key": "goauth.org.roles.update" },
+        "x-goauth-revision": true
+      }
+    },
+    "/admin/orgs": {
+      "delete": {
+        "operationId": "admin.orgs.deleteAll",
+        "summary": "Delete every organization",
+        "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }, "description": "OK" } },
+        "x-goauth-auth": "session",
+        "x-goauth-permission": { "scope": "app" }
+      }
+    }
+  }
+}

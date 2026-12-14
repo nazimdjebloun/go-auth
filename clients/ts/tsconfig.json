@@ -1,0 +1,14 @@
+{
+  "//": "The workspace's own scripts and configs (tools/, the vitest and ESLint configs). Each package has its own tsconfig.json.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["ES2023"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "customConditions": ["@go-auth/source"]
+  },
+  "include": ["tools", "vitest.config.ts", "vitest.shared.ts", "eslint.config.js"],
+  "exclude": ["tools/gen/testdata"]
+}

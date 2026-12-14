@@ -1,0 +1,35 @@
+{
+  "name": "go-auth-clients",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm -r --parallel exec tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "pnpm -r typecheck && tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "vitest run --project \"unit:*\"",
+    "test:contract": "vitest run --project \"contract:*\" --no-file-parallelism",
+    "check:packages": "node tools/check-packages.mjs",
+    "generate": "go run ./tools/gen",
+    "testserver": "go run ./tools/testserver",
+    "testserver:minimal": "go run ./tools/testserver -mode minimal -port 8091",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm build && pnpm check:packages && changeset publish"
+  },
+  "packageManager": "pnpm@12.4.2",
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@changesets/cli": "^3.1.0",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "catalog:",
+    "eslint": "^10.16.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-import-x": "^4.20.0",
+    "publint": "^0.3.25",
+    "typescript": "catalog:",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "catalog:"
+  }
+}

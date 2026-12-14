@@ -1,0 +1,346 @@
+// ---- cli.d.ts
+#!/usr/bin/env node
+export {};
+
+// ---- guards.d.ts
+import { type ReactNode } from "react";
+export interface RequireAuthProps {
+    /** The sign-in page. Default: `/login`. The page being left is added as `?next=`. */
+    signInPath?: string | undefined;
+    /** Shown while the session loads, and while redirecting. Default: nothing. */
+    loading?: ReactNode;
+    /**
+     * Shown when the session could not be loaded (offline, a 5xx), which is
+     * not the same as signed out. `retry` loads it again. Default: redirect
+     * to sign-in.
+     */
+    error?: ((error: Error, retry: () => void) => ReactNode) | undefined;
+    /** Shown to a signed-in user. */
+    children?: ReactNode;
+}
+/**
+ * Renders `children` only for a signed-in user. Anyone else is sent to the
+ * sign-in page with `?next=` set to this page, so {@link GuestOnly} brings
+ * them back after signing in. A user whose session ends here is sent there
+ * too; one who signed out themselves gets no `?next=`, so whoever signs in
+ * next does not land on their page.
+ *
+ * ```tsx
+ * // app/(app)/layout.tsx
+ * <RequireAuth loading={<Spinner />}>{children}</RequireAuth>
+ * ```
+ */
+export declare function RequireAuth({ signInPath, loading, error, children }: RequireAuthProps): import("react").JSX.Element;
+export interface GuestOnlyProps {
+    /** Where a signed-in visitor goes when the URL has no usable `?next=`. Default: `/`. */
+    redirectTo?: string | undefined;
+    /** Shown while the session loads, and while redirecting. Default: nothing. */
+    loading?: ReactNode;
+    /** Shown to a visitor who is not signed in: the sign-in or sign-up form. */
+    children?: ReactNode;
+}
+/**
+ * Renders `children` (a sign-in or sign-up form) only to a visitor who is
+ * not signed in, including one asked for a code. Once they are signed in,
+ * on arrival or after the form succeeds, it sends them to `?next=` (a page
+ * on this site only, see `safeRedirect`), else to `redirectTo`.
+ *
+ * ```tsx
+ * // app/login/page.tsx
+ * <GuestOnly redirectTo="/orgs"><SignInForm /></GuestOnly>
+ * ```
+ */
+export declare function GuestOnly({ redirectTo, loading, children }: GuestOnlyProps): import("react").JSX.Element;
+
+// ---- index.d.ts
+/**
+ * `@go-auth/nextjs`: go-auth for Next.js client components.
+ *
+ * - Everything from `@go-auth/react`: `createGoAuthClient` (the client with
+ *   its hooks), `<GoAuthProvider>`, `<AuthGate>`, `<Can>`, `useAction` and
+ *   the data hooks, and all of `@go-auth/client`.
+ * - `<GoAuthProvider>`: `@go-auth/react`'s, plus a server component refresh
+ *   when the session ends (`afterSignOut` for where a sign-out goes).
+ * - `<RequireAuth>` and `<GuestOnly>`: `<AuthGate>` with Next.js redirects,
+ *   to the sign-in page and back.
+ *
+ * Server components, server actions, route handlers and `proxy.ts` use
+ * `@go-auth/nextjs/server`.
+ */
+export * from "@go-auth/react";
+export { GuestOnly, RequireAuth, type GuestOnlyProps, type RequireAuthProps } from "./guards.js";
+export { GoAuthProvider, type GoAuthProviderProps } from "./provider.js";
+export { RETURN_TO_PARAM, signInHref } from "./paths.js";
+
+// ---- paths.d.ts
+/** The sign-in page's query parameter holding the page to return to. */
+export declare const RETURN_TO_PARAM = "next";
+/**
+ * The request header `proxy` sets to the page being requested (path and
+ * query), so a server component's `requireSession` knows where to come back
+ * to. Only used to build the sign-in link: the sign-in page checks the value
+ * with `safeRedirect` before following it.
+ */
+export declare const PATH_HEADER = "x-go-auth-path";
+/** The sign-in page's URL, with the page to come back to after signing in. */
+export declare function signInHref(signInPath: string, returnTo?: string | null): string;
+/** Whether `pathname` is `prefix` or a page under it (`/orgs` matches `/orgs/1`, not `/orgsx`). */
+export declare function underPath(pathname: string, prefix: string): boolean;
+
+// ---- provider.d.ts
+import { type ReactNode } from "react";
+import { type GoAuthProviderProps as ReactGoAuthProviderProps, type InitialAuthState, type SignOutReason } from "@go-auth/react";
+export interface GoAuthProviderProps extends Omit<ReactGoAuthProviderProps, "initialState"> {
+    /**
+     * The session the server read for this request
+     * (`goAuthServer.initialState()`), so the page renders signed in on the
+     * server and the browser does not load the session again. Read once, when
+     * the provider mounts.
+     *
+     * Pass the value, awaited in an async server component, or the Promise
+     * itself, not awaited: the provider then waits for it (React's `use`).
+     * Either way the provider renders inside a `<Suspense>` boundary, since
+     * the session is read per request.
+     *
+     * ```tsx
+     * // app/layout.tsx: no await, so no async component of its own
+     * <Suspense>
+     *   <Providers initialState={goAuthServer.initialState()}>{children}</Providers>
+     * </Suspense>
+     * ```
+     */
+    initialState?: InitialAuthState<any> | undefined | PromiseLike<InitialAuthState<any> | undefined>;
+    /**
+     * Where the user goes after signing out themselves (`goAuth.signOut()`),
+     * such as `"/login"`. Default: they stay, and the page reloads its server
+     * components, so a page that requires a session redirects to sign-in.
+     *
+     * Set it in an app whose signed-in pages render on the server: the
+     * sign-in page is then reached without `?next=` pointing back at the
+     * previous user's page. A session that ends on its own (expired, revoked)
+     * always reloads in place, so its user comes back to the same page.
+     */
+    afterSignOut?: string | undefined;
+    /**
+     * Shown instead of the page between the session ending and the page that
+     * follows (the sign-in page, or the reloaded one). Default: nothing.
+     */
+    signingOut?: ReactNode;
+}
+/**
+ * `<GoAuthProvider>` from `@go-auth/react` (same props), plus what a Next.js
+ * app needs when the session ends in the browser: server components are
+ * rendered again (`router.refresh()`), so pages that read the session on
+ * the server follow a sign-out without a full reload. See `afterSignOut`.
+ *
+ * Until that navigation finishes it renders `signingOut` instead of its
+ * children, so client components on a signed-in page (which call
+ * `goAuth.useUser()`) never render signed out. Keep app-wide UI that must
+ * stay up, such as a toaster, outside the provider.
+ *
+ * ```tsx
+ * <GoAuthProvider client={goAuth} initialState={initialState} afterSignOut="/login">
+ *   {children}
+ * </GoAuthProvider>
+ * ```
+ */
+export declare function GoAuthProvider({ afterSignOut, signingOut, initialState, children, ...props }: GoAuthProviderProps): import("react").JSX.Element;
+/**
+ * Why the session last ended in this tab (`"logout"` when the user signed
+ * out themselves), read when a guard redirects. `null` outside this package's
+ * provider or before any sign-out.
+ */
+export declare function useLastSignOutReason(): () => SignOutReason | null;
+
+// ---- server/cookies.d.ts
+import { type SetCookie } from "@go-auth/ssr";
+/**
+ * One `Set-Cookie` header value as `(await cookies()).set(cookie)` takes it;
+ * `null` when it names no cookie. The value is URL-decoded: Next.js encodes
+ * cookie values when it writes them, so a value go-auth already encoded
+ * must not be encoded twice.
+ */
+export declare function nextCookieOf(header: string): SetCookie | null;
+
+// ---- server/handoff.d.ts
+/** The request header carrying the session from `proxy` to the page. */
+export declare const SESSION_HEADER = "x-go-auth-session";
+/** The header value for `session`, bound to the `Cookie` header the page renders with. */
+export declare function seal(session: object, cookie: string | null, now?: number): Promise<string>;
+/**
+ * The session in a header value this process sealed for this `Cookie`
+ * header and that has not expired, else `undefined`.
+ */
+export declare function unseal(value: string | null | undefined, cookie: string | null, now?: number): Promise<unknown>;
+
+// ---- server/index.d.ts
+/**
+ * `@go-auth/nextjs/server`: go-auth in Next.js server code.
+ *
+ * `createGoAuthServer(options)` returns, for the request being handled:
+ *
+ * - `getSession()`: who is signed in, in a server component (read-only).
+ * - `requireSession()`: the same, redirecting signed-out visitors to sign in.
+ * - `initialState()`: the session for `<GoAuthProvider initialState>`.
+ * - `readOnlyClient()`: the client for reads in a server component.
+ * - `client()`: the full client, in server actions and route handlers.
+ * - `proxy(...)`: the `proxy.ts` function that refreshes sessions and
+ *   protects pages.
+ *
+ * Everything from `@go-auth/ssr` (and so `@go-auth/client`) is re-exported.
+ */
+import "server-only";
+import { NextResponse, type NextRequest } from "next/server.js";
+import { createReadOnlyClient, createServerClient, getSession, type FeatureFlags, type GoAuthConfig, type HeadersLike, type InitialAuthState, type ReadOnlyOptions, type ServerSession } from "@go-auth/ssr";
+export * from "@go-auth/ssr";
+export { PATH_HEADER, RETURN_TO_PARAM, signInHref } from "../paths.js";
+/** {@link createGoAuthServer}'s options. */
+export type GoAuthServerOptions<F extends FeatureFlags = {}, C extends GoAuthConfig | undefined = undefined> = Omit<ReadOnlyOptions<F, C>, "baseUrl" | "clientIp"> & {
+    /**
+     * Where go-auth's API is, as the browser client has it. A path (`/api`,
+     * go-auth mounted in this Next.js app, by a Go route handler or a
+     * rewrite) is resolved against {@link serverOrigin}; a full URL is used
+     * as is.
+     */
+    baseUrl: string;
+    /**
+     * The origin this server reaches its own routes at, for a path
+     * `baseUrl`. Default: `http://localhost:` + `PORT` (else 3000). Never
+     * taken from the request's `Host` header, which the visitor controls.
+     */
+    serverOrigin?: string | undefined;
+    /** The sign-in page signed-out visitors are sent to. Default: `/login`. */
+    signInPath?: string | undefined;
+    /**
+     * The visitor's IP address from the request headers, sent to go-auth as
+     * `X-Forwarded-For` so its rate limits count each visitor apart. Read it
+     * from a header your host or proxy sets (and overwrites), never one the
+     * visitor can send; go-auth reads it only from a trusted proxy (list this
+     * server in its `TrustedProxies`). Default: none.
+     */
+    clientIp?: ((headers: HeadersLike) => string | undefined) | undefined;
+};
+/** {@link GoAuthServer.proxy}'s options. */
+export interface ProxyOptions {
+    /**
+     * Pages for signed-in users only (each path and everything under it:
+     * `/orgs` covers `/orgs/1`). Anyone else is redirected to the sign-in
+     * page with `?next=` set to the page they asked for.
+     */
+    protect?: readonly string[] | undefined;
+    /**
+     * Pages for visitors who are not signed in (the sign-in and sign-up
+     * pages). A signed-in user is redirected to `?next=`, else
+     * {@link afterSignIn}.
+     */
+    guestOnly?: readonly string[] | undefined;
+    /** Where a signed-in user leaves a `guestOnly` page for, without `?next=`. Default: `/`. */
+    afterSignIn?: string | undefined;
+}
+/** What {@link createGoAuthServer} returns: go-auth for the request being handled. */
+export interface GoAuthServer<Session, InitialState, ReadClient, WriteClient> {
+    /**
+     * Who is signed in, for server components. Read-only: it never refreshes
+     * a session (see `getSession` in `@go-auth/ssr`), so with {@link proxy}
+     * refreshing first it answers `signedIn` or `signedOut`, and without it
+     * an expired session reads as `refreshRequired`. Loaded once per request;
+     * on a page {@link proxy} ran for, it reuses the session the proxy
+     * checked and asks go-auth nothing.
+     */
+    getSession(): Promise<Session>;
+    /**
+     * The signed-in session, for a page only signed-in users may see. Anyone
+     * else is redirected to the sign-in page, with `?next=` set to this page
+     * when {@link proxy} runs for it (or to `returnTo`). A `refreshRequired`
+     * session is redirected too: the sign-in page's browser client refreshes
+     * it, and `<GuestOnly>` brings the user straight back.
+     */
+    requireSession(returnTo?: string): Promise<Extract<Session, {
+        status: "signedIn";
+    }>>;
+    /**
+     * The session for `<GoAuthProvider initialState={...}>`, so the browser
+     * starts settled. Pass the Promise as it is (the provider waits for it), or
+     * await it in an async server component; either way below a `<Suspense>`.
+     */
+    initialState(): Promise<InitialState>;
+    /**
+     * The client for reads in a server component: organizations, access,
+     * your own API through `request(...)`. Writes are rejected.
+     *
+     * One client per request (React's `cache`), and identical reads through
+     * it go to go-auth once: the layout and the page may both call
+     * `orgs.list({ limit: 100 })` without a shared helper. Reads with
+     * different parameters are separate requests.
+     *
+     * For server components only. In a server action or route handler,
+     * where `cache` does not apply, each call creates a new client; one kept
+     * across a write (through {@link client}) answers a repeated read with
+     * what it read before the write. Use {@link client} there.
+     */
+    readOnlyClient(): Promise<ReadClient>;
+    /**
+     * The full client, for server actions and route handlers: it sends the
+     * visitor's cookies and stores every cookie go-auth answers with through
+     * Next.js's `cookies()`. Server components cannot set cookies: use
+     * {@link readOnlyClient} there.
+     *
+     * Called while a page renders, it rejects before sending anything: any
+     * request may refresh the session and rotate its refresh token, and the
+     * new cookie could not reach the browser.
+     */
+    client(): Promise<WriteClient>;
+    /**
+     * The function `proxy.ts` exports. On each page request it refreshes an
+     * expired session (sending the new cookies to the browser and to the page
+     * being rendered), redirects signed-out visitors away from `protect`ed
+     * pages and signed-in users away from `guestOnly` ones.
+     *
+     * ```ts
+     * // proxy.ts
+     * export const proxy = goAuthServer.proxy({ protect: ["/orgs"], guestOnly: ["/login", "/register"] });
+     * export const config = { matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"] };
+     * ```
+     *
+     * Requests to go-auth's own path (`baseUrl`) are passed through untouched.
+     * If go-auth cannot be reached, the request continues unchanged and the
+     * page's own session check reports the failure.
+     */
+    proxy(options?: ProxyOptions): (request: NextRequest) => Promise<NextResponse>;
+}
+type Read<F extends FeatureFlags, C extends GoAuthConfig | undefined> = ReturnType<typeof createReadOnlyClient<F, C>>;
+type Write<F extends FeatureFlags, C extends GoAuthConfig | undefined> = ReturnType<typeof createServerClient<F, C>>;
+type SessionOf<F extends FeatureFlags, C extends GoAuthConfig | undefined> = Awaited<ReturnType<typeof getSession<F, C>>>;
+/**
+ * go-auth for a Next.js app's server code. Create it once, in a module the
+ * server imports, with the options the browser client has:
+ *
+ * ```ts
+ * // lib/go-auth-server.ts
+ * import { createGoAuthServer } from "@go-auth/nextjs/server";
+ * import { goAuthConfig } from "@/go-auth.config";
+ *
+ * export const goAuthServer = createGoAuthServer({ baseUrl: "/api", config: goAuthConfig });
+ * ```
+ *
+ * Every method works on the request being handled (through `headers()` and
+ * `cookies()` from `next/headers`), so the one module-level object is safe
+ * to share between requests: nothing about a visitor is kept in it.
+ */
+export declare function createGoAuthServer<const F extends FeatureFlags = {}, const C extends GoAuthConfig | undefined = undefined>(options: GoAuthServerOptions<F, C>): GoAuthServer<SessionOf<F, C>, InitialAuthState<SessionUser<SessionOf<F, C>>> | undefined, Read<F, C>, Write<F, C>>;
+type SessionUser<S> = S extends ServerSession<infer U> ? U : never;
+
+// ---- server/phase.d.ts
+/**
+ * `true` in a server action or route handler, `false` while a page renders
+ * (or in `after()`), `undefined` when it cannot tell: outside a request
+ * Next.js is handling, or in a store this code does not recognize.
+ */
+export declare function cookiesWritable(): boolean | undefined;
+
+// ---- testing.d.ts
+/**
+ * A fake go-auth backend for your app's tests: `@go-auth/client/testing`,
+ * re-exported so an app imports it from the one package it installs.
+ */
+export * from "@go-auth/client/testing";

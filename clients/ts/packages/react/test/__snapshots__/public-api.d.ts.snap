@@ -1,0 +1,536 @@
+// ---- access.d.ts
+import type { ReactNode } from "react";
+import type { AppAccessSnapshot, OrgAccessSnapshot } from "@go-auth/client";
+import { type AppKeyOf, type CheckOptions, type ClientMethod, type OrgKeyOf, type PermissionCheck } from "@go-auth/client/resources";
+import type { AnyClient } from "./context.js";
+import { type Resource } from "./resource.js";
+export type { AppKeyOf, CheckOptions, ClientMethod, OrgKeyOf, PermissionCheck };
+/** The signed-in user's app access (`goAuthQueries.appAccess()`). */
+export declare function useAppAccessOf(client?: AnyClient): Resource<AppAccessSnapshot<string>>;
+/** The signed-in user's access in an org (`goAuthQueries.orgAccess(orgId)`); `null` skips loading. */
+export declare function useOrgAccessOf(orgId: string | null | undefined, client?: AnyClient): Resource<OrgAccessSnapshot<string>>;
+interface CanBaseProps extends CheckOptions {
+    /** Shown when the permission is denied. Nothing is shown while access loads. */
+    fallback?: ReactNode;
+    children?: ReactNode;
+}
+/**
+ * {@link Can}'s props: app keys, org keys with `orgId`, or a client method
+ * as `action` (with `orgId` when its route checks an org permission). `App`
+ * and `Org` are the permission keys (`goAuth.Can` types them by the config).
+ */
+export type CanProps<App extends string = string, Org extends string = string> = CanBaseProps & ({
+    orgId?: undefined;
+    permission: PermissionCheck<App>;
+    action?: undefined;
+} | {
+    orgId: string | null;
+    permission: PermissionCheck<Org>;
+    action?: undefined;
+} | {
+    orgId?: string | null | undefined;
+    action: ClientMethod;
+    permission?: undefined;
+});
+/**
+ * Builds the `<Can>` component: over the provider's client, or over `bound`
+ * (the one attached to a client as `goAuth.Can`).
+ */
+export declare function makeCan<App extends string = string, Org extends string = string>(bound?: AnyClient): (props: CanProps<App, Org>) => import("react").JSX.Element | null;
+
+// ---- action.d.ts
+/** How a {@link useAction} run ended. */
+export type ActionResult<R> = {
+    readonly ok: true;
+    readonly data: R;
+} | {
+    readonly ok: false;
+    readonly error: unknown;
+};
+export interface ActionOptions<A extends unknown[], R> {
+    /** Called after a run succeeds, with its result and arguments. */
+    onSuccess?: ((data: R, ...args: A) => void) | undefined;
+    /** Called after a run fails, instead of the provider's `onError`. */
+    onError?: ((error: unknown, ...args: A) => void) | undefined;
+}
+/** What {@link useAction} returns. */
+export interface Action<A extends unknown[], R> {
+    /**
+     * Runs the write. Never rejects: resolves `{ ok: true, data }` or
+     * `{ ok: false, error }`, and a failure also goes to `onError` (the
+     * hook's, else the provider's).
+     */
+    run(...args: A): Promise<ActionResult<R>>;
+    /** True while a run is in flight. */
+    readonly isPending: boolean;
+    /** The last run's error, or `null` (cleared when a run starts). */
+    readonly error: unknown;
+    /** {@link errorMessage} of `error` (with the provider's `messages`), or `null`. */
+    readonly errorMessage: string | null;
+    /** The last successful run's result. */
+    readonly data: R | undefined;
+    /** Clears `error` and `data`. */
+    reset(): void;
+}
+/**
+ * A write with its pending and error state, for buttons and forms:
+ *
+ * ```tsx
+ * const remove = useAction(goAuth.orgs.members.remove);
+ * <Button disabled={remove.isPending} onClick={() => remove.run({ orgId, userId })}>Remove</Button>
+ * {remove.errorMessage && <p role="alert">{remove.errorMessage}</p>}
+ *
+ * // Any async function works, such as a write to your own route:
+ * const create = useAction((name: string) => goAuth.request<Project>({ method: "POST", path: "/projects", body: { name } }), {
+ *   onSuccess: (project) => navigate(`/projects/${project.id}`),
+ * });
+ * ```
+ *
+ * go-auth writes (`goAuth.orgs.members.remove`, ...) emit `changed`, and the
+ * go-auth data hooks reload what the write changed by themselves.
+ * `goAuth.request` writes to your own routes emit nothing unless given
+ * `changes` (the go-auth data the route changes, such as `[["orgs"]]`);
+ * reloading your own data after them is up to your app.
+ */
+export declare function useAction<F extends (...args: never[]) => Promise<unknown>>(fn: F, options?: ActionOptions<Parameters<F>, Awaited<ReturnType<F>>>): Action<Parameters<F>, Awaited<ReturnType<F>>>;
+
+// ---- admin.d.ts
+import type { AdminAuditLogEntry, AdminStats, AdminUserDetail, AppPermission, AppRole, DailyCount, Invite, OrgMemberDetail, Organization, Session, User } from "@go-auth/client";
+import { type AdminAuditLogFilterParams, type AdminAuditLogsParams, type AdminInviteFilterParams, type AdminInvitesParams, type AdminOrgFilterParams, type AdminOrgMembersParams, type AdminOrgsParams, type AdminSessionFilterParams, type AdminSessionsParams, type AdminUserAuditLogsParams, type AdminUserFilterParams, type AdminUserOrgsParams, type AdminUsersParams, type LoginStatsParams, type StatsRangeParams } from "@go-auth/client/resources";
+import { type PagedResource, type Resource } from "./resource.js";
+export type { AdminAuditLogFilterParams, AdminAuditLogsParams, AdminInviteFilterParams, AdminInvitesParams, AdminOrgFilterParams, AdminOrgMembersParams, AdminOrgsParams, AdminSessionFilterParams, AdminSessionsParams, AdminUserAuditLogsParams, AdminUserFilterParams, AdminUserOrgsParams, AdminUsersParams, LoginStatsParams, StatsRangeParams, };
+/** One page of accounts and how many match (`goauth.app.users.read`). */
+export declare function useAdminUsers(params?: AdminUsersParams): PagedResource<User>;
+/** One account with its session count, password flag and OAuth providers (`goauth.app.users.read`). */
+export declare function useAdminUser(userId: string | null | undefined): Resource<AdminUserDetail>;
+/** An account's active sessions, up to 100 (`goauth.app.sessions.read`). */
+export declare function useAdminUserSessions(userId: string | null | undefined): Resource<Session[]>;
+/** One page of the audit events that target an account, and how many match (`goauth.app.audit.read`). */
+export declare function useAdminUserAuditLogs(userId: string | null | undefined, params?: AdminUserAuditLogsParams): PagedResource<AdminAuditLogEntry>;
+/** One page of the organizations an account belongs to, and how many. Protected admin only; needs the `organizations` feature. */
+export declare function useAdminUserOrgs(userId: string | null | undefined, params?: AdminUserOrgsParams): PagedResource<Organization>;
+/** One page of active sessions across every account, and how many match (`goauth.app.sessions.read`). */
+export declare function useAdminSessions(params?: AdminSessionsParams): PagedResource<Session>;
+/** One page of the audit log and how many events match (`goauth.app.audit.read`). */
+export declare function useAdminAuditLogs(params?: AdminAuditLogsParams): PagedResource<AdminAuditLogEntry>;
+/** Account and session totals (`goauth.app.stats.read`). */
+export declare function useAdminStats(): Resource<AdminStats>;
+/** Sign-ups per day between `from` and `to` (RFC 3339; `goauth.app.stats.read`), one entry per UTC day. */
+export declare function useAdminRegistrations(range: StatsRangeParams | null | undefined): Resource<DailyCount[]>;
+/** Password sign-ins per day, for everyone or one `userId` (`goauth.app.stats.read`; needs the audit log). */
+export declare function useAdminLogins(range: LoginStatsParams | null | undefined): Resource<DailyCount[]>;
+/** One page of signup invitations and how many match (`goauth.app.invites.read`; needs the `invites` feature). */
+export declare function useAdminInvites(params?: AdminInvitesParams): PagedResource<Invite>;
+/** One page of every organization and how many match. Protected admin only; needs the `organizations` feature. */
+export declare function useAdminOrgs(params?: AdminOrgsParams): PagedResource<Organization>;
+/** Any organization, member or not. Protected admin only. */
+export declare function useAdminOrg(orgId: string | null | undefined): Resource<Organization>;
+/** One page of an organization's members with their full accounts, and how many match. Protected admin only. */
+export declare function useAdminOrgMembers(orgId: string | null | undefined, params?: AdminOrgMembersParams): PagedResource<OrgMemberDetail>;
+/** Every app role with its permission keys, up to 100 (`goauth.app.roles.read`; needs `appPermissionManagement`). */
+export declare function useAppRoles(): Resource<AppRole[]>;
+/**
+ * Every app permission definition, go-auth's built-in `goauth.app.*` keys and
+ * the backend's own, up to 100 (`goauth.app.permissions.read`). This is the
+ * list a role editor offers.
+ */
+export declare function useAppPermissions(): Resource<AppPermission[]>;
+
+// ---- can.d.ts
+/**
+ * Shows `children` only when the signed-in user has the permission: an app
+ * permission, an org permission when `orgId` is given, or what go-auth's
+ * route for a client method requires (`action`).
+ *
+ * ```tsx
+ * <Can permission="goauth.app.roles.create">
+ *   <Button>New role</Button>
+ * </Can>
+ * <Can orgId={orgId} permission="projects.manage" fallback={<p>Read only</p>}>
+ *   <NewProjectForm />
+ * </Can>
+ * <Can action={goAuth.admin.users.ban}>
+ *   <BanButton />
+ * </Can>
+ * <Can action={goAuth.orgs.update} orgId={orgId}>
+ *   <RenameOrg />
+ * </Can>
+ * ```
+ *
+ * The keys are plain strings here; `goAuth.Can` (and `goAuth.useCan(...)`)
+ * checks them against the generated config. It hides UI; the server still
+ * checks every request.
+ */
+export declare const Can: (props: import("./access.js").CanProps<string, string>) => import("react").JSX.Element | null;
+
+// ---- cli.d.ts
+#!/usr/bin/env node
+export {};
+
+// ---- client.d.ts
+import { type AppAccessSnapshot, type AuthState, type FeatureFlags, type FeaturesOf, type GoAuthClient, type GoAuthClientConfig, type GoAuthConfig, type OrgAccessSnapshot, type PermissionKeysOf, type UserOf } from "@go-auth/client";
+import { type AdminFeatureFlags, type GoAuthAdminClient, type GoAuthAdminClientConfig } from "@go-auth/client/admin";
+import { type CanProps, type AppKeyOf, type CheckOptions, type ClientMethod, type OrgKeyOf, type PermissionCheck } from "./access.js";
+import { type Resource } from "./resource.js";
+import type { ReactElement } from "react";
+/** A client: something with an auth store. */
+type HasStore = {
+    store: {
+        getSnapshot(): AuthState<any>;
+    };
+};
+/** The auth state a client's store holds. */
+export type AuthStateOf<C extends HasStore> = ReturnType<C["store"]["getSnapshot"]>;
+/** Hooks every client gets: typed by the client, so they need no type arguments. */
+export interface SessionHooks<C extends HasStore> {
+    /**
+     * The auth state, re-rendering when it changes:
+     *
+     * ```tsx
+     * const { user, isLoading, isAuthenticated } = goAuth.useAuth();
+     * if (isLoading) return <Spinner />;
+     * if (!isAuthenticated) return <SignInLink />;
+     * return <p>Hi {user.name}</p>;
+     * ```
+     *
+     * `isLoading` and `isAuthenticated` narrow `user` and `session` the way
+     * `status` does. `status` also reports a sign-in waiting for a code
+     * (`twoFactorRequired`, `verificationRequired`), `notice` why a step ended
+     * without a session, and `error` a failed session load.
+     */
+    useAuth(): AuthStateOf<C>;
+    /**
+     * The signed-in user, for components that only render signed in (inside
+     * `<AuthGate>`): no `null` check needed.
+     *
+     * @throws {Error} when nobody is signed in.
+     */
+    useUser(): UserOf<C>;
+    /**
+     * Another account's app role and effective permissions, with `can()`
+     * (`goauth.app.roles.read`; needs `appPermissionManagement`). Pass it as
+     * `access` to `admin.users.setRole`. `null` skips loading.
+     */
+    useUserAppAccess(userId: string | null | undefined): Resource<AppAccessSnapshot<AppKeyOf<C>>>;
+}
+/** Permission hooks of the app client, typed with the generated config's keys. */
+export interface AccessHooks<C> {
+    /**
+     * The signed-in user's app role and what it allows, with `can()`.
+     * `isFullAccess` is true for go-auth's protected `admin` role. Needs the
+     * `appPermissions` feature. It shapes the UI only: go-auth checks every request.
+     */
+    useAppAccess(): Resource<AppAccessSnapshot<AppKeyOf<C>>>;
+    /**
+     * Whether the signed-in user's app role grants `permission`: `true`,
+     * `false`, or `undefined` while loading. A failed access load counts as `false`.
+     *
+     * ```tsx
+     * const canBan = goAuth.useCan("goauth.app.users.ban");
+     * const isOperator = goAuth.useCan(["goauth.app.users.read", "goauth.app.roles.read"], { any: true });
+     * const canListOrgs = goAuth.useCan(goAuth.admin.orgs.list); // what go-auth's route requires
+     * ```
+     *
+     * A client method is checked by the permission its route requires; use
+     * `useOrgCan` for a method whose route checks an org permission.
+     */
+    useCan(permission: PermissionCheck<AppKeyOf<C>> | ClientMethod, options?: CheckOptions): boolean | undefined;
+    /** Your role in an organization and what it allows, with `can()`. Needs `orgPermissions`; `null` skips loading. */
+    useOrgAccess(orgId: string | null | undefined): Resource<OrgAccessSnapshot<OrgKeyOf<C>>>;
+    /** Whether your role in `orgId` grants `permission`, like `useCan`. `null` leaves it `undefined`. */
+    useOrgCan(orgId: string | null | undefined, permission: PermissionCheck<OrgKeyOf<C>> | ClientMethod, options?: CheckOptions): boolean | undefined;
+    /**
+     * A member's org role and effective permissions, with `can()`. Needs
+     * `orgPermissionManagement`; `null` for either id skips loading.
+     */
+    useOrgMemberAccess(orgId: string | null | undefined, userId: string | null | undefined): Resource<OrgAccessSnapshot<OrgKeyOf<C>>>;
+    /**
+     * `<Can>` for this client, with keys checked against the generated config:
+     *
+     * ```tsx
+     * <goAuth.Can orgId={orgId} permission="projects.manage">...</goAuth.Can>
+     * ```
+     *
+     * Use the package's `<Can>` from a Server Component (this one is a
+     * property of the client object, which only client code holds).
+     */
+    Can(props: CanProps<AppKeyOf<C>, OrgKeyOf<C>>): ReactElement | null;
+}
+/** The app client with its React hooks. */
+export type GoAuthReactClient<C extends HasStore> = C & SessionHooks<C> & AccessHooks<C>;
+/** The admin-panel client with its React hooks. */
+export type GoAuthReactAdminClient<C extends HasStore> = C & SessionHooks<C>;
+/**
+ * Creates the go-auth client with its React hooks attached. It is the
+ * `@go-auth/client` client (same config, same methods) plus `use*` hooks
+ * typed by your generated config, so no hook needs a type argument:
+ *
+ * ```ts
+ * // lib/go-auth.ts
+ * import { createGoAuthClient } from "@go-auth/react";
+ * import { goAuthConfig } from "./go-auth.config";
+ *
+ * export const goAuth = createGoAuthClient({ baseUrl: "/api", config: goAuthConfig });
+ *
+ * // in a component
+ * const { user } = goAuth.useAuth();
+ * const canManage = goAuth.useOrgCan(orgId, "projects.manage"); // a typo fails to compile
+ * ```
+ *
+ * Render `<GoAuthProvider client={goAuth}>` once at the root: it loads the
+ * session, and the data hooks, `useAction` and the components use its client.
+ */
+export declare function createGoAuthClient<const F extends FeatureFlags = {}, const C extends GoAuthConfig | undefined = undefined>(config: GoAuthClientConfig<F, C>): GoAuthReactClient<GoAuthClient<FeaturesOf<F, C>, PermissionKeysOf<C>, C>>;
+/**
+ * Creates the admin-panel client (`@go-auth/client/admin`) with its React
+ * hooks attached. Its administration methods live under `.admin`, like the
+ * app client's, so the same data hooks work with either.
+ */
+export declare function createGoAuthAdminClient<const F extends AdminFeatureFlags = {}, const C extends GoAuthConfig | undefined = undefined>(config: GoAuthAdminClientConfig<F, C>): GoAuthReactAdminClient<GoAuthAdminClient<FeaturesOf<F, C>, PermissionKeysOf<C>>>;
+export {};
+
+// ---- context.d.ts
+import { type ReactNode } from "react";
+import { type AnyGoAuthClient, type AuthState, type ErrorMessages, type InitialAuthState } from "@go-auth/client";
+import type { AnyGoAuthAdminClient } from "@go-auth/client/admin";
+/** Any client `@go-auth/react` works with: the app client or the admin-panel client. */
+export type AnyClient = AnyGoAuthClient | AnyGoAuthAdminClient;
+interface GoAuthContextValue {
+    client: AnyClient;
+    onError: ((error: unknown) => void) | undefined;
+    messages: ErrorMessages | undefined;
+    /** The provider's `initialState` as an auth state: what the server rendered. */
+    serverState: AuthState<any> | undefined;
+}
+export interface GoAuthProviderProps {
+    /** The client from `createGoAuthClient` (or `createGoAuthAdminClient`), usually a module-level singleton. */
+    client: AnyClient;
+    /**
+     * Called when a {@link useAction} write fails and the hook has no
+     * `onError` of its own: one place for error toasts.
+     *
+     * ```tsx
+     * <GoAuthProvider client={goAuth} onError={(err) => toast.error(errorMessage(err))}>
+     * ```
+     */
+    onError?: ((error: unknown) => void) | undefined;
+    /**
+     * Your wording for error codes, used by `useAction`'s `errorMessage` (see
+     * `errorMessage` in `@go-auth/client`): translations, or friendlier text.
+     *
+     * ```tsx
+     * <GoAuthProvider client={goAuth} messages={{ credentials_invalid: "Wrong email or password." }}>
+     * ```
+     */
+    messages?: ErrorMessages | undefined;
+    /**
+     * The session the server loaded for this request (`initialStateOf` from
+     * `@go-auth/ssr`), so the page renders signed in on the server and starts
+     * settled in the browser, without a second `GET /auth/me`.
+     *
+     * Pass it here rather than calling `client.store.hydrate()`: during server
+     * rendering a module-level client is shared by every request, so the
+     * provider keeps this state in React (per render) and never puts it in the
+     * client. In the browser it seeds the client's store before the first
+     * render. Read once, when the provider mounts.
+     *
+     * ```tsx
+     * // app/layout.tsx (a server component)
+     * const initialState = initialStateOf(await getSession(await headers(), options));
+     * <GoAuthProvider client={goAuth} initialState={initialState}>{children}</GoAuthProvider>
+     * ```
+     */
+    initialState?: InitialAuthState<any> | undefined;
+    children?: ReactNode;
+}
+/**
+ * Makes the client available to the hooks and components, and loads the
+ * current session once (`client.store.init()`). Wrap the app (or the
+ * Next.js root layout's body) in it once.
+ */
+export declare function GoAuthProvider({ client, onError, messages, initialState, children }: GoAuthProviderProps): import("react").JSX.Element;
+/** The provider's client and settings. */
+export declare function useGoAuthContext(): GoAuthContextValue;
+/** The provider's client, for hooks that are not bound to one. */
+export declare function useProvidedClient(): AnyClient;
+/**
+ * A client's auth state, re-rendering when it changes. Server rendering and
+ * hydration use the provider's `initialState` for its client: the store of a
+ * module-level client is shared between requests on a server, so it never
+ * holds one visitor's session there.
+ */
+export declare function useAuthState(client: AnyClient): AuthState<any>;
+export {};
+
+// ---- data.d.ts
+import { type ReactNode } from "react";
+import { type PrefetchedData, type ResourceKey, type ResourceState } from "@go-auth/client/resources";
+import { type AnyClient } from "./context.js";
+export interface GoAuthDataProps {
+    /** What `prefetch` loaded on the server for this page. */
+    data: PrefetchedData;
+    children?: ReactNode;
+}
+/**
+ * Hands data loaded on the server (`prefetch`) to the data hooks below it:
+ * `useOrganizations()`, `goAuth.useOrgAccess(orgId)`, `<Can>`, ... render
+ * with it on the server and in the browser's first render, and the browser
+ * does not load it again. Without a matching entry a hook loads as usual.
+ *
+ * ```tsx
+ * // a server component
+ * const goAuth = await goAuthServer.readOnlyClient();
+ * const data = await prefetch(goAuth, [goAuthQueries.orgs()]);
+ * return <GoAuthData data={data}><TeamList /></GoAuthData>;
+ * ```
+ *
+ * Data a server render brings later (a refresh after a server action)
+ * replaces what the browser holds. It applies to the provider's client and
+ * the session it was loaded for: after a sign-in or sign-out the hooks load
+ * their own. Nested `<GoAuthData>` add to the data above them. Needs the
+ * provider's `initialState` for the server render: signed out, hooks load
+ * nothing.
+ */
+export declare function GoAuthData({ data, children }: GoAuthDataProps): import("react").JSX.Element;
+/**
+ * The server-loaded state for `key`, from the nearest `<GoAuthData>`:
+ * `undefined` without one, for another client, or once the session changed.
+ */
+export declare function useSeeded(client: AnyClient, key: ResourceKey | null): ResourceState<unknown> | undefined;
+
+// ---- gate.d.ts
+import type { ReactNode } from "react";
+export interface AuthGateProps {
+    /** Shown while the session loads. Default: nothing. */
+    loading?: ReactNode;
+    /**
+     * Shown when there is no signed-in user, including a sign-in still waiting
+     * for a code: a redirect to your sign-in page, or the form itself.
+     */
+    signedOut?: ReactNode;
+    /**
+     * Shown when the session could not be loaded (offline, a 5xx), which is
+     * not the same as signed out. `retry` loads it again. Default: `signedOut`.
+     */
+    error?: ((error: Error, retry: () => void) => ReactNode) | undefined;
+    /** Shown to a signed-in user; `goAuth.useUser()` works anywhere inside. */
+    children?: ReactNode;
+}
+/**
+ * Renders `children` only for a signed-in user, with the loading, failed
+ * load and signed-out cases every protected page needs. Router-agnostic:
+ * pass your router's redirect as `signedOut`.
+ *
+ * ```tsx
+ * <AuthGate
+ *   loading={<Spinner />}
+ *   error={(err, retry) => <Alert>{errorMessage(err)} <button onClick={retry}>Try again</button></Alert>}
+ *   signedOut={<Navigate to="/login" />}
+ * >
+ *   <Outlet />
+ * </AuthGate>
+ * ```
+ */
+export declare function AuthGate({ loading, signedOut, error, children }: AuthGateProps): import("react").JSX.Element;
+
+// ---- hooks.d.ts
+import type { OrgInvite, OrgMemberView, OrgPermission, OrgPermissionRole, Organization, SessionListResponse } from "@go-auth/client";
+import { type OrgInvitesParams, type OrgMembersParams, type OrganizationsParams } from "@go-auth/client/resources";
+import { type PagedResource, type Resource } from "./resource.js";
+export type { OrgInvitesParams, OrgMembersParams, OrganizationsParams };
+/**
+ * One page of the signed-in user's organizations (100 rows unless given a
+ * `limit`), and how many there are. Refreshes after `orgs.create`,
+ * `update`, `delete`, `leave`, `invites.accept` and member changes.
+ */
+export declare function useOrganizations(params?: OrganizationsParams): PagedResource<Organization>;
+/** One organization. Pass `null` to skip loading. */
+export declare function useOrganization(orgId: string | null | undefined): Resource<Organization>;
+/** One page of an organization's members (100 unless given a `limit`), and how many match. Pass `null` to skip loading. */
+export declare function useOrgMembers(orgId: string | null | undefined, params?: OrgMembersParams): PagedResource<OrgMemberView>;
+/**
+ * One page of an organization's invites (100 unless given a `limit`), and
+ * how many match. Needs permission to read invites; pass `null` to skip loading.
+ */
+export declare function useOrgInvites(orgId: string | null | undefined, params?: OrgInvitesParams): PagedResource<OrgInvite>;
+/**
+ * An organization's roles (up to 100). Needs the `orgPermissionManagement`
+ * feature and permission to read roles; pass `null` to skip loading.
+ */
+export declare function useOrgRoles(orgId: string | null | undefined): Resource<OrgPermissionRole[]>;
+/**
+ * The signed-in user's sessions and `currentSessionId`. Refreshes after
+ * `sessions.*` writes, `password.change` and `twoFactor.enable`.
+ */
+export declare function useSessions(): Resource<SessionListResponse>;
+/**
+ * An organization's permission definitions (up to 100), for a role editor.
+ * Needs the `orgPermissionManagement` feature; pass `null` to skip loading.
+ */
+export declare function useOrgPermissions(orgId: string | null | undefined): Resource<OrgPermission[]>;
+
+// ---- index.d.ts
+/**
+ * `@go-auth/react`: React bindings for `@go-auth/client`.
+ *
+ * - `createGoAuthClient` / `createGoAuthAdminClient`: the client with typed
+ *   hooks attached (`goAuth.useAuth()`, `goAuth.useCan(...)`, ...).
+ * - `<GoAuthProvider>`, `<AuthGate>`, `<Can>`: components.
+ * - `<GoAuthData>`: data a server loaded (`prefetch`), for the data hooks.
+ * - `useAction`: a write with its pending state and error.
+ * - Data hooks for organizations, sessions and administration.
+ */
+export * from "@go-auth/client";
+export { createGoAuthAdminClient, createGoAuthClient } from "./client.js";
+export type { AccessHooks, AuthStateOf, GoAuthReactAdminClient, GoAuthReactClient, SessionHooks } from "./client.js";
+export { GoAuthProvider, type AnyClient, type GoAuthProviderProps } from "./context.js";
+export { GoAuthData, type GoAuthDataProps } from "./data.js";
+export { AuthGate, type AuthGateProps } from "./gate.js";
+export { Can } from "./can.js";
+export type { AppKeyOf, CanProps, CheckOptions, ClientMethod, OrgKeyOf, PermissionCheck } from "./access.js";
+export { useAction, type Action, type ActionOptions, type ActionResult } from "./action.js";
+export type { PagedResource, Resource } from "./resource.js";
+export type { PrefetchedData, ResourceState } from "@go-auth/client/resources";
+export { useOrgInvites, useOrgMembers, useOrgPermissions, useOrgRoles, useOrganization, useOrganizations, useSessions, type OrgInvitesParams, type OrgMembersParams, type OrganizationsParams, } from "./hooks.js";
+export { useAdminAuditLogs, useAdminInvites, useAdminLogins, useAdminOrg, useAdminOrgMembers, useAdminOrgs, useAdminRegistrations, useAdminSessions, useAdminStats, useAdminUser, useAdminUserAuditLogs, useAdminUserOrgs, useAdminUserSessions, useAdminUsers, useAppPermissions, useAppRoles, type AdminAuditLogFilterParams, type AdminAuditLogsParams, type AdminInviteFilterParams, type AdminInvitesParams, type AdminOrgFilterParams, type AdminOrgMembersParams, type AdminOrgsParams, type AdminSessionFilterParams, type AdminSessionsParams, type AdminUserAuditLogsParams, type AdminUserFilterParams, type AdminUserOrgsParams, type AdminUsersParams, type LoginStatsParams, type StatsRangeParams, } from "./admin.js";
+
+// ---- resource.d.ts
+import { type PagedQuery, type Query, type ResourceState } from "@go-auth/client/resources";
+import { type AnyClient } from "./context.js";
+/** What a data hook returns: the data, its load state and a manual refetch. */
+export interface Resource<T> extends ResourceState<T> {
+    /** Loads the data again, for example after a failed load. */
+    refetch(): Promise<void>;
+}
+/** What a paged list hook returns: one page of rows, plus how many rows match in all. */
+export interface PagedResource<T> extends Resource<T[]> {
+    /**
+     * How many rows match the filters across every page, from the list's
+     * `/count` route, or `undefined` until it loads. The count is cached by
+     * the filters alone: turning pages or re-sorting reuses it.
+     */
+    readonly total: number | undefined;
+}
+/**
+ * A `goAuthQueries` query as React state, from the client's shared cache
+ * (`null` skips loading). Loads only while signed in, and only in an effect,
+ * so a server render never loads (or caches) anything. `client` defaults to
+ * the provider's.
+ *
+ * Under `<GoAuthData>` with an entry for the query, it renders that data on
+ * the server and until the browser's cache has it, and puts it in the cache
+ * before deciding to load, so the browser loads nothing.
+ */
+export declare function useResource<T>(query: Query<T> | null, bound?: AnyClient): Resource<T>;
+/**
+ * One page of a go-auth list and its total, sent in parallel. The count is
+ * keyed by the filters only, so a new page costs one request.
+ */
+export declare function usePaged<T>(query: PagedQuery<T> | null, bound?: AnyClient): PagedResource<T>;
+
+// ---- testing.d.ts
+/**
+ * A fake go-auth backend for your app's tests: `@go-auth/client/testing`,
+ * re-exported so an app imports it from the one package it installs.
+ */
+export * from "@go-auth/client/testing";

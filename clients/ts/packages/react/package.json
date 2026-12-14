@@ -1,0 +1,82 @@
+{
+  "name": "@go-auth/react",
+  "version": "0.0.0",
+  "description": "React bindings for go-auth: the client with typed hooks attached, a provider, <AuthGate>, permission checks, and hooks for organizations, sessions and administration that refresh after writes. Includes @go-auth/client.",
+  "license": "MIT",
+  "homepage": "https://github.com/nazimdjebloun/go-auth/tree/main/clients/ts/packages/react#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nazimdjebloun/go-auth.git",
+    "directory": "clients/ts/packages/react"
+  },
+  "bugs": {
+    "url": "https://github.com/nazimdjebloun/go-auth/issues"
+  },
+  "keywords": [
+    "go-auth",
+    "auth",
+    "react",
+    "hooks"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@go-auth/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "@go-auth/source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "typesVersions": {
+    "*": {
+      "testing": [
+        "./dist/testing.d.ts"
+      ]
+    }
+  },
+  "bin": {
+    "go-auth": "./dist/cli.js"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "pnpm clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@go-auth/client": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
+    "jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

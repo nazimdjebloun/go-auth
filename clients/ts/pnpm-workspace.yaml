@@ -1,0 +1,28 @@
+packages:
+  - packages/*
+
+# One version of each dev tool for every package: `"typescript": "catalog:"`.
+catalog:
+  "@testing-library/react": "^16.3.0"
+  "@types/node": "^24.0.0"
+  "@types/react": "^19"
+  "@types/react-dom": "^19.3.0"
+  "jsdom": "^26.1.0"
+  "next": "16.5.1"
+  "react": "19.3.1"
+  "react-dom": "19.3.1"
+  "typescript": "5.9.3"
+  "vitest": "^5.1.2"
+
+minimumReleaseAgeExclude:
+  - '@biomejs/biome@2.6.11'
+  - '@biomejs/cli-android-arm64@2.6.11'
+  - '@biomejs/cli-android-x64@2.6.11'
+  - '@biomejs/cli-darwin-arm64@2.6.11'
+  - '@biomejs/cli-darwin-x64@2.6.11'
+  - '@biomejs/cli-linux-arm64-musl@2.6.11'
+  - '@biomejs/cli-linux-arm64@2.6.11'
+  - '@biomejs/cli-linux-x64-musl@2.6.11'
+  - '@biomejs/cli-linux-x64@2.6.11'
+  - '@biomejs/cli-win32-arm64@2.6.11'
+  - '@biomejs/cli-win32-x64@2.6.11'

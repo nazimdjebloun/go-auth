@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    // Next.js resolves this package through its bundler, and aliases the bare
+    // `next/navigation` specifier per route type. `next/navigation.js` skips
+    // that alias and breaks route handlers under Turbopack.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"],
+    "noEmit": true,
+    "customConditions": ["@go-auth/source"]
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

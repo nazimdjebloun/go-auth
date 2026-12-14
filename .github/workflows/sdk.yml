@@ -1,0 +1,138 @@
+name: SDK
+
+# The TypeScript SDK in clients/ts: the @go-auth/* packages and the Go
+# tooling beside them (the endpoint generator and the contract-test server).
+on:
+  push:
+    branches: ["**"]
+    paths: &paths
+      - "clients/ts/**"
+      # The OpenAPI document the endpoints are generated from, and what the
+      # contract tests' server is built from.
+      - "openapi/**"
+      - "httpapi/**"
+      - "api/**"
+      - "domain/**"
+      - "routes/**"
+      - "internal/**"
+      - "*.go"
+      - "go.mod"
+      - ".golangci.yml"
+      - ".github/workflows/sdk.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: sdk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: clients/ts
+
+jobs:
+  # The Go tooling, and the generated endpoints and types: they must match
+  # openapi/openapi.json, and the error statuses, config names and
+  # permissions in the Go source.
+  generated:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.12"
+          cache: true
+          cache-dependency-path: clients/ts/go.sum
+      - run: go vet ./...
+      # clients/ts is its own Go module, so the main CI's lint does not
+      # reach it. Same linter version and config (.golangci.yml) as there.
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.13.2
+          working-directory: clients/ts
+      - name: Generator golden tests
+        run: go test ./tools/gen
+      - name: Regenerate (fails on analyzer warnings)
+        run: go run ./tools/gen -strict
+      - name: Generated files are up to date
+        run: |
+          git status --porcelain -- .
+          test -z "$(git status --porcelain -- .)"
+
+  # Everything once, on the current Node LTS, plus the contract tests
+  # against a real go-auth server.
+  check:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.12"
+          cache: true
+          cache-dependency-path: clients/ts/go.sum
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: clients/ts/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: clients/ts/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      # Typecheck and tests read sibling packages' source (the @go-auth/source
+      # condition); the API snapshots and the CLI tests read the build.
+      - run: pnpm build
+      - run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
+      - name: Packages as published (publint, Are the Types Wrong)
+        run: pnpm check:packages
+      - name: Start contract test servers
+        run: |
+          go build -o "$RUNNER_TEMP/testserver" ./tools/testserver
+          "$RUNNER_TEMP/testserver" > "$RUNNER_TEMP/full.log" 2>&1 &
+          "$RUNNER_TEMP/testserver" -mode minimal -port 8091 > "$RUNNER_TEMP/minimal.log" 2>&1 &
+          for port in 8090 8091; do
+            for _ in $(seq 1 60); do
+              curl -fsS "http://127.0.0.1:$port/auth/csrf-token" > /dev/null && break
+              sleep 1
+            done
+            curl -fsS "http://127.0.0.1:$port/auth/csrf-token" > /dev/null
+          done
+      - name: Contract tests
+        run: pnpm test:contract
+      - name: Test server logs
+        if: failure()
+        run: cat "$RUNNER_TEMP/full.log" "$RUNNER_TEMP/minimal.log"
+
+  # The unit tests on the other supported Node versions: the engines floor
+  # (package.json "engines": ">=22.12") and the newest release line.
+  node:
+    name: node (${{ matrix.node }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22.12", "26"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: clients/ts/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+          cache-dependency-path: clients/ts/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Unit tests
+        run: pnpm test
