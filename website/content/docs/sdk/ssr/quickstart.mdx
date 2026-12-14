@@ -1,0 +1,295 @@
+---
+title: Quickstart
+description: From a running go-auth backend to a server-rendered app with a sign-in page and a protected dashboard.
+---
+
+This guide starts from a go-auth backend that already runs, for example on
+`http://localhost:8080`. It ends with a sign-in page, and a dashboard the
+server renders only for signed-in users.
+
+The code is written for any framework that renders pages on the server. Where
+your framework has its own way of doing something, such as returning a
+redirect or passing data from the server to a component, the examples say
+so and you use your framework's version.
+
+## Getting connected
+
+<Steps>
+<Step>
+
+### Install the two packages
+
+```npm
+npm install @go-auth/ssr @go-auth/react
+```
+
+</Step>
+<Step>
+
+### Send `/api` to go-auth
+
+The browser reaches go-auth under `/api`, on your app's own origin, so the
+session cookies are first-party. Forward `/api/*` to
+`http://localhost:8080/*` with your framework's proxy or rewrite setting, and
+remove the `/api` prefix on the way.
+
+Then give the server go-auth's direct address:
+
+```sh title=".env"
+GOAUTH_URL=http://localhost:8080
+```
+
+</Step>
+<Step>
+
+### Generate the config
+
+Print your Go setup from a small command that builds the same
+`*goauth.Config` your server uses:
+
+```go title="cmd/describe/main.go"
+description, err := cfg.Describe()
+if err != nil {
+	log.Fatal(err)
+}
+json.NewEncoder(os.Stdout).Encode(description)
+```
+
+Then turn it into a TypeScript module:
+
+```npm
+go run ./cmd/describe | npx go-auth generate --out src/go-auth.config.ts
+```
+
+</Step>
+<Step>
+
+### Create the two modules
+
+```ts title="src/lib/go-auth.ts"
+import { createGoAuthClient } from '@go-auth/react';
+import { goAuthConfig } from '@/go-auth.config';
+
+export const goAuth = createGoAuthClient({ baseUrl: '/api', config: goAuthConfig });
+```
+
+```ts title="src/lib/go-auth.server.ts"
+import { goAuthConfig } from '@/go-auth.config';
+
+export const goAuthOptions = {
+  baseUrl: process.env.GOAUTH_URL!,
+  config: goAuthConfig,
+};
+```
+
+The first is for components, the second for server code only.
+
+</Step>
+</Steps>
+
+## In the browser
+
+<Steps>
+<Step>
+
+### Read the session for every page
+
+Your root layout or root route runs on the server for every page. Read the
+session there with `getSession`, and turn it into the browser client's
+starting state with `initialStateOf`:
+
+```ts title="src/root.server.ts"
+import { getSession, initialStateOf } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+// Runs on the server for every page, with the incoming request.
+export async function loadRoot(request: Request) {
+  const session = await getSession(request, goAuthOptions);
+  return { initialState: initialStateOf(session) };
+}
+```
+
+Return it the way your framework passes server data to a component. It is
+plain JSON, so it serializes as it is.
+
+</Step>
+<Step>
+
+### Add the provider
+
+The root component wraps the app in the provider and hands it that state:
+
+```tsx title="src/root.tsx"
+import { GoAuthProvider, type InitialAuthState } from '@go-auth/react';
+import { goAuth } from '@/lib/go-auth';
+
+export function Root({ initialState, children }: { initialState?: InitialAuthState; children: React.ReactNode }) {
+  return (
+    <GoAuthProvider client={goAuth} initialState={initialState}>
+      {children}
+    </GoAuthProvider>
+  );
+}
+```
+
+Components now render signed in on the server, and the browser starts with
+the session instead of loading it again.
+
+</Step>
+<Step>
+
+### Build the sign-in form
+
+Signing in happens in the browser, with the browser client:
+
+```tsx title="src/sign-in.tsx"
+import { useAction } from '@go-auth/react';
+import { goAuth } from '@/lib/go-auth';
+
+export function SignIn() {
+  const signIn = useAction(goAuth.signIn.email, {
+    onSuccess: (result) => {
+      if (result.step === 'authenticated') window.location.assign('/dashboard');
+    },
+  });
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        signIn.run({ email: String(form.get('email')), password: String(form.get('password')) });
+      }}
+    >
+      <input name="email" type="email" />
+      <input name="password" type="password" />
+      <button disabled={signIn.isPending}>Sign in</button>
+      {signIn.errorMessage && <p>{signIn.errorMessage}</p>}
+    </form>
+  );
+}
+```
+
+The dashboard renders on the server, so once the user is signed in the
+browser loads it as a new page. Your router's navigation works too, as long
+as it asks the server for the page. A sign-in can also stop at an emailed
+code; the [sign-in page guide](/docs/sdk/ssr/browser/sign-in-page) adds that step.
+
+</Step>
+</Steps>
+
+## On the server
+
+<Steps>
+<Step>
+
+### Protect the dashboard
+
+The dashboard's loader checks the session before anything renders. A
+signed-out visitor is redirected and never sees the page:
+
+```ts title="src/dashboard.server.ts"
+import { getSession } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function loadDashboard(request: Request) {
+  const session = await getSession(request, goAuthOptions);
+
+  if (session.status === 'signedOut') {
+    throw redirect('/login?next=/dashboard'); // your framework's redirect
+  }
+  if (session.status !== 'signedIn') {
+    return { user: null }; // not sure yet: let the browser finish
+  }
+  return { user: session.user };
+}
+```
+
+`signedOut` means nobody is signed in. The other two statuses mean the
+browser can still finish the job: `refreshRequired` is an expired session
+the browser client renews on its first request, and `verificationRequired`
+is a user who still has to enter an emailed code. [Reading the
+session](/docs/sdk/ssr/server/reading-the-session) covers all four.
+
+</Step>
+<Step>
+
+### Render the dashboard
+
+```tsx title="src/dashboard.tsx"
+import { AuthGate } from '@go-auth/react';
+import { goAuth } from '@/lib/go-auth';
+
+export function Dashboard() {
+  return (
+    <AuthGate loading={<p>Loading…</p>} signedOut={<p>Please sign in.</p>}>
+      <Welcome />
+    </AuthGate>
+  );
+}
+
+function Welcome() {
+  const user = goAuth.useUser();
+
+  return (
+    <>
+      <h1>Welcome back, {user.name}</h1>
+      <button onClick={() => goAuth.signOut().then(() => window.location.assign('/login'))}>
+        Sign out
+      </button>
+    </>
+  );
+}
+```
+
+For a signed-in user, the server renders the whole page. `<AuthGate>` only
+matters in the "not sure yet" case, where it shows the loading state until
+the browser has renewed the session.
+
+</Step>
+<Step>
+
+### Renew sessions before pages render
+
+Without this step, an expired session costs a moment of loading in the
+browser. If your framework has middleware that runs before pages and can set
+cookies, renew the session there instead, and pages only ever see signed in
+or signed out. [Refreshing sessions](/docs/sdk/ssr/server/refreshing-sessions) shows how.
+
+</Step>
+<Step>
+
+### Write from the server
+
+Form handlers and API routes can call go-auth too, with the full client.
+Any new cookie go-auth sends back goes onto your response:
+
+```ts title="src/teams.server.ts"
+import { createServerClient } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function createTeam(request: Request) {
+  const headers = new Headers();
+  const goAuth = createServerClient(request, { ...goAuthOptions, setCookie: headers });
+
+  const form = await request.formData();
+  await goAuth.orgs.create({ name: String(form.get('name')) });
+
+  headers.set('Location', '/teams');
+  return new Response(null, { status: 303, headers });
+}
+```
+
+[Writing from the server](/docs/sdk/ssr/server/writing) explains the rules.
+
+</Step>
+</Steps>
+
+## Where to go next
+
+<Cards>
+  <Card title="Choosing a server function" href="/docs/sdk/ssr/server/choosing-a-function" description="Which one to use, by whether your code can set cookies." />
+  <Card title="Reading data" href="/docs/sdk/ssr/server/reading-data" description="Organizations, roles and permissions while a page renders." />
+  <Card title="The sign-in page" href="/docs/sdk/ssr/browser/sign-in-page" description="Passwords, emailed codes and email verification in one page." />
+  <Card title="Checking permissions" href="/docs/sdk/ssr/permissions/checking-access" description="Show only what a user's role allows." />
+</Cards>

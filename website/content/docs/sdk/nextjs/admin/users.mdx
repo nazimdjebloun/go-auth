@@ -1,0 +1,84 @@
+---
+title: Users
+description: Search accounts, create them, ban or delete them, and end their sessions.
+---
+
+## Finding accounts
+
+```tsx
+import { useAdminUser, useAdminUsers } from '@go-auth/nextjs';
+
+const users = useAdminUsers({ search, isBanned: false, offset, limit: 20 });
+const { data: detail } = useAdminUser(userId);
+```
+
+In a server component:
+
+```tsx
+const goAuth = await goAuthServer.readOnlyClient();
+const { users } = await goAuth.admin.users.list({ search: 'ada', limit: 20 });
+```
+
+The list filters by `search`, `email`, `role`, `appRoleId`, `isBanned`,
+`isVerified`, `twoFactorEnabled`, `neverLoggedIn` and `lastLoginBefore`, and
+sorts with `orderBy` and `orderDirection`. See
+[Pagination](/docs/sdk/nextjs/data/pagination) for paging with `total`.
+
+`get` returns more than the list row: `activeSessionCount`, `hasPassword`, and
+the linked OAuth `providers`.
+
+## Creating an account
+
+```ts
+await goAuth.admin.users.create({ email, name, password, role: 'user' });
+```
+
+## Banning and unbanning
+
+```ts
+await goAuth.admin.users.ban({ userId });
+await goAuth.admin.users.unban({ userId });
+```
+
+A ban ends the user's sessions; their open tabs sign out with reason
+`banned`.
+
+## Acting on many accounts at once
+
+```ts
+const { succeeded, failed } = await goAuth.admin.users.bulkBan({ userIds });
+```
+
+`bulkBan`, `bulkUnban`, `bulkDelete` and `bulkRevokeSessions` take a list of
+ids and report per account: `succeeded` holds the ids that worked, `failed`
+the ones that did not, with the reason. Show both; a partial success is
+normal.
+
+## Ending an account's sessions
+
+```ts
+const { sessions } = await goAuth.admin.users.sessions.list({ userId });
+await goAuth.admin.users.sessions.revoke({ userId, sessionId });
+await goAuth.admin.users.sessions.revokeAll({ userId });
+```
+
+To see every active session across all accounts, use
+`goAuth.admin.sessions.list()`.
+
+In components, `useAdminSessions(params)` loads the same list.
+
+## Deleting an account
+
+```ts
+await goAuth.admin.users.delete({ userId });
+```
+
+go-auth will not ban, demote or delete the last admin (`last_admin`).
+
+## The rest of an account
+
+- Its organizations: `admin.users.orgs.list({ userId })`
+  (protected admin only).
+- Its audit trail: `admin.users.auditLogs.list({ userId })`. See [Audit
+  logs](/docs/sdk/nextjs/admin/audit-logs).
+- Its role: [Roles](/docs/sdk/nextjs/admin/roles#giving-an-account-a-role).

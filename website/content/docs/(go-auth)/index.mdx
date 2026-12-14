@@ -1,0 +1,68 @@
+---
+title: "Introduction"
+description: "What go-auth is, why it exists, what it does, and how it compares to rolling your own auth or using a hosted provider."
+icon: "BookOpen"
+---
+
+# Introduction
+
+A self-hosted authentication library for Go. Run it in your application against your database for registration, sessions, password recovery, email verification, invite-only signup, OAuth, organizations, administration, CSRF protection, rate limiting, and audit logging.
+
+<Callout type="warn" title="Pre-1.0: expect breaking changes">
+  go-auth is early and under active development. The public API (types, `With*` options, route paths, and JSON response shapes) can and will change without a deprecation period until a 1.0 release is tagged. Pin an exact version, read the changelog before upgrading, and do not treat this as a stable dependency yet.
+</Callout>
+
+Run [First working application](./guides/onboarding.mdx) to complete signup, verification, 2FA, a protected request and logout using the actual library.
+
+## Why it exists
+
+Use go-auth when you want authentication to run with your Go application and data to remain in your PostgreSQL, MySQL, or SQLite database. You own the deployment, configuration, and operational security.
+
+## What it does
+
+Authentication supports email/password, OAuth (Google and GitHub are built in), and invite-only signup. Sessions have a session token and refresh token, rotation, idle expiry, and an optional maximum lifetime. The library also provides account recovery, email verification, organizations, administrative operations, rate limiting, audit events, and structured logging.
+
+Use the supplied interfaces to replace email delivery, templates, OAuth providers, rate-limit storage, or audit sinks.
+
+## Comparison
+
+| | Rolling your own | Hosted auth-as-a-service | go-auth |
+|---|---|---|---|
+| Where your data lives | Your database | Their servers | Your database |
+| Ongoing cost | Infrastructure and maintenance | Provider and infrastructure pricing | Infrastructure and maintenance; no go-auth per-user fee |
+| Setup effort | Build and maintain the system | Integrate the provider | Integrate the library into your service and deployment |
+| Security responsibility | Your implementation and deployment | Provider configuration and application integration | Your application integration and deployment; evaluate the library against your requirements |
+| Network dependency at runtime | Depends on your integrations | Yes: auth calls leave your infrastructure | Database access; email, OAuth, and external audit delivery may also require network services |
+| Customization | Total, but you built it | Limited to what the provider exposes | Total: Go source you can read and fork if needed |
+
+## Features
+
+**Authentication**: email/password and OAuth registration and login, invite-only signup, optional required email verification, admin login separate from regular login.
+
+**Sessions**: dual-token (session + refresh) with rotation, idle timeout, absolute max lifetime, configurable grace window for racing refresh requests, and a debounce on activity tracking.
+
+**Account lifecycle**: forgot/reset password, change password, set password for OAuth-only accounts, change name, self-service and admin-initiated account deletion.
+
+**Organizations**: multi-tenant orgs with owner/admin/member roles, invites, and an active-org concept per session.
+
+**Admin**: list/detail/ban/unban/role-change/delete for users, per-user session listing and revocation, platform-wide org oversight, invite management, audit log viewing.
+
+
+**Security**: CSRF origin checking plus a double-submit cookie layer, both on by default, per-route rate limiting, configurable password policy, tri-state cookie `Secure` and email-link `http://` policy with per-environment defaults.
+
+**Audit logging**: off by default. Opt in for transaction-aware `audit_log` records and durable, at-least-once outbox delivery. Add external sinks such as Kafka, NATS, or the built-in webhook; custom sinks implement `EventSink` plus a finite batch-time bound so startup can validate the claim lease.
+
+**Logging**: a single structured `slog.Logger` used everywhere in the library (sessions, CSRF, rate limiting, audit, admin actions). Bring your own handler (JSON, text, or a third-party `slog` backend).
+
+**Extensibility**: every external dependency is a small interface you can replace: `OAuthProvider` for providers beyond the built-in two (Google, GitHub), `Mailer` for email delivery (Resend, Postmark, SES, your own SMTP client), `TemplateProvider` for your own email branding, `ratelimit.Store` for a distributed rate limiter, and `audit.EventSink` for custom audit destinations.
+
+**Storage**: PostgreSQL, MySQL, or SQLite, with the schema embedded in the library.
+
+## Next
+
+- [Installation](./installation.mdx): prerequisites and what you need before configuring
+- [Configuration](./configuration.mdx): every option, field by field
+- [TypeScript SDK](/docs/sdk/nextjs): a typed client for your frontend, with
+  guides for [Next.js](/docs/sdk/nextjs), [React](/docs/sdk/react),
+  [SSR apps](/docs/sdk/ssr) and [the plain SDK](/docs/sdk/client).
+  Pick yours from the menu at the top of the sidebar.

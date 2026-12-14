@@ -1,0 +1,66 @@
+---
+title: Overview
+description: Two ways to build an admin panel, and how go-auth decides what each operator may do.
+---
+
+## Two ways to reach the admin routes
+
+go-auth's `/admin/*` routes manage accounts, sessions, invitations,
+organizations and roles. The SDK reaches them in two ways.
+
+<Cards>
+  <Card title="With the user's own session" href="#with-the-users-own-session">
+    `goAuth.admin` on the normal client. An operator signs in like everyone
+    else, and their app role decides what they see. Best for most apps.
+  </Card>
+  <Card title="With a separate admin session" href="/docs/sdk/react/admin/admin-client">
+    `createGoAuthAdminClient`, for a panel with its own sign-in. Its session
+    is independent of the app's; both can be signed in at once.
+  </Card>
+</Cards>
+
+## With the user's own session
+
+```ts
+const access = await goAuth.access.get();
+
+if (access.can('goauth.app.users.read')) {
+  const { users } = await goAuth.admin.users.list({ search: 'ada', limit: 20 });
+}
+```
+
+With app permissions on, each admin route checks one permission against the
+signed-in user's app role. The built-in `admin` role may call all of them; a
+custom role only the ones it grants, such as `goauth.app.users.read`,
+`goauth.app.users.ban` or `goauth.app.roles.assign`. An operator role needs no
+separate sign-in.
+
+Without app permissions, the admin routes require `role: "admin"`.
+
+## What is refused, and why
+
+- A call the role does not allow fails with a `GoAuthError` whose code is
+  `forbidden`. With the admin hooks, a refused load lands in the hook's
+  `error`.
+- Organization oversight (`admin.orgs`, `admin.users.orgs`) and
+  `admin.permissions.library` are kept for the protected full-access admin
+  (`access.isFullAccess`).
+- `admin.orgs`, `admin.invites` and `admin.roles` / `admin.permissions` exist
+  only with the `organizations`, `invites` and `appPermissionManagement`
+  features on.
+
+Use [`canCall`](/docs/sdk/react/permissions/checking-a-method) to show only the controls a
+role may use, without repeating permission keys.
+
+In components, `<Can action={goAuth.admin.users.ban}>` does the same.
+
+## Everything an admin panel needs
+
+<Cards>
+  <Card title="Users" href="/docs/sdk/react/admin/users" description="Search, create, ban, delete, and manage sessions." />
+  <Card title="Roles" href="/docs/sdk/react/admin/roles" description="App roles, their permissions, and who has them." />
+  <Card title="Invitations" href="/docs/sdk/react/admin/invitations" description="Invite-only sign-up, one at a time or in bulk." />
+  <Card title="Organizations" href="/docs/sdk/react/admin/organizations" description="Oversee every organization and its members." />
+  <Card title="Audit logs" href="/docs/sdk/react/admin/audit-logs" description="Search the security event history." />
+  <Card title="Stats" href="/docs/sdk/react/admin/stats" description="Totals and daily sign-ups and sign-ins." />
+</Cards>

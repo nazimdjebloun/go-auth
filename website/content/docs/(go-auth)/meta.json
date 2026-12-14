@@ -1,0 +1,24 @@
+{
+  "title": "go-auth",
+  "root": true,
+  "icon": "Server",
+  "pages": [
+    "index",
+    "installation",
+    "schemas",
+    "migrations",
+    "migration-authoring",
+    "configuration",
+    "client-config",
+    "admin-client-config",
+    "guides",
+    "providers",
+    "routes",
+    "api-reference",
+    "error-handling",
+    "performance",
+    "architecture",
+    "security",
+    "changelog"
+  ]
+}

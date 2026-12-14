@@ -1,0 +1,53 @@
+---
+title: Go route handler
+description: Serve go-auth and your Go API from inside the Next.js app.
+---
+
+With `experimental.goRoutes` (Next.js 16.5 and later), your Go backend can
+live inside the Next.js app: one catch-all Go route handler serves go-auth
+and your API under `/api`.
+
+```go title="app/api/[...path]/route.go"
+package route
+
+import (
+	"net/http"
+
+	"example.com/app/internal/server" // builds goauth.New, auth.Mount(mux) and your routes
+)
+
+func GET(w http.ResponseWriter, r *http.Request)    { server.ServeHTTP(w, r) }
+func POST(w http.ResponseWriter, r *http.Request)   { server.ServeHTTP(w, r) }
+func PATCH(w http.ResponseWriter, r *http.Request)  { server.ServeHTTP(w, r) }
+func DELETE(w http.ResponseWriter, r *http.Request) { server.ServeHTTP(w, r) }
+```
+
+Both modules then use `baseUrl: '/api'`, and no rewrite is needed.
+
+## Getting it right
+
+<Accordions>
+  <Accordion title="Strip the /api prefix">
+    Next.js hands Go the full path, `/api/auth/me`. Mount go-auth behind
+    `http.StripPrefix("/api", ...)`.
+  </Accordion>
+  <Accordion title="Build go-auth once">
+    One process serves every request in production. Build go-auth on the
+    first request, with a `sync.Once` or a constructor guarded by a mutex,
+    never once per request.
+  </Accordion>
+  <Accordion title="Point BaseURL at the app">
+    Set go-auth's `BaseURL` to the app's origin, so links in emails and OAuth
+    callbacks come back to it.
+  </Accordion>
+  <Accordion title="Keep replace directives inside the project">
+    Next.js builds only Go modules inside the project, so a `replace`
+    directive must point inside it (`turbopack.root`).
+  </Accordion>
+</Accordions>
+
+<Callout title="The first request is slow in development">
+  The first request to `/api` compiles the Go route, which can take a minute.
+  [Next.js notes](/docs/sdk/nextjs/advanced/nextjs-notes#the-first-request-takes-a-while)
+  shows how to warm it up.
+</Callout>

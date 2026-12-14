@@ -1,0 +1,80 @@
+---
+title: Email address
+description: Verify an address, and change it with proof from both mailboxes.
+---
+
+## Verifying the address
+
+New accounts usually verify their address with an emailed code. During sign-up
+or sign-in that is the `verificationRequired` step, handled by
+[`pending.verify(code)`](/docs/sdk/nextjs/authentication/verification-codes).
+
+A signed-in user whose address is not verified yet (`user.isVerified` is
+false) can verify it from a settings page:
+
+```ts
+await goAuth.email.resendVerification(); // emails a new code
+await goAuth.email.verify({ code });
+```
+
+## Changing the address
+
+A change needs proof from both addresses: the current one and the new one.
+It needs the `emailChange` feature.
+
+<Steps>
+<Step>
+
+**Start the change** with the new address and the current password. go-auth
+emails a code to each address:
+
+```ts
+const { requestId, expiresAt } = await goAuth.email.change.request({ newEmail, password });
+```
+
+</Step>
+<Step>
+
+**Confirm it** with both codes:
+
+```ts
+await goAuth.email.change.confirm({ requestId, currentEmailCode, newEmailCode });
+```
+
+</Step>
+</Steps>
+
+Keep `requestId` in the component's state between the two steps:
+
+```tsx
+const [requestId, setRequestId] = useState<string | null>(null);
+const request = useAction(goAuth.email.change.request, {
+  onSuccess: ({ requestId }) => setRequestId(requestId),
+});
+const confirm = useAction(goAuth.email.change.confirm);
+```
+
+A successful change revokes every session, so the user is signed out with
+reason `email_changed` and signs in again with the new address. Their account,
+password, linked providers and memberships stay the same.
+
+## Resending a code or cancelling the change
+
+```ts
+await goAuth.email.change.resend({ requestId, destination: 'new' }); // or 'current'
+await goAuth.email.change.cancel({ requestId });
+```
+
+## Limits worth knowing
+
+- A request expires ten minutes after it starts; resending does not extend
+  it.
+- Five wrong confirmations use it up.
+- Each mailbox gets three resends, at least a minute apart.
+- Only the session that started a change can confirm, resend or cancel it.
+
+| Code | Means |
+| --- | --- |
+| `email_change_invalid` | A wrong code, a request that was cancelled or replaced, or one this session did not start. |
+| `email_change_expired` | The ten minutes ran out. Start again. |
+| `email_change_unavailable` | The new address is taken. |

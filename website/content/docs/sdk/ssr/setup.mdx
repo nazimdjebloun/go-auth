@@ -1,0 +1,70 @@
+---
+title: Setup
+description: One module for the browser, one for the server, and how each reaches go-auth.
+---
+
+<Files>
+  <Folder name="src" defaultOpen>
+    <Folder name="lib" defaultOpen>
+      <File name="go-auth.ts" />
+      <File name="go-auth.server.ts" />
+    </Folder>
+    <File name="go-auth.config.ts" />
+  </Folder>
+</Files>
+
+`go-auth.config.ts` is the [generated config](/docs/sdk/ssr/generated-config). Both
+modules use it.
+
+## The browser client
+
+```ts title="src/lib/go-auth.ts"
+import { createGoAuthClient } from '@go-auth/react';
+import { goAuthConfig } from '@/go-auth.config';
+
+export const goAuth = createGoAuthClient({ baseUrl: '/api', config: goAuthConfig });
+```
+
+This module is imported by components, so it runs in the browser and also
+while the server renders them. It holds nothing about a visitor until it
+reaches the browser. [The provider](/docs/sdk/ssr/browser/provider) explains why.
+
+## The server options
+
+The server functions take the request and an options object. Keep the
+options in one module so every call uses the same ones:
+
+```ts title="src/lib/go-auth.server.ts"
+import { goAuthConfig } from '@/go-auth.config';
+
+export const goAuthOptions = {
+  baseUrl: process.env.GOAUTH_URL!,
+  config: goAuthConfig,
+};
+```
+
+Name it with your framework's server-only convention (a `.server.ts`
+suffix, a `server/` folder) so it never reaches the browser bundle.
+
+## How each side reaches go-auth
+
+The two sides use different addresses.
+
+**The browser uses a path, such as `/api`.** Your app's server forwards it
+to go-auth, the way your framework does proxies or rewrites. The cookies
+are then first-party, set on your app's own domain.
+
+**The server uses go-auth's own address**, such as
+`http://localhost:8080`, in `GOAUTH_URL`. Server code cannot use a path: it
+has no page to resolve it against, and going through your own app would
+cost an extra hop.
+
+The server forwards the browser's cookies itself, so both sides act as the
+same visitor.
+
+## Allowing your app's origin
+
+go-auth checks where every write comes from. A write sent by your server on
+behalf of a visitor carries the visitor's `Origin`, your app's. Add that
+origin to `AllowedOrigins` in go-auth's browser config, unless it is already
+go-auth's `BaseURL`.

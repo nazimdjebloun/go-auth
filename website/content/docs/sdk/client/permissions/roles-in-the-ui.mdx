@@ -1,0 +1,38 @@
+---
+title: Roles in the UI
+description: Tell built-in roles from custom ones, and know which grants can change.
+---
+
+Role lists come back typed: `permissionKeys` and permission definitions carry
+your config's key types, so they go back into `setPermissions` without a cast.
+
+## Telling built-in roles from custom ones
+
+`systemKey` names go-auth's built-in roles. Custom roles have none.
+
+| Scope | `systemKey` values |
+| --- | --- |
+| App | `"platform_admin"`, `"user"` |
+| Organization | `"owner"`, `"admin"`, `"member"` |
+
+Two helpers follow go-auth's protection rules, so a role editor can disable
+the controls go-auth would refuse anyway:
+
+| Helper | True for | Means |
+| --- | --- | --- |
+| `isBuiltInRole(role)` | Every role with a `systemKey`. | go-auth refuses to rename, disable or delete it. |
+| `isFullAccessRole(role)` | `platform_admin`, an organization's `owner`. | Holds every permission; its grants cannot be edited. |
+
+```tsx
+import { isBuiltInRole, isFullAccessRole } from '@go-auth/client';
+
+<Button disabled={isBuiltInRole(role)}>Delete role</Button>
+<PermissionPicker readOnly={isFullAccessRole(role)} value={role.permissionKeys} />
+```
+
+Every other role's grants can be set with `roles.setPermissions`.
+
+## Where roles are managed
+
+- App roles: [Administration → Roles](/docs/sdk/client/admin/roles).
+- Organization roles: [Organizations → Roles](/docs/sdk/client/organizations/roles).

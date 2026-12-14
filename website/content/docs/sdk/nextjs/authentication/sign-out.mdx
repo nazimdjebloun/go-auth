@@ -1,0 +1,64 @@
+---
+title: Signing out
+description: End the session, and tell users why when they did not choose it.
+---
+
+```ts
+await goAuth.signOut();
+```
+
+The session ends, every open tab follows, and every piece of go-auth data
+the client cached is dropped.
+
+## Where the user goes next
+
+The provider's `afterSignOut` decides where the user lands after signing
+themselves out, and pages rendered on the server re-render on their own.
+[The provider](/docs/sdk/nextjs/browser/provider#what-happens-on-sign-out) covers both.
+
+## Telling users why a session ended
+
+Sessions also end on their own: they expire, get revoked from another
+device, or an admin bans the account. The client fires `signedOut` whatever
+the cause. Register a listener when you create the client:
+
+```ts
+import { createGoAuthClient, signOutMessage } from '@go-auth/nextjs';
+
+export const goAuth = createGoAuthClient({
+  baseUrl: '/api',
+  config: goAuthConfig,
+  on: {
+    signedOut: ({ reason }) => {
+      const message = signOutMessage(reason);
+      if (message) toast(message);
+    },
+  },
+});
+```
+
+## The reasons
+
+| `reason` | What happened | Default message |
+| --- | --- | --- |
+| `logout` | The user signed out in this tab. | none |
+| `revoked` | The user revoked this session. | none |
+| `expired` | The session ran out. | Your session ended. Sign in again. |
+| `banned` | An admin banned the account. | This account is banned. |
+| `account_deleted` | The account was deleted. | Your account was deleted. |
+| `email_changed` | The address changed, which ends every session. | Your email address changed. Sign in with the new address. |
+| `remote` | The user signed out in another tab. | You signed out in another tab. |
+
+`signOutMessage(reason)` returns `null` for the reasons the user chose, so
+nothing pops up after a deliberate sign-out.
+
+## Rewording the messages
+
+Pass your wording as the second argument. `null` silences a reason:
+
+```ts
+signOutMessage(reason, {
+  expired: 'You were away for a while. Please sign in again.',
+  remote: null,
+});
+```

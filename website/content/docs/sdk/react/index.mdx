@@ -1,0 +1,44 @@
+---
+title: Introduction
+description: go-auth in a React app that renders in the browser.
+icon: Sparkles
+---
+
+import { AppWindow, Download, Rocket, ShieldCheck } from 'lucide-react';
+
+`@go-auth/react` connects a React app to your go-auth backend. It gives you a
+typed client for every go-auth route, hooks that re-render when the session
+changes, and components for protected pages and permission checks.
+
+It is made for apps that render in the browser, whatever build tool or
+router you use. If your pages render on the server first, choose **Next.js**
+or **SSR apps** in the menu instead.
+
+```tsx
+function Greeting() {
+  const { user, isAuthenticated } = goAuth.useAuth();
+  return isAuthenticated ? <p>Hi {user.name}</p> : <a href="/login">Sign in</a>;
+}
+```
+
+## What it handles for you
+
+**Cookies and CSRF.** The session cookies stay HttpOnly and travel on their
+own. Writes fetch and send the CSRF token for you.
+
+**One auth state.** Loading, signed out, waiting for a code, signed in: one
+state, shared by every hook, and kept in sync across tabs.
+
+**Data that stays fresh.** Hooks for organizations, sessions and admin lists
+load once, share one request between components, and reload after the
+writes that change them.
+
+**Types from your backend.** Turned-off features disappear from the client,
+and permission keys are checked by the compiler.
+
+<Cards>
+  <Card icon={<Download />} title="Installation" href="/docs/sdk/react/installation" />
+  <Card icon={<Rocket />} title="Quickstart" href="/docs/sdk/react/quickstart" />
+  <Card icon={<AppWindow />} title="The provider" href="/docs/sdk/react/browser/provider" />
+  <Card icon={<ShieldCheck />} title="Permissions" href="/docs/sdk/react/permissions/checking-access" />
+</Cards>

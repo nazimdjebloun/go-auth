@@ -1,0 +1,122 @@
+---
+title: OAuth sign-in
+description: Sign in with GitHub, Google or any provider your backend registers.
+---
+
+OAuth takes two pages: the one with the button, and the callback page
+go-auth sends the user back to. Both run in the browser.
+
+## Showing a button per provider
+
+With a generated config, the providers your backend registered are in
+`goAuth.config.authentication.oauthProviders`, and `provider` accepts only
+those names.
+
+```ts
+for (const provider of goAuth.config.authentication.oauthProviders) {
+  // render a "Continue with {provider}" button
+}
+```
+
+## Starting the flow
+
+```ts
+await goAuth.oauth.start({
+  provider: 'github',
+  returnTo: new URLSearchParams(window.location.search).get('next'),
+});
+```
+
+`start` asks go-auth for the provider's authorization URL and sends the
+browser there.
+
+## Handling the callback
+
+go-auth sends the user back to `{BaseURL}/auth/callback` on your site. That
+page finishes the sign-in:
+
+```tsx title="app/auth/callback/page.tsx"
+'use client';
+
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { errorMessage } from '@go-auth/nextjs';
+import { goAuth } from '@/lib/go-auth';
+
+export default function OAuthCallback() {
+  const router = useRouter();
+
+  useEffect(() => {
+    goAuth.oauth.handleCallback().then(
+      (outcome) => {
+        if (outcome.step === 'two_factor' || outcome.step === 'verify_email' || outcome.step === 'verify_invite_email') {
+          router.replace('/login'); // the auth state holds the step: show the code form
+        } else {
+          router.replace(outcome.returnTo ?? '/dashboard');
+        }
+      },
+      (err) => router.replace(`/login?error=${encodeURIComponent(errorMessage(err))}`),
+    );
+  }, [router]);
+
+  return <p>Signing you in…</p>;
+}
+```
+
+`handleCallback()` reads the current URL, updates the auth state, and
+resolves with the outcome. It rejects with a `GoAuthError` when the provider
+flow failed.
+
+| `step` | Means |
+| --- | --- |
+| `authenticated` | Signed in. |
+| `linked` | A provider was linked to the signed-in account. |
+| `two_factor` | A code was emailed to finish signing in. |
+| `verify_email` | The address must be verified first. |
+| `verify_invite_email` | An OAuth invitation needs its emailed code. |
+
+## Coming back to the right page
+
+`returnTo` is kept in this tab's `sessionStorage` and handed back by
+`handleCallback`, but only if it is a path on your own site. For your own
+`?next=` handling, `safeRedirect(target, fallback)` applies the same check:
+
+```ts
+import { safeRedirect } from '@go-auth/nextjs';
+
+const destination = safeRedirect(new URLSearchParams(window.location.search).get('next'), '/dashboard');
+```
+
+## Linking more providers to an account
+
+A signed-in user can connect more providers, and remove them:
+
+```ts
+const { providers } = await goAuth.oauth.connected();
+
+await goAuth.oauth.link({ provider: 'google', returnTo: '/settings' });
+await goAuth.oauth.unlink({ provider: 'github' });
+```
+
+`link` navigates like `start`, and the callback then reports `linked`.
+go-auth refuses to unlink the last way to sign in, with
+`last_sign_in_method`.
+
+## Building the URLs without navigating
+
+| Helper | What it does |
+| --- | --- |
+| `oauth.authorizationUrl({ provider })` | The URL `start` navigates to, without navigating. |
+| `oauth.linkUrl({ provider })` | The URL `link` navigates to. |
+| `oauth.inviteUrl({ provider, code })` | The URL `startInvite` navigates to. |
+| `oauth.parseCallback(url)` | Reads an outcome from a callback URL without changing any state. |
+
+## Errors worth handling
+
+| Code | Means |
+| --- | --- |
+| `oauth_state_expired` | The user took too long at the provider. Start again. |
+| `oauth_state_invalid`, `oauth_state_used` | The callback was opened twice, or in another browser. Start again. |
+| `provider_error` | The provider refused or failed. |
+| `provider_in_use` | That provider account is linked to another user. |
+| `provider_already_linked` | That provider account is already linked to this user. |

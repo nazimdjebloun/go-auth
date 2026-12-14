@@ -1,0 +1,88 @@
+---
+title: Protecting pages
+description: Keep signed-out visitors off a page, and signed-in users off the sign-in page.
+---
+
+How you protect a page depends on where it renders.
+
+**Pages rendered on the server** check the session before any HTML is sent:
+`requireSession()` in the page, with `proxy.ts` in front. [Reading the
+session](/docs/sdk/nextjs/server/reading-the-session) and [proxy.ts](/docs/sdk/nextjs/server/proxy) cover
+them.
+
+**Pages rendered in the browser** use the two components on this page. They
+work from the session the browser client holds.
+
+## Pages only signed-in users can see
+
+`<RequireAuth>` renders its children for a signed-in user. Anyone else is
+sent to the sign-in page, with `?next=` set to the page they were on.
+
+```tsx title="app/(app)/layout.tsx"
+'use client';
+
+import { RequireAuth } from '@go-auth/nextjs';
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return <RequireAuth loading={<Spinner />}>{children}</RequireAuth>;
+}
+```
+
+A user whose session ends while they are on the page is sent to sign in too,
+with `?next=` so they come back. A user who signs out on purpose gets no
+`?next=`, so whoever signs in next does not land on their page.
+
+<TypeTable
+  type={{
+    signInPath: { description: 'The sign-in page.', type: 'string', default: '"/login"' },
+    loading: { description: 'Shown while the session loads and while redirecting.', type: 'ReactNode' },
+    error: {
+      description: 'For a session that could not be loaded (offline, a server error), which is not the same as signed out.',
+      type: '(error: Error, retry: () => void) => ReactNode',
+    },
+  }}
+/>
+
+## Pages only for visitors
+
+`<GuestOnly>` is for the sign-in and sign-up pages. It shows its children to
+anyone who is not signed in, including a visitor who still has to enter an
+emailed code. Once they are signed in, on arrival or when the form
+succeeds, it sends them to `?next=` if that is a page on this site, else to
+`redirectTo`.
+
+```tsx title="app/login/page.tsx"
+'use client';
+
+import { GuestOnly } from '@go-auth/nextjs';
+
+export default function LoginPage() {
+  return (
+    <GuestOnly redirectTo="/dashboard">
+      <SignInForm />
+    </GuestOnly>
+  );
+}
+```
+
+The form calls `goAuth.signIn.email(...)` and does nothing else when it
+succeeds. The guard handles the redirect.
+
+<TypeTable
+  type={{
+    redirectTo: { description: 'Where a signed-in visitor goes when the URL has no usable ?next=.', type: 'string', default: '"/"' },
+    loading: { description: 'Shown while the session loads and while redirecting.', type: 'ReactNode' },
+  }}
+/>
+
+## Linking to the sign-in page yourself
+
+`signInHref(signInPath, returnTo)` builds the same `?next=` link, for a
+"Sign in to accept this invitation" button and the like:
+
+```tsx
+import Link from 'next/link';
+import { signInHref } from '@go-auth/nextjs';
+
+<Link href={signInHref('/login', `/invites/${code}`)}>Sign in to accept</Link>;
+```

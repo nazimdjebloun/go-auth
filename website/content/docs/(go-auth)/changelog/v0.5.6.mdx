@@ -1,0 +1,592 @@
+---
+title: "v0.5.6"
+description: "Permissions as code, service-only backends, session-bound capabilities, configuration diagnostics, and authorization/migration fixes."
+date: "2026-11-28"
+---
+
+Changes since v0.5.5, including the permission-catalog redesign and its follow-up
+security, migration, documentation and test fixes. This release includes breaking
+Go and HTTP integration changes; review the compatibility section before upgrading.
+
+## Permissions declared in code
+
+- Declare business permissions with distinct `permission.AppPermission` and
+  `permission.OrgPermission` values through the existing
+  `AppPermissionsConfig.Permissions` and `OrgPermissionsConfig.Permissions` fields.
+  Scope comes from the type/configuration; cross-scope placement fails compilation.
+  Names remain required. Library catalogs are merged internally and always installed;
+  applications cannot register reserved `goauth.app.*` or `goauth.org.*` keys.
+- Permission guards, scope helpers and `AuthorizeOrg` accept typed
+  declarations. Unknown keys deny access and log an error, including for full
+  access roles. Business keys do not require an `app.` or `org.` prefix.
+- In browser mode, the permission route guards (`goauth.AppPermission`,
+  `goauth.OrgPermission` and `goauth.ActiveOrgPermission`) panic during route
+  setup for a scope/key absent from the catalog captured by `New`. The panic names the scope and quoted key. This
+  in-memory check performs no SQL and grants nothing: installed/enabled state,
+  membership and grants remain request-time checks. Service-only HTTP keeps its
+  `503 http_disabled`. See
+  [permission guard setup](../guides/application-routes.mdx#permission-guard-setup).
+- Startup validates declarations before database work and synchronizes definitions
+  additively in one transaction. IDs, grants and operational enabled state survive;
+  code owns names/descriptions. Removed keys remain stored but inert in that binary.
+  Re-declaring the same key intentionally restores surviving grants, subject to
+  current role boundaries. A rename creates a new permission; there is no alias or
+  automatic pruning/orphan marking.
+- `DefaultFor(permission.AppUser)` and
+  `DefaultFor(permission.OrgAdmin, permission.OrgMember)` grant to existing built-in
+  roles only. Defaults reach existing roles once when a definition is first inserted.
+  New orgs use current code defaults. Later changes and syncs do not restore revoked
+  grants or bump role revisions. Insertion receipts diagnose defaults added too late
+  to affect existing roles; they do not define new-org policy. Custom roles are
+  created/granted operationally, not seeded from templates.
+- Owner and platform administrator retain SystemKey-based full access to declared,
+  installed, enabled definitions and protected identity/grants. Built-in user/admin/
+  member metadata and deletion remain protected, while their grants are editable.
+  App user accepts business permissions only; org member additionally accepts exactly
+  `goauth.org.organization.read` and `goauth.org.members.read`. Every other library
+  key is denied to those baseline roles, including forbidden legacy grants.
+- Grant edits, account/member assignments and invitations enforce current delegation
+  ceilings. Org admins cannot edit their own shared admin role. Organization deletion
+  remains owner-only; ownership transitions, last-owner/admin protections and MFA
+  assurance remain non-delegable/current-state checks.
+
+See [app permissions](../guides/app-permissions.mdx),
+[org permissions](../guides/org-permissions.mdx) and the updated client guides.
+
+## Provisioning and startup
+
+- `goauth.SyncPermissions(ctx, cfg)` provisions the compiled catalog without starting
+  workers or HTTP; `auth.SyncPermissions(ctx)` reconciles an existing instance.
+  Explicit calls always reconcile, even when the fingerprint matches, repairing
+  missing definitions while preserving existing rows and default revocations.
+  Destroyed grant/insertion history cannot be reconstructed.
+- Startup alone uses a fingerprint fast path with no mutation locks/writes when
+  unchanged. The fingerprint covers the library release and merged built-in/business
+  declarations, metadata and defaults. Changed catalogs serialize under users-first
+  and catalog locks, recheck the fingerprint, and upsert in sorted order on all three
+  SQL backends. Mixed compatible binary versions can contend and alternate the stored
+  fingerprint during a rollout; definitions/grants are not deleted.
+- `WithStartupTimeout(time.Duration)` configures the shared constructor deadline,
+  default 10 seconds. Failures clean up owned workers/resources. Large installations
+  can pre-provision with their own compiled catalog and a longer context. Startup
+  warns about disabled/missing declared definitions and late defaults; disabled rows
+  deny checks, including administrator checks.
+- A failed startup schema check in `New` or `SyncPermissions` now names the command
+  that resolves it instead of the layered migration diagnostic. An empty database
+  says to run `go tool goauth migrate` rather than to adopt a baseline; an
+  untracked database names the conflicting object and the `migrate adopt` command;
+  dirty and revision-mismatch states point to `migrate status` or pending
+  migrations. The new `ErrSchemaNotInstalled` identifies the empty case and also
+  matches `ErrUntrackedSchema`, so existing `errors.Is` checks keep working. The CLI
+  explains an empty database the same way and names conflicting objects.
+
+## Go services, actors and tenant scopes
+
+- `WithTransport(TransportServices)` constructs Go services for RPC handlers, workers
+  and application-owned transports without browser routes/cookies/CSRF wiring or owned
+  HTTP rate-limit stores. Browser remains the default. Service-only mode does not
+  relax credential, verification, MFA, binding or permission policy; HTTP surfaces
+  fail closed. Application transports supply their own security chain.
+- Added session-bound `api.Actor`, actor extraction helpers and validated org scopes.
+  Actor identity fields cannot be populated from JSON. `Actor.ForOrg` selects an org
+  for a subsequent check; it does not grant membership. Tenant-owned data queries
+  still require the authorized org ID in their predicates.
+- `auth.Account(actor)` exposes actor-bound self-service. `Services()` exposes
+  ordinary flows/management; `Trusted()` explicitly exposes lower-level backend
+  primitives and audit access. Account operations recheck current session ownership,
+  liveness and account policy, and derive target user/session fields internally.
+  Retaining an actor/account handle does not retain revoked authority.
+
+See [service capabilities](../guides/service-capabilities.mdx) and
+[service-only backends](../guides/service-only.mdx).
+
+## Configuration and browser integration
+
+- Added structured `ConfigError` / `ConfigIssue` diagnostics with public field paths,
+  issue codes and aggregated static validation errors. Use `errors.As` to inspect
+  them; submitted credentials are omitted. Connection/schema/integration startup
+  errors remain separate from static configuration issues.
+- Configuration issue messages now name Go fields, constants and options instead of
+  snake_case keys that do not exist in the Go API, and drop section prefixes the
+  field path already states: `App.BaseURL: base_url is required` becomes
+  `App.BaseURL: required for browser mode, email and OAuth providers; ...`. Required
+  first-run settings (`App.Name`, `App.BaseURL`, `App.Database`,
+  `Browser.AllowedOrigins`, `Secret`, `Authentication`) include a copyable example.
+  An unset `Browser.APIURL` is no longer reported alongside a missing
+  `App.BaseURL`. Field paths and issue codes are unchanged; code that matched
+  message text must match `Field` and `Code` instead.
+- An unset `App.Environment` still applies production rules, but issues caused by
+  them (HTTPS origins, a required mailer, `TLSNone`, `mailer.Log`, insecure
+  cookies) now end with `App.Environment is unset and defaults to EnvironmentProd`
+  and the `EnvironmentDev` setting for local development. The configuration keeps
+  the unset value internally; descriptions still report `prod`.
+- Added detached, redacted effective descriptions through `Config.Describe()` and
+  `Auth.Describe()`, including transport, capabilities and scoped permission
+  declarations. Descriptions omit secrets, DSNs and live integration objects; they
+  are not connectivity/health checks or importable configurations.
+- Database configuration now requires an explicit supported driver and exactly one
+  of URL, DB or Pool. Borrowed pgx pools require PostgreSQL. Construction checks
+  readiness/schema compatibility while preserving caller ownership of borrowed
+  connections. Invalid/conflicting sources fail validation rather than being chosen
+  implicitly.
+- `BrowserConfig.CORS` adds application headers, exposed headers and methods to the
+  built-in policy. Defaults remain available; origin, credential, CSRF and protected
+  header constraints are preserved. Repeated browser configuration replaces its
+  section and copies mutable inputs.
+- Added `Auth.Handle(mux, pattern, handler)` and `Auth.HandleFunc`, which register
+  a `ServeMux` route and wrap it with `Protect`, so the pattern is written once.
+  Like `Mount`, they also register the path's exact `OPTIONS` route once per mux,
+  so application preflights no longer need `auth.CORS` around the mux. Use
+  `auth.CORS` for routes registered another way, such as `Protect` on a
+  third-party router.
+- CORS layers are idempotent: nesting `Mount`, `Protect` and `auth.CORS`, as the
+  documentation previously recommended, no longer repeats `Vary: Origin` on every
+  response. `Vary: Origin` is now also sent for absent or unlisted origins, whose
+  responses differ by omitting CORS grants.
+- `Protect` no longer answers silently when the caller's router sends it a request
+  its pattern does not match, usually a typo between the two pattern strings. It
+  responds with a JSON `404 not_found` instead of ServeMux's plain-text 404, and
+  the first such request per wrapper logs an error naming the pattern, the
+  router's pattern, the method and the path. A matching path with another method
+  now gets `405 Method Not Allowed` instead of a plain-text 404, without spending
+  the route's rate budget.
+- Added `Auth.JSONErrors(mux)`, an optional wrapper that answers ServeMux's own
+  404 and 405 under `/auth/` and `/admin/` in the JSON envelope
+  (`not_found`, `method_not_allowed`), keeping `Allow` and adding CORS headers.
+  It registers no routes, so application routes and sub-routers under those
+  prefixes are unaffected. Without it, unknown paths and wrong methods keep
+  ServeMux's plain-text answers.
+- CSRF rejections now say how to recover. `csrf_token_mismatch`, usually a token
+  kept from before sign-in, explains that the token rotates on sign-in, sign-out
+  and credential changes; all three CSRF codes point to `GET /auth/csrf-token`.
+  Codes and statuses are unchanged.
+
+## Correctness and authorization fixes
+
+- Successful password signup remains successful after the account commits even if
+  verification rendering/preparation/delivery fails. HTTP returns the verification
+  continuation with `verificationDelivery` (`sent`, `not_sent`, or `failed`) instead
+  of reporting failed account creation. Skipped sends/cooldowns and rollback paths
+  are distinguished. OAuth verification continuations also report delivery status.
+- Effective-permission inspection enforces session/MFA assurance and checks target
+  existence. Administrator seeding uses guarded app-role assignment/revisions.
+  Org authorization HTTP inputs reject non-canonical UUID representations.
+- App/org grant replacement uses bounded multi-row inserts and requires a
+  transaction. Fixed PostgreSQL shared-role locking and role-user counting queries.
+- Migration lock acquisition consistently preserves `ErrMigrationLockTimeout`,
+  context deadlines and driver causes, including expiry during connection
+  preparation. Caller cancellation remains distinguishable. Deterministic and
+  parallel-load regressions cover the original timeout-classification failure.
+- `GET /admin/orgs/{orgID}/members` returns each member's complete account.
+  Its query loaded only part of the user, so `twoFactorEnabled` was always
+  `false`, `orgOwnerCount` always `0`, and `verifiedAt`, `bannedAt` and
+  `lastLoginAt` were always missing.
+- A session's `refreshExpiresAt` and `lastActiveAt` are omitted when unset
+  instead of encoding as `0001-01-01T00:00:00Z`.
+
+## Session refresh fixes
+
+- Transparent session refresh now works in browsers. The session cookie expires
+  with its token, so browsers deleted it exactly when a refresh was due, and the
+  auth middleware rejected the request without consulting the refresh cookie. A
+  valid refresh cookie alone, or with an unknown or expired session token, now
+  renews the session on any authenticated request. A session cookie from another
+  session context is still rejected outright.
+- Requests racing to refresh the same token inside `GraceWindow`, such as the
+  calls a page load fires at once, all succeed. The first rotates the token and
+  sets cookies; the others authenticate as the rotated session without new
+  cookies. Previously they got `401`, which clients treat as signed out. A
+  previous token after the window still revokes the session as suspected replay.
+  The routine in-window reuse now logs at debug instead of warn.
+- When the middleware's refresh is rejected (idle session, passed deadline,
+  revoked or unknown token), the response clears both cookies, as
+  `POST /auth/refresh` does, so page gates stop treating the browser as signed
+  in. Backend failures and lost races leave cookies in place.
+- `POST /auth/refresh` answers a lost race with `200` and the rotated session
+  instead of `409 token_already_rotated`, and no longer clears cookies in that
+  case or on a backend failure, where it could delete the winner's new cookies.
+  It still clears them when the refresh token is rejected.
+- A rotated refresh cookie now expires with the session's fixed refresh deadline
+  instead of a full `RefreshTokenTTL` from the rotation.
+- Corrected the session lifetime documentation: `TTL` is the lifetime of each
+  session token, not an absolute limit. A session lasts at most
+  `RefreshTokenTTL` plus one `TTL` after sign-in, or `MaxLifetime`. The defaults
+  are unchanged; with `TTL` and `RefreshTokenTTL` both 30 days, sessions still
+  end 30 days after sign-in. The Next.js cookie-presence middleware examples now
+  treat a refresh cookie as signed in.
+
+## Database upgrade
+
+Apply schema revision 6, `000006_v0.5.6_001.sql`, before starting the updated binary.
+Stop old auth traffic/workers for this incompatible schema change.
+
+- Organization definitions become shared across orgs. Duplicates retain a
+  deterministic original ID; role grants retain tenant/role/actor/timestamp metadata
+  while referencing the shared ID. Former admin/member presets are materialized
+  without changing role revisions; Redis cache-version columns are preserved.
+- The migration automatically rejects differing per-org `is_enabled` values before
+  its journal entry or any DDL. Errors list every conflicting row and dialect-safe
+  reconciliation SQL. No separate precheck script is required or shipped.
+  Operators choose the intended state only if conflicts exist.
+- Completion-only checks verify seeded definitions, receipts, grants and the catalog
+  singleton during execution/verified repair. Permanent/precondition checks reject
+  leftover backup tables. MySQL structure-only repair cannot accept incomplete
+  one-time data; later legitimate revocations still pass ordinary verification.
+  PostgreSQL/SQLite failure paths roll back transactionally; MySQL DDL requires the
+  documented manual recovery procedure rather than blind replay.
+- Published migrations 1–5 retain their identities, including the historical
+  `000004_v0.6.0_001.sql` already present in v0.5.5. The upcoming library release is
+  v0.5.6. The unpublished revision-6 filename is finalized for that release.
+
+See [migration and rollout instructions](../migrations.mdx#revision-6-permissions-as-code).
+
+## Removed and compatibility changes
+
+- Removed definition create/patch/delete and library install/remove HTTP/service
+  writers, their API inputs/audit events/rate-limit entries, frontend setup forms,
+  and the stock CLI `permissions seed/update` commands. The CLI cannot see a host
+  application's compiled catalog. Catalog/list/read and role-grant management remain.
+- Removed six obsolete definition-writer error constants and the unreachable
+  `unknown_library_permission` response. Update integrations that referenced them.
+- A request with no session cookie now gets `401 unauthorized` with
+  `Sign in required` instead of `session_expired` with `Missing session cookie`.
+  `session_expired` now means only that a presented session expired and could not
+  be refreshed, so a first visit no longer reads as an expired session. The status
+  is unchanged; frontends that map `session_expired` to "please sign in" should
+  map `unauthorized` the same way.
+- Every JSON route now rejects fields it does not declare. Login, registration and
+  the other core routes used to ignore them silently, while authorization and
+  email-change routes already rejected them. A body with an unknown field, a
+  `null` or non-object body, or trailing data gets `400 invalid_json`, and the
+  message names the problem, such as `Unknown field "username"` or
+  `Field "name" must be a string`, instead of `Invalid request body`. Clients
+  that send extra fields, such as a form's confirmation field on
+  `POST /auth/register`, must drop them.
+- `NewConfig` rejects a `RateLimit.Routes` or `RateLimit.DisabledRoutes` pattern
+  under `/auth/` or `/admin/` that matches no rate-limited go-auth route but is a
+  few edits from one. A misspelled `POST /auth/logn` used to be accepted and never
+  matched, leaving login on its default limit; it now fails as
+  `RateLimit.Routes["POST /auth/logn"]` with `did you mean "POST /auth/login"?`.
+  Naming a go-auth route that has no rate limiter, such as `PUT /auth/name`, is
+  rejected because the rate would never apply. Broad patterns, and application
+  routes under those prefixes that aren't near a go-auth route, are unchanged.
+  Rate-limit patterns are the one configuration value an issue quotes.
+- A disabled feature now answers the same way everywhere: `503` with a
+  `*_disabled` code. `email_change_disabled` moves from `403` to `503`,
+  `method_disabled` (a sign-in method turned off in configuration) moves from
+  `405` to `503`, and the organization handlers answer `503 organizations_disabled` instead of
+  `404 not_found` "Organizations not enabled", matching the organization
+  middleware. Added `domain.ErrOrganizationsDisabled`; its message is now
+  "Organizations are disabled".
+- Path parameters are named after what they identify, the same way on every
+  route: `{userID}`, `{sessionID}`, `{orgID}`, `{inviteID}`, `{roleID}`,
+  `{requestID}` and `{provider}`. The admin user routes move from `{id}` to
+  `{userID}` (`DELETE /admin/users/{userID}/sessions/{sessionID}` was
+  `{id}/sessions/{sessionId}`), `/admin/authorization/users/{id}` to `{userID}`,
+  `DELETE /auth/sessions/{id}` to `{sessionID}` and `/admin/invites/{id}` to
+  `{inviteID}`. URLs are unchanged. A custom router that calls `auth.Handler`
+  must pass the new pattern and set `PathValue` under the new names; the old
+  pattern returns `nil, false`. `WithRateLimitRoute` with the old names still
+  overrides the route, because it now replaces the default entry whatever its
+  wildcard names. A `RateLimit.Routes` table that holds both spellings fails
+  `NewConfig` with `names the same route as`, instead of an unexplained
+  conflicting-pattern issue.
+- `POST /auth/resend-verification` is removed; `POST /auth/verify-email/resend`
+  now serves both callers. Send no body (or `{}`) while signed in to resend to
+  the signed-in account and get `codeSent`/`expiresAt` as before; send
+  `{"email": "..."}` to resend by address with the generic reply, which wins
+  even when the request carries a session. With neither, the route answers
+  `401 unauthorized`. Both kinds of resend now share one 3/min rate-limit counter
+  per client instead of 3/min each.
+- Route authorization is now one set of guard values passed to `Handle`,
+  `HandleFunc`, `Protect` or the new `Require`, instead of twelve `Auth` methods
+  in four shapes. The guards always run after authentication, so a forgotten
+  or reversed wrapper can no longer answer `403 forbidden` to a request without
+  a session, or to a signed-in admin. Removed: `RequireAdmin`, `RequireAppPermission`,
+  `RequireOrg`, `RequireActiveOrg`, `RequireOrgPermission`,
+  `RequireActiveOrgPermission`, `RequireOrgScope`, `RequireActiveOrgScope`,
+  `RequireOrgPermissionScope`, `RequireActiveOrgPermissionScope`,
+  `ProtectOrgScope` and `ProtectActiveOrgScope`. Replace them as follows:
+
+  | Before | After |
+  |---|---|
+  | `auth.Handle(mux, p, auth.RequireAdmin(h))` | `auth.Handle(mux, p, h, goauth.Admin())` |
+  | `auth.Handle(mux, p, auth.RequireAppPermission(k)(h))` | `auth.Handle(mux, p, h, goauth.AppPermission(k))` |
+  | `auth.CORS(auth.RequireCSRF(auth.RequireAuth(auth.RequireActiveOrg(r)(h))))` | `auth.Handle(mux, p, h, goauth.ActiveOrgRole(r))` |
+  | `mux.Handle(p, auth.ProtectOrgScope(p, k, fn))` | `auth.HandleOrg(mux, p, fn, goauth.OrgPermission(k))` |
+  | `auth.Protect(p, auth.RequireActiveOrgScope(r, fn))` | `auth.ProtectOrg(p, fn, goauth.ActiveOrgRole(r))` |
+  | `auth.RequireAuth(auth.RequireAdmin(h))` on chi | `auth.Require(goauth.Admin())(h)` |
+
+  The organization guards are `OrgRole`, `OrgPermission` (organization from
+  `{orgID}`), `ActiveOrgRole` and `ActiveOrgPermission` (the session's active
+  organization). `HandleOrg` and `ProtectOrg` require one as a separate argument,
+  and guards that mix the two sources on one route panic at setup, as do nil
+  guards and invalid roles. Permission keys are still checked against the
+  catalog at setup.
+- Twenty `api` types are renamed so every input name starts with its verb and
+  matches the method it feeds. `Own` still marks the
+  `Account(actor)` version and `Admin` the platform-admin twin of an
+  operation. The fields are unchanged.
+
+  | Before | After |
+  |---|---|
+  | `TwoFactorVerifyInput` | `VerifyTwoFactorInput` |
+  | `TwoFactorResendInput` | `ResendTwoFactorInput` |
+  | `TwoFactorEnableInput` | `EnableTwoFactorInput` |
+  | `TwoFactorDisableInput` | `DisableTwoFactorInput` |
+  | `TwoFactorSettingsChallengeInput` | `RequestTwoFactorChallengeInput` |
+  | `SessionPageInput` | `ListOwnSessionsInput` |
+  | `RevokeUserSessionInput` | `AdminRevokeUserSessionInput` |
+  | `RevokeUserSessionsInput` | `AdminRevokeUserSessionsInput` |
+  | `StatsRangeInput` | `GetRegistrationTrendInput` |
+  | `LoginActivityInput` | `GetLoginActivityInput` |
+  | `OAuthCallbackInput` | `CompleteOAuthCallbackInput` |
+  | `OAuthLinkInput` | `InitiateOAuthLinkInput` |
+  | `OAuthUnlinkInput` | `UnlinkOAuthInput` |
+  | `OAuthInviteInput` | `InitiateOAuthInviteInput` |
+  | `OAuthInviteVerifyInput` | `VerifyOAuthInviteEmailInput` |
+  | `TwoFactorVerifyResult` | `VerifyTwoFactorResult` |
+  | `AcceptInviteInput` | `AcceptOrgInviteInput` |
+  | `BulkInviteEmailsInput` | `BulkSendInvitesInput` |
+  | `CompleteInviteInput` | `CompleteInviteRegistrationInput` |
+  | `CompleteInviteResult` | `CompleteInviteRegistrationResult` |
+
+  `NewCompleteInviteResult` is now `NewCompleteInviteRegistrationResult`, and the
+  unused `ListSessionsResult` type is removed.
+- `Trusted().Session.Create` refuses a banned user with `domain.ErrUserBanned`
+  and a missing one with `domain.ErrUserNotFound`. Before, it issued a session
+  for a banned account; the ban still held because every session validation
+  rechecks it, but the trusted caller got no error.
+- `auth.Authenticate(ctx, rawSessionToken)` replaces `GetActor`, `GetSession`
+  and `CheckSession`. It returns a `goauth.Authentication` with the `Actor`,
+  `User` and `Session`, from the same single lookup. Its error says why a
+  credential failed (`domain.ErrSessionExpired`, which `IsSessionError`
+  reports, `ErrUserBanned` or `ErrEmailNotVerified`), where `CheckSession`
+  only returned `false`.
+
+  | Before | After |
+  |---|---|
+  | `actor, err := auth.GetActor(ctx, raw)` | `a, err := auth.Authenticate(ctx, raw)`, then `a.Actor` |
+  | `user, session, err := auth.GetSession(ctx, raw)` | `a, err := auth.Authenticate(ctx, raw)`, then `a.User`, `a.Session` |
+  | `if auth.CheckSession(ctx, raw) {` | `if _, err := auth.Authenticate(ctx, raw); err == nil {` |
+- `auth.Account(actor).Profile.Get(ctx)` returns the bound account as it is
+  now, after the same session, ownership and access checks as the other
+  account operations. Go callers no longer need a raw-token lookup or the HTTP
+  request context to read the current user. When email
+  verification is required, an unverified account gets `ErrEmailNotVerified`.
+- `SetSessionCookies` takes the result that issued the session instead of
+  three strings, which compiled in any order:
+  `auth.SetSessionCookies(w, r, result)`. It accepts `*api.SessionResult`,
+  `*api.LoginResult`, `*api.RegisterResult`, `*api.CompleteInviteRegistrationResult`,
+  `*api.VerifyTwoFactorResult` and `*api.OAuthCallbackResult`, each of which
+  now has a `Credentials()` method, or an `api.SessionCredentials` with named
+  fields. A result that issued no session, such as a login waiting for a second
+  factor, returns the new `goauth.ErrNoSessionIssued` and writes nothing.
+
+  | Before | After |
+  |---|---|
+  | `auth.SetSessionCookies(w, r, res.Session.ID, res.SessionToken, res.RefreshToken)` | `auth.SetSessionCookies(w, r, res)` |
+  | `auth.SetSessionCookies(w, r, id, token, refresh)` | `auth.SetSessionCookies(w, r, api.SessionCredentials{SessionID: id, SessionToken: token, RefreshToken: refresh})` |
+- Result types no longer serialize raw credentials. `SessionToken` and
+  `RefreshToken` on `LoginResult`, `RegisterResult`, `CompleteInviteRegistrationResult`,
+  `OAuthCallbackResult`, `SessionResult` and `VerifyTwoFactorResult`,
+  `ChallengeResult.BindingToken` and `OAuthInitiation.State` are tagged
+  `json:"-"`. Before, encoding one of these results put the tokens in the body,
+  and the untagged types also used PascalCase keys. Those types now have
+  camelCase tags, and zero `time.Time` fields such as `twoFactorExpiresAt` use
+  `omitzero`, so they are left out instead of encoded as
+  `0001-01-01T00:00:00Z`. The built-in handlers already sent
+  `api.AuthenticationResponse`, so their responses are unchanged.
+- `GET /auth/orgs/{orgID}/members` no longer shows fellow members each
+  other's accounts. Each member's `user` is now only `id`, `email` and
+  `name`. Before, any member holding `goauth.org.members.read`, which the
+  member role has by default, received every member's platform role or
+  `appRoleId`, ban and verification status, `twoFactorEnabled`,
+  `orgOwnerCount` and account timestamps. The membership fields (`role`,
+  `orgRoleId`, `joinedAt`, ...) are unchanged, and
+  `GET /admin/orgs/{orgID}/members` still returns full accounts.
+  In Go, `Services().Org.ListMembers` and `Trusted().Org.ListMembers` return
+  `api.ListMembersResult` with `[]api.OrgMemberView`, whose `User` is an
+  `*api.MemberProfile`; `api.NewOrgMemberView` builds one from a
+  `domain.OrgMemberDetail`. `AdminListOrgMembers` returns the new
+  `api.AdminListOrgMembersResult`, which keeps `[]domain.OrgMemberDetail`.
+- `goauth.New` takes a context: `goauth.New(ctx, cfg)`. Startup ends at that
+  context's deadline or cancellation, or after `WithStartupTimeout`,
+  whichever comes first, so a stop signal no longer waits out a startup that
+  cannot reach the database. Background workers do not inherit the context.
+  The `SyncPermissions` hint in the startup error appears only when
+  `WithStartupTimeout` fires, not when the caller's context ends.
+- `auth.Close()` returns an error, and the new `auth.Shutdown(ctx) error`
+  takes the deadline from its caller. Before, `Close` returned nothing, gave
+  audit work a fixed five seconds and dropped its timeout, only logged a
+  database close error, and waited without limit for the recovery worker and
+  maintenance, so a mailer that ignored cancellation could hang shutdown.
+  `Shutdown` stops the workers together, waits until `ctx` ends, closes what
+  go-auth owns either way, and returns the joined failures, naming any worker
+  still running and wrapping `context.DeadlineExceeded`. `Close` is
+  `Shutdown` with a five-second deadline, so `Auth` is an `io.Closer`, and
+  `defer auth.Close()` still compiles. Only the first call does the work.
+  `t.Cleanup(auth.Close)` no longer compiles because `Close` now returns an
+  error; use `t.Cleanup(func() { _ = auth.Close() })` or check the error.
+
+  | Before | After |
+  |---|---|
+  | `auth, err := goauth.New(cfg)` | `auth, err := goauth.New(ctx, cfg)` |
+  | `auth.Close()` | `err := auth.Shutdown(ctx)`, or `err := auth.Close()` for a five-second deadline |
+- The `middleware` context accessors drop their `Get` and `FromContext`
+  affixes; the package name already says where they read from. Behavior is
+  unchanged. `middleware.Actor` is the one to use for services; `User` and
+  `Session` return the records for a handler that needs one of their fields.
+  `CSRFTokenFromContext` keeps its name.
+
+  | Before | After |
+  |---|---|
+  | `middleware.ActorFromContext(ctx)` | `middleware.Actor(ctx)` |
+  | `middleware.GetUserFromContext(ctx)` | `middleware.User(ctx)` |
+  | `middleware.GetSessionFromContext(ctx)` | `middleware.Session(ctx)` |
+  | `middleware.GetOrgID(ctx)` | `middleware.OrgID(ctx)` |
+  | `middleware.GetOrgRole(ctx)` | `middleware.OrgRole(ctx)` |
+- The `middleware` package now only reads the authenticated request: `Actor`,
+  `User`, `Session`, `OrgID`, `OrgRole`, `CSRFTokenFromContext` and
+  `CSRFHeaderName`. Everything else it exported moved to an internal package:
+  `AuthMiddleware`, `RequireRole`, `RequireAdminSession`,
+  `RequireVerifiedEmail`, `RequireOrgMember`, `RequireOrgRole`,
+  `RequireActiveOrg`, the checker-based `RequireAppPermission`,
+  `RequireOrgPermission`, `RequireActiveOrgPermission` and
+  `RequireProtectedAppAdmin`, `OriginCheck`, `CSRFToken`, `RotateCSRFToken`,
+  `CORS`, `ClientIP`, `RateLimit`, `BrowserSession`, the cookie helpers, and
+  their config and checker types. go-auth uses them exactly as before; each
+  job has an `Auth` equivalent that is already wired to your configuration.
+  Before, an application could assemble them by hand with settings that
+  drifted from its go-auth configuration, and some, such as `RequireRole`
+  with app permissions on, denied everyone. `goauth.CORSConfig` still works.
+
+  | Before | After |
+  |---|---|
+  | `middleware.OriginCheck(origins, …)` or `middleware.CSRFToken(cfg)` around a route | `auth.RequireCSRF(handler)`, or `auth.Protect`/`Handle` |
+  | `middleware.RequireAppPermission(checker, key)` | the `goauth.AppPermission(key)` guard with `Protect`/`Handle` |
+  | `middleware.RequireOrgRole`, `RequireOrgMember`, `RequireActiveOrg` | the `goauth.OrgRole`/`ActiveOrgRole` guards, or `ProtectOrg`/`HandleOrg` |
+  | `middleware.AuthMiddleware(…)` | `auth.RequireAuth(handler)` |
+  | `middleware.CORS(…)`, `middleware.RateLimit(…)` | `auth.CORS(handler)`, `auth.RateLimit(handler)` |
+  | `middleware.ContextWithUser(ctx, u)` in a test | `middlewaretest.WithIdentity(ctx, u, s)` |
+- The setters `ContextWithUser` and `ContextWithSession` left `middleware`. A
+  test that fakes a signed-in caller uses the new test-only package
+  `middleware/middlewaretest`: `WithIdentity(ctx, user, session)` and
+  `WithOrg(ctx, orgID, role)`. Your handlers trust whatever these contexts
+  carry, so the package name keeps them out of production code.
+- `Trusted().AuditLog` is a `TrustedAuditOperations` instead of the storage
+  interface `port.AuditLogRepository`. It has `List`, `Count`, `Get` and
+  `CountByDay` taking the new `api.ListAuditLogsInput` (IDs only, newest
+  first, `Limit` 0 selects 50 and larger values are capped at 200), and
+  `Get` returns the new `domain.ErrAuditLogNotFound`
+  (`audit_log_not_found`, 404) instead of a nil entry. `port.AuditLogFilter`
+  field `Types` is `EventTypes` there, matching `AdminListAuditLogsInput`.
+- `port` keeps only the extension points an application implements:
+  `Mailer`, `OAuthProvider` and `OAuthProfile`, `TemplateProvider` with its
+  template data types, `TemplateResult`, `EmailTemplateType` and
+  `URLValidator`, and `Hasher` and `PasswordInputLimiter`. The storage
+  interfaces moved to an internal package: every repository interface and
+  its filter and input types, `TxManager`, `TokenGenerator`,
+  `SnapshotCache`, the recovery queue types, `ErrDuplicateKey` and
+  `ErrRefreshTokenReused`. No option ever accepted them, since go-auth's
+  storage is SQL-only, so only code that implemented or called them directly
+  is affected. The `token` package is internal too. Together this removes
+  241 exported names.
+- Every parameter of the `Services()`, `Account(actor)` and `Trusted()`
+  capability interfaces is named, so godoc and editor hints show what a bare
+  string is, for example `DeleteAccount(ctx, password string)`,
+  `ConfirmDeleteAccount(ctx, code string)` and `LeaveOrg(ctx, orgID string)`.
+  The two-factor settings action is typed: `RequestSettingsChallenge` takes
+  `api.TwoFactorEnable` or `api.TwoFactorDisable`, and
+  `RequestTwoFactorChallengeInput.Action` is an `api.TwoFactorAction`. A
+  string literal such as `"enable"` still compiles; a `string` variable needs
+  a conversion. The JSON body of `POST /auth/2fa/settings/challenge` is unchanged.
+- A capability whose feature is off is no longer nil, so calling it can no
+  longer panic. Every field of `Services()`, `Account(actor)` and `Trusted()` is
+  set; a disabled one returns its feature's error from every method:
+  `domain.ErrEmailChangeDisabled`, `ErrOrganizationsDisabled`,
+  `ErrAppPermissionsDisabled`, `ErrOrgPermissionsDisabled`, or the new
+  `ErrOAuthDisabled` (`oauth_disabled`, 503) when no OAuth provider is
+  configured. Code that detected a feature with `auth.Services().Org == nil`
+  must use `auth.Describe().Capabilities.Organizations` (or `errors.Is` on the
+  call's error) instead, because the comparison is now always false.
+- Self-service email changes moved to `auth.Account(actor).Email`
+  (`RequestChange`, `ConfirmChange`, `ResendChange`, `CancelChange`), next to
+  the other self-service operations. The `Auth` shortcuts `RequestEmailChange`,
+  `ConfirmEmailChange`, `ResendEmailChange` and `CancelEmailChange` are removed,
+  and so is `api.EmailChangeActor`: `Services().Email` inputs take `api.Actor`.
+  `auth.CompleteInviteRegistration` is removed too; call
+  `auth.Services().Invite.CompleteInviteRegistration`. `Login` and `Register`
+  remain on `Auth`.
+
+  | Before | After |
+  |---|---|
+  | `auth.RequestEmailChange(ctx, api.RequestEmailChangeInput{Actor: api.EmailChangeActor{UserID: u, SessionID: s}, NewEmail: e, Password: p})` | `auth.Account(actor).Email.RequestChange(ctx, api.RequestOwnEmailChangeInput{NewEmail: e, Password: p})` |
+  | `auth.CancelEmailChange(ctx, api.CancelEmailChangeInput{Actor: ..., RequestID: id})` | `auth.Account(actor).Email.CancelChange(ctx, id)` |
+  | `auth.CompleteInviteRegistration(ctx, in)` | `auth.Services().Invite.CompleteInviteRegistration(ctx, in)` |
+- `CheckAppPermissionInput.PermissionKey` and `CheckOrgPermissionInput.PermissionKey`
+  are removed. Pass the declaration instead: replace
+  `PermissionKey: "projects.read"` with `Permission: ReadProjects`, the value
+  declared in the configuration.
+- Default roles are typed per scope, so `permission.Org(...).DefaultFor(permission.AppUser)`
+  no longer compiles; before, it failed only when the configuration loaded.
+  `AppPermission.DefaultFor` takes `permission.AppDefaultRole` (`AppUser`) and
+  `OrgPermission.DefaultFor` takes `permission.OrgDefaultRole` (`OrgAdmin`,
+  `OrgMember`). The shared `permission.Role` type is removed; application code
+  that only passes the constants needs no change. The scope constants are renamed
+  `permission.AppScope` → `permission.ScopeApp` and `permission.OrgScope` →
+  `permission.ScopeOrg`, so `permission.OrgScope` no longer shares a name with
+  the `goauth.OrgScope` tenant struct. `Describe()` still reports `defaultFor`
+  as strings such as `"org:member"`.
+- A route guard for a feature that is turned off now panics at setup instead of
+  answering `503` on every request: `AppPermission` without `WithAppPermissions`,
+  `OrgRole` or `ActiveOrgRole` without `WithOrganizations`, and `OrgPermission`
+  or `ActiveOrgPermission` without `WithOrgPermissions`. The panic names the
+  guard and the option to enable, for example `goauth: AppPermission("tasks.read")
+  used but app permissions are disabled; enable WithAppPermissions`. Register
+  such routes only when the feature is enabled. Service-only instances keep
+  their `503`.
+- Update guard and check calls to typed permissions and migrate target-based
+  self-service calls to `Account(actor)` or deliberately trusted backend wiring.
+  Baseline user/member roles no longer gain authority from forbidden library grants.
+- An `Auth` permission guard built with an undeclared, mistyped, malformed or zero
+  key now panics while the router is constructed instead of starting an endpoint
+  that denies every request. Reuse the declaration registered in
+  `AppPermissionsConfig.Permissions`/`OrgPermissionsConfig.Permissions`; library
+  built-in keys need no application declaration.
+- The module's minimum Go version is now `go 1.26.0`, the real floor of its code
+  and dependencies, instead of a patch-level `go 1.26.10` that forced consuming
+  modules onto that exact toolchain. A `toolchain go1.26.11` line keeps this
+  repository's own builds on the patched release; Go ignores it when go-auth is a
+  dependency. Applications should still build with the latest 1.26 patch release,
+  1.26.11 or later, which fixes GO-2026-6859 in `net/http`.
+- Run the CLI from a consuming module with `go get -tool
+  github.com/nazimdjebloun/go-auth/cmd/goauth`, then `go tool goauth ...`. The
+  previously documented `go run github.com/nazimdjebloun/go-auth/cmd/goauth` fails
+  there with `missing go.sum entry` errors for the CLI's dependencies.
+- Removed the old in-repository onboarding/Redis example executables and refreshed
+  integration, configuration, security and client documentation. The permissions
+  example uses Go declarations/typed guards and read-only definition displays.
+
+## Maintenance and verification
+
+- Added all-dialect populated upgrades with pre-existing built-in copies, reject-on-
+  conflict checks, MySQL partial/dirty repair cases, preset drift detection, explicit
+  sync repair, baseline escalation tests, concurrent/idempotent startup sync and
+  once-only/current-code default regressions. Scoped compiler fixtures verify wrong
+  placement fails at compilation. Permission decisions continue to use live SQL.
+- Fixed lint findings without adding suppressions, including fixture credentials,
+  cookie attributes and checked cleanup. CI uses Ubuntu 26.04 and tmpfs-backed
+  MySQL fixtures, gates heavy jobs behind fast checks, and pins govulncheck v1.9.0.
+  A `minimum-go` job builds and vets with exactly Go 1.26.0 to keep the declared
+  minimum accurate.
+  Backend tooling records required-test, race, coverage and skip evidence.
+- `domain/testdata/json_fields.golden` pins the JSON keys of every `domain`
+  type. Domain types are also response bodies, so a new storage field fails
+  `TestJSONContract` until it is tagged `json:"-"` or accepted with
+  `go test ./domain -run JSONContract -update`.
+- `testdata/public_api.golden` pins every exported name in every public
+  package, including methods and interface methods. A new export fails
+  `TestPublicAPISurface` until it is accepted with
+  `go test . -run PublicAPISurface -update-public-api`, so the public surface
+  grows only on purpose.

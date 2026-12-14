@@ -1,0 +1,68 @@
+---
+title: Your own Go routes
+description: Call your Go API with go-auth's cookies, CSRF handling and error decoding.
+---
+
+## Calling your own routes
+
+Your Go handlers sit behind go-auth's middleware, so they need the same
+cookies and CSRF token. `goAuth.request` sends them:
+
+```ts
+const projects = await goAuth.request<Project[]>({ method: 'GET', path: '/projects' });
+await goAuth.request({ method: 'POST', path: '/projects', body: { name } });
+```
+
+`path` is relative to `baseUrl`. You get the same JSON encoding, error
+decoding and `GoAuthError`s as the SDK's own methods, and a session-lost error
+signs the store out.
+
+Caching and reloading that data is up to your app. The SDK only sends the
+request.
+
+In a server component, `(await goAuthServer.readOnlyClient()).request(...)`
+calls your routes with the visitor's session, for reads. In a server action,
+use `goAuthServer.client()`.
+
+## Telling the client what changed
+
+When your route changes go-auth data through the Go services, say so with
+`changes`, and the data showing it reloads as after the SDK's own writes. A "join with a code" route that adds the user to an organization:
+
+```ts
+await goAuth.request({
+  method: 'POST',
+  path: '/join',
+  body: { code },
+  changes: [['orgs']],
+});
+```
+
+`changes` takes cache key prefixes. They are never sent to the server; the
+client emits them after the request succeeds (or fails with
+`revision_mismatch`).
+
+| Prefix | Covers |
+| --- | --- |
+| `["sessions"]` | The user's sessions. |
+| `["access"]` | The user's app access. |
+| `["orgs"]` | The list of the user's organizations. |
+| `["org", orgId]` | That organization and its members, invites, roles and access. |
+| `["app"]` | App roles and permissions. |
+| `["admin"]` | Every admin list. |
+
+Changes made without a request from this client, such as a billing webhook
+removing a member, show when that data reloads: when it is shown again more
+than 5 seconds after it loaded, or on `refetch`.
+
+## Calling another origin
+
+`path` can be an absolute URL. go-auth's credentials (the CSRF token, the
+admin session header, forwarded cookies and `Origin`) go only to the base
+URL's origin. A URL on another origin gets none of them, and `fetch`'s
+default `credentials`.
+
+## Sending something other than JSON
+
+For uploads, downloads, or a library that wants a `fetch` function, use
+[`goAuth.fetch`](/docs/sdk/nextjs/advanced/fetch).

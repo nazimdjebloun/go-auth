@@ -1,0 +1,56 @@
+---
+title: Overview
+description: Every built-in route, generated from the OpenAPI document go-auth publishes.
+icon: BookOpen
+---
+
+import { Cookie, ShieldCheck, TriangleAlert } from 'lucide-react';
+
+These pages come straight from
+[`openapi/openapi.json`](https://github.com/nazimdjebloun/go-auth/blob/main/openapi/openapi.json),
+the document go-auth builds from the same route table that mounts its routes.
+Each page shows one operation: its parameters, its request body, every
+response it can send, and a request you can copy.
+
+The reference document turns every feature on, so it lists routes your
+configuration may not mount. To see only yours, get the document from your
+own configuration as shown in [OpenAPI](../routes/openapi.mdx).
+
+## Before you call a route
+
+Three rules apply everywhere, so the operation pages don't repeat them.
+
+<Cards>
+  <Card icon={<Cookie />} title="Sessions travel in cookies">
+    The browser sends `goauth_session` and `goauth_refresh` on its own. Call
+    with `credentials: "include"`, never put a token in a body.
+  </Card>
+  <Card icon={<ShieldCheck />} title="Writes need a CSRF token">
+    Read one from `GET /auth/csrf-token` and send it in `X-CSRF-Token`, along
+    with an allowed `Origin`.
+  </Card>
+  <Card icon={<TriangleAlert />} title="Errors share one shape">
+    Every failure is `{"error": code, "message": text}`. The codes are listed
+    in [Error handling](../error-handling.mdx).
+  </Card>
+</Cards>
+
+## Sections
+
+<Cards>
+  <Card title="Signing in" href="/docs/api-reference/sign-in/csrf.token" description="CSRF, sign-up, sign-in, invites and sign-out." />
+  <Card title="Two-factor" href="/docs/api-reference/two-factor/twoFactor.verify" description="The sign-in code, and turning two-factor on or off." />
+  <Card title="Account" href="/docs/api-reference/account/access.get" description="Name, app access and account deletion." />
+  <Card title="Email" href="/docs/api-reference/email/email.verify" description="Verifying an address and changing it." />
+  <Card title="Password" href="/docs/api-reference/password/password.change" description="Changing, resetting and setting a password." />
+  <Card title="Sessions" href="/docs/api-reference/sessions/sessions.list" description="Listing and revoking your own sessions." />
+  <Card title="OAuth" href="/docs/api-reference/oauth/oauth.authorizationUrl" description="Provider sign-in, linking and invitations." />
+  <Card title="Organizations" href="/docs/api-reference/organizations/orgs.list" description="Organizations, members, invites and org roles." />
+  <Card title="Admin" href="/docs/api-reference/admin/users/admin.users.list" description="Users, sessions, organizations, invites, roles, audit logs and stats." />
+</Cards>
+
+<Callout title="Using TypeScript?">
+  The TypeScript SDK wraps every one of these routes, handles the cookies and
+  CSRF tokens for you, and types every response. Start from your framework:
+  [Next.js](/docs/sdk/nextjs), [React](/docs/sdk/react), [SSR apps](/docs/sdk/ssr) or [the plain SDK](/docs/sdk/client).
+</Callout>

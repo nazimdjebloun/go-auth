@@ -1,0 +1,62 @@
+---
+title: Invites
+description: Invite people into an organization by email.
+---
+
+Org admins invite by email. go-auth sends the code, and the invited person
+accepts it after signing in (or signing up) with that address. Sending needs
+a mailer configured in go-auth.
+
+## Inviting someone by email
+
+```ts
+await goAuth.orgs.invites.create({ orgId, email: 'new-hire@example.com', role: 'member' });
+```
+
+`role` is `admin` or `member`, or a custom role object when custom roles are
+on. An invite cannot make someone an owner; promote them after they join.
+
+## Accepting an invite
+
+The person signs in with the invited address, then:
+
+```ts
+await goAuth.orgs.invites.accept({ code });
+```
+
+The organization comes from the code.
+
+`useOrganizations()` reloads, so the new team appears in the user's list
+right away.
+
+| Code | Means |
+| --- | --- |
+| `org_invite_expired` | The code is wrong, already used or expired. |
+| `org_invite_email_mismatch` | Signed in as a different address than the invited one. |
+
+### When the visitor is not signed in yet
+
+They need to sign in, or create an account, first. Send them to your
+sign-in page with a link back to the accept page.
+
+[`signInHref`](/docs/sdk/nextjs/browser/protecting-pages#linking-to-the-sign-in-page-yourself)
+builds that link:
+
+```tsx
+<Link href={signInHref('/login', `/invites/${code}`)}>Sign in to accept</Link>
+```
+
+## Managing pending invites
+
+```tsx
+import { useOrgInvites } from '@go-auth/nextjs';
+
+const { data: invites, total } = useOrgInvites(orgId, { status: 'pending' });
+```
+
+`status` is `pending` or `expired`. Resend or withdraw one:
+
+```ts
+await goAuth.orgs.invites.resend({ orgId, inviteId });
+await goAuth.orgs.invites.delete({ orgId, inviteId });
+```

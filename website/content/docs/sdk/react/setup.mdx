@@ -1,0 +1,60 @@
+---
+title: Setup
+description: Create the client once and wrap the app in the provider.
+---
+
+## Creating the client
+
+Create the client once, in a module of its own, with this package's
+`createGoAuthClient`. It returns the client with hooks attached, typed by
+your [generated config](/docs/sdk/react/generated-config):
+
+```ts title="src/lib/go-auth.ts"
+import { createGoAuthClient } from '@go-auth/react';
+import { goAuthConfig } from '@/go-auth.config';
+
+export const goAuth = createGoAuthClient({
+  baseUrl: '/api',
+  config: goAuthConfig,
+});
+```
+
+Import `goAuth` wherever you need it: `goAuth.signIn.email(...)` to act,
+`goAuth.useAuth()` to read.
+
+## Choosing `baseUrl`
+
+`baseUrl` is where go-auth answers, as the browser sees it.
+
+**A path, such as `/api`.** Your dev server, or the server that hosts the
+built app in production, forwards that path to go-auth. The cookies are then
+first-party, which is the simplest setup and works in every browser.
+
+**A full URL, such as `https://auth.example.com`.** go-auth runs on its own
+domain. Add the app's origin to `AllowedOrigins` in go-auth's browser config
+so it accepts the app's requests.
+
+## Adding the provider
+
+```tsx title="src/main.tsx"
+import { createRoot } from 'react-dom/client';
+import { GoAuthProvider } from '@go-auth/react';
+import { goAuth } from '@/lib/go-auth';
+import { App } from './app';
+
+createRoot(document.getElementById('root')!).render(
+  <GoAuthProvider client={goAuth}>
+    <App />
+  </GoAuthProvider>,
+);
+```
+
+The provider loads the session once and gives every hook below it the
+client. [The provider](/docs/sdk/react/browser/provider) lists its options.
+
+## Two kinds of hooks
+
+| Where they live | Examples | Why there |
+| --- | --- | --- |
+| On the client | `goAuth.useAuth()`, `goAuth.useUser()`, `goAuth.useCan()`, `goAuth.useOrgAccess()` | They are typed by your config: your user type and permission keys. |
+| Plain imports | `useOrganizations()`, `useSessions()`, `useAdminUsers()` | Their data does not depend on the config, so they use the provider's client. |

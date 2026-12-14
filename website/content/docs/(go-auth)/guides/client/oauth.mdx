@@ -1,0 +1,68 @@
+---
+title: "OAuth linking"
+description: "oauthApi — link, unlink, and list connected OAuth providers on an existing account, built on the apiRequest helper."
+icon: "Cable"
+---
+
+# OAuth linking client
+
+Wraps every endpoint from the [OAuth linking](../oauth.mdx) guide into `oauthApi`, built on the [`apiRequest`](./index.mdx) helper.
+
+<include>../../../../shared/sdk-note.mdx</include>
+
+```ts
+// lib/api/oauth.ts
+import { apiRequest } from "./client";
+
+const API_BASE = "/api";
+
+export const oauthApi = {
+  link: async (provider: string) => {
+    const { url } = await apiRequest(API_BASE, "POST", `/auth/oauth/${provider}/link`);
+    window.location.href = url;
+  },
+
+  unlink: (provider: string) =>
+    apiRequest(API_BASE, "POST", `/auth/oauth/${provider}/unlink`),
+
+  listConnected: () => apiRequest(API_BASE, "GET", "/auth/oauth/providers"),
+};
+```
+
+## Link provider
+
+For admin sign-in, handle `step=two_factor` on the `/auth/callback`
+landing page before refreshing the logged-in user. Read `challengeId` and
+`expiresAt`, show the existing 2FA form, and post `{ challengeId, code }` to
+`/auth/2fa/verify` using `apiRequest` and the same cookie jar. The callback sets
+the HttpOnly binding cookie; session cookies are issued only after verification.
+
+```tsx
+// Settings page — "Connect GitHub" button
+<button onClick={() => oauthApi.link("github")}>Connect GitHub</button>
+```
+
+## Unlink provider
+
+```ts
+try {
+  await oauthApi.unlink("github");
+} catch (err) {
+  if (err.error === "last_sign_in_method") {
+    // prompt the user to set a password first — see the Security client
+  }
+}
+```
+
+## List connected providers
+
+```ts
+const { providers } = await oauthApi.listConnected();
+// providers.map(p => p.provider) — e.g. ["github", "google"]
+```
+
+## Next
+
+- [Setup](./index.mdx) — the `apiRequest` helper this is built on
+- [OAuth linking](../oauth.mdx) — full request/response/error reference
+- [Security client](./security.mdx) — setting a password before unlinking the last provider

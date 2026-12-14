@@ -1,0 +1,25 @@
+{
+  "title": "React",
+  "icon": "Atom",
+  "root": true,
+  "pages": [
+    "---Get started---",
+    "index",
+    "installation",
+    "setup",
+    "quickstart",
+    "generated-config",
+    "packages",
+    "---React---",
+    "browser",
+    "---Guides---",
+    "authentication",
+    "account",
+    "organizations",
+    "permissions",
+    "data",
+    "admin",
+    "---Going further---",
+    "advanced"
+  ]
+}

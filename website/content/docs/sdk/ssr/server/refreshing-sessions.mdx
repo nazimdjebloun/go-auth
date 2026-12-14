@@ -1,0 +1,58 @@
+---
+title: Refreshing sessions
+description: Renew expired sessions in middleware, so pages only ever see signed in or signed out.
+---
+
+Middleware runs before the page and can set cookies, which makes it the
+place to renew an expired session. `refreshSession` asks go-auth who is
+signed in, using the browser's cookies. go-auth renews the session if it
+needs to, and the new cookies go to `setCookie`.
+
+```ts title="src/middleware.server.ts"
+import { refreshSession } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function middleware(request: Request) {
+  const headers = new Headers();
+  const result = await refreshSession(request, { ...goAuthOptions, setCookie: headers });
+
+  // Render the page with result.cookie as its Cookie header,
+  // and send `headers` to the browser with the response.
+}
+```
+
+## What it answers
+
+`signedIn`, `signedOut` or `verificationRequired`, never `refreshRequired`:
+that is the case it exists to settle. The result has `user` and `session`
+like `getSession`'s.
+
+It also returns **`cookie`**: the request's `Cookie` header with go-auth's
+new cookies applied. The page rendered after the middleware must read the
+session with it, because the cookies the browser sent may hold the one
+go-auth just replaced. How you pass it on depends on your framework: usually
+by rewriting the request's headers before handing it to the page.
+
+## What it costs
+
+One request to go-auth when the visitor has a session or refresh cookie, and
+none otherwise. Run the middleware only on the pages that need a session,
+and skip go-auth's own path and your static files.
+
+## Redirecting in the same place
+
+Middleware is also the cheapest place to keep visitors off pages:
+
+```ts
+if (result.status === 'signedOut' && url.pathname.startsWith('/dashboard')) {
+  headers.set('Location', `/login?next=${encodeURIComponent(url.pathname)}`);
+  return new Response(null, { status: 303, headers });
+}
+```
+
+Keep the check in the page's loader as well. A change to which paths the
+middleware runs on can leave a page uncovered.
+
+## Options
+
+`createServerClient`'s options, plus [`cookieNames`](/docs/sdk/ssr/server/cookie-names).

@@ -1,0 +1,31 @@
+---
+title: Installation
+description: Install the SDK package for your app, with the package manager you use.
+---
+
+React apps that render in the browser install one package. It includes the
+client, the provider, the hooks and the components.
+
+```npm
+npm install @go-auth/react
+```
+
+It needs React 18 or later. Any build setup works, as long as the app renders
+in the browser. If your pages render on the server first, pick **SSR apps** or **Next.js** in the menu instead.
+
+## The `go-auth` command
+
+The package also installs a small command, `go-auth`. Its one job is to write
+the [generated config](/docs/sdk/react/generated-config), a TypeScript module that describes
+your Go setup so the client can be typed from it. You run it once during
+setup and again whenever your Go configuration changes.
+
+## What you need on the Go side
+
+A go-auth backend on v0.5.9 or later, reachable from your app. The SDK is
+generated from that release's routes. [Compatibility](/docs/sdk/react/advanced/compatibility)
+explains how the two stay in step.
+
+## Next step
+
+[Set up the client](/docs/sdk/react/setup) and connect it to your backend.

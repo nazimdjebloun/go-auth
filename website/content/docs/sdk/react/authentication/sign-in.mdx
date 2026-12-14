@@ -1,0 +1,57 @@
+---
+title: Signing in
+description: Sign in with an email and a password, and handle the steps that can follow.
+---
+
+```ts
+const result = await goAuth.signIn.email({ email, password });
+```
+
+## What can happen next
+
+The result says what happens next in `step`:
+
+| `step` | Means | Auth state |
+| --- | --- | --- |
+| `authenticated` | Signed in. | `signedIn` |
+| `two_factor` | go-auth emailed a code to finish signing in. | `twoFactorRequired` |
+| `verify_email` | The address must be verified first. | `verificationRequired` |
+
+You rarely branch on `step` yourself. The [sign-in
+page](/docs/sdk/react/browser/sign-in-page) renders from the auth state, which already
+says which step is waiting.
+
+## Showing a wrong password
+
+A failed sign-in rejects with a `GoAuthError`. `errorMessage` words it, and
+lets you replace go-auth's message for any code:
+
+```ts
+import { errorMessage } from '@go-auth/react';
+
+try {
+  await goAuth.signIn.email({ email, password });
+} catch (err) {
+  setError(errorMessage(err, { credentials_invalid: 'Wrong email or password.' }));
+}
+```
+
+With `useAction`, the same message is in `signIn.errorMessage`, and the
+provider's `messages` prop rewords codes for every form at once.
+
+| Code | Means |
+| --- | --- |
+| `credentials_invalid` | Wrong password, unknown address, or an account that only signs in with OAuth. go-auth answers the same for all three on purpose. |
+| `rate_limit_exceeded` | Too many attempts. `err.retryAfter` says how long to wait. |
+
+## Fetching the session yourself
+
+`goAuth.getSession()` fetches the current user and session
+(`GET /auth/me`). You rarely call it: the store loads the session and keeps
+it current.
+
+## Signing in as someone else
+
+Signing in while already signed in replaces the session. The client fires
+`signedIn` for the new user, and every piece of data it cached for the
+previous user is dropped.

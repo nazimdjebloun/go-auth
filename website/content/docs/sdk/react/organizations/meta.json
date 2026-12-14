@@ -1,0 +1,10 @@
+{
+  "title": "Organizations",
+  "icon": "Building2",
+  "pages": [
+    "index",
+    "members",
+    "invites",
+    "roles"
+  ]
+}

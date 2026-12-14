@@ -1,0 +1,72 @@
+---
+title: Checking access
+description: Read what the signed-in user may do, with keys checked at compile time.
+---
+
+go-auth has two permission scopes: the **app** (what a user may do across your
+product, such as administering accounts) and each **organization** (what a
+member may do inside one team). The client reads both the same way.
+
+## Reading the user's access
+
+```ts
+const appAccess = await goAuth.access.get();
+const orgAccess = await goAuth.orgs.getAccess({ orgId });
+
+if (orgAccess.can('projects.manage')) {
+  showProjectSettings();
+}
+```
+
+| Method | True when |
+| --- | --- |
+| `can(key)` | The role holds the key. |
+| `canAll(keys)` | It holds every key. |
+| `canAny(keys)` | It holds at least one. |
+
+The result also carries `role`, `permissionKeys` and `isFullAccess`, which is
+true for go-auth's protected full-access roles (the app's admin, an
+organization's owner).
+
+In components, the [permission hooks and `<Can>`](/docs/sdk/react/permissions/hooks-and-can)
+load and cache the same data for you.
+
+## Keys checked by the compiler
+
+With a [generated config](/docs/sdk/react/generated-config), every check accepts only
+the keys your backend declares plus go-auth's built-in ones:
+
+```ts
+orgAccess.can('projects.manage'); // ok
+orgAccess.can('projects.mange'); // type error
+```
+
+Remove a permission from your Go config, regenerate, and every check that
+still uses it stops compiling.
+
+To name the type of an access result, import it from the config:
+
+```ts
+import type { AppAccess, OrgAccess } from '@/go-auth.config';
+```
+
+Without a generated config, derive it from the client:
+`OrgAccessOf<typeof goAuth>` and `AppAccessOf<typeof goAuth>`.
+
+## Keeping access data in your own cache
+
+`can`, `canAll` and `canAny` are non-enumerable, so the object still
+serializes as go-auth's JSON. A cache that copies objects into new plain
+ones drops them. Turn that copying off for access data, or use the
+standalone helpers on plain data:
+
+```ts
+import { hasAllPermissions, hasAnyPermission, hasPermission } from '@go-auth/react';
+
+hasPermission(access, 'projects.manage');
+```
+
+<Callout title="Checks shape the UI">
+  Hiding a button keeps the interface honest; it does not protect anything.
+  go-auth checks every request again, and your own Go routes should check too.
+</Callout>

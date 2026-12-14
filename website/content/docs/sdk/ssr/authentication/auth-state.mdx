@@ -1,0 +1,70 @@
+---
+title: Auth state
+description: The one state that says whether someone is signed in, and how it stays current.
+---
+
+The client keeps a single auth state in `goAuth.store`. Every sign-in,
+sign-out and code step updates it, and everything that shows the session
+reads from it.
+
+## The five statuses
+
+| `status` | Means | Fields set |
+| --- | --- | --- |
+| `loading` | The session is not loaded yet. | |
+| `signedOut` | No session. | `notice`, or `null` |
+| `twoFactorRequired` | A sign-in is waiting for an emailed code. | `twoFactor` |
+| `verificationRequired` | The email address needs verifying. | `verification` |
+| `signedIn` | Signed in. | `user`, `session` |
+
+Every state also has `isLoading`, `isAuthenticated` and `error`. Checking
+`isAuthenticated` or `status` narrows `user` and `session` to non-null.
+
+## Reading it
+
+In components, `goAuth.useAuth()` returns the state and re-renders when it
+changes:
+
+```tsx
+const { status, user, isAuthenticated } = goAuth.useAuth();
+```
+
+[The signed-in user](/docs/sdk/ssr/browser/signed-in-user) covers the hook in detail.
+Outside components, read the store directly with the methods below.
+
+| Method | What it does |
+| --- | --- |
+| `store.init()` | Loads the session once. Never rejects: when go-auth is unreachable it settles as `signedOut` with `error` set. Calling it again retries. |
+| `store.reload()` | Loads the session again now. Rejects on failure. |
+| `store.revalidate()` | Reloads only when worth it: at most every 5 seconds, and only with a session to check. Meant for navigation. |
+| `store.getSnapshot()` | Returns the current state. |
+| `store.subscribe(listener)` | Calls `listener(state)` on every change, and returns a function that stops it. |
+
+The provider calls `store.init()` for you.
+
+The `error` field is what lets you tell "offline" from "signed out".
+
+## How it stays current
+
+You never need to poll. The store keeps itself up to date:
+
+- **Across tabs.** Tabs share the state through `BroadcastChannel`, so
+  signing out in one signs out all of them. Turn it off with
+  `crossTab: false`.
+- **When the user comes back.** When the tab is focused or shown again, or
+  the network returns, the store reloads the session, at most every 5
+  seconds. A session revoked or an account banned elsewhere is noticed.
+  Turn it off with `revalidateOnFocus: false`.
+
+## Starting from a session you already have
+
+When the server already read the session, the browser should start with it
+instead of loading it again. Hand it to the provider as `initialState`;
+[the provider](/docs/sdk/ssr/browser/provider) shows how.
+
+<Callout type="warn" title="Never put a session into the store on the server">
+  The `goAuth` module is shared by every request your server renders. A
+  session put into its store would be shown to the next visitor. That is why
+  the session goes through the provider, and why `goAuth.store.hydrate()`
+  does nothing outside a browser.
+</Callout>

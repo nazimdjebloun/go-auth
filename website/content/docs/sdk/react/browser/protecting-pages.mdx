@@ -1,0 +1,85 @@
+---
+title: Protecting pages
+description: Show a page only to signed-in users, with the loading and offline cases covered.
+---
+
+`<AuthGate>` renders its children only for a signed-in user. It also covers
+the three other cases every protected page has to handle: still loading,
+failed to load, and signed out.
+
+```tsx
+import { AuthGate, errorMessage } from '@go-auth/react';
+
+<AuthGate
+  loading={<Spinner />}
+  error={(err, retry) => (
+    <Alert>
+      {errorMessage(err)} <Button onClick={retry}>Try again</Button>
+    </Alert>
+  )}
+  signedOut={<Redirect to="/login" />}
+>
+  <Dashboard />
+</AuthGate>;
+```
+
+<TypeTable
+  type={{
+    loading: { description: 'Shown while the session loads.', type: 'ReactNode', default: 'nothing' },
+    signedOut: { description: 'Shown when nobody is signed in, or a code step is waiting.', type: 'ReactNode' },
+    error: {
+      description: 'Shown when the session could not be loaded (offline, a server error). retry loads it again.',
+      type: '(error: Error, retry: () => void) => ReactNode',
+      default: 'signedOut',
+    },
+    children: { description: 'Rendered for a signed-in user.', type: 'ReactNode' },
+  }}
+/>
+
+## Working with your router
+
+The gate does not know about routers: whatever you pass as `signedOut` is
+what renders. Pass your router's redirect component, as above, or render
+the sign-in form in place.
+
+Put the gate in the layout route that wraps your signed-in pages, so every
+page below it is covered at once.
+
+## Sending the user back after sign-in
+
+To bring the user back to the page they wanted, put it in the sign-in link,
+and read it back once they are signed in. `safeRedirect` makes sure the
+target is a page on your own site, and falls back otherwise:
+
+```tsx
+import { safeRedirect } from '@go-auth/react';
+
+const next = new URLSearchParams(location.search).get('next');
+navigate(safeRedirect(next, '/dashboard'));
+```
+
+Never redirect to a `next` you have not checked: anyone could send your
+users a sign-in link that ends on another site.
+
+## Failed is not signed out
+
+A session that could not be loaded is a different case from a visitor who is
+not signed in. Without `error`, both show `signedOut`, which sends an
+offline user to a sign-in form they cannot use. Passing `error` lets them
+try again instead.
+
+## Inside the gate
+
+Below the gate, `goAuth.useUser()` returns the user with no `null` check:
+
+```tsx
+function Dashboard() {
+  const user = goAuth.useUser();
+  return <h1>Welcome back, {user.name}</h1>;
+}
+```
+
+<Callout title="The gate shapes the page, not access">
+  Hiding a page in the browser protects nothing on its own. go-auth checks the
+  session on every request, and your own Go routes should too.
+</Callout>

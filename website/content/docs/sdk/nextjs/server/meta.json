@@ -1,0 +1,13 @@
+{
+  "title": "On the server",
+  "icon": "Server",
+  "defaultOpen": true,
+  "pages": [
+    "reading-the-session",
+    "reading-data",
+    "server-actions",
+    "proxy",
+    "server-data-in-client-components",
+    "go-route-handler"
+  ]
+}

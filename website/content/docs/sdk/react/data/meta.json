@@ -1,0 +1,10 @@
+{
+  "title": "Data and writes",
+  "icon": "Database",
+  "pages": [
+    "data-hooks",
+    "pagination",
+    "use-action",
+    "revisioned-writes"
+  ]
+}

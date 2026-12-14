@@ -1,0 +1,68 @@
+---
+title: Members
+description: List an organization's members, change their roles and remove them.
+---
+
+## Listing the members
+
+```tsx
+import { useOrgMembers } from '@go-auth/nextjs';
+
+const { data: members, total, isLoading } = useOrgMembers(orgId, { search });
+```
+
+It loads 100 members unless you pass a `limit`. Pass `null` as the id to
+skip loading, for example before a route parameter is known.
+In a server component:
+
+```tsx
+const goAuth = await goAuthServer.readOnlyClient();
+const { members } = await goAuth.orgs.members.list({ orgId });
+```
+
+Each member has `userId`, `role`, `joinedAt` and `user` (name and email).
+Filter with `search` and `role`, and sort with `orderBy` and
+`orderDirection`.
+
+## Changing a member's role
+
+Pass the member row as you read it, and the new role:
+
+```ts
+await goAuth.orgs.members.setRole({ member, role: 'admin' });
+```
+
+With custom roles on (`orgPermissionManagement`), pass a role object instead
+of a fixed name. The member row carries its assignment revision, and the
+client sends both revisions, so a change someone else made in the meantime
+is caught:
+
+```ts
+const { roles } = await goAuth.orgs.roles.list({ orgId });
+await goAuth.orgs.members.setRole({ member, role: roles[0]! });
+```
+
+A stale revision fails with `revision_mismatch`: read again and retry. See
+[revisioned writes](/docs/sdk/nextjs/data/revisioned-writes).
+
+Only an owner can make someone an owner, or demote one. Anyone else gets
+`org_forbidden`.
+
+## Removing a member
+
+```ts
+await goAuth.orgs.members.remove({ orgId, userId });
+```
+
+Members leave on their own with `orgs.leave({ orgId })`.
+
+## Reading what a member may do
+
+With custom roles on, read one member's permissions:
+
+```ts
+const access = await goAuth.orgs.members.getAccess({ orgId, userId });
+access.can('projects.manage');
+```
+
+In components, `goAuth.useOrgMemberAccess(orgId, userId)` loads the same.

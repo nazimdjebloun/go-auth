@@ -1,0 +1,31 @@
+---
+title: Installation
+description: Install the SDK package for your app, with the package manager you use.
+---
+
+Next.js apps install one package. It covers both sides of the app: client
+components import from `@go-auth/nextjs`, and server components, server
+actions, route handlers and `proxy.ts` import from `@go-auth/nextjs/server`.
+
+```npm
+npm install @go-auth/nextjs
+```
+
+It needs Next.js 16 or later with the App Router, and React 19.
+
+## The `go-auth` command
+
+The package also installs a small command, `go-auth`. Its one job is to write
+the [generated config](/docs/sdk/nextjs/generated-config), a TypeScript module that describes
+your Go setup so the client can be typed from it. You run it once during
+setup and again whenever your Go configuration changes.
+
+## What you need on the Go side
+
+A go-auth backend on v0.5.9 or later, reachable from your app. The SDK is
+generated from that release's routes. [Compatibility](/docs/sdk/nextjs/advanced/compatibility)
+explains how the two stay in step.
+
+## Next step
+
+[Set up the client](/docs/sdk/nextjs/setup) and connect it to your backend.

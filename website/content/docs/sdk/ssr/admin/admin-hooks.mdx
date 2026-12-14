@@ -1,0 +1,43 @@
+---
+title: Admin hooks
+description: Every administration hook, what it loads and the permission it needs.
+---
+
+## Every admin hook
+
+These hooks read go-auth's `/admin/*` routes through `goAuth.admin`, with the
+signed-in user's session (or the [admin client](/docs/sdk/ssr/admin/admin-client)'s).
+Writes go through `goAuth.admin.*`, and every admin hook, plus
+`useAppAccess`, reloads after any of them.
+
+| Hook | Loads | Needs |
+| --- | --- | --- |
+| `useAdminUsers(params)` | A page of accounts, and `total`. | `goauth.app.users.read` |
+| `useAdminUser(userId)` | One account, with session count, password flag and providers. | `goauth.app.users.read` |
+| `useAdminUserSessions(userId)` | An account's active sessions. | `goauth.app.sessions.read` |
+| `useAdminUserAuditLogs(userId, params)` | A page of audit events about an account, and `total`. | `goauth.app.audit.read` |
+| `useAdminUserOrgs(userId, params)` | A page of an account's organizations, and `total`. | protected admin |
+| `useAdminSessions(params)` | A page of every account's active sessions, and `total`. | `goauth.app.sessions.read` |
+| `useAdminAuditLogs(params)` | A page of the audit log, and `total`. | `goauth.app.audit.read` |
+| `useAdminStats()` | Account and session totals. | `goauth.app.stats.read` |
+| `useAdminRegistrations(range)` | Sign-ups per UTC day, every day of the range. | `goauth.app.stats.read` |
+| `useAdminLogins(range)` | Sign-ins per UTC day, every day of the range. | `goauth.app.stats.read` |
+| `useAdminInvites(params)` | A page of sign-up invitations, and `total`. | `goauth.app.invites.read` |
+| `useAdminOrgs(params)` | A page of every organization, and `total`. | protected admin |
+| `useAdminOrg(orgId)` | Any one organization. | protected admin |
+| `useAdminOrgMembers(orgId, params)` | A page of its members, and `total`. | protected admin |
+| `useAppRoles()` | Every app role with its keys. | `goauth.app.roles.read` |
+| `useAppPermissions()` | Every app permission definition. | `goauth.app.permissions.read` |
+
+## When a role cannot load a hook
+
+A role without the permission gets a `forbidden` error in the hook's `error`;
+check first with [`useCan`](/docs/sdk/ssr/permissions/hooks-and-can) to avoid showing a
+page that cannot load.
+
+## Page sizes
+
+The list hooks are [paged](/docs/sdk/ssr/data/pagination). Without a `limit` they
+load go-auth's default page, 20 rows or 50 for audit logs; `useAppRoles`, `useAppPermissions` and
+`useAdminUserSessions` load up to 100. Pass `null` for an id or range to skip
+loading.

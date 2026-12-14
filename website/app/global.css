@@ -1,0 +1,97 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/solar.css';
+@import 'fumadocs-ui/css/preset.css';
+@import 'fumadocs-openapi/css/preset.css';
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* Scoped to #nd-nav — the home layout's floating navbar — and nothing else.
+   A bare `header` selector also matched two elements Fumadocs renders inside
+   the docs layout: #nd-subnav (the mobile top bar) and the unnamed <header>
+   inside the TOC popover. The popover's own wrapper is locked to
+   h-(--fd-toc-popover-height) (40px), which is also what reserves its grid
+   row, so the 32px of padding this rule added overflowed that box — and
+   since the popover is sticky at z-10 over the content, the overflow sat on
+   top of the first line of every docs page on tablet and mobile. */
+#nd-nav {
+  @apply pt-5 pb-3 px-6;
+}
+
+#nd-nav > div,
+#nd-nav > nav {
+  @apply bg-white/70 dark:bg-white/[0.05] backdrop-blur-sm py-0.5 px-1 mx-auto border border-gray-200 dark:border-white/6 rounded-2xl;
+  max-width: 1200px;
+}
+
+#nd-nav a,
+#nd-nav button {
+  @apply text-gray-600 dark:text-white/60;
+}
+
+#nd-nav a:hover,
+#nd-nav button:hover {
+  @apply text-gray-900 dark:text-white;
+}
+
+/* At tablet width the primary nav links move out of the mobile dropdown
+   and render inline in the header bar instead, leaving the GitHub/theme
+   row as the dropdown's only remaining child. Fumadocs sizes that row to
+   its own content there, so the role="separator" spacer inside it (which
+   pushes icons left / theme right, same as on mobile) has no free space
+   to expand into and everything clumps to one side. Forcing the row to
+   fill the full width restores the mobile-style separation. */
+#nd-nav [class*="sm:flex-row"] > div {
+  width: 100%;
+}
+
+/* The docs grid reserves two flexible 1fr columns on the outer edges that
+   absorb any viewport width beyond --fd-layout-width (default 97rem/~1552px)
+   as empty margin — on a wide screen that's the gap pushing the sidebar in
+   from the browser edge. Filling it to the viewport width collapses those
+   gutters so the sidebar sits flush left. Sidebar and TOC stay at their
+   default width (268px each) — only the middle content card expands to
+   fill whatever space that leaves. */
+#nd-docs-layout {
+  --fd-layout-width: 100vw;
+}
+
+#nd-page {
+  max-width: 100%;
+}
+
+/* DocsBody renders content in a `.prose` div, but this project doesn't use
+   @tailwindcss/typography (it restyles far more than headings — tables, code
+   blocks, links — clashing with Fumadocs' own styling for those). This only
+   sizes and spaces h2-h4 in doc content, nothing else. */
+.prose :is(h2, h3, h4) {
+  font-weight: 600;
+}
+
+.prose h2 {
+  font-size: 1.75rem;
+  margin-top: 4rem;
+  margin-bottom: 1.25rem;
+}
+
+.prose h3 {
+  font-size: 1.375rem;
+  margin-top: 3rem;
+  margin-bottom: 1rem;
+}
+
+.prose h4 {
+  font-size: 1.125rem;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+.prose :is(h2, h3, h4):first-child {
+  margin-top: 0;
+}

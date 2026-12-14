@@ -1,0 +1,75 @@
+---
+title: Data hooks
+description: How the hooks load, share, cache and reload go-auth data.
+---
+
+The data hooks (`useOrganizations`, `useOrgMembers`, `useSessions`, the
+admin hooks, ...) all behave the same way. Learn it once here.
+
+## What a hook returns
+
+```tsx
+const { data, error, isLoading, refetch } = useOrganization(orgId);
+```
+
+| Field | Means |
+| --- | --- |
+| `data` | `undefined` until the first load, then kept while a reload runs. |
+| `error` | The last failed load. Not retried on its own; call `refetch()`. |
+| `isLoading` | True until the first value arrives. |
+| `refetch()` | Loads again now. |
+
+List hooks add [`total`](/docs/sdk/ssr/data/pagination).
+
+## Sharing one request between components
+
+Every component showing the same data shares one request and one cached
+value. A sidebar and a page can both call `useOrganizations()` freely.
+
+## When data reloads on its own
+
+<Accordions>
+  <Accordion title="After writes through the client">
+    Each client method declares what it changes. After
+    `goAuth.orgs.create(...)` succeeds, every hook showing organizations
+    reloads. A write that fails with `revision_mismatch` reloads too, since
+    someone else changed the data.
+  </Accordion>
+  <Accordion title="When it is shown again">
+    Data shown again after more than 5 seconds out of view (going back to a
+    page) appears at once and reloads in the background.
+  </Accordion>
+  <Accordion title="After sign-in and sign-out">
+    Hooks load only while someone is signed in, and forget everything when the
+    user signs in, out, or in as someone else.
+  </Accordion>
+  <Accordion title="When nobody uses it">
+    Data no component has shown for 5 minutes is dropped.
+  </Accordion>
+</Accordions>
+
+## During server rendering
+
+The hooks never load on the server. There, a hook that will load in the
+browser renders `isLoading: true`, so the page shows its loading state rather
+than an empty list.
+
+To render with real data on the server, load it in your loader and hand it
+down with `<GoAuthData>`. [Passing data to the
+browser](/docs/sdk/ssr/server/passing-to-the-browser) shows how.
+
+## Waiting for an id before loading
+
+Hooks that take an id skip loading when it is `null`, for example before a
+route parameter is known:
+
+```tsx
+const { data: org } = useOrganization(params.orgId ?? null);
+```
+
+## Loading your own data
+
+Data from your own Go routes is yours to load and cache: in an effect, in
+your router's loader, or with the data library you already use. If a route of yours changes go-auth data, [tell the
+client](/docs/sdk/ssr/advanced/your-own-routes#telling-the-client-what-changed) and the
+hooks reload as after the SDK's own writes.

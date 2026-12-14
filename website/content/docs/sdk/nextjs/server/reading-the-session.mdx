@@ -1,0 +1,76 @@
+---
+title: Reading the session
+description: Find out who is signed in from a server component, and send everyone else to sign in.
+---
+
+Server components read the session with two methods on `goAuthServer`.
+Neither can change cookies, because a server component cannot set them.
+
+## Requiring a signed-in user
+
+`requireSession()` returns the signed-in user and session. For anyone else
+it redirects to the sign-in page, with `?next=` set to the current page so
+the user comes back after signing in.
+
+```tsx title="app/(app)/settings/page.tsx"
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export default async function Settings() {
+  const { user, session } = await goAuthServer.requireSession();
+
+  return <AccountForm name={user.name} email={user.email} signedInSince={session.createdAt} />;
+}
+```
+
+`?next=` is the page being rendered when `proxy.ts` ran for it. Without the
+proxy, pass the page yourself: `requireSession('/settings')`.
+
+## Reading it without redirecting
+
+`getSession()` tells you who is signed in and leaves the decision to you,
+for a page that shows something different to visitors and members:
+
+```tsx title="app/page.tsx"
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export default async function Home() {
+  const { status, user } = await goAuthServer.getSession();
+
+  return status === 'signedIn' ? <Welcome name={user.name} /> : <Landing />;
+}
+```
+
+It answers with one of four statuses:
+
+| `status` | Means | `user` |
+| --- | --- | --- |
+| `signedIn` | A valid session. | The user, typed by your config |
+| `signedOut` | No session, or one go-auth ended for good (revoked, banned). | `null` |
+| `refreshRequired` | The session expired, but the browser holds a refresh cookie. | `null` |
+| `verificationRequired` | Signed in, but the email address needs verifying first. | `null` |
+
+With `proxy.ts` in place you only ever see `signedIn` and `signedOut`: the
+proxy refreshes an expired session before the page renders. Without it,
+treat `refreshRequired` as "not sure yet" rather than signed out. Render a
+page the browser can finish, and the browser client refreshes the session
+on its first request. `requireSession()` already does the right thing: it
+redirects to the sign-in page, where the browser client refreshes the
+session and `<GuestOnly>` sends the user straight back.
+
+## How often go-auth is asked
+
+Once per request, however many components ask: both methods share one read
+(React's `cache`). On a page `proxy.ts` ran for, they reuse the session the
+proxy already checked and ask go-auth nothing at all. A visitor with no
+session cookie costs no request either.
+
+## When go-auth cannot be reached
+
+Both methods throw. The error goes to the nearest `error.tsx`, where
+`errorMessage(error)` gives you something to show.
+
+<Callout title="Cache Components">
+  Anything that reads the session depends on the request, so it must render
+  inside a `<Suspense>` boundary. [Next.js notes](/docs/sdk/nextjs/advanced/nextjs-notes)
+  has the details.
+</Callout>

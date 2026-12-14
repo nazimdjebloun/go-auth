@@ -1,0 +1,27 @@
+{
+  "title": "Guides",
+  "pages": [
+    "onboarding",
+    "integration",
+    "service-capabilities",
+    "service-only",
+    "application-routes",
+    "authentication",
+    "authentication-outcomes",
+    "user-management",
+    "email-changes",
+    "sessions",
+    "organizations",
+    "security",
+    "oauth",
+    "admin",
+    "app-permissions",
+    "org-permissions",
+    "audit-logs",
+    "deployment",
+    "testing",
+    "rate-limiting",
+    "redis",
+    "client"
+  ]
+}

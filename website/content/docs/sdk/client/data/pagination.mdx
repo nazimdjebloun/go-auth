@@ -1,0 +1,35 @@
+---
+title: Pagination
+description: Page through long lists, with a total count for the page numbers.
+---
+
+## Showing one page at a time
+
+Every list method takes go-auth's list parameters (filters, `offset`,
+`limit`, `orderBy`, `orderDirection`) and has a `count` method that takes
+the same filters. Load the page and the count together:
+
+```ts
+const [{ users }, { count }] = await Promise.all([
+  goAuth.admin.users.list({ search, offset, limit: 20 }),
+  goAuth.admin.users.count({ search }),
+]);
+
+const pages = Math.ceil(count / 20);
+```
+
+## Why the count is a separate request
+
+go-auth counts with a separate `/count` route, because a count costs more than
+a page.
+
+Keep the count while the user turns pages or re-sorts, and ask again only
+when the filters change or after a write.
+
+## Default and largest page sizes
+
+Without a `limit`, go-auth answers with its default page: 20 rows, or 50
+for audit logs.
+
+A `limit` must be between 1 and 100 (audit logs: 1 to 200). go-auth rejects
+anything else with `invalid_input` rather than clamping it.

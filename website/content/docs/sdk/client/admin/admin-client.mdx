@@ -1,0 +1,32 @@
+---
+title: Separate admin session
+description: An admin panel with its own sign-in and its own session.
+---
+
+## Why a separate session
+
+Some teams keep the admin panel apart from the product: a separate sign-in, a
+separate session, maybe a separate app. The admin client does that. It sends
+`X-GoAuth-Session: admin`, so its cookies and session are independent of the
+app's, and a person can be signed in to both at once.
+
+## Creating the admin client
+
+```ts
+import { createGoAuthAdminClient } from '@go-auth/client/admin';
+import { goAuthConfig } from './go-auth.config';
+
+const panel = createGoAuthAdminClient({ baseUrl: '/api', config: goAuthConfig });
+
+await panel.signIn.email({ email, password }); // then panel.pending.verify(code) if asked
+const { users } = await panel.admin.users.list({ search: 'ada', limit: 20 });
+```
+
+It takes the same generated `config` as the app client, for its features and
+app permission keys.
+
+## Using it from a server
+
+`@go-auth/ssr` has an admin version of each of its server functions, built
+on this client. See [using the client on a
+server](/docs/sdk/client/advanced/client-on-a-server).

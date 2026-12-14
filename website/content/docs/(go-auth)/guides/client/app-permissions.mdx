@@ -1,0 +1,43 @@
+---
+title: "App permission client"
+description: "Read the catalog, inspect access and manage role grants."
+---
+
+Definitions come from Go declarations in `AppPermissionsConfig.Permissions` (`[]permission.AppPermission`), configured through the existing `WithAppPermissions` option; the browser has no definition-writing or installation operation. Enable management HTTP as described in the [backend guide](../app-permissions.mdx). Use the application's existing authenticated same-origin fetch/CSRF wrapper. Session and actor IDs never come from JSON.
+
+<include>../../../../shared/sdk-note.mdx</include>
+
+Enabled browser `Auth` permission guards reject undeclared keys during backend
+route setup. Successful setup does not establish that a definition is enabled
+or that a user has a grant; the browser must still handle live access denial.
+See [permission guard setup](../application-routes.mdx#permission-guard-setup).
+
+```ts
+export interface Permission {
+  id: string; key: string; name: string; description: string;
+  isEnabled: boolean; isSystem: boolean; isDeclared: boolean;
+  revision: number; createdAt: string; updatedAt: string;
+}
+export interface Role {
+  id: string; slug: string; name: string; description: string;
+  systemKey?: string; isEnabled: boolean; permissionKeys: string[];
+  revision: number;
+}
+
+// request(method, path, body?, headers?) is your existing cookie/CSRF client.
+const root = `/admin/authorization`;
+const listPermissions = () => request("GET", `${root}/permissions?limit=100`);
+const listRoles = () => request("GET", `${root}/roles?limit=100`);
+const setGrants = (role: Role, permissionKeys: string[]) => request(
+  "PUT", `${root}/roles/${role.id}/permissions`, { permissionKeys },
+  { "If-Match": `"${role.revision}"` },
+);
+```
+
+Permission lists contain retained undeclared rows with `isDeclared:false`. Show those grants as inactive and removable; do not offer them for new grants. Disabled definitions deny checks, including full-access roles. Definition metadata is read-only in the UI. Explicit role edits use current revisions; a stale tag returns `412 revision_mismatch`, and malformed/missing tags return 400. Do not send `expectedRevision` in a metadata/grant body.
+
+Built-in platform_admin grant sets are read-only. User grant sets are editable, while their names, slugs, identity and deletion remain protected. User may receive developer business permissions only; its library allow-list is empty, so every `goauth.*` key is forbidden. Custom role creation/update/delete and account/member role assignment remain available with their normal delegation checks.
+
+GET /auth/access returns `role`, `isFullAccess`, effective `permissionKeys`, `assignmentRevision`, and `revision`. Render controls from these current values and refresh after grant/assignment edits. Never infer full access from a role name or authorize a request from frontend flags. Complete required MFA before retrying `two_factor_required`. See the [complete routes](../../routes/authorization.mdx) for role creation, metadata, deletion and assignment contracts.
+
+Account creation and signup invitations cannot assign baseline grants beyond the acting operator's held permissions. Invitation redemption also checks the original issuer's current authority; a revoked ceiling rejects redemption without consuming the invite.

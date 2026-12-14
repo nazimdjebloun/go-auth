@@ -1,0 +1,70 @@
+---
+title: Reading the session
+description: Find out who is signed in while a page renders, without ever touching cookies.
+---
+
+```ts
+import { getSession } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+const result = await getSession(request, goAuthOptions);
+
+switch (result.status) {
+  case 'signedIn':
+    return { user: result.user, session: result.session };
+  case 'signedOut':
+    throw redirect('/login'); // your framework's redirect
+  case 'refreshRequired':
+  case 'verificationRequired':
+    return { user: null }; // the browser client takes over
+}
+```
+
+`request` can be a web-standard `Request`, anything with `headers`, or the
+headers alone, such as a framework's read-only headers object.
+
+## The four statuses
+
+| `status` | Means | `user` |
+| --- | --- | --- |
+| `signedIn` | A valid session. | The user, typed by your config |
+| `signedOut` | No session, or one go-auth ended for good (revoked, banned). | `null` |
+| `refreshRequired` | The session cookie is missing or expired, but a refresh cookie is there. | `null` |
+| `verificationRequired` | Signed in, but the email address needs verifying first. | `null` |
+
+<Callout type="warn" title="refreshRequired is not signed out">
+  Do not send these visitors to sign in. Render a page the browser client can
+  finish, since it renews the session on its first request, or renew it
+  earlier, in [middleware](/docs/sdk/ssr/server/refreshing-sessions).
+</Callout>
+
+## Why it never renews the session
+
+go-auth renews a session on any request that carries a refresh cookie
+without a valid session cookie, and renewing replaces the refresh cookie. A
+page that is rendering cannot send the new cookie to the browser, which
+would keep the replaced one. Reusing that one later can make go-auth revoke
+the session.
+
+So `getSession` sends go-auth the session cookie only, never the refresh
+cookie, and answers `refreshRequired` where a renewal would be needed.
+
+## What it costs
+
+A visitor with no session cookie costs no request at all. Anyone else costs
+one request to go-auth. When several parts of a page need the session, read
+it once in the loader and pass it down.
+
+## When go-auth cannot be reached
+
+It throws `GoAuthNetworkError` when go-auth cannot be reached, and a
+`GoAuthError` for any answer that is not about the session, such as a
+server error. Let it reach your framework's error page, or catch it and
+render the page signed out with a warning.
+
+## Options
+
+The client's options (`baseUrl`, `config`, `features`, `headers`, `fetch`,
+`onRequest`, `onResponse` and the rest), plus
+[`cookieNames`](/docs/sdk/ssr/server/cookie-names) and
+[`clientIp`](/docs/sdk/ssr/server/visitor-ip).

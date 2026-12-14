@@ -1,0 +1,51 @@
+---
+title: Using it on a server
+description: Run the client on a server for one visitor, with their cookies passed both ways.
+---
+
+For an app whose pages render on the server, use `@go-auth/ssr`, described
+under [SSR apps](/docs/sdk/ssr/server/choosing-a-function): it
+sets up everything on this page for each request. Read on if you need the
+plain client on a server in a setup it does not cover, or for a script that
+acts as one user.
+
+## Passing cookies in and out
+
+There is no browser cookie jar on a server. Give the client the incoming
+request's cookies, and a `set` callback to relay the cookies go-auth sets:
+
+```ts
+const goAuth = createGoAuthClient({
+  baseUrl: 'https://api.example.com',
+  origin: 'https://app.example.com', // go-auth checks Origin on writes
+  crossTab: false,
+  cookies: {
+    get: () => request.headers.get('cookie'),
+    set: (setCookies) => setCookies.forEach((c) => response.headers.append('set-cookie', c)),
+  },
+});
+```
+
+- **One client per request.** It holds that visitor's cookies.
+- **`baseUrl` must be absolute.** A path such as `/api` only resolves in a
+  browser; using one on a server fails with a `TypeError` that says so.
+- **CSRF in one request.** The client sends the browser's CSRF cookie as its
+  token, so a write takes one request rather than two. Without that cookie,
+  or with a stale one, it asks go-auth for a token first.
+
+The `Cookie` and `Set-Cookie` parsing it uses is exported from
+`@go-auth/client/cookies` (`parseSetCookie`, `applySetCookies`, ...) for
+adapters that need it.
+
+## Why every cookie must reach the browser
+
+go-auth may rotate the session's refresh token while answering any request.
+If the `Set-Cookie` with the new token never reaches the browser, the browser
+keeps a token go-auth has already replaced and is signed out on its next
+refresh.
+
+- Call go-auth from code that can write cookies (route handlers, server
+  actions, middleware) and pass `cookies.set`.
+- Code that cannot write cookies, such as a React Server Component, should
+  only read state for the browser to hydrate. The SDK logs a warning once if
+  go-auth sends a `Set-Cookie` that nothing relays.

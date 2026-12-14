@@ -1,0 +1,49 @@
+---
+title: The visitor's IP
+description: Keep go-auth's rate limits per visitor when requests come from your server.
+---
+
+Requests from your server reach go-auth from the server's address. Left
+alone, go-auth would count every visitor against the same rate limit, and
+one busy minute could lock everybody out of signing in.
+
+Pass the visitor's IP as `clientIp`. It is sent as `X-Forwarded-For`:
+
+```ts
+const goAuth = createServerClient(request, {
+  ...goAuthOptions,
+  setCookie: headers,
+  clientIp: request.headers.get('x-real-ip') ?? undefined,
+});
+```
+
+Every server function takes it: `getSession`, `createReadOnlyClient`,
+`createServerClient` and `refreshSession`.
+
+## Two rules
+
+<Steps>
+<Step>
+
+**Trust this server in go-auth.** go-auth reads `X-Forwarded-For` only from
+a proxy it trusts. List the addresses your app's server connects from:
+
+```go
+goauth.WithProxy(goauth.ProxyConfig{
+	TrustedIPs:      []string{"10.0.0.0/8"},
+	IPAddressHeader: "X-Forwarded-For",
+})
+```
+
+</Step>
+<Step>
+
+**Take the IP from your platform**, from a header your host or proxy sets.
+Never from a header the visitor can send, or anyone could pick which rate
+limit they are counted against.
+
+</Step>
+</Steps>
+
+The visitor's `User-Agent` is forwarded for you; go-auth shows it in the
+session list. Your own `headers` option is applied last and overrides both.

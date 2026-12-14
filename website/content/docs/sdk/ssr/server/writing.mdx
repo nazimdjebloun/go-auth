@@ -1,0 +1,109 @@
+---
+title: Writing from the server
+description: The full client for form handlers, API routes and middleware, with cookies passed back to the browser.
+---
+
+`createServerClient` returns the normal client for one visitor. It sends the
+browser's cookies to go-auth, and every `Set-Cookie` go-auth answers with
+(a sign-in, a renewed session, a sign-out) goes to `setCookie`, so you can
+put it on your response.
+
+```ts title="src/teams.server.ts"
+import { createServerClient } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function listTeams(request: Request) {
+  const headers = new Headers();
+  const goAuth = createServerClient(request, { ...goAuthOptions, setCookie: headers });
+
+  const { orgs } = await goAuth.orgs.list();
+  return Response.json(orgs, { headers });
+}
+```
+
+Create one per request: it holds that visitor's cookies.
+
+<TypeTable
+  type={{
+    setCookie: {
+      description: "The Headers of the response you will return, or a function that receives the Set-Cookie lines. Required, because a renewed session must reach the browser.",
+      type: 'Headers | (lines: string[]) => void',
+      required: true,
+    },
+    origin: {
+      description: "The browser origin go-auth checks on writes. Set it when this server sees an internal URL, behind a proxy.",
+      type: 'string',
+      default: "the request's Origin, else the request URL's origin",
+    },
+    clientIp: { description: "The visitor's IP, sent as X-Forwarded-For.", type: 'string' },
+  }}
+/>
+
+Every other client option works as usual.
+
+## Handling a form
+
+```ts title="src/settings.server.ts"
+import { createServerClient, errorMessage } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function saveName(request: Request) {
+  const headers = new Headers();
+  const goAuth = createServerClient(request, { ...goAuthOptions, setCookie: headers });
+  const form = await request.formData();
+
+  try {
+    await goAuth.account.changeName({ name: String(form.get('name')) });
+  } catch (err) {
+    return Response.json({ error: errorMessage(err) }, { status: 400, headers });
+  }
+
+  headers.set('Location', '/settings');
+  return new Response(null, { status: 303, headers });
+}
+```
+
+Put `headers` on every response, the error ones too: go-auth may have
+renewed the session before the write failed.
+
+## Frameworks that set cookies with objects
+
+Some frameworks set cookies with a call such as `cookies.set(name, value,
+options)` rather than raw `Set-Cookie` lines. Pass a function as
+`setCookie`, and turn each line into an object with `parseSetCookie`:
+
+```ts
+import { createServerClient, parseSetCookie } from '@go-auth/ssr';
+
+const goAuth = createServerClient(request, {
+  ...goAuthOptions,
+  setCookie: (lines) => {
+    for (const line of lines) {
+      const cookie = parseSetCookie(line); // { name, value, path, maxAge, httpOnly, ... } or null
+      if (cookie) cookies.set(cookie.name, cookie.value, cookie);
+    }
+  },
+});
+```
+
+The value comes back exactly as go-auth sent it. If your framework encodes
+cookie values when it writes them, decode the value first, or the browser
+gets a different cookie than go-auth set.
+
+Two more helpers come with it:
+
+- `removesCookie(cookie)` says whether a line deletes its cookie.
+- `applySetCookies(cookieHeader, lines)` gives you the `Cookie` header a
+  later request in the same pass should send.
+
+## One request per write
+
+The server client sends the browser's CSRF cookie as its token, so a write
+is one request instead of two. Without that cookie, or with a stale one, it
+asks go-auth for a token first, as a browser would.
+
+## Checking permissions
+
+The handler runs as the visitor. go-auth checks who is asking, and what
+their role allows, on every request. A handler needs no permission check of
+its own to be safe. Add one only to fail early with a friendlier message.

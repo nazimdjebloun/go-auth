@@ -1,0 +1,92 @@
+---
+title: The sign-in page
+description: One page for passwords, two-factor codes and email verification.
+---
+
+A sign-in can stop halfway: go-auth may email a two-factor code, or ask the
+user to verify their address first. Both show up in the auth state, so the
+sign-in page renders whichever step is current.
+
+```tsx
+function Login() {
+  const { status, notice } = goAuth.useAuth();
+
+  if (status === 'twoFactorRequired' || status === 'verificationRequired') {
+    return (
+      <CodeForm
+        onSubmit={(code) => goAuth.pending.verify(code)}
+        onResend={goAuth.pending.resend}
+        onBack={goAuth.pending.cancel}
+      />
+    );
+  }
+
+  return (
+    <SignInForm
+      verified={notice?.type === 'emailVerified'}
+      email={notice?.email}
+    />
+  );
+}
+```
+
+`goAuth.pending` sends the code to whichever step is waiting, so the same
+`CodeForm` serves two-factor sign-in, email verification and OAuth
+invitations. [Verification codes](/docs/sdk/ssr/authentication/verification-codes) covers it
+in detail.
+
+## Building the form
+
+```tsx
+import { useAction } from '@go-auth/react';
+
+function SignInForm({ email: initialEmail }: { email?: string }) {
+  const signIn = useAction(goAuth.signIn.email);
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        signIn.run({
+          email: String(form.get('email')),
+          password: String(form.get('password')),
+        });
+      }}
+    >
+      <Input name="email" type="email" defaultValue={initialEmail} />
+      <Input name="password" type="password" />
+      {signIn.errorMessage && <p>{signIn.errorMessage}</p>}
+      <Button disabled={signIn.isPending}>Sign in</Button>
+    </form>
+  );
+}
+```
+
+Once the user is signed in, load the next page from the server, since it
+renders there. Do it in `useAction`'s `onSuccess`, only when the sign-in
+finished:
+
+```tsx
+const signIn = useAction(goAuth.signIn.email, {
+  onSuccess: (result) => {
+    if (result.step !== 'authenticated') return; // a code step is waiting
+    const next = new URLSearchParams(window.location.search).get('next');
+    window.location.assign(safeRedirect(next, '/dashboard'));
+  },
+});
+```
+
+A verification code finishes the sign-in later, so do the same when
+`goAuth.pending.verify(code)` resolves.
+
+## Small touches that help
+
+- **Resend.** Offer "send a new code" only when `verification.canResend` is
+  true. An OAuth sign-in waiting on verification cannot resend; the user
+  signs in again instead.
+- **After verifying.** When a verified address starts no session, the state
+  is `signedOut` with `notice.type === "emailVerified"`. Say so, and prefill
+  the address from `notice.email`.
+- **Passwords on sign-up.** `goAuth.validatePassword(password)` returns
+  go-auth's message for a password it would reject, or `null`.

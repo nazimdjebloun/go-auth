@@ -1,0 +1,79 @@
+---
+title: proxy.ts
+description: Renew expired sessions and redirect visitors before a page renders.
+---
+
+Next.js runs `proxy.ts` before the page. Unlike a server component, it can
+set cookies, which makes it the place to renew an expired session. It is
+also the cheapest place to redirect, since nothing has rendered yet.
+
+```ts title="proxy.ts"
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export const proxy = goAuthServer.proxy({
+  protect: ['/dashboard', '/settings'],
+  guestOnly: ['/login', '/register'],
+  afterSignIn: '/dashboard',
+});
+
+export const config = {
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+};
+```
+
+<TypeTable
+  type={{
+    protect: { description: 'Pages for signed-in users only. "/orgs" also covers "/orgs/1".', type: 'string[]' },
+    guestOnly: { description: 'Pages for visitors who are not signed in.', type: 'string[]' },
+    afterSignIn: { description: 'Where a signed-in user leaving a guestOnly page goes, when the URL has no ?next=.', type: 'string', default: '"/"' },
+  }}
+/>
+
+## What it does on each page request
+
+<Steps>
+<Step>
+
+**It checks the session, renewing an expired one.** That is one request to
+go-auth when the visitor has a session or refresh cookie, and none
+otherwise. The new cookies go to the browser and to the page being
+rendered, which would otherwise read the cookie go-auth just replaced.
+
+</Step>
+<Step>
+
+**It hands the session to the page.** The page's `getSession()` and
+`requireSession()` make no second request, so a page view costs one session
+check in total.
+
+</Step>
+<Step>
+
+**It redirects.** A signed-out visitor on a `protect` page goes to the
+sign-in page with `?next=`. A signed-in user on a `guestOnly` page goes to
+`?next=`, else to `afterSignIn`.
+
+</Step>
+</Steps>
+
+After the proxy, server components only see `signedIn` or `signedOut`, never
+`refreshRequired`.
+
+## Good to know
+
+**The handoff to the page is signed.** The session reaches the page in a
+request header, signed with a key that never leaves the server process and
+expires within seconds. A visitor who sends that header themselves is
+ignored, and the page asks go-auth itself.
+
+**go-auth's own path is left alone.** Requests under `baseUrl` pass through
+untouched. Keep them out of the matcher anyway, as above.
+
+**An unreachable go-auth does not block pages.** The request carries on, and
+the page's own session check reports the failure.
+
+<Callout type="warn" title="Pages still check the session">
+  Keep `requireSession()` in the pages that need a user. A change to the
+  matcher can leave a page, or the server actions posted to it, outside the
+  proxy.
+</Callout>

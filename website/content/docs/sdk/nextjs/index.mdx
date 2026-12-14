@@ -1,0 +1,43 @@
+---
+title: Introduction
+description: go-auth in a Next.js App Router app, in client components and on the server.
+icon: Sparkles
+---
+
+import { AppWindow, Rocket, Server, Download } from 'lucide-react';
+
+`@go-auth/nextjs` connects a Next.js 16 app to your go-auth backend. It is a
+typed client for every go-auth route, with React hooks for client components
+and helpers for everything that runs on the server: server components, server
+actions, route handlers and `proxy.ts`.
+
+```tsx title="app/dashboard/page.tsx"
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export default async function Dashboard() {
+  const { user } = await goAuthServer.requireSession();
+  return <h1>Welcome back, {user.name}</h1>;
+}
+```
+
+## What it handles for you
+
+**Cookies and CSRF.** The session cookies stay HttpOnly. The browser sends
+them on its own, the server forwards them, and any new cookie go-auth sends
+back, such as a refreshed session, reaches the browser.
+
+**One session read per page.** The session the server read is handed to
+client components, so the browser does not ask for it again.
+
+**Types from your backend.** Turned-off features disappear from the client,
+and permission keys are checked by the compiler.
+
+**Errors in plain words.** Every failure carries go-auth's error code, and
+one helper turns any of them into a sentence your users can read.
+
+<Cards>
+  <Card icon={<Download />} title="Installation" href="/docs/sdk/nextjs/installation" />
+  <Card icon={<Rocket />} title="Quickstart" href="/docs/sdk/nextjs/quickstart" />
+  <Card icon={<AppWindow />} title="In the browser" href="/docs/sdk/nextjs/browser/provider" />
+  <Card icon={<Server />} title="On the server" href="/docs/sdk/nextjs/server/reading-the-session" />
+</Cards>

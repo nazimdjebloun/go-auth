@@ -1,0 +1,106 @@
+---
+title: The provider
+description: Start the browser with the session the server already read.
+---
+
+`<GoAuthProvider>` sits at the top of your app. It gives every hook below it
+the client, and keeps the session current once the page is in the browser.
+
+In a server-rendered app it has one more job: rendering signed in on the
+server. Hand it the session your root loader read, and the first HTML
+already shows the user's name, with no loading state and no second request
+from the browser.
+
+```tsx title="src/root.tsx"
+import { GoAuthProvider, type InitialAuthState } from '@go-auth/react';
+import { goAuth } from '@/lib/go-auth';
+
+export function Root({ initialState, children }: { initialState?: InitialAuthState; children: React.ReactNode }) {
+  return (
+    <GoAuthProvider client={goAuth} initialState={initialState}>
+      {children}
+    </GoAuthProvider>
+  );
+}
+```
+
+`initialState` comes from the server:
+
+```ts title="src/root.server.ts"
+import { getSession, initialStateOf } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function loadRoot(request: Request) {
+  return { initialState: initialStateOf(await getSession(request, goAuthOptions)) };
+}
+```
+
+`initialStateOf` returns the session for a signed-in visitor, a signed-out
+state for a visitor with no session, and `undefined` when the server cannot
+tell yet. With `undefined`, the browser client loads the session itself,
+renewing it if it has to.
+
+## Why the session goes through the provider
+
+The `goAuth` module is loaded once by your server and shared by every page
+it renders, for every visitor. If the server put a visitor's session into
+that client, the next visitor could be shown it.
+
+The provider prevents that. While rendering on the server, it keeps
+`initialState` in React, which is per render. Only in the browser does it
+put the session into the client. For the same reason,
+`goAuth.store.hydrate()` does nothing outside a browser: never call it
+while rendering on the server.
+
+The provider reads `initialState` once, when it mounts.
+
+## Data for the hooks
+
+The data hooks, such as `useOrganizations()`, load in the browser. To render
+them on the server too, load the data in your loader and pass it down with
+`<GoAuthData>`. [Passing data to the browser](/docs/sdk/ssr/server/passing-to-the-browser)
+shows how.
+
+## Other props
+
+<TypeTable
+  type={{
+    client: { description: 'The client from createGoAuthClient.', type: 'GoAuthReactClient', required: true },
+    initialState: {
+      description: "The server's session, from initialStateOf.",
+      type: 'InitialAuthState',
+    },
+    onError: {
+      description: 'Receives every useAction failure that has no onError of its own. One place for error toasts.',
+      type: '(error: unknown) => void',
+    },
+    messages: {
+      description: "Your wording for error codes, used by useAction's errorMessage. Handy for translations.",
+      type: 'ErrorMessages',
+    },
+  }}
+/>
+
+## Reacting to sign-in and sign-out
+
+Toasts and redirects that follow the session belong in the client's `on`
+option. A page rendered on the server cannot update itself when the user
+signs out, so send them to a page that renders without a session:
+
+```ts title="src/lib/go-auth.ts"
+import { createGoAuthClient, signOutMessage } from '@go-auth/react';
+
+export const goAuth = createGoAuthClient({
+  baseUrl: '/api',
+  config: goAuthConfig,
+  on: {
+    signedOut: ({ reason }) => {
+      const message = signOutMessage(reason);
+      window.location.assign(message ? `/login?notice=${encodeURIComponent(message)}` : '/login');
+    },
+  },
+});
+```
+
+[Signing out](/docs/sdk/ssr/authentication/sign-out) lists the reasons and their
+messages.

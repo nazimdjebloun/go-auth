@@ -1,0 +1,102 @@
+---
+title: Generated config
+description: A TypeScript module written from your Go setup, so the client is typed by your backend.
+---
+
+Your Go program already knows which features are on, which OAuth providers
+it accepts and which permissions it declares. The generated config is that
+knowledge, written out as a TypeScript module. Hand it to the client and the
+client's types match your backend exactly.
+
+## Writing it
+
+Add a small command to your Go project that builds the same `*goauth.Config`
+your server uses and prints its description:
+
+```go title="cmd/describe/main.go"
+description, err := cfg.Describe()
+if err != nil {
+	log.Fatal(err)
+}
+json.NewEncoder(os.Stdout).Encode(description)
+```
+
+Then pipe that description into the `go-auth` command, which ships with the
+package you installed:
+
+```npm
+go run ./cmd/describe | npx go-auth generate --out src/go-auth.config.ts
+```
+
+The client takes it as `config`, as shown in [Setup](/docs/sdk/client/setup).
+
+## What the client gets from it
+
+**Only the features you turned on.** Methods for a feature your backend has
+off are removed from the client's types, so they do not show up in your
+editor. Calling one anyway from untyped code rejects with
+`GoAuthFeatureDisabledError` before any request is sent.
+
+**Permission keys checked by the compiler.** Every permission check accepts
+the keys your backend declares, plus go-auth's built-in ones such as
+`goauth.org.invites.create`. A misspelled key, or one you removed from the Go
+config, becomes a type error instead of a check that silently fails.
+
+**Your OAuth providers.** Starting an OAuth sign-in accepts only the provider
+names you registered.
+
+**Your password policy.** `goAuth.validatePassword(password)` returns the
+message go-auth would reject a password with, or `null`, so a form can warn
+while the user types. go-auth still checks every request.
+
+**Your sign-in policy.** `goAuth.config` is the module itself. Read
+`goAuth.config.authentication.oauthProviders` to render one button per
+provider, and `publicRegistration` to decide whether to show a sign-up link.
+
+**Your app's types.** The module exports `User`, the signed-in user as your
+backend shapes it. For each permission scope your backend has on, it also
+exports the key type and the access type: `AppPermissionKey` and
+`AppAccess`, `OrgPermissionKey` and `OrgAccess`.
+
+```ts
+import type { OrgAccess, User } from '@/go-auth.config';
+```
+
+## What stays out of it
+
+The module contains only what a browser is allowed to know: the features, the
+sign-in and password policies, the provider names, the declared permissions,
+and the names of the session and CSRF cookies. Names only; the cookies
+themselves stay HttpOnly. Origins, rate limits, proxy settings and database
+settings are never written.
+
+## Keeping it current
+
+When the Go configuration changes, run the command again. In CI, add
+`--check`: it writes nothing and exits with status 1 when the file no longer
+matches the backend, so a forgotten regeneration fails the build instead of
+shipping.
+
+| Flag | What it does |
+| --- | --- |
+| `--out <file>` | The file to write. |
+| `--check` | Compares instead of writing, and exits 1 on a difference. |
+| `--from <file>` | Reads the description from a file instead of standard input. |
+| `--import <package>` | The package the module imports its type from. By default, the package that ran the command. |
+
+## Working without it
+
+You can skip the generated config and list the features by hand. Everything
+defaults to on, and permission keys become plain strings:
+
+```ts
+const goAuth = createGoAuthClient({
+  baseUrl: '/api',
+  features: { oauth: false, organizations: false },
+});
+```
+
+The flags are `registration`, `invites`, `oauth`, `organizations`,
+`emailChange`, `appPermissions`, `appPermissionManagement`, `orgPermissions`
+and `orgPermissionManagement`. You lose the typed permission keys, providers
+and user type, so the generated config is worth the one extra step.

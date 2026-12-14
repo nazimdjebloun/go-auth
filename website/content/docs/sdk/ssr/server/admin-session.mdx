@@ -1,0 +1,32 @@
+---
+title: Admin session
+description: The same server functions for an admin panel with its own sign-in.
+---
+
+go-auth's admin panel can have its own session, separate from the app's,
+with its own cookies. Each server function has an admin version built on
+the [admin client](/docs/sdk/ssr/admin/admin-client), with the same options and the same
+behavior.
+
+| App session | Admin session |
+| --- | --- |
+| `getSession` | `getAdminSession` |
+| `createReadOnlyClient` | `createReadOnlyAdminClient` |
+| `createServerClient` | `createServerAdminClient` |
+| `refreshSession` | `refreshAdminSession` |
+
+```ts title="src/admin/users.server.ts"
+import { createReadOnlyAdminClient, getAdminSession } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function loadUsers(request: Request) {
+  const { status } = await getAdminSession(request, goAuthOptions);
+  if (status === 'signedOut') throw redirect('/admin/login'); // your framework's redirect
+
+  const admin = createReadOnlyAdminClient(request, goAuthOptions);
+  const { users } = await admin.admin.users.list({ limit: 20 });
+  return { users };
+}
+```
+
+Pass the generated `config` here too. It carries the admin cookie names.

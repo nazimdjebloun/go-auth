@@ -1,0 +1,428 @@
+---
+title: "Security"
+description: "Browser CSRF and SecurityConfig password policy — plus every self-service account action: name, password, verification, and deletion."
+icon: "ShieldCheck"
+---
+
+# Security
+
+Self-service Go examples use an authenticated `api.Actor` named `actor`, obtained
+from `Auth.Authenticate` (its `.Actor`) or `middleware.Actor` after authentication.
+`Auth.Account(actor)` binds the target account and rechecks current access on
+each call. See [service capabilities](./service-capabilities.mdx).
+
+`BrowserConfig` holds browser origins and cookie delivery; `SecurityConfig` holds password, optional email-change, and email-link policy. CSRF protection is mandatory. This page covers that config, then every endpoint an authenticated user calls to manage their own account: changing their name or password, setting a password on an OAuth-only account, the public forgot/reset flow, re-sending email verification, and deleting the account.
+
+For the initial registration verification step (not the resend covered here), see [Authentication → Verifying the email](./authentication.mdx#verifying-the-email). For why login timing is constant and how sessions are hashed, see [Security concepts](../security.mdx).
+
+The curl mutation examples use `jq` to read the mandatory CSRF bootstrap JSON. Keep the same cookie jar for bootstrap and the following request; the bootstrap is repeated after authentication changes.
+
+## Configuration
+
+Browser origins and cookies live in [WithBrowser](../configuration.mdx#withbrowser-required-allowedorigins). CSRF double-submit, strict origin checking, and 2FA challenge binding are mandatory. Bootstrap with `GET /auth/csrf-token`, read the JSON token, and echo it in `X-CSRF-Token` with credentials. All cookies are HttpOnly; sibling subdomains do not need a shared cookie domain. See [Deployment](./deployment.mdx).
+
+`WithSecurity` retains password, optional email-change, and email-link policy. Email links are `App.BaseURL` plus a path, so outside `EnvironmentDev` an `http://` `BaseURL` is rejected when email is configured; `InsecureEmailLinks: true` accepts it with a startup warning. See [WithSecurity](../configuration.mdx#withsecurity-optional).
+
+```go
+goauth.WithSecurity(goauth.SecurityConfig{
+    PasswordPolicy: domain.PasswordPolicy{
+        MinLength: 12,
+        RequireUppercase: true,
+        RequireDigit: true,
+    },
+})
+```
+
+Supplying a password policy replaces the default (`MinLength: 8, RequireDigit: true`). Repeat every requirement you need. Password length is measured in UTF-8 bytes and the maximum is 72 bytes. Violations return `400 password_weak`.
+
+Protect custom browser routes with the same two checks:
+
+```go
+widgets := auth.CORS(auth.RequireCSRF(auth.RequireAuth(http.HandlerFunc(createWidget))))
+mux.Handle("POST /widgets", widgets)
+mux.Handle("OPTIONS /widgets", widgets) // direct browser writes need preflight
+```
+
+`Auth.Mount` already applies these checks to its browser mutation routes. There is no CSRF opt-out.
+
+## Frontend client setup
+
+The **Client** examples below call the same `apiRequest(baseUrl, method, path, body)` helper used throughout these guides — see [Client → Setup](./client/index.mdx). The named-method wrapper for everything on this page lives on [Client → Security](./client/security.mdx).
+
+## Change password
+
+### Change password — `POST /auth/change-password`
+
+Requires the current password even though the caller is already authenticated — a stolen but still-valid session cookie shouldn't be enough on its own to take over the account's credentials. On success, every *other* session is revoked (the one making this request survives), and the CSRF cookie is rotated.
+
+**Request body**
+
+| Field | Type | Required |
+|---|---|---|
+| `oldPassword` | `string` | Required |
+| `newPassword` | `string` | Required — must pass `PasswordPolicy` |
+
+**Response**: `{ "message": "Password changed successfully" }`
+
+**Errors**
+
+| Code | Status | Cause |
+|---|---|---|
+| `password_not_set` | 400 | Account has no password yet (OAuth-only) — use [Set a password](#set-a-password-oauth-only-accounts) instead |
+| `password_invalid` | 400 | `oldPassword` didn't match |
+| `password_weak` | 400 | `newPassword` fails `PasswordPolicy` |
+| `user_not_found` | 404 | Session's user no longer exists |
+| `internal_error` | 500 | Database failure |
+
+#### curl
+
+```bash
+CSRF=$(curl -fsS https://api.myapp.com/auth/csrf-token -b cookies.txt -c cookies.txt | jq -r .token)
+curl -X POST https://api.myapp.com/auth/change-password \
+  -H "X-CSRF-Token: $CSRF" \
+  -c cookies.txt \
+  -H "Content-Type: application/json" \
+  -H "Origin: https://myapp.com" \
+  -b cookies.txt \
+  -d '{"oldPassword":"correct horse battery staple 1","newPassword":"a new stronger passphrase 2"}'
+```
+
+---
+
+#### Programmatic (Go)
+
+Go examples on this page import `github.com/nazimdjebloun/go-auth/api` for operation inputs and results.
+
+```go
+err := auth.Account(actor).Password.ChangePassword(ctx, api.ChangeOwnPasswordInput{
+    OldPassword: "correct horse battery staple 1",
+    NewPassword: "a new stronger passphrase 2",
+}) // retains the initiating session and revokes the account's other sessions
+```
+
+---
+
+#### Client
+
+```ts
+await apiRequest(API_BASE, "POST", "/auth/change-password", {
+  oldPassword: "correct horse battery staple 1",
+  newPassword: "a new stronger passphrase 2",
+});
+```
+
+See [Client → Change password](./client/security.mdx#change-password) for the wrapper and error handling.
+
+---
+
+## Set a password (OAuth-only accounts)
+
+Two-step, code-based flow for an account that signed up via OAuth and has no password yet — `ChangePassword` above doesn't apply since there's no *old* password to confirm.
+
+### Request a set-password code — `POST /auth/set-password/request`
+
+Auth required. Emails an 8-character code, valid for 10 minutes. Always returns the same generic success message.
+
+**Errors**
+
+| Code | Status | Cause |
+|---|---|---|
+| `password_already_set` | 400 | Account already has a password — use [Change password](#change-password) instead |
+| `user_not_found` | 404 | Session's user no longer exists |
+
+#### curl
+
+```bash
+CSRF=$(curl -fsS https://api.myapp.com/auth/csrf-token -b cookies.txt -c cookies.txt | jq -r .token)
+curl -X POST https://api.myapp.com/auth/set-password/request \
+  -H "X-CSRF-Token: $CSRF" \
+  -c cookies.txt \
+  -H "Origin: https://myapp.com" \
+  -b cookies.txt
+```
+
+---
+
+#### Programmatic (Go)
+
+```go
+err := auth.Account(actor).Password.RequestSetPassword(ctx)
+```
+
+---
+
+#### Client
+
+```ts
+await apiRequest(API_BASE, "POST", "/auth/set-password/request");
+```
+
+See [Client → Set password](./client/security.mdx#set-password-oauth-only-accounts) for the wrapper and two-step flow.
+
+---
+
+### Confirm a set-password code — `POST /auth/set-password/confirm`
+
+**Public by design** — `userId` comes from the request body, not a session, since the whole point is to let a user finish this from an email link without necessarily being logged in on that device.
+
+**Request body**: `{ "userId", "code", "newPassword" }`
+
+**Response**: `{ "message": "Password set successfully" }`
+
+**Errors**
+
+| Code | Status | Cause |
+|---|---|---|
+| `password_already_set` | 400 | Account already has a password |
+| `code_invalid` | 400 | Code doesn't match, is the wrong type, or `userId` doesn't match the token's user |
+| `code_used` | 400 | Code was already redeemed |
+| `code_expired` | 410 | Past the 10-minute window |
+| `password_weak` | 400 | Fails `PasswordPolicy` |
+
+#### curl
+
+```bash
+CSRF=$(curl -fsS https://api.myapp.com/auth/csrf-token -b cookies.txt -c cookies.txt | jq -r .token)
+curl -X POST https://api.myapp.com/auth/set-password/confirm \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt \
+  -c cookies.txt \
+  -H "Content-Type: application/json" \
+  -H "Origin: https://myapp.com" \
+  -d '{"userId":"b3f1...","code":"ABCD1234","newPassword":"a new strong passphrase 2"}'
+```
+
+---
+
+#### Programmatic (Go)
+
+```go
+err := auth.Services().Password.ConfirmSetPassword(ctx, api.ConfirmSetPasswordInput{
+    UserID:      "b3f1...",
+    Code:        "ABCD1234",
+    NewPassword: "a new strong passphrase 2",
+})
+```
+
+---
+
+#### Client
+
+```ts
+await apiRequest(API_BASE, "POST", "/auth/set-password/confirm", { userId, code, newPassword });
+```
+
+See [Client → Set password](./client/security.mdx#set-password-oauth-only-accounts) for the wrapper and two-step flow.
+
+---
+
+## Forgot / reset password
+
+Public flow for a user who's locked out entirely — no session involved on either end.
+
+### Request a reset — `POST /auth/forgot-password`
+
+**Request body**: `{ "email": "..." }`. With a mailer configured, returns the same generic success message for unknown, passwordless, and password-bearing accounts. Only an account with an existing password receives a reset link; an OAuth-only account must use its provider to sign in before using the set-password flow above.
+
+Valid addresses are durably queued before account lookup. A queue failure returns `internal_error` (`500`) independent of account existence; no mailer returns `email_not_configured`. Token generation, storage, rendering, and delivery run afterward in the background, with retries. Success acknowledges acceptance, not delivery. See [Schemas](../schemas.mdx#recovery_requests) for the required queue table.
+
+<Callout type="info" title="Timing-safe on purpose">
+  The public response path performs input validation and the same queue insert for known and unknown valid addresses. It does not wait for account lookup, token generation, template rendering, or SMTP delivery. Missing and passwordless accounts are skipped by the worker.
+</Callout>
+
+#### curl
+
+```bash
+CSRF=$(curl -fsS https://api.myapp.com/auth/csrf-token -b cookies.txt -c cookies.txt | jq -r .token)
+curl -X POST https://api.myapp.com/auth/forgot-password \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt \
+  -c cookies.txt \
+  -H "Content-Type: application/json" \
+  -H "Origin: https://myapp.com" \
+  -d '{"email":"ada@example.com"}'
+```
+
+---
+
+#### Programmatic (Go)
+
+```go
+err := auth.Services().Password.ForgotPassword(ctx, api.ForgotPasswordInput{Email: "ada@example.com"})
+```
+
+---
+
+#### Client
+
+```ts
+await apiRequest(API_BASE, "POST", "/auth/forgot-password", { email });
+```
+
+See [Client → Forgot / reset password](./client/security.mdx#forgot-password) for the wrapper and two-step flow.
+
+---
+
+### Complete the reset — `POST /auth/reset-password`
+
+When the worker processes a new reset, it invalidates any earlier unused token for the same user — only the most recent link works. A retry can regenerate the token and send another link. On successful password replacement, **every** session for that user is revoked, and the CSRF cookie is rotated.
+
+**Request body**: `{ "code", "newPassword" }`
+
+**Response**: `{ "message": "Password reset successfully" }`
+
+**Errors**
+
+| Code | Status | Cause |
+|---|---|---|
+| `code_invalid` | 400 | Code doesn't match, or matches a token of the wrong type |
+| `code_used` | 410 | Already redeemed |
+| `code_expired` | 410 | Past `SessionConfig.TokenTTL` (default 1h) |
+| `password_weak` | 400 | Fails `PasswordPolicy` |
+| `user_not_found` | 404 | The user behind the token no longer exists |
+
+#### curl
+
+```bash
+CSRF=$(curl -fsS https://api.myapp.com/auth/csrf-token -b cookies.txt -c cookies.txt | jq -r .token)
+curl -X POST https://api.myapp.com/auth/reset-password \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt \
+  -c cookies.txt \
+  -H "Content-Type: application/json" \
+  -H "Origin: https://myapp.com" \
+  -d '{"code":"the-code-from-the-email","newPassword":"a new strong passphrase 2"}'
+```
+
+---
+
+#### Programmatic (Go)
+
+```go
+err := auth.Services().Password.ResetPassword(ctx, api.ResetPasswordInput{
+    Code:        "the-code-from-the-email",
+    NewPassword: "a new strong passphrase 2",
+})
+```
+
+---
+
+#### Client
+
+```ts
+await apiRequest(API_BASE, "POST", "/auth/reset-password", { code, newPassword });
+```
+
+See [Client → Forgot / reset password](./client/security.mdx#reset-password) for the wrapper and two-step flow.
+
+---
+
+## Verify / resend verification
+
+Covers re-sending the verification email after the fact — for the initial code sent at registration, see [Authentication → Verifying the email](./authentication.mdx#verifying-the-email). One route, `POST /auth/verify-email/resend`, serves both callers. The body decides which account it sends to: a body with `email` resends by address, while no body (or `{}`) resends to the signed-in account.
+
+### Resend while logged in — `POST /auth/verify-email/resend`, no body
+
+Session required (an unverified session is enough). Send no body or `{}`, and the route resends to the signed-in user's own email. Without a session the request gets `401 unauthorized`; a visitor who isn't signed in sends their email instead.
+
+A success response does not mean an email was sent. When a usable code is still outstanding it is left in place rather than a second one mailed, and when the last one was minted inside `VerificationResendInterval` the refresh is throttled. Both cases return 200 with `codeSent: false`:
+
+```json
+{
+  "codeSent": false,
+  "expiresAt": "2026-01-01T12:15:00Z",
+  "message": "A verification code was already sent, check your email"
+}
+```
+
+Branch on `codeSent`, not on the status code — it is the same flag `POST /auth/login` returns for a reused 2FA challenge, and the only thing separating a deliberate skip from a mailer that is quietly failing. A mailer that actually fails returns `email_failed` (500) and leaves no token behind, so `codeSent: false` always refers to a code the mailer accepted — retrying straight after a failure mails a new one rather than reporting the undelivered code as outstanding.
+
+**Errors**
+
+| Code | Status | Cause |
+|---|---|---|
+| `user_not_found` | 404 | Session's user no longer exists |
+| `email_already_verified` | 400 | Email is already verified |
+| `email_failed` | 500 | The mailer rejected the send |
+
+#### curl
+
+```bash
+CSRF=$(curl -fsS https://api.myapp.com/auth/csrf-token -b cookies.txt -c cookies.txt | jq -r .token)
+curl -X POST https://api.myapp.com/auth/verify-email/resend \
+  -H "X-CSRF-Token: $CSRF" \
+  -c cookies.txt \
+  -H "Origin: https://myapp.com" \
+  -b cookies.txt
+```
+
+---
+
+#### Programmatic (Go)
+
+```go
+result, err := auth.Account(actor).Verify.ResendVerification(ctx)
+if err == nil && !result.Sent {
+    // A usable code was already outstanding; result.ExpiresAt is its expiry.
+}
+```
+
+---
+
+#### Client
+
+```ts
+await apiRequest(API_BASE, "POST", "/auth/verify-email/resend");
+```
+
+See [Client → Resend verification](./client/security.mdx#resend-verification) for the wrapper and both logged-in and public variants.
+
+---
+
+### Resend by email — `POST /auth/verify-email/resend` with `{ "email": "..." }`
+
+Public — for a user who isn't logged in on this device (e.g. finishing signup on a different browser). **Request body**: `{ "email": "..." }`. A body with `email` always resends by address, even when the request also carries a session. Always returns the same generic success message — an unknown email and an already-verified one look identical, to avoid leaking which addresses are registered.
+
+Note this reply deliberately omits the `codeSent` field the signed-in reply returns. Reporting it here would answer "does an unverified account exist for this address, and does it already have a live code?" to anyone who asks, which is precisely what the flat response withholds.
+
+#### curl
+
+```bash
+CSRF=$(curl -fsS https://api.myapp.com/auth/csrf-token -b cookies.txt -c cookies.txt | jq -r .token)
+curl -X POST https://api.myapp.com/auth/verify-email/resend \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt \
+  -c cookies.txt \
+  -H "Content-Type: application/json" \
+  -H "Origin: https://myapp.com" \
+  -d '{"email":"ada@example.com"}'
+```
+
+---
+
+#### Programmatic (Go)
+
+```go
+err := auth.Services().Verify.SendVerificationByEmail(ctx, "ada@example.com")
+// nil: the request was queued, whether or not the address has an account.
+// An error means it was not queued, such as email_not_configured.
+```
+
+---
+
+#### Client
+
+```ts
+await apiRequest(API_BASE, "POST", "/auth/verify-email/resend", { email });
+```
+
+See [Client → Resend verification](./client/security.mdx#resend-verification) for the wrapper and both logged-in and public variants.
+
+---
+
+## Next
+
+- [User management](./user-management.mdx) — name changes, 2FA toggle, and account deletion
+- [Authentication](./authentication.mdx) — register, login, logout, and the initial verification step
+- [Admin](./admin.mdx) — banning, role changes, and admin-initiated session revocation
+- [Configuration](../configuration.mdx) — every other config block

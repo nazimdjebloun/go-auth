@@ -1,0 +1,23 @@
+{
+  "title": "Plain SDK",
+  "icon": "FileCode",
+  "root": true,
+  "pages": [
+    "---Get started---",
+    "index",
+    "installation",
+    "setup",
+    "quickstart",
+    "generated-config",
+    "packages",
+    "---Guides---",
+    "authentication",
+    "account",
+    "organizations",
+    "permissions",
+    "data",
+    "admin",
+    "---Going further---",
+    "advanced"
+  ]
+}

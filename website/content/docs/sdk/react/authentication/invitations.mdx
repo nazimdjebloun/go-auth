@@ -1,0 +1,102 @@
+---
+title: Invitation sign-up
+description: Let invited people create their account, with a password or with OAuth.
+---
+
+With invite-only sign-up (`InviteSignup` in Go), an admin [sends
+invitations](/docs/sdk/react/admin/invitations), and each one carries a code in its link.
+These calls need the `invites` feature.
+
+## Signing up with a password
+
+<Steps>
+<Step>
+
+**Look up the invitation** to show the invited address:
+
+```ts
+const { email } = await goAuth.invites.lookup({ code });
+```
+
+</Step>
+<Step>
+
+**Create the account:**
+
+```ts
+await goAuth.invites.signUp({ code, name, password, confirmPassword });
+```
+
+The user is signed in straight away. Invited accounts are created verified,
+since the invitation already proved the address, so there is no email step
+afterwards.
+
+</Step>
+</Steps>
+
+## An invitation page
+
+```tsx
+import { useAction } from '@go-auth/react';
+
+function AcceptInvitation({ code }: { code: string }) {
+  const [email, setEmail] = useState<string | null>(null);
+  const signUp = useAction(goAuth.invites.signUp);
+
+  useEffect(() => {
+    goAuth.invites.lookup({ code }).then(({ email }) => setEmail(email));
+  }, [code]);
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        signUp.run({
+          code,
+          name: String(form.get('name')),
+          password: String(form.get('password')),
+          confirmPassword: String(form.get('confirmPassword')),
+        });
+      }}
+    >
+      <p>Creating an account for {email}</p>
+      <Input name="name" />
+      <Input name="password" type="password" />
+      <Input name="confirmPassword" type="password" />
+      {signUp.errorMessage && <p>{signUp.errorMessage}</p>}
+      <Button disabled={signUp.isPending}>Create account</Button>
+    </form>
+  );
+}
+```
+
+## Signing up with OAuth
+
+```ts
+await goAuth.oauth.startInvite({ provider: 'github', code, returnTo: '/welcome' });
+```
+
+The user signs in with the provider, whose address must match the invited
+one. This works even while public registration is closed. When the provider
+has not verified that address itself, go-auth emails a code to it and the
+callback reports `verify_invite_email`. Your [code
+form](/docs/sdk/react/authentication/verification-codes) handles it with
+`pending.verify(code)`. That code cannot be resent; the user starts the
+invitation again instead.
+
+## Errors worth handling
+
+| Code | Means |
+| --- | --- |
+| `invite_not_found` | The code matches no invitation. |
+| `invite_expired` | Too old. Ask an admin for a new one. |
+| `invite_revoked` | An admin withdrew it. |
+| `invite_used` | Already accepted. The user can sign in. |
+| `password_mismatch` | The two passwords differ. |
+
+<Callout title="Organization invites are a different flow">
+  Inviting someone into an organization is for people who already have an
+  account, or will create one. See [organization
+  invites](/docs/sdk/react/organizations/invites).
+</Callout>

@@ -1,0 +1,69 @@
+---
+title: "Routes"
+description: "The complete HTTP surface: every route, method, request shape, and response contract."
+icon: "Route"
+---
+
+# Routes
+
+Optional app role and permission endpoints are listed in the
+[authorization reference](./authorization.mdx). Existing administrative app
+actions use exact library permission checks when app permissions are enabled.
+
+Every HTTP route the library mounts, the request it expects, and the response it returns. The same routes are described in an [OpenAPI 3.1 document](./openapi.mdx) for generated clients and API references. `Auth` on each route is `Public` (no session needed) or `Session` (the session cookie is required). With app permissions disabled, admin routes require `role: "admin"`. With app permissions enabled, app administrative actions use their exact library permission keys; catalog provisioning and organization oversight require the protected admin identity. Required MFA assurance still applies. See [Admin](./admin.mdx) and [App authorization](./authorization.mdx).
+
+Conventions used on every page:
+
+- Request and response bodies are `application/json` with camelCase fields. No streaming, no file uploads, no multipart forms.
+- A request body must be one JSON object of at most 64 KiB (4 KiB on email-change routes) containing only the fields the route documents. Anything else, including a misspelled field, gets `400 invalid_json` with a message that names the problem, such as `Unknown field "username"` or `Field "name" must be a string`.
+- Success responses carry a `message` plus route-specific fields, except `204 No Content` (no body) and a few list/count routes documented per page. Failures use the `{"error": code, "message": ...}` envelope; see [Error handling](../error-handling.mdx) for the taxonomy.
+- Path parameters are named after what they identify: `{userID}`, `{sessionID}`, `{orgID}`, `{inviteID}`, `{roleID}`, `{requestID}` and `{provider}`. A custom router that serves a route from `auth.Handler(pattern)` must set `PathValue` under these names.
+- Tokens travel in cookies (`goauth_session`, `goauth_refresh` by default), never in bodies. State-changing requests need `Origin` and `X-CSRF-Token`; see [Security](../security.mdx).
+- <a id="paging"></a>**Paging.** Every list takes `offset` (zero or more, default `0`) and `limit` (1–100, default `20`; audit logs 1–200, default `50`), and answers with its items plus the `limit` and `offset` it used. Anything else, including `limit=0`, a negative number or a non-number, is `400 invalid_input`; nothing is clamped, and there is no unlimited page. A list's `/count` route counts every match and ignores `offset` and `limit`.
+- <a id="query-parameters"></a>**Query parameters.** Query parameter names are camelCase, like body fields. A filter that is present but does not parse is `400 invalid_input` naming the parameter: a boolean other than `true` or `false`, a time that is not RFC 3339, or a value outside a documented list, such as an unknown `role`, `status`, `orderBy` or `orderDirection`. A filter is never dropped silently, because a dropped filter widens the list. An empty value, such as `role=`, is the same as leaving the parameter out. Parameters a route does not document are not read; a `/count` route reads only its list's filters.
+- Some route groups are conditional: `POST /auth/register` needs `EmailPassword`; invite routes need `InviteSignup`; OAuth routes need authentication `OAuth` plus a registered provider; org routes (both self-service and admin) need organizations enabled. Unmounted groups are not 404 fallthroughs: the paths simply do not exist.
+- An unknown path or a wrong method under `/auth/` or `/admin/` gets ServeMux's plain-text 404 or 405, or the JSON `route_not_found` / `method_not_allowed` envelope when the server wraps the mux with `auth.JSONErrors(mux)`. See [Application routes](../guides/application-routes.mdx).
+
+## Naming a route in Go
+
+Each route has a constant in `github.com/nazimdjebloun/go-auth/routes`, shown
+next to it on these pages. The constant is the route's pattern, so either form
+names the same route:
+
+```go
+import "github.com/nazimdjebloun/go-auth/routes"
+
+h, ok := auth.Handler(routes.Login)       // the constant
+h, ok = auth.Handler("POST /auth/login")  // the same route, written out
+
+goauth.WithRateLimit(goauth.RateLimitConfig{
+    Routes:         map[string]ratelimit.Rate{routes.CreateOrgInvite: {Requests: 20, Window: time.Hour}},
+    DisabledRoutes: []string{routes.Me},
+})
+```
+
+Prefer the constant: a misspelled constant fails to compile. A misspelled
+pattern makes `Handler` return `false`, and as a rate-limit key it fails
+`NewConfig` only when it is a letter or two away from a go-auth route; otherwise
+it is taken for one of your routes.
+Every route under `/admin/` is named `Admin...`; the rest of a name is a verb
+and its object, such as `ListSessions` or `CreateOrgInvite`. A constant exists
+for every route, including routes your configuration does not mount, so
+`Handler` still returns `false` for a disabled feature.
+
+## Pages
+
+| Page | Covers |
+|---|---|
+| [Authentication](./auth.mdx) | Register, login, logout, identity, password flows, email verification, invites, account deletion, email 2FA |
+| [Sessions](./sessions.mdx) | Refresh, list, revoke, CSRF token |
+| [OAuth](./oauth.mdx) | Provider login, callback, link, unlink, connected accounts |
+| [Organizations](./orgs.mdx) | Orgs, members, invites, active org |
+| [Admin](./admin.mdx) | Admin login, users, sessions, audit logs, stats, orgs, invites |
+
+Audit reads live under [Admin](./admin.mdx) (`GET /admin/audit-logs` and per-user variants). There are no user-scoped audit routes.
+
+## Next
+
+- [Error handling](../error-handling.mdx): the complete error taxonomy
+- [Security](../security.mdx): session security, CSRF, and rate limiting

@@ -1,0 +1,46 @@
+---
+title: goAuth.fetch
+description: A fetch with go-auth's credentials, for uploads, downloads and other libraries.
+---
+
+## A fetch with go-auth's credentials
+
+`goAuth.request` sends and decodes JSON. For everything else, `goAuth.fetch`
+has `fetch`'s exact signature and adds go-auth's handling:
+
+```ts
+// An upload
+const res = await goAuth.fetch('/api/avatar', { method: 'POST', body: formData });
+
+// A download
+const csv = await (await goAuth.fetch('/api/reports.csv')).blob();
+```
+
+It also plugs into any library that accepts a `fetch`:
+
+```ts
+import createClient from 'openapi-fetch';
+
+const api = createClient<paths>({ baseUrl: '/api', fetch: goAuth.fetch });
+// ky.create({ fetch: goAuth.fetch })
+// httpBatchLink({ url, fetch: goAuth.fetch }) in tRPC
+```
+
+## How it differs from request
+
+It behaves the way `fetch` would, wherever the two could differ:
+
+- **The URL is used as given**, not under `baseUrl`: `"/api/avatar"`, not
+  `"/avatar"`. Only a URL on go-auth's origin gets go-auth's credentials. On a
+  server, URLs must be absolute.
+- **The body is sent as given.** No JSON encoding, no `Content-Type` added,
+  so `FormData` keeps its multipart boundary.
+- **The `Response` comes back unread**, error statuses included. It never
+  throws for a 4xx or 5xx. A go-auth error body is still reported as
+  `requestError`, so a lost session still signs the store out.
+- **It rejects only when `fetch` would**, or when the CSRF token cannot be
+  fetched.
+- **There is no timeout.** Pass `signal: AbortSignal.timeout(ms)` for one.
+- **A rejected CSRF token is renewed and the request sent again**, except
+  when the body is a stream, which can only be read once. Then the 403 comes
+  back as the response.

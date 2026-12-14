@@ -1,0 +1,11 @@
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  # Pulled in by @scalar/api-client-react; its script only matters for Vue.
+  vue-demi: false
+
+overrides:
+  # eslint pulls in cross-spawn 7.0.x, which has Windows command-injection
+  # advisories fixed in 7.1.1 (same major, no API change).
+  cross-spawn: ^7.1.1

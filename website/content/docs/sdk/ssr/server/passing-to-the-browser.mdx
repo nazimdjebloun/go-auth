@@ -1,0 +1,88 @@
+---
+title: Passing data to the browser
+description: Hand the session and go-auth data to the browser, so it does not load them again.
+---
+
+Whatever the server already loaded, the browser should not load a second
+time. Two helpers turn server results into data the browser starts from.
+
+## The session
+
+`initialStateOf(result)` turns a `getSession` or `refreshSession` result into
+the browser client's `initialState`:
+
+```ts title="src/root.server.ts"
+import { getSession, initialStateOf } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function loadRoot(request: Request) {
+  return { initialState: initialStateOf(await getSession(request, goAuthOptions)) };
+}
+```
+
+Hand it to the provider: `<GoAuthProvider client={goAuth}
+initialState={initialState}>`. [The provider](/docs/sdk/ssr/browser/provider) explains
+why it goes there and never into `goAuth.store.hydrate()` on the server.
+
+It is `undefined` for `refreshRequired` and `verificationRequired`. The
+browser client then loads the session itself, renewing it if it can.
+
+## Data for the hooks
+
+`prefetch(client, queries)` loads go-auth data with a read-only client, as
+plain data the hooks can start from:
+
+```ts title="src/teams.server.ts"
+import { createReadOnlyClient, goAuthQueries, prefetch } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function loadTeams(request: Request, orgId: string) {
+  const goAuth = createReadOnlyClient(request, { ...goAuthOptions, dedupe: true });
+  const data = await prefetch(goAuth, [goAuthQueries.orgs(), goAuthQueries.orgAccess(orgId)]);
+  return { data };
+}
+```
+
+Then wrap the components that use those hooks in `<GoAuthData>`:
+
+```tsx title="src/teams.tsx"
+import { GoAuthData, useOrganizations, type PrefetchedData } from '@go-auth/react';
+
+export function Teams({ data }: { data: PrefetchedData }) {
+  return (
+    <GoAuthData data={data}>
+      <TeamList />
+    </GoAuthData>
+  );
+}
+
+function TeamList() {
+  const { data } = useOrganizations();
+  return <ul>{data?.map((org) => <li key={org.id}>{org.name}</li>)}</ul>;
+}
+```
+
+The list renders on the server, is there in the browser's first render, and
+is not loaded again.
+
+## Matching queries to hooks
+
+`goAuthQueries` holds the queries the hooks load. Give it the same
+parameters the hook uses, or the two will not match and the hook loads its
+own copy: `goAuthQueries.orgs({ limit: 20 })` matches
+`useOrganizations({ limit: 20 })`.
+
+## Good to know
+
+- **A paged query** loads its page and its total count.
+- **A query that fails** (no access, go-auth unreachable) is left out. The
+  browser loads it and reports the error. `null` entries in the list are
+  skipped, which makes optional queries easy.
+- **Access results** lose their `can()` method when serialized. The browser
+  side adds it back.
+- **Writes** reload the data as usual, and data from a later server render
+  replaces what the browser holds.
+- **After a sign-in or sign-out**, the hooks ignore the server's data and
+  load their own.
+- **It needs `initialState`.** A hook that is signed out on the server loads
+  nothing.

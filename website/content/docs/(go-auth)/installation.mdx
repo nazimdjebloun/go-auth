@@ -1,0 +1,163 @@
+---
+title: "Installation"
+description: "Prerequisites, what you need before configuring go-auth, and a map of the configuration pattern."
+icon: "Download"
+---
+
+# Installation
+
+Start with [First working application](./guides/onboarding.mdx) for a runnable browser flow through signup, verification, 2FA, a protected request and logout. This page details prerequisites and integration choices.
+
+Optional application roles require the fresh canonical schema and explicit
+initialization before signups. Configure `WithAppPermissions`, then create the
+first protected administrator with `SeedAdmin` from your application. `New`
+synchronizes every built-in and registered declaration automatically. See the
+[setup and permission guide](./guides/app-permissions.mdx#bootstrap).
+
+This release requires schema revision 7. Apply the matching migration catalog
+before starting the backend. Signup is closed by default: explicitly configure
+`WithRegistration` for public or invited account creation, and configure
+`WithAuthentication` separately for password/OAuth login.
+
+## Prerequisites
+
+- Go 1.26 or later. go-auth's `go.mod` declares `go 1.26.0`, the minimum its
+  code and dependencies need. Build and deploy with the latest 1.26 patch
+  release: standard-library security fixes ship only in patch releases, and
+  `govulncheck` reports advisories that apply to an older toolchain.
+- A database: PostgreSQL, MySQL, or SQLite
+- An SMTP server, or your own mailer implementation: required unless every email-sending feature is off (invites, email verification, 2FA, and admin login's two-factor challenge, the last of which is on by default and needs `TwoFactorConfig.DisableAdminTwoFactor` to turn off). `EnvironmentDev` is the one exception when a mailer is otherwise needed: with neither `WithMailer` nor `WithEmail` set, it falls back to a log-only driver. See [Configuration](./configuration.mdx#withmailer--withemail--withtemplates-required-unless-every-email-feature-is-off).
+
+## Install
+
+```bash
+go get github.com/nazimdjebloun/go-auth
+```
+
+go-auth's `go.mod` requires `pgx/v5` (PostgreSQL), `modernc.org/sqlite` (SQLite), and `go-sql-driver/mysql` (MySQL) directly; the last two are used by the `goauth` CLI, which registers all three drivers. The library imports the pgx stdlib driver itself, so PostgreSQL is registered automatically. For SQLite or MySQL, your program must still blank-import the driver package it uses so it registers with `database/sql`:
+
+| Database | Package |
+|---|---|
+| PostgreSQL | `github.com/jackc/pgx/v5/stdlib` |
+| SQLite | `modernc.org/sqlite` (pure Go, no CGO) |
+| MySQL | `github.com/go-sql-driver/mysql` |
+
+If the driver you configured is not actually registered (the import is missing), `New()` fails fast at startup with an error naming the missing import. It does not fail later on the first query.
+
+## The `goauth` CLI
+
+The CLI shares the library's root module and release. Add it to your
+application's module as a Go tool once, then run it with `go tool`:
+
+```bash
+go get -tool github.com/nazimdjebloun/go-auth/cmd/goauth
+
+go tool goauth migrate \
+  --driver postgres --dsn "$DATABASE_URL"
+```
+
+`go get -tool` records a `tool` line in `go.mod` and adds the CLI's own
+dependencies to `go.sum`. Because the CLI and library are one module, the tool
+always runs the go-auth version your application builds with; upgrading the
+library with `go get github.com/nazimdjebloun/go-auth@<version>` upgrades the
+tool too.
+
+<Callout type="warn" title="Plain go run fails in a consuming module">
+  Without the `tool` line, `go run github.com/nazimdjebloun/go-auth/cmd/goauth`
+  fails with `missing go.sum entry` errors for the CLI's dependencies (such as
+  `github.com/spf13/cobra`). Importing the library records only what the
+  library needs, not the CLI. Use `go get -tool` as above.
+</Callout>
+
+From this source checkout, use `go run ./cmd/goauth` with the same arguments.
+For an installed binary, install an **exact release matching the library**, for
+example `go install github.com/nazimdjebloun/go-auth/cmd/goauth@v0.5.9`, and put
+`$GOBIN` or `$GOPATH/bin` on `PATH`. A `go install` version suffix selects that
+release independently of the application's module. Avoid `@latest` for
+migration deployment: it can run a different schema catalog from your binary.
+
+| Command | What it does |
+|---|---|
+| `migrate` | Installs a published baseline or applies pending numbered auth migrations with a separate database journal. Requires `--driver` and `--dsn`. |
+| `migrate status` | Reports recorded history and pending IDs as JSON without DDL. |
+| `migrate verify` | Verifies the tracked target schema and data postconditions. |
+| `migrate adopt --baseline 1` | Validates the supported untracked schema and records adoption without creation SQL. |
+| `migrate repair --id N` | Verifies the specified incomplete step before recording completion; executes no migration SQL. |
+| `generate` | Exports `auth.schema.sql`, `reference.md`, and published migrations. Requires `--driver`; `--out` is a directory, default `goauth`. |
+| `permissions catalog` | Prints go-auth's built-in permissions as JSON. Your application's own permissions are not included. |
+| `openapi` | Prints the OpenAPI 3.1 document of every built-in route. `--server-url` sets `servers`; `-o` writes a file. See [OpenAPI](./routes/openapi.mdx). |
+
+Each command takes `--help`. [Migrations](./migrations.mdx) covers deployment,
+adoption, recovery and the Go API. Keep auth migration ownership separate from
+the application's migration tool.
+
+## What you'll need before configuring
+
+Gather these before writing your configuration:
+
+- **A base URL** for your frontend: used to build links in emails (verification, invites, password reset).
+- **A database connection**: either a connection string, or a database/pool you already opened yourself.
+- **A signing secret**: at least 32 random bytes. This is the one piece of key material the library needs; source it from your environment, never commit it.
+- **The origins your frontend is served from**: used for CSRF origin checking. No wildcard option exists.
+- **A mailer, conditionally**: required if you enable invite-only signup, email verification, or 2FA, or leave admin login's two-factor challenge on (the default; turn it off with `TwoFactorConfig.DisableAdminTwoFactor` for a mailer-free, API-only deployment). Either SMTP credentials or your own delivery implementation (Resend, Postmark, SES, etc.) work. `EnvironmentDev` alone falls back to a log-only driver when a mailer is needed but neither is configured.
+- **OAuth credentials, conditionally**: a client ID, client secret, and redirect URL per provider, only if you want OAuth login.
+
+Nothing here is read from the environment by the library itself. go-auth has no notion of env vars. You decide how your program sources these values (environment variables are the usual choice) and pass them in as plain Go values.
+
+## The configuration pattern, at a glance
+
+Pass option functions to `NewConfig(opts ...Option)`. The table maps each option to its responsibility; [Configuration](./configuration.mdx) documents every field and validation rule.
+
+| Option | Configures |
+|---|---|
+| `WithApp` | App name, base URL, database connection, deployment environment |
+| `WithSecret` | The root secret for CSRF, OAuth, 2FA, and OTP keys |
+| `WithSecurity` | Password policy, optional email changes, email-link policy, pepper rotation timestamp |
+| `WithSession` | Session, refresh-token, and verification/reset-token lifetimes |
+| `WithTwoFactor` | Email two-factor settings |
+| `WithBrowser` | Public API origin, exact allowed frontend origins, cookies and transport |
+| `WithAuthentication` | Allowed password/OAuth login and credential methods for all accounts |
+| `WithRegistration` | Explicit signup methods and global email-verification policy; signup is closed by default |
+| `WithOrganizations` | Multi-tenant organizations |
+| `WithAppPermissions` | Opt-in application roles and delegated library permissions |
+| `WithMaintenance` | Background cleanup of expired sessions and tokens |
+| `WithMailer` | A custom mailer implementation |
+| `WithEmail` | The built-in SMTP mailer |
+| `WithTemplates` | Custom email templates |
+| `WithPasswordHashing` | Password algorithm (including Argon2id), bcrypt cost, optional versioned pepper keys, concurrency and shared work limiter |
+| `WithRateLimit` | Per-route rate limiting |
+| `WithProxy` | Trusted proxies that supply the client IP |
+| `WithProvider` | Register an OAuth provider |
+| `WithLogger` | Structured logging |
+| `WithAudit` | Audit logging |
+
+## Database setup
+
+`New` requires a reachable database with the matching completed auth migration
+history. It checks both before starting workers, including with a borrowed
+database or pool. Run migrations separately; construction does not create or
+upgrade tables. SMTP configuration is validated, but startup does not promise
+delivery to a remote mailbox.
+
+The published catalog and desired schema are embedded in the library. Apply
+pending auth migrations explicitly before starting the app:
+
+```bash
+go tool goauth migrate \
+  --driver postgres --dsn "$DATABASE_URL"
+```
+
+The initial catalog is revision `000001`. Existing databases must match its
+complete schema before explicit adoption; old or partial schemas require reviewed
+reconciliation. [Migrations](./migrations.mdx) defines these paths, and
+[Schemas](./schemas.mdx) documents the auth objects.
+
+## Next
+
+- [Configuration](./configuration.mdx): every option, field by field
+- [Schemas](./schemas.mdx): the tables, the CLI, and applying the schema
+
+
+## Redis (optional)
+
+Redis uses `github.com/redis/go-redis/v9` through the root module. Apply the current SQL migrations before enabling `WithRedis`. The complete feature requires Redis scripting and snapshot/TTL permissions; see [Redis setup](./guides/redis.mdx).

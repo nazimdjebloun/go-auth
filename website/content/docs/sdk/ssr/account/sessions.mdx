@@ -1,0 +1,51 @@
+---
+title: Sessions
+description: Show users where they are signed in, and let them sign out other devices.
+---
+
+Every sign-in creates a session. Users can see theirs and end the ones they
+do not recognise.
+
+## Listing the user's sessions
+
+```tsx
+import { useSessions } from '@go-auth/react';
+
+function Devices() {
+  const { data, isLoading } = useSessions();
+  if (isLoading) return <Spinner />;
+
+  return data?.sessions.map((session) => (
+    <SessionRow key={session.id} session={session} current={session.id === data.currentSessionId} />
+  ));
+}
+```
+On the server, read them with the read-only client:
+
+```ts
+const goAuth = createReadOnlyClient(request, goAuthOptions);
+const { sessions, currentSessionId } = await goAuth.sessions.list();
+```
+
+Each session has `createdAt`, `lastActiveAt`, `expiresAt`, `ipAddress`, the
+raw `userAgent`, and `parsedUA` with the browser, OS and device already
+worked out for display.
+
+## Revoking sessions
+
+| Call | Ends |
+| --- | --- |
+| `sessions.revoke({ sessionId })` | One session. |
+| `sessions.revokeMany({ sessionIds })` | Several at once. |
+| `sessions.revokeOthers()` | Every session but this one: "sign out everywhere else". |
+
+Revoking the current session signs this tab out, like `signOut()`.
+
+The `useSessions()` list reloads after each of these calls, and after a
+password change or turning on two-factor, which also end sessions.
+
+## Keeping a session alive
+
+go-auth refreshes an expired session on any request that still carries a
+valid refresh cookie, so a browser stays signed in without any work on your
+side. `sessions.refresh()` does it on demand, which you rarely need.

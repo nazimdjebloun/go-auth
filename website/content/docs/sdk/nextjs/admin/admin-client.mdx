@@ -1,0 +1,55 @@
+---
+title: Separate admin session
+description: An admin panel with its own sign-in and its own session.
+---
+
+## Why a separate session
+
+Some teams keep the admin panel apart from the product: a separate sign-in, a
+separate session, maybe a separate app. The admin client does that. It sends
+`X-GoAuth-Session: admin`, so its cookies and session are independent of the
+app's, and a person can be signed in to both at once.
+
+## Creating the admin client
+
+Import `createGoAuthAdminClient` from `@go-auth/nextjs`. Its administration
+methods live under `.admin` like the app client's, so the [admin
+hooks](/docs/sdk/nextjs/admin/admin-hooks), `useAction` and `<AuthGate>` work with it, and
+it has `useAuth`, `useUser` and `useUserAppAccess` attached.
+
+```tsx
+import { createGoAuthAdminClient, GoAuthProvider } from '@go-auth/nextjs';
+
+export const panel = createGoAuthAdminClient({ baseUrl: '/api', config: goAuthConfig });
+
+<GoAuthProvider client={panel}>
+  <AdminApp />
+</GoAuthProvider>;
+```
+
+Sign in with `panel.signIn.email(...)`, as with the app client. The app
+permission hooks and `<Can>` need the app client.
+
+It takes the same generated `config` as the app client, for its features and
+app permission keys.
+
+## Reading the admin session on the server
+
+`goAuthServer` works with the app session. For the admin session, use the
+admin versions of the server functions, which `@go-auth/nextjs/server`
+includes, with the request's headers:
+
+```tsx
+import { headers } from 'next/headers';
+import { createReadOnlyAdminClient, getAdminSession } from '@go-auth/nextjs/server';
+import { goAuthConfig } from '@/go-auth.config';
+
+const options = { baseUrl: process.env.GOAUTH_URL!, config: goAuthConfig };
+
+const { status } = await getAdminSession(await headers(), options);
+const admin = createReadOnlyAdminClient(await headers(), options);
+```
+
+Server components cannot set cookies, so use the read-only versions there.
+`GOAUTH_URL` is go-auth's full address: these functions do not resolve a
+path the way `goAuthServer` does.

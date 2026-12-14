@@ -1,0 +1,31 @@
+---
+title: Choosing a function
+description: One question picks the right server function - can this code set cookies?
+---
+
+go-auth may replace a session's refresh cookie while answering any request.
+If the new cookie never reaches the browser, the browser keeps one go-auth
+has already replaced, and the user is signed out later for no visible
+reason. So the function you use depends on one thing: can this code set
+cookies on its response?
+
+**Code that renders a page usually cannot.** By the time a component runs,
+the response headers may already be on their way. It gets the read-only
+functions.
+
+**Code that answers a request with a response of its own can**: form
+handlers, API routes, middleware. It gets the full client.
+
+| Function | Use it for | Cookies |
+| --- | --- | --- |
+| [`getSession`](/docs/sdk/ssr/server/reading-the-session) | Who is signed in, in a page or layout. | Sends the session cookie only. |
+| [`createReadOnlyClient`](/docs/sdk/ssr/server/reading-data) | More reads in a page: organizations, permissions. | Sends the session cookie only, and rejects writes. |
+| [`createServerClient`](/docs/sdk/ssr/server/writing) | Everything, in form handlers, API routes and middleware. | Forwards the browser's cookies and passes go-auth's back. |
+| [`refreshSession`](/docs/sdk/ssr/server/refreshing-sessions) | Middleware that renews expired sessions. | Forwards and passes back. |
+| [`initialStateOf`](/docs/sdk/ssr/server/passing-to-the-browser) | Handing the session to the browser client. | None. |
+
+Every function takes the incoming request first: a web-standard `Request`,
+anything with a `headers` property, or just the headers.
+
+The admin panel's separate session has [the same four
+functions](/docs/sdk/ssr/server/admin-session).

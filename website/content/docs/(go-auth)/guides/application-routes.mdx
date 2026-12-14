@@ -1,0 +1,332 @@
+---
+title: "Protect application routes"
+description: "A complete browser security wrapper for your own HTTP endpoints."
+icon: "ShieldCheck"
+---
+
+# Protect application routes
+
+Use `Auth.Handle(mux, pattern, handler)` (or `HandleFunc`) for authenticated
+application endpoints on a `ServeMux`. It registers the pattern and wraps the
+handler with `Auth.Protect(pattern, handler, guards...)`, so the pattern is written once.
+`Protect` composes the configured rate limiter, mandatory signed double-submit
+and Origin/Referer checks, session authentication (including transparent
+refresh), and current email-verification policy. It also supplies CORS headers.
+
+```go
+mux := http.NewServeMux()
+if err := auth.Mount(mux); err != nil {
+    return err
+}
+
+auth.HandleFunc(mux, "POST /widgets/{id}/publish", func(w http.ResponseWriter, r *http.Request) {
+    actor, ok := middleware.Actor(r.Context())
+    if !ok {
+        auth.WriteError(w, domain.ErrUnauthorized)
+        return
+    }
+    widgetID := r.PathValue("id")
+    // Check in your application that actor.UserID owns this widget before writing it.
+    _ = widgetID
+    w.WriteHeader(http.StatusNoContent)
+})
+
+// Mount and Handle register each path's OPTIONS preflight route.
+server := &http.Server{Addr: ":8080", Handler: auth.JSONErrors(mux)}
+```
+
+`auth.JSONErrors(mux)` is optional. ServeMux answers a path no route matches with a plain-text `404 page not found`, and a known path with the wrong method with a plain-text `405 Method Not Allowed`. Under `/auth/` and `/admin/`, the wrapper turns those into the JSON envelope, `404 {"error":"route_not_found",...}` and `405 {"error":"method_not_allowed",...}`, keeping the `Allow` header and adding the CORS headers so a cross-origin client can read them. It registers no routes, so your own routes and sub-routers under those prefixes keep answering, and so do redirects, `OPTIONS` requests and every path outside the prefixes. A root `/` catch-all on the mux answers every otherwise unmatched request itself, so ServeMux generates no 404 or 405 for the wrapper to convert. go-auth does not register `/auth/` or `/admin/` catch-alls of its own: one would conflict with an application's `/admin/` section and panic at startup.
+
+Import `github.com/nazimdjebloun/go-auth/middleware` for context access and
+`github.com/nazimdjebloun/go-auth/domain` for the error values.
+`Protect` establishes identity; it cannot infer ownership of application data.
+
+`auth.WriteError(w, err)` answers an error the way go-auth's own routes do:
+the `{"error", "message"}` envelope with the status of the error's code, so a
+`code_expired` from `auth.Account(actor)` is a `410` in your route too. Any
+other error is logged and answered as `500 internal_error`, without its
+detail. `goauth.HTTPStatus(err)` returns just the status. See
+[Error Handling](../error-handling.mdx#handling-errors-programmatically).
+
+### Other routers and pattern mismatches
+
+On another router, register the route yourself and pass `Protect` the same
+pattern in ServeMux syntax. The wrapper supplies `PathValue` and
+`Request.Pattern` from its own pattern. If the router sends it a request whose
+path the pattern does not match, usually a typo between the two strings,
+`Protect` responds with a JSON `404 not_found`. The first such request per
+wrapper logs an error with `pattern`, `router_pattern` (when the router sets
+`Request.Pattern`), `method` and `path`. A matching path with another method
+gets `405 Method Not Allowed`. `ProtectOrg` wraps `Protect` and behaves the
+same.
+A `RateLimitConfig.Routes` key uses the same pattern if a custom rate is needed.
+Without an override, the configured fallback rate applies. Explicitly disabled
+rate limits and configured exemptions are respected.
+
+## Application request and response headers
+
+Configure additional CORS headers when your application uses custom request
+headers or needs JavaScript to read response metadata:
+
+```go
+goauth.WithBrowser(goauth.BrowserConfig{
+    APIURL:         "https://api.example.com",
+    AllowedOrigins: []string{"https://app.example.com"},
+    CORS: goauth.CORSConfig{
+        AllowedHeaders: []string{"Idempotency-Key"},
+        ExposedHeaders: []string{"Content-Disposition"},
+    },
+})
+```
+
+For example, an authenticated `POST /exports` route can accept an idempotency
+key and return a CSV download. After the normal CSRF bootstrap, the browser can
+send that key and read the filename metadata:
+
+```js
+// csrfToken came from /auth/csrf-token; exportKey identifies this export attempt.
+const response = await fetch("https://api.example.com/exports", {
+    method: "POST",
+    credentials: "include",
+    headers: {
+        "X-CSRF-Token": csrfToken,
+        "Idempotency-Key": exportKey,
+    },
+});
+const disposition = response.headers.get("Content-Disposition");
+```
+
+The application implements idempotency and sets `Content-Disposition` on its
+response. CORS only permits sending/reading those headers. All default auth
+headers remain available. Register it with `auth.Handle(mux, "POST /exports", handler)`, which also answers
+its preflight. The same CORS configuration applies through `Mount`, `Protect`,
+and `Auth.CORS`; additional wrapping with the same instance retains that policy
+and adds no duplicate `Vary` values.
+
+Optional `CORS.AllowedMethods` entries advertise custom methods your application
+implements. Origin and signed-token checks apply to every method except GET,
+HEAD, and OPTIONS. See the [configuration reference](../configuration.mdx#application-cors-policy)
+for validation rules and defaults.
+
+## Authorization runs after authentication
+
+Pass guards after the handler. `Handle`, `HandleFunc`, `Protect` and `Require`
+always run them after authentication, in the order given, so a check never runs
+before the user is known, and a request without a session gets `401` instead of
+a misleading `403`.
+
+```go
+auth.Handle(mux, "POST /reports/{id}/publish", publishReport,
+    goauth.AppPermission(PublishReport))
+
+auth.Handle(mux, "GET /private-admin", adminPage, goauth.Admin())
+
+auth.HandleOrg(mux, "POST /orgs/{orgID}/widgets",
+    func(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
+        // Pass scope into the repository; every query must include scope.OrgID.
+        w.WriteHeader(http.StatusNoContent)
+    },
+    goauth.OrgPermission(CreateWidget))
+```
+
+Without guards, any signed-in user passes. `Protect` does not grant a role or
+permission, and permission and organization features must be enabled and
+provisioned as documented in their guides. Include the authenticated user and
+organization in application queries rather than trusting IDs in JSON.
+
+| Guard | Passes when |
+|---|---|
+| `goauth.Admin()` | The caller has the admin access of the built-in `/admin` routes: the admin role and required second-factor assurance, or with app permissions enabled, the protected app administrator. |
+| `goauth.AppPermission(key)` | The caller holds a live grant for the app permission. |
+| `goauth.OrgRole(role)` | The caller is a member of the `{orgID}` organization (falling back to the `org_id` query parameter) with at least the fixed role. |
+| `goauth.ActiveOrgRole(role)` | The same, for the session's active organization. |
+| `goauth.OrgPermission(key)` | The caller holds a live grant for the org permission in the `{orgID}` organization. |
+| `goauth.ActiveOrgPermission(key)` | The same, for the session's active organization. |
+
+Business permission scope comes from `permission.AppPermission` or
+`permission.OrgPermission`, rather than a required key prefix. The same business
+key may be declared independently in both scopes. Register the declaration in
+the matching config section, then reuse it in the guard. Startup synchronizes
+definitions; access still requires an enabled definition and current authority.
+See the [app](./app-permissions.mdx) and
+[organization permission](./org-permissions.mdx) workflows.
+
+### Handlers that need the organization
+
+`HandleOrg(mux, pattern, handler, orgGuard, guards...)` and
+`ProtectOrg(pattern, handler, orgGuard, guards...)` take a handler that receives
+the authorized `goauth.OrgScope`. The organization guard is a separate, required
+argument, so it decides where the organization comes from: `OrgRole` and
+`OrgPermission` read `{orgID}`, while `ActiveOrgRole` and `ActiveOrgPermission`
+read the session's active organization, which a path or query value cannot
+override. Leaving it out does not compile. Guards on one route that take the
+organization from different places panic at setup, since they could authorize
+different organizations.
+
+The organization guards check live membership and, for permission guards, the
+permission role and grants. `scope.Role` carries the fixed owner/admin/member
+classification. A custom permission role is represented by the member
+classification; it does not become an owner or admin. Incomplete scope fails
+with 500 before the application handler runs.
+
+Repeated authentication from the same `Auth` instance reuses the successful
+result while credentials, selected session context and identity remain
+unchanged. Separate requests and separate instances authenticate independently;
+public context setters do not bypass authentication.
+
+### Routers with middleware chains
+
+`Require(guards...)` returns middleware for routers that attach middleware to a
+route or group, such as chi:
+
+```go
+r.With(auth.Require(goauth.Admin())).Get("/admin/stats", stats)
+```
+
+It authenticates, then runs the guards. Unlike `Protect`, it adds no CORS, CSRF
+or rate limiting: add `auth.CORS` and `auth.RequireCSRF` around the router and
+`auth.RateLimitWithPattern` per route, or use `Protect(pattern, handler,
+guards...)` per route for the complete chain.
+
+## Permission guard setup
+
+In browser mode, `Handle`, `HandleFunc`, `HandleOrg`, `Protect`, `ProtectOrg`
+and `Require` panic while the route is set up if a permission guard's key is not
+in that instance's catalog. Zero, malformed, unknown reserved and undeclared
+business keys all fail here. The panic identifies the scope and quoted key. A
+nil guard, an invalid organization role, or organization guards with different
+sources panic there too.
+
+A guard whose feature is turned off panics the same way, because its route
+could only ever answer `503`. `AppPermission` needs `WithAppPermissions`,
+`OrgRole` and `ActiveOrgRole` need `WithOrganizations`, and `OrgPermission` and
+`ActiveOrgPermission` need `WithOrgPermissions`:
+
+```
+panic: goauth: AppPermission("tasks.read") used but app permissions are disabled; enable WithAppPermissions
+```
+
+To ship a route only where a feature is on, register it only under the same
+condition that enables the option.
+
+For example, declare `ExportInvoices = permission.Org("invoices.export",
+"Export invoices", "")` in `OrgPermissionsConfig.Permissions`, then pass
+`goauth.OrgPermission(ExportInvoices)` to `HandleOrg`. Constructing a separate value with the typo
+`"invoice.export"` panics while building the router, instead of starting an
+endpoint that denies every request.
+
+The instance captures its catalog during `New`; later changes to the source
+configuration or another binary's declarations do not change its setup checks.
+Only scope/key identify the permission. Guard names, descriptions and defaults
+cannot register a key or change authority. Library built-in keys are already in
+the catalog and need no application declaration.
+
+Setup performs no SQL queries. It requires neither an initialized organization
+nor a grant or enabled/installed definition. Missing or disabled SQL definitions,
+revoked grants and invalid membership/session state still deny on requests;
+successful setup is not an authorization decision. Use permission lists and
+startup diagnostics to inspect provisioning and enabled state.
+
+Service-only HTTP helpers retain `503 http_disabled` and skip these setup
+checks. Direct service checks and `AuthorizeOrg`
+also retain request/call-time errors and denial rather than setup panics.
+
+## Route helper reference
+
+`Protect` is the complete browser route wrapper. `RequireAuth` is one layer:
+it validates the selected session, refreshes expired access credentials when
+possible, loads user/session context and enforces email verification. It adds
+no CORS, CSRF, origin or rate-limit protection and grants no application or org
+permission. Prefer `Handle`, `Protect` or their organization variants for
+browser endpoints.
+
+| Helper on `*Auth` | What it does |
+|---|---|
+| `Handle(mux, pattern, handler, guards...)` | Registers the route on a `ServeMux` with `Protect`'s chain and its `OPTIONS` preflight. `HandleFunc` takes a handler function. |
+| `HandleOrg(mux, pattern, handler, orgGuard, guards...)` | `Handle` for a handler that receives the authorized `OrgScope`. |
+| `Protect(pattern, handler, guards...)` | Complete browser chain plus route matching, `Pattern` and path parameters, then the guards. |
+| `ProtectOrg(pattern, handler, orgGuard, guards...)` | `Protect` for a handler that receives the authorized `OrgScope`. |
+| `Require(guards...)` | Middleware: authentication, then the guards. No CORS, CSRF or rate limiting. |
+| `RequireAuth(handler)` | Session authentication, transparent refresh, identity context and email verification. |
+| `RequireCSRF(handler)` | Signed double-submit CSRF and Origin/Referer checks. |
+| `CORS(handler)` | Configured origin/credential headers and preflight handling; place outside a method-based router for application preflights. |
+| `RateLimit(handler)` | Configured limiter using the router's route pattern. |
+| `RateLimitWithPattern(pattern)(handler)` | Configured limiter with an explicit, validated pattern for custom routers. |
+| `Mount(mux)` | Registers enabled built-in auth routes and their middleware. |
+| `Handler(pattern)` | Looks up an enabled built-in wrapped handler, named by a `routes` constant such as `routes.Login` or by its pattern; custom routers must populate its path parameters. |
+| `SetSessionCookies(w, r, result)` | Issues credentials and session-bound CSRF protection for a result that issued a session. |
+| `ClearSessionCookies(w, r)` | Clears browser credentials and issues anonymous CSRF protection; revoke the session first. |
+| `RotateCSRFToken(w, r)` | Replaces request CSRF protection; credential cookie helpers already rotate it. |
+
+`middleware.Actor(ctx)` is the accessor to use: it projects a matching,
+nonempty authenticated user/session pair into the `api.Actor` that services
+take, returning false for incomplete context. `middleware.User` and
+`middleware.Session` return the `*domain.User` and `*domain.Session` records
+themselves, for a handler that needs a field such as the user's email, and
+`middleware.OrgID` and `middleware.OrgRole` return the tenant resolved by an
+org guard. All of them read values established by preceding middleware.
+Missing values return nil or the zero value; these accessors do not authorize
+or validate scope. For tenant-owned data, accept `OrgScope` and pass it
+explicitly to repositories.
+`OrgScope` carries `SessionID` as well as the user and tenant; use
+`scope.PermissionActor()` when calling an organization business service, or
+`scope.Actor()` for an app check. Business services can call `Auth.AuthorizeOrg`
+to check the current action and obtain a fresh repository scope. A copied scope
+or role is not continuing authority. For custom transports, `Auth.Authenticate`
+validates a raw session credential. See the
+[shared service pattern](./integration.mdx#actors-and-tenant-scopes), trust rules,
+and Go serialization migration notes.
+
+### Testing handlers
+
+A handler that reads these accessors can be unit-tested without a database or
+a session cookie. `middleware/middlewaretest` builds the context that
+authentication and an org guard would have produced:
+
+```go
+import (
+    "github.com/nazimdjebloun/go-auth/domain"
+    "github.com/nazimdjebloun/go-auth/middleware/middlewaretest"
+)
+
+ctx := middlewaretest.WithIdentity(context.Background(),
+    &domain.User{ID: "user-1", Email: "ada@example.com"},
+    &domain.Session{ID: "session-1", UserID: "user-1"})
+ctx = middlewaretest.WithOrg(ctx, "org-1", domain.OrgRoleAdmin)
+req := httptest.NewRequest(http.MethodGet, "/widgets", nil).WithContext(ctx)
+```
+
+`middleware.Actor` then returns `user-1` and `session-1`, and `OrgID`/`OrgRole`
+return the tenant. The package is for tests only: go-auth's own middleware
+ignores these contexts, but your handlers trust them, so never call it from
+production code or with identity taken from a request. To test the route's
+protection itself, send a real session cookie through `Protect` or `Handle`.
+
+## Client flow and failures
+
+First call `GET /auth/csrf-token` with credentials, then send its token as
+`X-CSRF-Token` on mutations, with credentials. Honor replacement tokens in the
+same response header. Keep `X-GoAuth-Session: admin` on every request from an
+independent admin client; the ordinary application uses the app context.
+
+| Situation | Result |
+|---|---|
+| Missing, expired, or revoked credentials | 401; display sign-in. |
+| Valid session whose email now requires verification | 403 `email_not_verified`; display verification, then retry using that session. |
+| Missing/invalid double-submit token or denied Origin/Referer | 403 CSRF error; the business handler does not run. |
+| Valid identity without the requested authorization | The inner authorization wrapper's error, usually 403. |
+| Rate budget exhausted | 429 with `Retry-After`. |
+| Request outside the declared route | JSON 404 `route_not_found` before rate accounting; the first one per wrapper logs an error naming both patterns. |
+
+Verification, sign-in and logout retain their built-in route policies. Do not
+wrap `Auth.Mount` routes in `Protect`: authentication and verification endpoints
+must remain reachable before the caller has full application access.
+
+Patterns use Go ServeMux syntax. Invalid patterns or a nil handler panic during
+setup. On third-party routers, adapt the returned `http.Handler` normally and
+route `OPTIONS` for the path to it, or put `auth.CORS` around the complete router.
+`Request.Pattern` and `PathValue` are populated by the wrapper even if the outer
+router does not supply them. Existing low-level middleware stays available for
+custom transport arrangements.
+
+Declare `PublishReport = permission.App("app.reports.publish", "Publish report", "")` and `CreateWidget = permission.Org("org.widgets.create", "Create widget", "")`, and place them in `AppPermissionsConfig.Permissions` and `OrgPermissionsConfig.Permissions`, respectively, through the existing scope options. Import `github.com/nazimdjebloun/go-auth/permission`. Guards use these same typed values.

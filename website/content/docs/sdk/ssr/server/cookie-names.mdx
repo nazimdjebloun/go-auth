@@ -1,0 +1,31 @@
+---
+title: Cookie names
+description: How the server functions find the session, and what to do if your backend renamed its cookies.
+---
+
+`getSession`, `createReadOnlyClient` and `refreshSession` find the session
+by its cookie names. With the generated `config` in your options, the names
+come from your backend, renamed or not, and there is nothing to do.
+
+Without a config they use go-auth's defaults:
+
+| Session | Session cookie | Refresh cookie | CSRF cookie |
+| --- | --- | --- | --- |
+| App | `goauth_session` | `goauth_refresh` | `_csrf` |
+| Admin | `goauth_admin_session` | `goauth_admin_refresh` | `_goauth_admin_csrf` |
+
+If your backend renamed them and you have no generated config, name them
+yourself:
+
+```ts
+getSession(request, {
+  ...goAuthOptions,
+  cookieNames: { session: 'sid', refresh: 'rid' },
+});
+```
+
+`cookieNames` wins over the config.
+
+`createServerClient` forwards the whole cookie header and needs no names.
+It does look for the CSRF cookie, by the config's name or else the default,
+so it can send it as its token and save a request.

@@ -1,0 +1,10 @@
+{
+  "title": "Permissions",
+  "icon": "ShieldCheck",
+  "pages": [
+    "checking-access",
+    "checking-a-method",
+    "hooks-and-can",
+    "roles-in-the-ui"
+  ]
+}

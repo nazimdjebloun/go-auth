@@ -1,0 +1,367 @@
+---
+title: Quickstart
+description: From a running go-auth backend to a Next.js app that signs users in, with pages rendered in the browser or on the server.
+---
+
+This guide starts from a go-auth backend that already runs, for example on
+`http://localhost:8080`. It ends with a sign-in page and a dashboard only
+signed-in users can see.
+
+Next.js can show a signed-in page in two ways, and go-auth supports both:
+
+- **In the browser.** The page is a client component. It reads the session
+  from a hook and redirects in the browser. Simple, and close to a plain
+  React app.
+- **On the server.** The page is a server component. It reads the session
+  before any HTML is sent, so a signed-out visitor never sees the page, and
+  a signed-in one sees it filled in from the first paint.
+
+The first four steps are the same for both. Then pick one of the two
+sections below, or use both in the same app: many apps render their
+dashboard on the server and keep the sign-in form in the browser.
+
+## Getting connected
+
+<Steps>
+<Step>
+
+### Install the package
+
+```npm
+npm install @go-auth/nextjs
+```
+
+</Step>
+<Step>
+
+### Send `/api` to go-auth
+
+The app reaches go-auth under `/api`, on its own origin, so the session
+cookies are first-party. In development a rewrite does it:
+
+```ts title="next.config.ts"
+import type { NextConfig } from 'next';
+
+const nextConfig: NextConfig = {
+  async rewrites() {
+    return [{ source: '/api/:path*', destination: 'http://localhost:8080/:path*' }];
+  },
+};
+
+export default nextConfig;
+```
+
+You can also run go-auth inside the Next.js app, in a [Go route
+handler](/docs/sdk/nextjs/server/go-route-handler).
+
+</Step>
+<Step>
+
+### Generate the config
+
+Print your Go setup from a small command that builds the same
+`*goauth.Config` your server uses:
+
+```go title="cmd/describe/main.go"
+description, err := cfg.Describe()
+if err != nil {
+	log.Fatal(err)
+}
+json.NewEncoder(os.Stdout).Encode(description)
+```
+
+Then turn it into a TypeScript module:
+
+```npm
+go run ./cmd/describe | npx go-auth generate --out go-auth.config.ts
+```
+
+[Generated config](/docs/sdk/nextjs/generated-config) explains what it holds.
+
+</Step>
+<Step>
+
+### Create the two modules
+
+```ts title="lib/go-auth.ts"
+import { createGoAuthClient } from '@go-auth/nextjs';
+import { goAuthConfig } from '@/go-auth.config';
+
+export const goAuth = createGoAuthClient({ baseUrl: '/api', config: goAuthConfig });
+```
+
+```ts title="lib/go-auth-server.ts"
+import { createGoAuthServer } from '@go-auth/nextjs/server';
+import { goAuthConfig } from '@/go-auth.config';
+
+export const goAuthServer = createGoAuthServer({ baseUrl: '/api', config: goAuthConfig });
+```
+
+The first is for client components, the second for server code.
+
+</Step>
+</Steps>
+
+## Pages rendered in the browser
+
+<Steps>
+<Step>
+
+### Add the provider
+
+Client components find the client through `<GoAuthProvider>`. It loads the
+session once and keeps it current.
+
+```tsx title="components/providers.tsx"
+'use client';
+
+import { GoAuthProvider } from '@go-auth/nextjs';
+import { goAuth } from '@/lib/go-auth';
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  return <GoAuthProvider client={goAuth}>{children}</GoAuthProvider>;
+}
+```
+
+```tsx title="app/layout.tsx"
+import { Providers } from '@/components/providers';
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  );
+}
+```
+
+</Step>
+<Step>
+
+### Build the sign-in page
+
+`<GuestOnly>` shows the form to anyone who is not signed in. As soon as the
+user is signed in, it sends them on to the page they came from, or to
+`redirectTo`.
+
+```tsx title="app/login/page.tsx"
+'use client';
+
+import { useState } from 'react';
+import { GuestOnly, errorMessage } from '@go-auth/nextjs';
+import { goAuth } from '@/lib/go-auth';
+
+export default function LoginPage() {
+  const [error, setError] = useState<string | null>(null);
+
+  async function signIn(form: FormData) {
+    try {
+      await goAuth.signIn.email({
+        email: String(form.get('email')),
+        password: String(form.get('password')),
+      });
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  return (
+    <GuestOnly redirectTo="/dashboard">
+      <form action={signIn}>
+        <input name="email" type="email" />
+        <input name="password" type="password" />
+        <button type="submit">Sign in</button>
+        {error && <p>{error}</p>}
+      </form>
+    </GuestOnly>
+  );
+}
+```
+
+If your backend asks for an emailed code after the password, the [sign-in
+page guide](/docs/sdk/nextjs/browser/sign-in-page) adds the code form.
+
+</Step>
+<Step>
+
+### Protect the dashboard
+
+`<RequireAuth>` shows its children to signed-in users and sends everyone
+else to `/login`, with a link back to this page.
+
+```tsx title="app/dashboard/layout.tsx"
+'use client';
+
+import { RequireAuth } from '@go-auth/nextjs';
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return <RequireAuth loading={<p>Loading…</p>}>{children}</RequireAuth>;
+}
+```
+
+</Step>
+<Step>
+
+### Show the user
+
+Inside `<RequireAuth>`, `goAuth.useUser()` returns the signed-in user, never
+`null`.
+
+```tsx title="app/dashboard/page.tsx"
+'use client';
+
+import { goAuth } from '@/lib/go-auth';
+
+export default function Dashboard() {
+  const user = goAuth.useUser();
+
+  return (
+    <>
+      <h1>Welcome back, {user.name}</h1>
+      <button onClick={() => goAuth.signOut()}>Sign out</button>
+    </>
+  );
+}
+```
+
+</Step>
+</Steps>
+
+## Pages rendered on the server
+
+<Steps>
+<Step>
+
+### Hand the session to client components
+
+The root layout reads the session on the server and gives it to the
+provider. Client components then render signed in from the first paint, and
+the browser does not load the session a second time.
+
+```tsx title="components/providers.tsx"
+'use client';
+
+import { GoAuthProvider, type GoAuthProviderProps } from '@go-auth/nextjs';
+import { goAuth } from '@/lib/go-auth';
+
+export function Providers({
+  initialState,
+  children,
+}: {
+  initialState: GoAuthProviderProps['initialState'];
+  children: React.ReactNode;
+}) {
+  return (
+    <GoAuthProvider client={goAuth} initialState={initialState} afterSignOut="/login">
+      {children}
+    </GoAuthProvider>
+  );
+}
+```
+
+```tsx title="app/layout.tsx"
+import { Suspense } from 'react';
+import { Providers } from '@/components/providers';
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <Suspense>
+          <Providers initialState={goAuthServer.initialState()}>{children}</Providers>
+        </Suspense>
+      </body>
+    </html>
+  );
+}
+```
+
+The session depends on the request, so it renders inside `<Suspense>`.
+`afterSignOut` sends the user to `/login` when they sign out, since a page
+rendered on the server cannot update itself.
+
+</Step>
+<Step>
+
+### Refresh sessions in `proxy.ts`
+
+Sessions expire, and only code that can set cookies can renew them. Next.js
+runs `proxy.ts` before every page, so it renews the session there and
+redirects visitors who should not see a page.
+
+```ts title="proxy.ts"
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export const proxy = goAuthServer.proxy({
+  protect: ['/dashboard'],
+  guestOnly: ['/login'],
+  afterSignIn: '/dashboard',
+});
+
+export const config = {
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+};
+```
+
+</Step>
+<Step>
+
+### Read the user in the page
+
+`requireSession()` returns the signed-in session, or redirects to the
+sign-in page.
+
+```tsx title="app/dashboard/page.tsx"
+import { goAuthServer } from '@/lib/go-auth-server';
+import { SignOutButton } from './sign-out-button';
+
+export default async function Dashboard() {
+  const { user } = await goAuthServer.requireSession();
+
+  return (
+    <>
+      <h1>Welcome back, {user.name}</h1>
+      <SignOutButton />
+    </>
+  );
+}
+```
+
+```tsx title="app/dashboard/sign-out-button.tsx"
+'use client';
+
+import { goAuth } from '@/lib/go-auth';
+
+export function SignOutButton() {
+  return <button onClick={() => goAuth.signOut()}>Sign out</button>;
+}
+```
+
+The proxy already keeps signed-out visitors away from `/dashboard`. The page
+checks again anyway, because a change to the matcher could leave it
+uncovered.
+
+</Step>
+<Step>
+
+### Keep the sign-in form in the browser
+
+Use the same sign-in page as in the browser section above. The browser
+client then knows about the new session the moment it starts, and
+`<GuestOnly>` sends the user on to the dashboard, which renders on the
+server.
+
+</Step>
+</Steps>
+
+## Where to go next
+
+<Cards>
+  <Card title="Reading data on the server" href="/docs/sdk/nextjs/server/reading-data" description="Organizations, roles and permissions in a server component." />
+  <Card title="Writing from server actions" href="/docs/sdk/nextjs/server/server-actions" description="Call go-auth from a form action, with cookies handled." />
+  <Card title="The sign-in page" href="/docs/sdk/nextjs/browser/sign-in-page" description="Passwords, emailed codes and email verification in one page." />
+  <Card title="Checking permissions" href="/docs/sdk/nextjs/permissions/checking-access" description="Show only what a user's role allows." />
+</Cards>

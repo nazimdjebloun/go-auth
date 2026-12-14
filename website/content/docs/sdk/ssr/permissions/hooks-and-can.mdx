@@ -1,0 +1,81 @@
+---
+title: Hooks and <Can>
+description: Check permissions in components with useCan, useOrgCan and the Can component.
+---
+
+The permission hooks live on the client and are typed by your config, so a
+misspelled key fails to compile. They share the data the access hooks load,
+so a page full of checks costs no extra requests.
+
+## Checking with hooks
+
+```tsx
+const canBan = goAuth.useCan('goauth.app.users.ban'); // true, false, or undefined while loading
+const isOperator = goAuth.useCan(['goauth.app.users.read', 'goauth.app.roles.read'], { any: true });
+const canManage = goAuth.useOrgCan(orgId, 'projects.manage');
+
+// Or pass the method: checked by the permission its route requires.
+const canDelete = goAuth.useCan(goAuth.admin.users.delete);
+const canRename = goAuth.useOrgCan(orgId, goAuth.orgs.update);
+```
+
+| Hook | Returns |
+| --- | --- |
+| `goAuth.useAppAccess()` | Your app role, with `can`, `canAll`, `canAny`. |
+| `goAuth.useCan(permission, { any })` | One app check: a key, several keys, or a client method. |
+| `goAuth.useOrgAccess(orgId)` | Your role in an organization, with `can()`. |
+| `goAuth.useOrgCan(orgId, permission, { any })` | One organization check. |
+| `goAuth.useOrgMemberAccess(orgId, userId)` | Another member's role and permissions. |
+| `goAuth.useUserAppAccess(userId)` | Another account's app role and permissions. |
+
+Several keys must all pass unless `any` is set. A failed access load counts as
+denied.
+
+## Showing parts of a page with `<Can>`
+
+Shows its children only when the check passes:
+
+```tsx
+import { Can } from '@go-auth/react';
+
+<Can permission="goauth.app.roles.create">
+  <NewRoleButton />
+</Can>
+
+<Can orgId={orgId} permission="projects.manage" fallback={<p>Read only</p>}>
+  <NewProjectForm />
+</Can>
+
+<Can action={goAuth.admin.users.ban}>
+  <BanButton />
+</Can>
+
+<Can action={goAuth.orgs.update} orgId={orgId}>
+  <RenameOrgForm />
+</Can>
+```
+
+- `action` checks what go-auth's route for that method requires. A method
+  whose route checks an organization permission needs `orgId`, and throws
+  without it.
+- Nothing shows while access loads.
+
+## Checking keys against your config in `<Can>`
+
+The `<Can>` exported by the package takes plain string keys, since it cannot
+see your config. `goAuth.Can` is the same component with keys checked against
+it:
+
+```tsx
+<goAuth.Can orgId={orgId} permission="projects.manage">
+  <NewProjectForm />
+</goAuth.Can>
+```
+
+## Starting with access loaded on the server
+
+The hooks load access in the browser, so the first render shows nothing for
+a moment. To render them with access from the first paint, prefetch it in
+your loader with `goAuthQueries.orgAccess(orgId)` and pass it down with
+`<GoAuthData>`. [Passing data to the browser](/docs/sdk/ssr/server/passing-to-the-browser)
+shows how.

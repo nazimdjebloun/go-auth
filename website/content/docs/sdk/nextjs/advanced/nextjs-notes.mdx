@@ -1,0 +1,43 @@
+---
+title: Next.js notes
+description: Cache Components, a slow first request, and instant-navigation warnings.
+---
+
+A few things that come up with Next.js 16, and how to handle each.
+
+## Cache Components
+
+Cache Components is on by default in new apps. Anything that reads the
+session (`getSession`, `requireSession`, `initialState`, `readOnlyClient`)
+depends on the request, so it must render inside a `<Suspense>` boundary.
+
+`<GoAuthProvider>` without `initialState` needs no boundary of your own. It
+reads the path (`usePathname()`) inside a boundary of its own, so a root
+layout that renders it directly still prerenders dynamic routes such as
+`/orgs/[orgId]`.
+
+## The first request takes a while
+
+With go-auth in a [Go route handler](/docs/sdk/nextjs/server/go-route-handler), the first
+request to `/api` compiles the Go route. That can take a minute, longer than
+the browser client's 15 second `timeout`, so the first page may say "The
+server is taking too long to answer".
+
+Request `/api` once after `next dev` starts, to warm it up:
+
+```sh
+curl localhost:3000/api/auth/csrf-token
+```
+
+## Instant-navigation warnings
+
+In development, Next.js checks that pages can render instantly. A page behind
+`<RequireAuth>` does not render on the server, since its session lives in
+the browser, so Next.js reports it as a dropped segment. Pick one fix:
+
+- Export `instant = false` from a server component page or layout above it.
+- For an app whose signed-in pages all render in the browser, set
+  `experimental.instantInsights.validationLevel` to `"manual-warning"`.
+
+Pages rendered on the server that await the session in a layout can export
+`instant = false` from that layout.

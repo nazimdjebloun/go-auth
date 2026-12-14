@@ -1,0 +1,56 @@
+---
+title: Events
+description: Listen to sign-ins, sign-outs, failed requests and writes.
+---
+
+## Listening to events
+
+The client emits events for everything that changes its state. Register
+listeners when you create it with `on`, or later with `events.on`, which
+returns an unsubscribe function.
+
+```ts
+const goAuth = createGoAuthClient({
+  baseUrl: '/api',
+  on: {
+    signedIn: ({ user }) => analytics.identify(user.id),
+    signedOut: ({ reason }) => analytics.reset(),
+  },
+});
+
+const off = goAuth.events.on('requestError', ({ method, path, error }) => {
+  reportToSentry(error, { method, path });
+});
+```
+
+## Every event
+
+| Event | Fires when | Payload |
+| --- | --- | --- |
+| `signedIn` | A session starts or an existing one is loaded, including signing in as another account without signing out. | `{ user }` |
+| `signedOut` | The session ends, for any [reason](/docs/sdk/nextjs/authentication/sign-out#the-reasons). | `{ reason }` |
+| `userChanged` | The signed-in user's data changed, such as their name. | `{ user }` |
+| `sessionChanged` | The session changed, such as its active organization. | `{ session, previous }` |
+| `requestError` | Any request failed. | `{ method, path, error }` |
+| `changed` | A write succeeded, or failed with `revision_mismatch`. | `{ endpoint, input, changes? }` |
+
+## Following writes with changed
+
+`changed` names the method and its input, for example
+`{ endpoint: "orgs.members.remove", input: { orgId, userId } }`. For
+`goAuth.request`, `endpoint` is `"request"` and `changes` holds the cache keys
+you declared. Framework packages use it to reload the data a write touched;
+you can use it to clear your own caches.
+
+```ts
+goAuth.events.on('changed', ({ endpoint }) => {
+  if (endpoint.startsWith('orgs.')) myOrgCache.clear();
+});
+```
+
+## Running code before and after each request
+
+For headers or logging on every request, use the `onRequest` and `onResponse`
+[options](/docs/sdk/nextjs/advanced/client-options). `onRequest` can add headers;
+`onResponse` gets a clone of the response, so reading its body does not
+affect the SDK.

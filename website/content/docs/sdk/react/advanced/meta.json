@@ -1,0 +1,13 @@
+{
+  "title": "Going further",
+  "icon": "Wrench",
+  "pages": [
+    "errors",
+    "events",
+    "your-own-routes",
+    "fetch",
+    "client-options",
+    "testing",
+    "compatibility"
+  ]
+}

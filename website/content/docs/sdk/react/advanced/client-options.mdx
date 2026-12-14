@@ -1,0 +1,79 @@
+---
+title: Client options
+description: Everything createGoAuthClient accepts.
+---
+
+## Passing options
+
+```ts
+const goAuth = createGoAuthClient({
+  baseUrl: '/api',
+  config: goAuthConfig,
+  timeout: 10_000,
+  headers: () => ({ 'X-Request-Id': crypto.randomUUID() }),
+});
+```
+
+## The options you will use most
+
+<TypeTable
+  type={{
+    baseUrl: {
+      description: 'Where go-auth is mounted: a path on this origin, or an absolute URL. Must be absolute on a server.',
+      type: 'string',
+      required: true,
+    },
+    config: { description: 'The generated config. Types the client from your backend.', type: 'GoAuthConfig' },
+    features: { description: 'Feature flags by hand, when there is no generated config.', type: 'FeatureFlags' },
+    on: { description: 'Event listeners registered at creation.', type: 'ClientEventListeners' },
+    initialState: { description: 'A session the server already loaded, so the store starts settled.', type: 'InitialAuthState' },
+  }}
+/>
+
+## How the client behaves
+
+<TypeTable
+  type={{
+    timeout: {
+      description: 'Milliseconds before a request fails with GoAuthNetworkError. 0 turns it off.',
+      type: 'number',
+      default: '15000',
+    },
+    crossTab: { description: 'Keep tabs in sync through BroadcastChannel.', type: 'boolean', default: 'true' },
+    revalidateOnFocus: {
+      description: 'Reload the session when the tab comes back or the network returns.',
+      type: 'boolean',
+      default: 'true',
+    },
+  }}
+/>
+
+## How requests are sent
+
+<TypeTable
+  type={{
+    fetch: { description: 'A custom fetch implementation.', type: 'typeof fetch', default: 'global fetch' },
+    credentials: { description: "fetch's credentials mode.", type: 'RequestCredentials', default: '"include"' },
+    cache: { description: "fetch's cache mode. null leaves it out.", type: 'RequestCache | null', default: '"no-store"' },
+    headers: {
+      description: 'Extra headers, or a function evaluated for each request.',
+      type: 'HeadersInit | () => HeadersInit | Promise<HeadersInit>',
+    },
+    onRequest: { description: 'Runs before every request; may add headers.', type: '(ctx) => void | Promise<void>' },
+    onResponse: { description: 'Runs after every response, with a clone of it.', type: '(ctx) => void | Promise<void>' },
+  }}
+/>
+
+## Options for a single call
+
+Every method takes a last `options` argument:
+
+```ts
+const controller = new AbortController();
+
+await goAuth.orgs.list({ limit: 20 }, {
+  signal: controller.signal,
+  headers: { 'X-Trace': traceId },
+  fetchOptions: { priority: 'low' },
+});
+```

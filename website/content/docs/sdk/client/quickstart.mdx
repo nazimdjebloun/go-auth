@@ -1,0 +1,142 @@
+---
+title: Quickstart
+description: From a running go-auth backend to a page that signs users in, in plain TypeScript.
+---
+
+This guide starts from a go-auth backend that already runs, for example on
+`http://localhost:8080`, and a page built with Vite and no UI framework. It
+ends with a sign-in form and a greeting that follows the session.
+
+<Steps>
+<Step>
+
+### Install the package
+
+```npm
+npm install @go-auth/client
+```
+
+</Step>
+<Step>
+
+### Send `/api` to go-auth
+
+The page reaches go-auth under `/api`, on its own origin, so the session
+cookies are first-party. With Vite, the dev server forwards it:
+
+```ts title="vite.config.ts"
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  server: {
+    proxy: {
+      '/api': { target: 'http://localhost:8080', rewrite: (path) => path.replace(/^\/api/, '') },
+    },
+  },
+});
+```
+
+</Step>
+<Step>
+
+### Generate the config
+
+Print your Go setup from a small command that builds the same
+`*goauth.Config` your server uses:
+
+```go title="cmd/describe/main.go"
+description, err := cfg.Describe()
+if err != nil {
+	log.Fatal(err)
+}
+json.NewEncoder(os.Stdout).Encode(description)
+```
+
+Then turn it into a TypeScript module:
+
+```npm
+go run ./cmd/describe | npx go-auth generate --out src/go-auth.config.ts
+```
+
+</Step>
+<Step>
+
+### Create the client
+
+```ts title="src/go-auth.ts"
+import { createGoAuthClient } from '@go-auth/client';
+import { goAuthConfig } from './go-auth.config';
+
+export const goAuth = createGoAuthClient({ baseUrl: '/api', config: goAuthConfig });
+```
+
+</Step>
+<Step>
+
+### Add the page
+
+```html title="index.html"
+<form id="sign-in">
+  <input name="email" type="email" />
+  <input name="password" type="password" />
+  <button type="submit">Sign in</button>
+  <p id="error"></p>
+</form>
+
+<section id="welcome" hidden>
+  <h1></h1>
+  <button id="sign-out">Sign out</button>
+</section>
+
+<script type="module" src="/src/main.ts"></script>
+```
+
+</Step>
+<Step>
+
+### Follow the session and sign in
+
+```ts title="src/main.ts"
+import { errorMessage } from '@go-auth/client';
+import { goAuth } from './go-auth';
+
+const form = document.querySelector<HTMLFormElement>('#sign-in')!;
+const welcome = document.querySelector<HTMLElement>('#welcome')!;
+const error = document.querySelector<HTMLElement>('#error')!;
+
+goAuth.store.subscribe((state) => {
+  form.hidden = state.isAuthenticated;
+  welcome.hidden = !state.isAuthenticated;
+  if (state.isAuthenticated) welcome.querySelector('h1')!.textContent = `Welcome back, ${state.user.name}`;
+});
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const data = new FormData(form);
+  try {
+    await goAuth.signIn.email({ email: String(data.get('email')), password: String(data.get('password')) });
+  } catch (err) {
+    error.textContent = errorMessage(err);
+  }
+});
+
+document.querySelector('#sign-out')!.addEventListener('click', () => goAuth.signOut());
+
+await goAuth.store.init();
+```
+
+Sign in, and the greeting appears. Sign out, or sign out in another tab,
+and the form comes back. The page never decides what to show after a call:
+it follows the auth state.
+
+</Step>
+</Steps>
+
+## Where to go next
+
+<Cards>
+  <Card title="Auth state" href="/docs/sdk/client/authentication/auth-state" description="Every status, including the emailed-code steps." />
+  <Card title="Verification codes" href="/docs/sdk/client/authentication/verification-codes" description="Finish a sign-in that stopped at an emailed code." />
+  <Card title="Handling errors" href="/docs/sdk/client/advanced/errors" description="Turn any failure into a message, or branch on its code." />
+  <Card title="Framework bindings" href="/docs/sdk/client/advanced/framework-bindings" description="Give your UI library cached, self-refreshing data." />
+</Cards>

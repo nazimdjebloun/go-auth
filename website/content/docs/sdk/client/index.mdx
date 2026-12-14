@@ -1,0 +1,44 @@
+---
+title: Introduction
+description: The go-auth client on its own, for plain TypeScript and any UI library.
+icon: Sparkles
+---
+
+import { Download, Puzzle, Rocket, Server } from 'lucide-react';
+
+`@go-auth/client` is the client every other go-auth package builds on: a
+typed method for every go-auth route, one auth state you can subscribe to,
+and errors with codes you can branch on. It has no runtime dependencies and
+runs wherever `fetch` exists.
+
+Use it for plain TypeScript or JavaScript, for UI libraries that have no
+go-auth package yet, and for scripts and command-line tools.
+
+```ts
+const result = await goAuth.signIn.email({ email, password });
+
+if (result.step === 'two_factor') {
+  await goAuth.pending.verify(code);
+}
+```
+
+## What it handles for you
+
+**Cookies and CSRF.** The session cookies stay HttpOnly and travel on their
+own. Writes fetch and send the CSRF token for you.
+
+**One auth state.** Loading, signed out, waiting for a code, signed in: one
+state you subscribe to, kept in sync across tabs.
+
+**Types from your backend.** Turned-off features disappear from the client,
+and permission keys are checked by the compiler.
+
+**Writes that cannot overwrite each other.** Edits guarded by revisions send
+the revision you read, so a stale edit is caught instead of applied.
+
+<Cards>
+  <Card icon={<Download />} title="Installation" href="/docs/sdk/client/installation" />
+  <Card icon={<Rocket />} title="Quickstart" href="/docs/sdk/client/quickstart" />
+  <Card icon={<Server />} title="Using it on a server" href="/docs/sdk/client/advanced/client-on-a-server" />
+  <Card icon={<Puzzle />} title="Building a framework binding" href="/docs/sdk/client/advanced/framework-bindings" />
+</Cards>

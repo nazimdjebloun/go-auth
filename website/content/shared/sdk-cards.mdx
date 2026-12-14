@@ -1,0 +1,15 @@
+import { Atom, FileCode, Server, Triangle } from 'lucide-react';
+
+<Callout title="Using TypeScript? You don't have to build this yourself">
+  The go-auth SDK already does everything in this section: it sends the
+  cookies, fetches and rotates the CSRF token, retries after a CSRF rejection,
+  types every request and error, and keeps the signed-in user in sync. Read on
+  if you're writing your own client, or want to know what happens underneath.
+</Callout>
+
+<Cards>
+  <Card icon={<Triangle />} title="Next.js" href="/docs/sdk/nextjs" description="Client components, server components, server actions and the proxy." />
+  <Card icon={<Atom />} title="React" href="/docs/sdk/react" description="A provider and hooks for a single-page React app." />
+  <Card icon={<Server />} title="SSR apps" href="/docs/sdk/ssr" description="React in the browser plus server helpers for any framework that renders on the server." />
+  <Card icon={<FileCode />} title="Plain SDK" href="/docs/sdk/client" description="The framework-free client, for any JavaScript or TypeScript code." />
+</Cards>

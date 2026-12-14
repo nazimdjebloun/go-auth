@@ -1,0 +1,83 @@
+---
+title: Protecting pages
+description: Check the session on the server before a page renders, and cover the cases only the browser can finish.
+---
+
+In a server-rendered app, protect pages on the server. The check runs before
+any HTML is sent, so a signed-out visitor never sees the page, not even for
+a moment.
+
+## Checking on the server
+
+Read the session in the page's loader and redirect visitors who are signed
+out:
+
+```ts title="src/settings.server.ts"
+import { getSession } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function loadSettings(request: Request) {
+  const session = await getSession(request, goAuthOptions);
+
+  if (session.status === 'signedOut') {
+    const next = new URL(request.url).pathname;
+    throw redirect(`/login?next=${encodeURIComponent(next)}`); // your framework's redirect
+  }
+  return { user: session.status === 'signedIn' ? session.user : null };
+}
+```
+
+Only `signedOut` redirects. A `refreshRequired` visitor has an expired
+session the browser can renew, so sending them to sign in would be wrong.
+With [middleware that renews sessions](/docs/sdk/ssr/server/refreshing-sessions), pages
+never see that status at all.
+
+## Covering the rest in the browser
+
+Wrap the page in `<AuthGate>`. For a signed-in user it renders the page at
+once, on the server too. In the "not sure yet" cases it shows `loading`
+while the browser client finishes, then the page or `signedOut`:
+
+```tsx title="src/settings.tsx"
+import { AuthGate } from '@go-auth/react';
+
+export function Settings() {
+  return (
+    <AuthGate loading={<Spinner />} signedOut={<SignInPrompt />}>
+      <SettingsForm />
+    </AuthGate>
+  );
+}
+```
+
+Inside the gate, `goAuth.useUser()` returns the user with no `null` check.
+
+## Sending the user back after sign-in
+
+The loader above puts the page in `?next=`. The sign-in page reads it back
+once the user is signed in, through `safeRedirect`, which only allows pages
+on your own site:
+
+```ts
+import { safeRedirect } from '@go-auth/react';
+
+const next = new URLSearchParams(window.location.search).get('next');
+window.location.assign(safeRedirect(next, '/dashboard'));
+```
+
+## Keeping signed-in users off the sign-in page
+
+The same check, the other way round:
+
+```ts title="src/login.server.ts"
+export async function loadLogin(request: Request) {
+  const session = await getSession(request, goAuthOptions);
+  if (session.status === 'signedIn') throw redirect('/dashboard');
+  return null;
+}
+```
+
+<Callout title="Hiding is not protecting">
+  These checks decide what a visitor sees. go-auth checks the session on every
+  request it answers, and your own Go routes should check it too.
+</Callout>

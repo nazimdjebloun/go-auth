@@ -1,0 +1,40 @@
+---
+title: Introduction
+description: go-auth in apps whose pages render on the server first.
+icon: Sparkles
+---
+
+import { AppWindow, Download, Rocket, Server } from 'lucide-react';
+
+Many frameworks render a page on the server, send the HTML, and then let the
+browser take over. This option covers those apps. Next.js has its own
+option in the menu; use this one for every other framework that renders
+pages on the server.
+
+Your app talks to go-auth from two places, with one package for each:
+
+- **`@go-auth/ssr` on the server.** It reads the visitor's session from the
+  incoming request, loads data while the page renders, and writes from form
+  handlers and API routes, making sure new cookies reach the browser. It
+  works with any framework that hands your code a web-standard `Request`.
+- **`@go-auth/react` in the browser.** The client, hooks and components,
+  started with the session the server already read.
+
+```ts
+import { getSession } from '@go-auth/ssr';
+
+const { status, user } = await getSession(request, goAuthOptions);
+```
+
+<Callout title="Not using React?">
+  The server side works the same with any UI library. In the browser,
+  install `@go-auth/client` and follow the **Plain SDK** option for that
+  part.
+</Callout>
+
+<Cards>
+  <Card icon={<Download />} title="Installation" href="/docs/sdk/ssr/installation" />
+  <Card icon={<Rocket />} title="Quickstart" href="/docs/sdk/ssr/quickstart" />
+  <Card icon={<Server />} title="On the server" href="/docs/sdk/ssr/server/choosing-a-function" />
+  <Card icon={<AppWindow />} title="In the browser" href="/docs/sdk/ssr/browser/provider" />
+</Cards>

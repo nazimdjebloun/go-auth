@@ -1,0 +1,13 @@
+{
+  "title": "Authentication",
+  "icon": "LogIn",
+  "pages": [
+    "auth-state",
+    "sign-up",
+    "sign-in",
+    "verification-codes",
+    "oauth",
+    "invitations",
+    "sign-out"
+  ]
+}

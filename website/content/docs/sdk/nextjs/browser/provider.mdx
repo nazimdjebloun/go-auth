@@ -1,0 +1,152 @@
+---
+title: The provider
+description: Give client components the client and the session, loaded once.
+---
+
+Client components reach go-auth through `<GoAuthProvider>`. It loads the
+session once, keeps it current, and gives every hook below it the client.
+The one from `@go-auth/nextjs` also re-renders your server components
+(`router.refresh()`) when the session ends in the browser, so a page that
+reads the session on the server follows a sign-out without a full reload.
+
+## Putting it in a client component
+
+The provider holds the browser client, whose options can include callbacks,
+so it lives in a client component of your own:
+
+```tsx title="components/providers.tsx"
+'use client';
+
+import { GoAuthProvider, type GoAuthProviderProps } from '@go-auth/nextjs';
+import { goAuth } from '@/lib/go-auth';
+
+export function Providers({
+  initialState,
+  children,
+}: {
+  initialState?: GoAuthProviderProps['initialState'];
+  children: React.ReactNode;
+}) {
+  return (
+    <GoAuthProvider client={goAuth} initialState={initialState} afterSignOut="/login">
+      {children}
+    </GoAuthProvider>
+  );
+}
+```
+
+Render it in the root layout. Without `initialState`, the provider loads the
+session in the browser and needs nothing more.
+
+## Passing it the session from the server
+
+When the layout hands over the session it read on the server, client
+components render signed in on the server too, and the browser does not
+ask for the session again.
+
+The session depends on the request, so with Cache Components (on by default
+in Next.js 16) it cannot be part of the prerendered shell. Render the
+provider inside a `<Suspense>` boundary, and pass the session in one of two
+ways.
+
+<Tabs items={['Passing the promise', 'Awaiting it first']}>
+  <Tab value="Passing the promise">
+    Call `initialState()` without awaiting it. The provider waits for it
+    inside the boundary.
+
+    ```tsx title="app/layout.tsx"
+    import { Suspense } from 'react';
+    import { Providers } from '@/components/providers';
+    import { goAuthServer } from '@/lib/go-auth-server';
+
+    export default function RootLayout({ children }: { children: React.ReactNode }) {
+      return (
+        <html lang="en">
+          <body>
+            <Suspense>
+              <Providers initialState={goAuthServer.initialState()}>{children}</Providers>
+            </Suspense>
+          </body>
+        </html>
+      );
+    }
+    ```
+  </Tab>
+  <Tab value="Awaiting it first">
+    Use this when the layout does more with the session than hand it over,
+    such as picking a layout for the user. The await has to run below the
+    boundary, so it needs an async component of its own.
+
+    ```tsx title="app/layout.tsx"
+    async function SessionProviders({ children }: { children: React.ReactNode }) {
+      const initialState = await goAuthServer.initialState();
+      return <Providers initialState={initialState}>{children}</Providers>;
+    }
+
+    export default function RootLayout({ children }: { children: React.ReactNode }) {
+      return (
+        <html lang="en">
+          <body>
+            <Suspense>
+              <SessionProviders>{children}</SessionProviders>
+            </Suspense>
+          </body>
+        </html>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Both read the session once per request, reusing the one `proxy.ts` checked
+when it ran. If go-auth cannot be reached, the error goes to the nearest
+error boundary.
+
+The provider reads `initialState` once, when it mounts. Later server renders
+(`router.refresh()`, `revalidatePath`) keep the page on screen while they
+load.
+
+## What happens on sign-out
+
+<TypeTable
+  type={{
+    afterSignOut: {
+      description: 'Where users go after signing themselves out with goAuth.signOut(), such as "/login".',
+      type: 'string',
+    },
+    signingOut: {
+      description: 'Rendered instead of the children until the next page is on screen.',
+      type: 'ReactNode',
+      default: 'nothing',
+    },
+  }}
+/>
+
+**Set `afterSignOut`** when your signed-in pages render on the server. Those
+pages then need no guard in the browser. Without it, the page reloads where
+it is, and a page that requires a session redirects to sign-in.
+
+**A session that ends on its own**, because it expired or was revoked
+elsewhere, always reloads the page where it is. The user signs in again and
+comes back to the same page.
+
+**While the user is leaving**, the provider renders `signingOut` instead of
+its children, so the client components of a signed-in page never render
+signed out. Keep anything that must stay on screen through a sign-out, such
+as the toaster showing the sign-out message, outside the provider.
+
+## Other props
+
+<TypeTable
+  type={{
+    client: { description: 'The client from createGoAuthClient.', type: 'GoAuthReactClient', required: true },
+    onError: {
+      description: 'Receives every useAction failure that has no onError of its own. One place for error toasts.',
+      type: '(error: unknown) => void',
+    },
+    messages: {
+      description: "Your wording for error codes, used by useAction's errorMessage. Handy for translations.",
+      type: 'ErrorMessages',
+    },
+  }}
+/>

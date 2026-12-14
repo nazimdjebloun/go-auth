@@ -1,0 +1,68 @@
+---
+title: Roles
+description: Custom organization roles, each with its own set of permissions.
+---
+
+Every organization starts with `owner`, `admin` and `member`. With
+organization permissions on, owners and delegated managers can also create
+custom roles and decide what each role may do. Editing roles needs the
+`orgPermissionManagement` feature.
+
+## Reading the roles and permissions
+
+```tsx
+import { useOrgPermissions, useOrgRoles } from '@go-auth/nextjs';
+
+const { data: roles } = useOrgRoles(orgId);
+const { data: permissions } = useOrgPermissions(orgId); // for a role editor
+```
+
+Each role's `permissionKeys` are typed by your config, so they can go
+straight back into `setPermissions` without a cast. A permission definition
+has a typed `key` while `isDeclared` is true; one your backend no longer
+declares keeps a plain string.
+
+## Creating and editing a role
+
+```ts
+const role = await goAuth.orgs.roles.create({
+  orgId,
+  slug: 'reviewer',
+  name: 'Reviewer',
+  permissionKeys: ['org.projects.read'],
+});
+
+await goAuth.orgs.roles.update({ role, name: 'Reviewers' });
+await goAuth.orgs.roles.setPermissions({ role, permissionKeys: ['org.projects.read', 'org.projects.comment'] });
+await goAuth.orgs.roles.delete({ role });
+```
+
+Pass the role object you read, not its id. The client sends its revision, and
+a role someone else changed in the meantime fails with `revision_mismatch`
+rather than being overwritten. See [Revisioned writes](/docs/sdk/nextjs/data/revisioned-writes).
+
+## What the built-in roles allow
+
+| Role | Grants | Notes |
+| --- | --- | --- |
+| `owner` | Every permission. | Cannot be edited or deleted. |
+| `admin` | An editable set. | An admin cannot edit the admin role itself. |
+| `member` | An editable set. | Of go-auth's own keys, only `goauth.org.organization.read` and `goauth.org.members.read`. |
+
+Deleting an organization and making owners stay with owners: no role can be
+granted them. `isBuiltInRole(role)` and `isFullAccessRole(role)` tell these
+apart in a UI; see [Roles in the UI](/docs/sdk/nextjs/permissions/roles-in-the-ui).
+
+## Setting up organizations created before permissions were on
+
+New organizations get their roles on creation. One that existed before
+organization permissions were turned on is initialized once, by an owner:
+
+```ts
+await goAuth.orgs.permissions.initialize({ orgId });
+```
+
+## Giving someone a role
+
+Give someone a custom role through [`members.setRole`](/docs/sdk/nextjs/organizations/members#changing-a-members-role),
+or invite them straight into it with [`invites.create`](/docs/sdk/nextjs/organizations/invites).

@@ -1,0 +1,39 @@
+---
+title: Audit logs
+description: Search go-auth's security events, across the system or for one account.
+---
+
+go-auth records security events: sign-ins and failed attempts, password and
+email changes, bans, role changes and more. Reading them needs
+`goauth.app.audit.read`.
+
+## Reading the log
+
+```ts
+const { events } = await goAuth.admin.auditLogs.list({
+  eventType: ['admin.user.banned'],
+  from: '2026-12-01T00:00:00Z',
+});
+const { count } = await goAuth.admin.auditLogs.count({ success: false });
+```
+
+## Filtering events
+
+| Filter | Matches |
+| --- | --- |
+| `eventType` | One or more event types, such as `login.success`. |
+| `actorId`, `actorEmail` | Who did it. |
+| `targetUserId`, `targetEmail` | Who it was done to. |
+| `sessionId`, `orgId`, `ip`, `deviceType` | Where it came from. |
+| `success` | Only successes, or only failures. |
+| `from`, `to` | A time window, as RFC 3339 timestamps. |
+| `search` | Free text across metadata, user agent, IP and event type. |
+
+Audit pages go up to 200 rows (default 50), where other lists stop at 100.
+
+## What each event holds
+
+An event has `type`, `createdAt`, `success`, `severity`, the actor and target
+(`actorId`, `actorEmail`, `targetUserId`, `targetEmail`), where it came from
+(`ip`, `userAgent`, `parsedUA`, `sessionId`, `orgId`) and free-form
+`metadata`.

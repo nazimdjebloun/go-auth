@@ -1,0 +1,52 @@
+---
+title: App roles
+description: Create app roles, choose their permissions, and assign them.
+---
+
+App roles decide what each account may do across your product, including
+which admin routes an operator can use. Managing them needs the
+`appPermissionManagement` feature.
+
+## Listing roles and permissions
+
+```tsx
+import { useAppPermissions, useAppRoles } from '@go-auth/nextjs';
+
+const { data: roles } = useAppRoles();
+const { data: permissions } = useAppPermissions();
+```
+
+## Creating and editing a role
+
+```ts
+const support = await goAuth.admin.roles.create({
+  slug: 'support',
+  name: 'Support',
+  permissionKeys: ['goauth.app.users.read', 'goauth.app.users.ban'],
+});
+
+await goAuth.admin.roles.update({ role: support, description: 'Front-line support' });
+await goAuth.admin.roles.setPermissions({ role: support, permissionKeys: ['goauth.app.users.read'] });
+await goAuth.admin.roles.delete({ role: support });
+```
+
+Keys are typed by your config. Pass the role object you read; the client
+sends its revision so concurrent edits are caught. Built-in roles cannot be
+renamed or deleted; see [Roles in the UI](/docs/sdk/nextjs/permissions/roles-in-the-ui).
+
+## Giving an account a role
+
+Read the user's access first: it carries the assignment revision.
+
+```tsx
+const { data: access } = goAuth.useUserAppAccess(userId);
+const setRole = useAction(goAuth.admin.users.setRole);
+
+setRole.run({ userId, role, access: access! });
+```
+
+A fixed role needs no revision:
+
+```ts
+await goAuth.admin.users.setRole({ userId, role: 'user' });
+```

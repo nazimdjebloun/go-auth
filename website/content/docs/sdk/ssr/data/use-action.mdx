@@ -1,0 +1,70 @@
+---
+title: useAction
+description: Run a write from a component, with its pending state, error and result handled.
+---
+
+## Wrapping a write
+
+`useAction` wraps any async function, usually a client method, with the state
+a button or form needs:
+
+```tsx
+import { useAction } from '@go-auth/react';
+
+const ban = useAction(goAuth.admin.users.ban, {
+  onSuccess: () => toast.success('Banned'),
+});
+
+<Button disabled={ban.isPending} onClick={() => ban.run({ userId })}>
+  Ban
+</Button>;
+{ban.errorMessage && <p>{ban.errorMessage}</p>}
+```
+
+## What it returns
+
+<TypeTable
+  type={{
+    run: {
+      description: 'Runs the write. Never rejects: resolves { ok: true, data } or { ok: false, error }.',
+      type: '(...args) => Promise<ActionResult>',
+    },
+    isPending: { description: 'A run is in progress.', type: 'boolean' },
+    data: { description: 'The last successful result.', type: 'R | undefined' },
+    error: { description: 'The last failure.', type: 'unknown' },
+    errorMessage: { description: "The failure as a sentence, using the provider's messages.", type: 'string | null' },
+    reset: { description: 'Clears data and error.', type: '() => void' },
+  }}
+/>
+
+Because `run` never rejects, you can call it from an event handler without a
+`try`. When you need the outcome, check it:
+
+```ts
+const rename = useAction(goAuth.orgs.update);
+
+const result = await rename.run({ orgId, name });
+if (result.ok) navigate(`/orgs/${result.data.slug}`);
+```
+
+## Where errors go
+
+A failure goes to the hook's own `onError` if it has one, otherwise to the
+provider's `onError`. Set the provider's once for error toasts, and override
+it only where a form shows its own message.
+
+## Lists that update themselves
+
+Writes through the client reload the go-auth data they change, so a list
+updates after `orgs.create(...)` without extra code.
+
+Your own functions work too, including calls to your own routes. Declare what
+they change and the hooks reload the same way:
+
+```tsx
+const join = useAction((code: string) =>
+  goAuth.request({ method: 'POST', path: '/join', body: { code }, changes: [['orgs']] }),
+);
+// useOrganizations() reloads after join.run(code) succeeds
+```
+

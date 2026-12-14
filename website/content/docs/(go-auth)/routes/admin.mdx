@@ -1,0 +1,943 @@
+---
+title: "Admin"
+description: "Platform administration: users, sessions, audit, stats, orgs, invites."
+icon: "ShieldUser"
+---
+
+# Admin
+
+With app permissions disabled, these routes require an admin session. With
+`WithAppPermissions` enabled, app administrative actions use their exact
+[delegable library keys](../guides/app-permissions.mdx#built-in-role-policy);
+organization oversight remains protected-admin-only. Authentication runs before
+authorization and required MFA checks: missing/expired sessions get `401`,
+denial gets `403 forbidden`, and missing required assurance gets
+`403 two_factor_required`. On list routes that expose sorting, an explicitly supplied
+unsupported or empty `orderBy` or `orderDirection` is `400 invalid_input`.
+Audit-log lists and per-user session lists do not expose sorting and ignore these parameters.
+
+The reference below describes `role` payloads/filters with app permissions disabled. In enabled mode,
+user filters use `appRoleId`; the role PATCH uses `appRoleId`,
+`expectedRoleRevision` and `expectedAssignmentRevision`. User creation accepts
+optional `appRoleId` with `expectedRoleRevision`; omit it for the configured
+default role and omit the `role` field. The `role` field is rejected in
+enabled mode. See the [Admin guide](../guides/admin.mdx).
+
+## Login
+
+### Admin login
+
+POST /auth/admin/login · `routes.AdminLogin`
+
+Same body as [Login](./auth.mdx) (`{ "email": "...", "password": "..." }`).
+Only `role: admin` accounts pass when app permissions are disabled; only
+protected app administrators pass when enabled. Custom operators use ordinary
+login. A correct non-admin password fails exactly like a wrong one. Returns the
+2FA challenge below by default. `DisableAdminTwoFactor` opts out of the default
+requirement; global/per-user requirements still apply.
+
+**Response** (`200 OK`):
+
+```json
+{
+  "user": { "...": "admin account object for the configured app mode" },
+  "step": "two_factor",
+  "codeSent": true,
+  "challengeId": "c4a1...",
+  "expiresAt": "2026-08-09T12:05:00Z",
+  "message": "Two-factor code sent to your email"
+}
+```
+
+Complete with `POST /auth/2fa/verify` (`{challengeId, code}`).
+
+**Errors**: `credentials_invalid` (`401`).
+
+## User management
+
+### List users
+
+GET /admin/users · `routes.AdminListUsers`
+
+Paginated user list with filters. A filter value that does not parse (a `role` other than `admin` or `user`, a boolean other than `true` or `false`, a date that is not RFC 3339) is `400 invalid_input`.
+
+**Query:**
+
+| Param | Type | Default | Required | Notes |
+|---|---|---|---|---|
+| `offset` | int | `0` | Optional | |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
+| `email` | string | none | Optional | Exact match |
+| `search` | string | none | Optional | Matches name or email |
+| `role` | string | none | Optional | `admin` or `user` |
+| `isBanned` | bool | none | Optional | `true` or `false` |
+| `isVerified` | bool | none | Optional | `true` or `false` |
+| `twoFactorEnabled` | bool | none | Optional | `true` or `false` |
+| `neverLoggedIn` | bool | none | Optional | `true` selects `last_login_at IS NULL`; `false` selects all |
+| `lastLoginBefore` | RFC3339 | none | Optional | `last_login_at < X` |
+| `orderBy` | string | `created_at` | Optional | Or `updated_at` |
+| `orderDirection` | string | `desc` | Optional | Or `asc` |
+
+**Response** (`200 OK`):
+
+```json
+{ "users": [...], "limit": 20 }
+```
+
+There is no `total`; use the count route below.
+
+---
+
+### Count users
+
+GET /admin/users/count · `routes.AdminCountUsers`
+
+Same filters as list. Paging and sort parameters are not read.
+
+**Response** (`200 OK`):
+
+```json
+{ "count": 150 }
+```
+
+---
+
+### Get user detail
+
+GET /admin/users/\{userID\} · `routes.AdminGetUser`
+
+The user plus `activeSessionCount`, `hasPassword` (`false` for OAuth-only accounts; the hash is never returned), and linked providers.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+
+**Response** (`200 OK`):
+
+```json
+{
+  "user": { "...": "same shape as list" },
+  "activeSessionCount": 2,
+  "hasPassword": true,
+  "providers": [{ "provider": "github", "providerUserId": "12345" }]
+}
+```
+
+**Errors**: `user_not_found` (`404`).
+
+---
+
+### Create a user
+
+POST /admin/users · `routes.AdminCreateUser`
+
+Creates the user pre-verified. No session is issued. This password-based
+provisioning operation requires `AuthenticationConfig.EmailPassword: true`;
+otherwise it returns `503 sign_in_method_disabled`.
+
+**Request body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `email` | `string` | Required | |
+| `password` | `string` | Required | Must pass `PasswordPolicy` |
+| `name` | `string` | Required | Must not be blank |
+| `role` | `string` | Optional | `"user"` (default) or `"admin"` |
+
+**Response** (`201 Created`): the user object.
+
+**Errors**: `name_required`, `password_weak`, `email_exists` (`409`).
+
+---
+
+### Change role
+
+PATCH /admin/users/\{userID\}/role · `routes.AdminUpdateUserRole`
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+
+**Request body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `role` | `string` | Required | Must be `"user"` or `"admin"` |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "Role updated" }
+```
+
+**Errors**: `invalid_role`, `user_not_found`, `last_admin` (cannot demote the last admin).
+
+---
+
+### Ban
+
+POST /admin/users/\{userID\}/ban · `routes.AdminBanUser`
+
+Bans the user and revokes all their sessions. `isBanned` is checked on every request. No body.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "User banned successfully" }
+```
+
+**Errors**: `user_not_found`, `user_already_banned`, `last_admin` (cannot ban the last admin).
+
+---
+
+### Unban
+
+POST /admin/users/\{userID\}/unban · `routes.AdminUnbanUser`
+
+No body.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "User unbanned successfully" }
+```
+
+**Errors**: `user_not_found`, `user_not_banned`
+
+---
+
+### Delete
+
+DELETE /admin/users/\{userID\} · `routes.AdminDeleteUser`
+
+Revokes all sessions, then deletes the row. Irreversible. No body.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "User deleted successfully" }
+```
+
+**Errors**: `user_not_found`, `last_admin`
+
+## User sessions
+
+### List a user's sessions
+
+GET /admin/users/\{userID\}/sessions · `routes.AdminListUserSessions`
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+
+**Query:**
+
+| Param | Type | Default | Required | Notes |
+|---|---|---|---|---|
+| `offset` | int | `0` | Optional | |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
+
+**Response** (`200 OK`):
+
+```json
+{ "sessions": [...], "total": 5, "limit": 20, "offset": 0 }
+```
+
+**Errors**: `user_not_found`.
+
+---
+
+### Revoke one session
+
+DELETE /admin/users/\{userID\}/sessions/\{sessionID\} · `routes.AdminRevokeUserSession`
+
+No body.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+| `sessionID` | string | Required | The session UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "Session revoked" }
+```
+
+**Errors**: `user_not_found`, `session_not_found`
+
+---
+
+### Revoke all sessions
+
+DELETE /admin/users/\{userID\}/sessions · `routes.AdminRevokeAllUserSessions`
+
+No body.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "Sessions revoked" }
+```
+
+**Errors**: `user_not_found`.
+
+## Sessions across every user
+
+### List sessions
+
+GET /admin/sessions · `routes.AdminListSessions`
+
+Active sessions platform-wide. Same base condition as user sessions (not revoked, not expired), plus filters.
+
+**Query:**
+
+| Param | Type | Default | Required | Notes |
+|---|---|---|---|---|
+| `offset` | int | `0` | Optional | |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
+| `userId` | string | none | Optional | One user's sessions |
+| `ip` | string | none | Optional | Exact IP match |
+| `search` | string | none | Optional | Matches part of the IP or user agent |
+| `createdAfter` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `createdBefore` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `expiresAfter` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `expiresBefore` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `lastActiveAfter` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `lastActiveBefore` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `orderBy` | string | `created_at` | Optional | Or `expires_at`, `last_active_at` |
+| `orderDirection` | string | `desc` | Optional | Or `asc` |
+
+**Response** (`200 OK`):
+
+```json
+{ "sessions": [...], "limit": 20, "offset": 0 }
+```
+
+No total; use the count route.
+
+---
+
+### Count sessions
+
+GET /admin/sessions/count · `routes.AdminCountSessions`
+
+Same params as list.
+
+**Response** (`200 OK`):
+
+```json
+{ "count": 5 }
+```
+
+## Bulk user actions
+
+Bulk ban, unban, delete, revoke-sessions:
+
+POST /admin/users/bulk/ban · `routes.AdminBulkBanUsers`, POST /admin/users/bulk/unban · `routes.AdminBulkUnbanUsers`, POST /admin/users/bulk/delete · `routes.AdminBulkDeleteUsers`, POST /admin/users/bulk/revoke-sessions · `routes.AdminBulkRevokeUserSessions`
+
+Applies one action to many users, sequentially, not atomically. One user's failure does not stop or roll back the rest.
+
+**Request body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `userIds` | `string[]` | Required | 1 to 100 IDs (`invalid_input` otherwise) |
+
+**Response** (`200 OK`):
+
+```json
+{
+  "succeeded": ["id1"],
+  "failed": [{ "userId": "id2", "code": "last_admin", "message": "Cannot ban the last admin" }]
+}
+```
+
+Per-item codes are the single-user action's codes (`user_already_banned`, `last_admin`, `user_not_found`, ...).
+
+## Audit logs
+
+User audit rows with resolved actor/target emails. The per-user route takes its target from the path and does not read `targetUserId` or `targetEmail`.
+
+**Query:**
+
+| Param | Type | Default | Required | Notes |
+|---|---|---|---|---|
+| `offset` | int | `0` | Optional | |
+| `limit` | int | `50` | Optional | 1–200, default `50` |
+| `eventType` | string | none | Optional | Comma-separated list |
+| `actorId` | string | none | Optional | Actor user UUID |
+| `actorEmail` | string | none | Optional | Actor email match |
+| `targetUserId` | string | none | Optional | Target user UUID |
+| `targetEmail` | string | none | Optional | Target email match |
+| `sessionId` | string | none | Optional | Session UUID |
+| `orgId` | string | none | Optional | Org UUID |
+| `deviceType` | string | none | Optional | `mobile`, `desktop`, `tablet`, `bot` (from the parsed user agent) |
+| `ip` | string | none | Optional | Exact IP match |
+| `search` | string | none | Optional | Text search |
+| `from` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `to` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `success` | bool | none | Optional | `true` or `false`; anything else is `400 invalid_input` |
+
+### List audit logs
+
+GET /admin/audit-logs · `routes.AdminListAuditLogs`
+
+**Response** (`200 OK`):
+
+```json
+{ "events": [...], "limit": 50, "offset": 0 }
+```
+
+`limit` is 1–200 and defaults to `50` here; see [paging](./index.mdx#paging).
+
+---
+
+### Count audit logs
+
+GET /admin/audit-logs/count · `routes.AdminCountAuditLogs`
+
+**Response** (`200 OK`):
+
+```json
+{ "count": 42 }
+```
+
+---
+
+### List a user's audit logs
+
+GET /admin/users/\{userID\}/audit-logs · `routes.AdminListUserAuditLogs`
+
+Scoped to one user; same query params.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID (replaces `targetUserId`/`targetEmail`) |
+
+**Response** (`200 OK`):
+
+```json
+{ "events": [...], "limit": 50, "offset": 0 }
+```
+
+`limit` is 1–200 and defaults to `50` here; see [paging](./index.mdx#paging).
+
+---
+
+### Count a user's audit logs
+
+GET /admin/users/\{userID\}/audit-logs/count · `routes.AdminCountUserAuditLogs`
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "count": 3 }
+```
+
+## Stats and activity
+
+### Overview
+
+GET /admin/stats · `routes.AdminGetStats`
+
+Platform-wide counts. No params.
+
+**Response** (`200 OK`):
+
+```json
+{
+  "totalUsers": 1204,
+  "verifiedUsers": 1150,
+  "bannedUsers": 3,
+  "twoFactorEnabledUsers": 812,
+  "neverLoggedInUsers": 47,
+  "activeSessions": 389
+}
+```
+
+---
+
+### Registration trend
+
+GET /admin/stats/registrations · `routes.AdminGetRegistrationTrend`
+
+**Query**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `from` | RFC3339 | Required | Range start |
+| `to` | RFC3339 | Required | Range end; range capped at 400 days |
+
+**Response** (`200 OK`): one bucket per day with at least one registration:
+
+```json
+{ "registrations": [{ "date": "2026-08-01T00:00:00Z", "count": 4 }] }
+```
+
+**Errors**: `invalid_input` (missing or unparsable `from`/`to`).
+
+---
+
+### Login activity
+
+GET /admin/stats/logins · `routes.AdminGetLoginActivity`
+
+**Query**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `from` | RFC3339 | Required | Range start |
+| `to` | RFC3339 | Required | Range end |
+| `userId` | string | Optional | Omit for the global heatmap |
+
+Counts `login.success` audit events, so it only returns data when audit logging is enabled.
+
+**Response** (`200 OK`):
+
+```json
+{ "logins": [{ "date": "2026-08-01T00:00:00Z", "count": 12 }] }
+```
+
+**Errors**: `invalid_input` (missing or unparsable `from`/`to`).
+
+## Organizations: requires organizations enabled
+
+Platform-wide org oversight regardless of the caller's own membership. These routes are not mounted when organizations are disabled; the host router determines the unmatched-route response. List routes follow the [paging rule](./index.mdx#paging).
+
+### List organizations
+
+GET /admin/orgs · `routes.AdminListOrgs`
+
+**Query:**
+
+| Param | Type | Default | Required | Notes |
+|---|---|---|---|---|
+| `offset` | int | `0` | Optional | |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
+| `search` | string | none | Optional | Matches name or slug |
+| `createdAfter` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `createdBefore` | RFC3339 | none | Optional | RFC 3339; anything else is `400 invalid_input` |
+| `orderBy` | string | `name` | Optional | Or `created_at`, `member_count` |
+| `orderDirection` | string | `asc` | Optional | Or `desc` |
+
+**Response** (`200 OK`):
+
+```json
+{ "orgs": [...], "limit": 20, "offset": 0 }
+```
+
+(no total; use the count route).
+
+---
+
+### Count organizations
+
+GET /admin/orgs/count · `routes.AdminCountOrgs`
+
+**Response** (`200 OK`):
+
+```json
+{ "count": 42 }
+```
+
+---
+
+### Get organization
+
+GET /admin/orgs/\{orgID\} · `routes.AdminGetOrg`
+
+Returns the org regardless of the caller's membership. Publishes `admin.org.viewed`.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `orgID` | string | Required | The org UUID |
+
+**Response** (`200 OK`): the org object.
+
+**Errors**: `org_not_found` (`404`).
+
+---
+
+### List org members
+
+GET /admin/orgs/\{orgID\}/members · `routes.AdminListOrgMembers`
+
+Same params as the self-service members list, without the membership check. Publishes `admin.org.viewed`. Unlike the self-service list, each member's `user` is the full account (`domain.User`).
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `orgID` | string | Required | The org UUID |
+
+**Query:**
+
+| Param | Type | Default | Required | Notes |
+|---|---|---|---|---|
+| `offset` | int | `0` | Optional | |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
+| `search` | string | none | Optional | Matches name or email |
+| `role` | string | none | Optional | `owner`, `admin`, or `member`; anything else is `400 invalid_input` |
+| `orderBy` | string | `joined_at` | Optional | Or `role`, `name`, `email` |
+| `orderDirection` | string | `asc` | Optional | Or `desc` |
+
+**Response** (`200 OK`):
+
+```json
+{ "members": [...], "limit": 20, "offset": 0 }
+```
+
+(no total; use the count route).
+
+---
+
+### Count org members
+
+GET /admin/orgs/\{orgID\}/members/count · `routes.AdminCountOrgMembers`
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `orgID` | string | Required | The org UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "count": 12 }
+```
+
+---
+
+### Add org member
+
+POST /admin/orgs/\{orgID\}/members · `routes.AdminAddOrgMember`
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `orgID` | string | Required | The org UUID |
+
+**Request body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `userId` | `string` | Required | Must belong to an existing user |
+| `role` | `string` | Required | `"owner"`, `"admin"`, or `"member"` |
+
+**Response** (`201 Created`):
+
+```json
+{ "message": "Member added" }
+```
+
+**Errors**: `user_not_found`, `invalid_role`, `org_member_exists`.
+
+---
+
+### Delete organization
+
+DELETE /admin/orgs/\{orgID\} · `routes.AdminDeleteOrg`
+
+No body.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `orgID` | string | Required | The org UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "Organization deleted" }
+```
+
+**Errors**: `org_not_found`.
+
+---
+
+### Remove org member
+
+DELETE /admin/orgs/\{orgID\}/members/\{userID\} · `routes.AdminRemoveOrgMember`
+
+Refuses to remove the last owner. No body.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `orgID` | string | Required | The org UUID |
+| `userID` | string | Required | The member's user UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "Member removed" }
+```
+
+**Errors**: `org_member_not_found`, `org_last_owner`.
+
+---
+
+### Change member role
+
+PATCH /admin/orgs/\{orgID\}/members/\{userID\}/role · `routes.AdminUpdateOrgMemberRole`
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `orgID` | string | Required | The org UUID |
+| `userID` | string | Required | The member's user UUID |
+
+**Request body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `role` | `string` | Required | `"owner"`, `"admin"`, or `"member"` |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "Role updated" }
+```
+
+**Errors**: `org_member_not_found`, `invalid_role`, `org_last_owner` (demoting the last owner). Platform administrators can grant or revoke `owner` without belonging to the organization, subject to the last-owner guard.
+
+---
+
+### List a user's organizations
+
+GET /admin/users/\{userID\}/orgs · `routes.AdminListUserOrgs`
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+
+**Query:**
+
+| Param | Type | Default | Required | Notes |
+|---|---|---|---|---|
+| `offset` | int | `0` | Optional | |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
+| `search` | string | none | Optional | Matches name or slug |
+| `role` | string | none | Optional | `owner`, `admin`, or `member` |
+| `orderBy` | string | `name` | Optional | Or `created_at`, `member_count` |
+| `orderDirection` | string | `asc` | Optional | Or `desc` |
+
+**Response** (`200 OK`):
+
+```json
+{ "orgs": [...], "limit": 20, "offset": 0 }
+```
+
+(no total; use the count route).
+
+---
+
+### Count a user's organizations
+
+GET /admin/users/\{userID\}/orgs/count · `routes.AdminCountUserOrgs`
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `userID` | string | Required | The user UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "count": 3 }
+```
+
+## Platform invites: requires `InviteSignup`
+
+### Create invite
+
+POST /admin/invites · `routes.AdminCreateInvite`
+
+**Request body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `email` | `string` | Required | The code is emailed directly; creation and list responses omit `rawCode` |
+
+**Response** (`201 Created`): the invite object.
+
+**Errors**: `sign_in_method_disabled`, `email_failed`, `invite_exists`.
+
+---
+
+### List invites
+
+GET /admin/invites · `routes.AdminListInvites`
+
+**Query:**
+
+| Param | Type | Default | Required | Notes |
+|---|---|---|---|---|
+| `offset` | int | `0` | Optional | |
+| `limit` | int | `20` | Optional | 1–100, default `20`; see [paging](./index.mdx#paging) |
+| `search` | string | none | Optional | Matches email |
+| `status` | string | none | Optional | `pending`, `accepted`, `revoked`, or `expired`; anything else is `400 invalid_input` |
+| `orderBy` | string | `created_at` | Optional | Or `expires_at`, `email`, `status` |
+| `orderDirection` | string | `desc` | Optional | Or `asc` |
+
+**Response** (`200 OK`):
+
+```json
+{ "invites": [...], "limit": 20, "offset": 0 }
+```
+
+---
+
+### Count invites
+
+GET /admin/invites/count · `routes.AdminCountInvites`
+
+**Response** (`200 OK`):
+
+```json
+{ "count": 42 }
+```
+
+---
+
+### Revoke invite
+
+POST /admin/invites/\{inviteID\}/revoke · `routes.AdminRevokeInvite`
+
+Soft-cancels (`status: "revoked"`). The row stays visible in lists; redeeming it fails with `invite_used`. No body.
+Accepted invites cannot be revoked and return `invite_used`; revoking an already revoked invite succeeds without changing its code.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `inviteID` | string | Required | The invite UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "Invite revoked" }
+```
+
+**Errors**: `invite_not_found`.
+
+---
+
+### Resend invite
+
+POST /admin/invites/\{inviteID\}/resend · `routes.AdminResendInvite`
+
+Only pending or expired invitations can be resent. Resend rotates the current code and renews expiry; accepted/revoked invitations or a concurrent code rotation return `invite_used`. A rejected resend sends no email.
+
+Mails a fresh code; the old one stops working. No body.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `inviteID` | string | Required | The invite UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "Invite resent" }
+```
+
+**Errors**: `invite_not_found`, `invite_used`, `email_failed`.
+
+---
+
+### Delete invite
+
+POST /admin/invites/\{inviteID\}/delete · `routes.AdminDeleteInvite`
+
+Removes the row outright. No body.
+
+**Path params:**
+
+| Param | Type | Required | Notes |
+|---|---|---|---|
+| `inviteID` | string | Required | The invite UUID |
+
+**Response** (`200 OK`):
+
+```json
+{ "message": "Invite deleted" }
+```
+
+**Errors**: `invite_not_found`.
+
+---
+
+### Bulk invite actions
+
+POST /admin/invites/bulk/send · `routes.AdminBulkSendInvites`, POST /admin/invites/bulk/resend · `routes.AdminBulkResendInvites`, POST /admin/invites/bulk/revoke · `routes.AdminBulkRevokeInvites`, POST /admin/invites/bulk/delete · `routes.AdminBulkDeleteInvites`
+
+Send takes emails; the rest take invite IDs. Per-item results, not atomic.
+
+**Request body**
+
+| Route | Field | Type | Required | Notes |
+|---|---|---|---|---|
+| `send` | `emails` | `string[]` | Required | Max 25 (`invalid_input` otherwise) |
+| `resend` | `inviteIds` | `string[]` | Required | Max 25 |
+| `revoke`, `delete` | `inviteIds` | `string[]` | Required | Max 100 |
+
+**Response** (`200 OK`):
+
+```json
+{ "succeeded": [...], "failed": [{ "inviteId": "...", "email": "...", "code": "...", "message": "..." }] }
+```
+
+(`email` only on send failures, `inviteId` otherwise).

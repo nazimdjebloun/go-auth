@@ -1,0 +1,57 @@
+---
+title: Reading data
+description: Load organizations, roles and permissions while a page renders.
+---
+
+A page often needs more than the user: their organizations, their role, what
+they are allowed to do. `createReadOnlyClient` gives you the normal client
+for that, with `getSession`'s safety: it sends the session cookie only, so
+go-auth never renews the session through it.
+
+```ts title="src/projects.server.ts"
+import { createReadOnlyClient } from '@go-auth/ssr';
+import { goAuthOptions } from '@/lib/go-auth.server';
+
+export async function loadProjects(request: Request, orgId: string) {
+  const goAuth = createReadOnlyClient(request, goAuthOptions);
+
+  const { orgs } = await goAuth.orgs.list();
+  const access = await goAuth.orgs.getAccess({ orgId });
+
+  if (!access.can('projects.manage')) throw notFound(); // your framework's 404
+  return { orgs };
+}
+```
+
+## Writes are rejected
+
+Any write can sign in, sign out or renew a session, and the new cookies
+could not reach the browser from a page that is rendering. So this client
+rejects writes before they reach go-auth. Write from a form handler or API
+route with [`createServerClient`](/docs/sdk/ssr/server/writing).
+
+## An expired session
+
+A read with an expired session rejects with a `session_expired` error. Check
+`getSession` first, or renew sessions in
+[middleware](/docs/sdk/ssr/server/refreshing-sessions) so pages always see a fresh one.
+
+## Checking permissions
+
+Access results work as in the browser: `access.can(key)`, `canAll(keys)` and
+`canAny(keys)`, with keys checked by your config. `hasPermission(access,
+key)` does the same for plain access data.
+
+## Sending the same read once
+
+With `dedupe: true`, an identical later call (same method, path, query and
+headers) gets a copy of the first one's answer. Several parts of a page
+asking for the same data then cost one request.
+
+```ts
+const goAuth = createReadOnlyClient(request, { ...goAuthOptions, dedupe: true });
+```
+
+Answers are kept for the client's whole life, so turn it on only for a
+client that lives for one page render, in which nothing is written. It is
+off by default.

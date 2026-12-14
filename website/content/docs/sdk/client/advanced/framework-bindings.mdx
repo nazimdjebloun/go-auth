@@ -1,0 +1,101 @@
+---
+title: Framework bindings
+description: Build cached, auto-refreshing go-auth data for Vue, Svelte, Solid or anything else.
+---
+
+The React hooks are a thin layer over `@go-auth/client/resources`, a data
+layer any framework can use. You need this page only to write a binding of
+your own.
+
+## What a binding builds on
+
+<Accordions>
+  <Accordion title="goAuthQueries">
+    Every piece of go-auth data a UI shows, as a `key` and a
+    `load(client, signal?)`, with page sizes included.
+    `goAuthQueries.orgMembers(orgId, params)` gives `{ list, count }`;
+    `goAuthQueries.org(orgId)` gives one query. A query that needs an id
+    returns `null` without one, so a binding can skip loading.
+  </Accordion>
+  <Accordion title="Keys">
+    Arrays, from general to specific: `["org", orgId, "members", "list", { limit: 100 }]`.
+    A key is a prefix of everything under it, so `["org", orgId]` covers the
+    organization and all its parts.
+  </Accordion>
+  <Accordion title="changesOf(event)">
+    Turns the client's `changed` event into the key prefixes a write
+    changed: `refetch` (reload what is shown now) and `stale` (reload when
+    next shown). Every write declares what it changes, so a new endpoint
+    cannot be left out.
+  </Accordion>
+  <Accordion title="ResourceCache">
+    `resourceCacheOf(client)` applies all of it: one load per key, reloads
+    after writes, emptied on sign-in and sign-out (aborting loads still in
+    flight), background reloads for data shown again after 5 seconds, and data
+    unshown for 5 minutes dropped.
+  </Accordion>
+  <Accordion title="checkPermission and accessTargetOf">
+    The `useCan` and `<Can>` logic over loaded access.
+  </Accordion>
+  <Accordion title="prefetch, prefetchedValue and seed">
+    `prefetch(client, queries)` loads queries on a server as plain data.
+    `prefetchedValue(entry)` gives an entry back with access checks restored,
+    and `cache.seed(key, data)` puts it in the cache as loaded.
+    `cache.generation` changes on every sign-in and sign-out; data seeded
+    under another generation belongs to another session.
+  </Accordion>
+</Accordions>
+
+## Four rules every binding keeps
+
+<Steps>
+<Step>
+
+**Load only while someone is signed in:** `resourceActive(query, authState)`.
+
+</Step>
+<Step>
+
+**Call `cache.ensure(query)` when a component mounts**, never while
+rendering. A server-rendered module-level client, and its cache, is shared by
+every request.
+
+</Step>
+<Step>
+
+**Read `cache.snapshot(key)`** (the same object until it changes) and
+`cache.subscribe(key, listener)` while the value is shown. During server
+rendering, show `LOADING` for an active query and `IDLE` otherwise, so the
+page renders its loading state rather than an empty one.
+
+</Step>
+<Step>
+
+**Show server data only for its own session.** Data handed down by
+`prefetch` is shown, on the server and in the first browser render, only
+while `cache.generation` is the one it arrived under, and is seeded after
+mount, not while rendering.
+
+</Step>
+</Steps>
+
+`@go-auth/react`'s `<GoAuthData>` is the reference implementation.
+
+## Checking a binding with the conformance tests
+
+`resourceConformance(adapter)` from `@go-auth/client/testing` checks a binding
+against these rules: one request per key, nothing loaded while signed out,
+reloads after writes, emptied on sign-out, loading state on the server. Give
+it your client factory and a way to mount a query, and run each check with
+your test runner:
+
+```ts
+import { resourceConformance } from '@go-auth/client/testing';
+
+for (const check of resourceConformance({ createClient, mount, renderOnServer })) {
+  test(check.name, check.run);
+}
+```
+
+`@go-auth/react` runs them in `test/conformance.test.tsx`; copy that file when
+starting a new framework package.

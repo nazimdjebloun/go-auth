@@ -1,0 +1,42 @@
+---
+title: Organizations
+description: Oversee every organization in the system and step in when needed.
+---
+
+Members manage their own organizations through [`goAuth.orgs`](/docs/sdk/ssr/organizations).
+These routes are for the operator who needs to see and fix any of them. They
+are kept for the protected full-access admin (`access.isFullAccess`) and need
+the `organizations` feature.
+
+## Browsing every organization
+
+```tsx
+import { useAdminOrg, useAdminOrgMembers, useAdminOrgs } from '@go-auth/react';
+
+const orgs = useAdminOrgs({ search, offset, limit: 20 });
+const { data: org } = useAdminOrg(orgId);
+const members = useAdminOrgMembers(orgId, { role: 'owner' });
+```
+
+The organization list filters by `search`, `createdAfter` and
+`createdBefore`.
+
+## Stepping in as an admin
+
+```ts
+await goAuth.admin.orgs.members.add({ orgId, userId, role: 'owner' });
+await goAuth.admin.orgs.members.setRole({ orgId, userId, role: 'admin' });
+await goAuth.admin.orgs.members.remove({ orgId, userId });
+await goAuth.admin.orgs.delete({ orgId });
+```
+
+Adding an owner is the usual fix for an organization whose last owner left
+the company.
+
+## Listing one account's organizations
+
+```ts
+const { orgs } = await goAuth.admin.users.orgs.list({ userId });
+```
+
+In components, `useAdminUserOrgs(userId, params)` loads the same list.

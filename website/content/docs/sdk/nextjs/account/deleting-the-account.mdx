@@ -1,0 +1,48 @@
+---
+title: Deleting the account
+description: Let users delete their own account, with or without a password.
+---
+
+## Deleting with a password or an emailed code
+
+There are two ways, depending on whether the account has a password.
+`user.hasPassword` tells you which one to offer.
+
+<Tabs items={['Has a password', 'OAuth-only']}>
+  <Tab value="Has a password">
+    One call, confirmed with the password:
+
+    ```ts
+    await goAuth.account.delete({ password });
+    ```
+
+    | Code | Means |
+    | --- | --- |
+    | `password_invalid` | Wrong password. |
+    | `password_required` | The account has no password. Use the emailed code instead. |
+  </Tab>
+  <Tab value="OAuth-only">
+    An account with no password confirms with an emailed code:
+
+    ```ts
+    await goAuth.account.requestDeletion(); // emails a code, valid 10 minutes
+    await goAuth.account.confirmDeletion({ code });
+    ```
+
+    Asking again while a code is still valid reuses it instead of sending a
+    second email. `password_required` on the request means the account has a
+    password; use the other tab.
+  </Tab>
+</Tabs>
+
+## What happens afterwards
+
+Either way, every session ends and the client signs out with reason
+`account_deleted`. Your [`signedOut` listener](/docs/sdk/nextjs/authentication/sign-out)
+can show a goodbye message, or you can silence that reason and handle it on
+the page.
+
+## Asking for confirmation first
+
+Deletion cannot be undone, so put it behind a dialog that says what will be
+lost, such as the organizations the user owns (`user.orgOwnerCount`).

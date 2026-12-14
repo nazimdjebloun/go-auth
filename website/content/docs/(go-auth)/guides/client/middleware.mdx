@@ -1,0 +1,158 @@
+---
+title: "Middleware"
+description: "Redirecting unauthenticated requests away from protected pages before they render — and exactly what this check does and doesn't prove."
+icon: "SignpostBig"
+---
+
+# Middleware
+
+Everything else in this folder runs in the browser, after a page has already loaded. This runs on the server, before that — a Next.js middleware that inspects the request and can redirect it away from a protected route without ever rendering the page.
+
+<Callout title="Using TypeScript?">
+  The go-auth SDK does this for you: it checks the session with go-auth and
+  renews an expired one. See [the Next.js proxy](/docs/sdk/nextjs/server/proxy)
+  and [protecting pages in SSR apps](/docs/sdk/ssr/browser/protecting-pages).
+</Callout>
+
+There are two honest versions of this, trading latency for correctness. Pick one on purpose rather than assuming the cheap one does more than it does.
+
+## Option 1: cookie presence only
+
+```ts
+// middleware.ts (or proxy.ts, per Next.js's own naming)
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
+const protectedRoutes = ["/dashboard"];
+const adminRoutes = ["/admin"];
+
+export function middleware(request: NextRequest) {
+  // The browser drops goauth_session when its token expires; goauth_refresh lets
+  // the next API call renew it, so either cookie means "possibly signed in".
+  const signedIn = request.cookies.has("goauth_session") || request.cookies.has("goauth_refresh"); // match CookieConfig names
+  const { pathname } = request.nextUrl;
+
+  const isProtected = protectedRoutes.some((route) => pathname.startsWith(route));
+  const isAdmin = adminRoutes.some((route) => pathname.startsWith(route));
+
+  if ((isProtected || isAdmin) && !signedIn) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ["/dashboard/:path*", "/admin/:path*"],
+};
+```
+
+`goauth_session` and `goauth_refresh` are the default cookie names from `CookieConfig` (see [Configuration](../../configuration.mdx)) — if you renamed them there, rename them here too. Check both: once the session token expires the browser deletes `goauth_session`, and the first API call renews it from `goauth_refresh`. Gating on `goauth_session` alone sends a still-refreshable user to the login page.
+
+<Callout type="warn" title="This checks that a cookie exists, not that it's valid — and it doesn't check role at all">
+  Two things this version cannot do, both by construction, not by bug:
+
+  1. **It never validates the token.** Middleware runs on the edge runtime, without a database connection, so it can't call `ValidateSession` — it can only check whether a cookie with the right *name* is present. An expired, revoked, or entirely forged cookie value still passes this check and reaches the page.
+
+  2. **`isAdmin` doesn't check the user's role — only that *some* session cookie exists.** A logged-in non-admin who navigates to `/admin` sails past this exactly like an admin would.
+
+  The page's API calls still go through server-side `AuthMiddleware`/`adminMW`. This redirect only avoids rendering a page before those checks; it is not a security boundary. Use Option 2 when the middleware itself must validate the session.
+</Callout>
+
+## Option 2: validated via `/auth/me`
+
+Server middleware can ask the API to validate the session. The example uses the same-origin `/api` reverse proxy described in [Deployment](../deployment.mdx), so cookies set by the API also belong to the browser-facing origin. It forwards refreshed cookies both to the browser and to the current page request. Use a server runtime whose `Headers` exposes `getSetCookie()`; keep each cookie header separate.
+
+Set `APP_PERMISSIONS_ENABLED` to match the server configuration. Disabled mode checks `/auth/me`'s fixed role. Enabled mode reads `/auth/access` and checks the library key required by this example's user-list dashboard. Choose each page's actual operation key; catalog provisioning and organization oversight require protected admin. These redirects only control page navigation: the API still enforces current permissions and required MFA.
+
+```ts
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
+const APP_PERMISSIONS_ENABLED = false; // match WithAppPermissions
+const ADMIN_PAGE_PERMISSION = "goauth.app.users.read"; // this page lists users
+const protectedRoutes = ["/dashboard"];
+const adminRoutes = ["/admin"];
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const isProtected = protectedRoutes.some((route) => pathname.startsWith(route));
+  const isAdmin = adminRoutes.some((route) => pathname.startsWith(route));
+
+  if (!isProtected && !isAdmin) return NextResponse.next();
+
+  const cookies = new Map(request.cookies.getAll().map(({ name, value }) => [name, value]));
+  const setCookies: string[] = [];
+  const cookieHeader = () => Array.from(cookies, ([name, value]) => `${name}=${value}`).join("; ");
+
+  async function authGet(path: string) {
+    const res = await fetch(new URL(`/api${path}`, request.url), {
+      headers: { cookie: cookieHeader() },
+      cache: "no-store",
+    });
+    for (const header of res.headers.getSetCookie()) {
+      setCookies.push(header);
+      // Refresh cookies contain opaque token values. Keep attributes intact
+      // for the browser, and forward the new values on subsequent requests.
+      const pair = header.split(";", 1)[0];
+      const equals = pair.indexOf("=");
+      if (equals > 0) cookies.set(pair.slice(0, equals), pair.slice(equals + 1));
+    }
+    return res;
+  }
+
+  function finish(response: NextResponse) {
+    for (const header of setCookies) response.headers.append("Set-Cookie", header);
+    return response;
+  }
+
+  try {
+    const res = await authGet("/auth/me");
+    if (res.status >= 500) {
+      return finish(new NextResponse("Authentication service unavailable", { status: 503 }));
+    }
+    if (!res.ok) {
+      return finish(NextResponse.redirect(new URL("/login", request.url)));
+    }
+
+    if (isAdmin) {
+      let allowed: boolean;
+      if (APP_PERMISSIONS_ENABLED) {
+        const accessResponse = await authGet("/auth/access");
+        if (accessResponse.status >= 500) {
+          return finish(new NextResponse("Authentication service unavailable", { status: 503 }));
+        }
+        if (!accessResponse.ok) return finish(NextResponse.redirect(new URL("/", request.url)));
+        const access = await accessResponse.json();
+        allowed = access.isFullAccess || access.permissionKeys.includes(ADMIN_PAGE_PERMISSION);
+      } else {
+        const me = await res.json();
+        allowed = me.user?.role === "admin";
+      }
+      if (!allowed) return finish(NextResponse.redirect(new URL("/", request.url)));
+    }
+
+    const headers = new Headers(request.headers);
+    headers.set("cookie", cookieHeader());
+    return finish(NextResponse.next({ request: { headers } }));
+  } catch {
+    // Preserve a completed rotation even if a later access request fails.
+    return finish(new NextResponse("Authentication service unavailable", { status: 503 }));
+  }
+}
+
+export const config = {
+  matcher: ["/dashboard/:path*", "/admin/:path*"],
+};
+```
+
+<Callout type="info" title="What this trades away">
+  Every matched navigation waits for session validation; enabled-mode admin navigation also loads access. API server failures or network errors return `503` without admitting the page. `/auth/me` can transparently rotate an expired session using the forwarded refresh cookie. Its replacement cookies must reach the browser even if a later access check denies navigation or fails, or the browser will keep stale tokens. The example relays them on every returned response and updates the downstream request. For separately hosted API cookies that cannot be set from the frontend origin, use the browser to refresh or build a proxy with an explicit cookie-scope policy.
+</Callout>
+
+## Next
+
+- [Provider](./auth-provider.mdx) — client state, fixed roles in disabled mode, and separate app access in enabled mode
+- [Deployment](../deployment.mdx) — proxy routing, required allowed origins, and cookie scope for each frontend/API topology
+- [Routes](../../routes/) — which endpoints require `Auth` vs. admin role, enforced server-side regardless of this middleware
+- [Security](../../security.mdx) — backend session validation, refresh rotation, and authorization enforced by API middleware

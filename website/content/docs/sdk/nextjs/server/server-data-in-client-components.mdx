@@ -1,0 +1,62 @@
+---
+title: Server data in client components
+description: Load data on the server and render client components with it, without a second request.
+---
+
+The data hooks, such as `useOrganizations()`, `goAuth.useOrgAccess(orgId)`
+and `<Can>`, load in the browser. To render them with data from the first
+paint, load it in a server component with `prefetch` and pass it down with
+`<GoAuthData>`.
+
+```tsx title="app/(app)/teams/page.tsx"
+import { goAuthQueries, prefetch } from '@go-auth/nextjs/server';
+import { GoAuthData } from '@go-auth/nextjs';
+import { goAuthServer } from '@/lib/go-auth-server';
+import { TeamList } from './team-list';
+
+export default async function TeamsPage() {
+  const goAuth = await goAuthServer.readOnlyClient();
+  const data = await prefetch(goAuth, [goAuthQueries.orgs()]);
+
+  return (
+    <GoAuthData data={data}>
+      <TeamList />
+    </GoAuthData>
+  );
+}
+```
+
+```tsx title="app/(app)/teams/team-list.tsx"
+'use client';
+
+import { useOrganizations } from '@go-auth/nextjs';
+
+export function TeamList() {
+  const { data } = useOrganizations();
+  return <ul>{data?.map((org) => <li key={org.id}>{org.name}</li>)}</ul>;
+}
+```
+
+The list renders on the server, is there in the browser's first render, and
+is not loaded again.
+
+## Matching queries to hooks
+
+`goAuthQueries` holds the same queries the hooks load. Give it the same
+parameters the hook uses, or the two will not match and the hook loads its
+own copy. `goAuthQueries.orgs()` matches `useOrganizations()`, and
+`goAuthQueries.orgs({ limit: 20 })` matches `useOrganizations({ limit: 20 })`.
+
+## What happens afterwards
+
+- **Writes** reload the data as usual.
+- **A later server render**, such as `revalidatePath` after a server action,
+  brings fresh data that replaces what the browser holds.
+- **A query that failed** on the server is left out. The browser loads it
+  and reports the error.
+- **After a sign-in or sign-out** the hooks ignore the server's data and load
+  their own.
+- **Nested `<GoAuthData>`** add to the data above them.
+
+It needs the provider's [`initialState`](/docs/sdk/nextjs/browser/provider#passing-it-the-session-from-the-server):
+a hook that is signed out on the server loads nothing.

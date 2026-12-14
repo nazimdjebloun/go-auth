@@ -1,0 +1,123 @@
+---
+title: "Changelog"
+description: "Release notes for go-auth, newest first."
+---
+
+import { ChangelogCard } from '@/components/changelog-card';
+
+<div className="not-prose grid gap-4">
+  <ChangelogCard
+    version="v0.5.9"
+    date="2026-12-12"
+    description="An OpenAPI 3.1 spec for every route, named HTTP request and response types, and rate limits on every write."
+    href="/docs/changelog/v0.5.9"
+  />
+  <ChangelogCard
+    version="v0.5.8"
+    date="2026-12-11"
+    description="Token lookup indexes, a quieter recovery worker, more in Describe, and correctness fixes."
+    href="/docs/changelog/v0.5.8"
+  />
+  <ChangelogCard
+    version="v0.5.7"
+    date="2026-12-05"
+    description="Configuration checked at startup, one error-code grammar, secret rotation, route constants, SeedAdmin, goauthtest, and security fixes."
+    href="/docs/changelog/v0.5.7"
+  />
+  <ChangelogCard
+    version="v0.5.6"
+    date="2026-11-28"
+    description="Permissions as code, service-only backends, session-bound capabilities, configuration diagnostics, and authorization/migration fixes."
+    href="/docs/changelog/v0.5.6"
+  />
+  <ChangelogCard
+    version="v0.5.5"
+    date="2026-11-06"
+    description="Optional Redis integration: SQL-authoritative session and token snapshots, distributed rate limits, shared 2FA counters, and schema revision 5."
+    href="/docs/changelog/v0.5.5"
+  />
+  <ChangelogCard
+    version="v0.5.4"
+    date="2026-11-04"
+    description="Password-work limits, email-address changes, credential and authorization fixes, dependency updates, and client-security guidance."
+    href="/docs/changelog/v0.5.4"
+  />
+  <ChangelogCard
+    version="v0.5.3"
+    date="2026-11-02"
+    description="Startup readiness, truthful password policy, safe application routes, explicit authentication steps, and complete onboarding."
+    href="/docs/changelog/v0.5.3"
+  />
+  <ChangelogCard
+    version="v0.5.2"
+    date="2026-11-01"
+    description="Separate authentication and signup policy, verification for existing sessions, OAuth invitations, and consistent email 2FA."
+    href="/docs/changelog/v0.5.2"
+  />
+  <ChangelogCard
+    version="v0.5.1"
+    date="2026-11-01"
+    description="Mandatory signed double-submit CSRF, unified browser configuration, and independent app/admin sessions on one backend."
+    href="/docs/changelog/v0.5.1"
+  />
+  <ChangelogCard
+    version="v0.5.0"
+    date="2026-10-29"
+    description="Organization-local roles and permissions, mandatory schema revision 2, and the owner-initialization rollout."
+    href="/docs/changelog/v0.5.0"
+  />
+  <ChangelogCard
+    version="v0.4.0"
+    date="2026-10-24"
+    description="Standalone auth migrations with immutable history, verified adoption and recovery, schema exports, and maintainer authoring tools."
+    href="/docs/changelog/v0.4.0"
+  />
+  <ChangelogCard
+    version="v0.3.0"
+    date="2026-10-09"
+    description="Opt-in app roles and permissions, explicit delegation, permission-aware clients, and consistent Go and HTTP contracts."
+    href="/docs/changelog/v0.3.0"
+  />
+  <ChangelogCard
+    version="v0.2.5"
+    date="2026-10-02"
+    description="Password hashing hardening, transactional authentication, durable audit delivery, queued recovery, and SQLite, PostgreSQL, and MySQL parity."
+    href="/docs/changelog/v0.2.5"
+  />
+  <ChangelogCard
+    version="v0.2.4"
+    date="2026-09-15"
+    description="Admin two-factor auth, account lockout, peer comparison, OAuth PKCE, configurable hasher, and password pepper rotation."
+    href="/docs/changelog/v0.2.4"
+  />
+  <ChangelogCard
+    version="v0.2.3"
+    date="2026-09-07"
+    description="One identity endpoint instead of two, a session and its user resolved in a single query, correct client IPs behind a proxy, and the cookie settings a frontend on another host actually needs."
+    href="/docs/changelog/v0.2.3"
+  />
+  <ChangelogCard
+    version="v0.2.2"
+    date="2026-09-06"
+    description="RemoteAuth — authenticate a second Go service against a go-auth server it shares no database with — plus an admin view of any user's organizations, and role filters that reject a bad value instead of silently returning everything."
+    href="/docs/changelog/v0.2.2"
+  />
+  <ChangelogCard
+    version="v0.2.1"
+    date="2026-08-30"
+    description="Row counts split into dedicated /count endpoints, admin-console read-path indexes, trigram search for users and invites, derived invite expiry, admin-only invite service, and bulk invite actions."
+    href="/docs/changelog/v0.2.1"
+  />
+  <ChangelogCard
+    version="v0.2.0"
+    date="2026-08-28"
+    description="Platform-admin org oversight, cross-user session admin, stats endpoints, and reworked audit-log filtering."
+    href="/docs/changelog/v0.2.0"
+  />
+  <ChangelogCard
+    version="v0.1.0"
+    date="2026-08-16"
+    description="First tagged release — email/password and OAuth, two-token sessions, organizations, the admin API, and CI with govulncheck."
+    href="/docs/changelog/v0.1.0"
+  />
+</div>

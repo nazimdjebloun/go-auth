@@ -1,0 +1,91 @@
+---
+title: Verification codes
+description: One form for every emailed code - two-factor sign-in, email verification and OAuth invitations.
+---
+
+go-auth emails a code at three points: a two-factor sign-in, an address
+that needs verifying, and an OAuth invitation. The auth state records which
+one is waiting, and `goAuth.pending` sends the code to it, so one code form
+covers all three.
+
+| Call | What it does |
+| --- | --- |
+| `pending.verify(code)` | Sends the code to whichever step is waiting. Resolves with the new auth state. |
+| `pending.resend()` | Emails a new code for that step. |
+| `pending.cancel()` | Leaves the step, for a "back" button. |
+
+## The code form
+
+```tsx
+function CodeForm() {
+  const { verification } = goAuth.useAuth();
+  const [code, setCode] = useState('');
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        goAuth.pending.verify(code);
+      }}
+    >
+      <InputOTP maxLength={8} value={code} onChange={setCode} />
+      <Button type="submit">Verify</Button>
+      {verification?.canResend !== false && (
+        <Button type="button" variant="ghost" onClick={goAuth.pending.resend}>
+          Send a new code
+        </Button>
+      )}
+      <Button type="button" variant="link" onClick={goAuth.pending.cancel}>
+        Back
+      </Button>
+    </form>
+  );
+}
+```
+
+Render it whenever `status` is `twoFactorRequired` or
+`verificationRequired`, as [the sign-in page](/docs/sdk/nextjs/browser/sign-in-page) does.
+
+## When a code cannot be resent
+
+Check `verification.canResend` before offering "send a new code". Two codes
+cannot be resent:
+
+- An OAuth invitation code. The user starts the invitation again.
+- The code of an OAuth sign-in waiting on verification. The user signs in
+  again.
+
+`pending.resend()` throws in those cases rather than sending nothing.
+
+## After an address is verified
+
+If verifying starts a session, the state becomes `signedIn`. If it does not,
+it becomes `signedOut` with a notice:
+
+```ts
+const { status, notice } = goAuth.store.getSnapshot();
+
+if (status === 'signedOut' && notice?.type === 'emailVerified') {
+  // "Your address is verified. Sign in to continue." Prefill notice.email.
+}
+```
+
+## Calling each step directly
+
+`pending` is a shortcut over the methods that do the work, which you can
+still call yourself:
+
+| Step | Verify | Resend |
+| --- | --- | --- |
+| Two-factor sign-in | `twoFactor.verify({ code })` | `twoFactor.resend()` |
+| Email verification | `email.verify({ code })` | `email.resendVerification()` |
+| OAuth invitation | `oauth.verifyInvite({ challengeId, code })` | |
+
+## Errors worth handling
+
+| Code | Means |
+| --- | --- |
+| `code_invalid` | Wrong code. Let the user try again. |
+| `code_expired` | Too late. Offer a new code. |
+| `code_used` | Already used, usually by a double submit. |
+| `rate_limit_exceeded` | Too many attempts. `err.retryAfter` says how long to wait. |

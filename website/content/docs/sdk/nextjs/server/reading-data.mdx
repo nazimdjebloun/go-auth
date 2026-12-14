@@ -1,0 +1,66 @@
+---
+title: Reading data
+description: Load organizations, roles and permissions while a server component renders.
+---
+
+A page often needs more than the user: their organizations, their role, what
+they are allowed to do. `goAuthServer.readOnlyClient()` returns the normal
+client for that.
+
+```tsx title="app/(app)/projects/page.tsx"
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export default async function Projects() {
+  const { user } = await goAuthServer.requireSession();
+  const goAuth = await goAuthServer.readOnlyClient();
+
+  const { orgs } = await goAuth.orgs.list();
+  const access = await goAuth.orgs.getAccess({ orgId: orgs[0]!.id });
+
+  return <ProjectList owner={user.name} canCreate={access.can('projects.manage')} />;
+}
+```
+
+## Why it only reads
+
+Any write can change cookies: signing in, signing out, refreshing a
+session. A server component has no way to send a changed cookie to the
+browser, so this client rejects writes before they leave the server. Write
+from a [server action](/docs/sdk/nextjs/server/server-actions) instead.
+
+## The same read, once
+
+Within one request, identical reads go to go-auth once. A layout and a page
+can both call `orgs.list({ limit: 100 })` and only one request is made.
+Reads with different parameters are separate requests.
+
+That makes a shared helper safe to call from anywhere, with no `cache()` of
+your own:
+
+```ts title="lib/teams.ts"
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export async function listTeams() {
+  const goAuth = await goAuthServer.readOnlyClient();
+  return (await goAuth.orgs.list({ limit: 100 })).orgs;
+}
+```
+
+`readOnlyClient()` is for server components only. In a server action or a
+route handler each call makes a new client, and you want
+[`client()`](/docs/sdk/nextjs/server/server-actions) there anyway.
+
+## Your own Go routes
+
+`goAuth.request(...)` calls your own Go handlers with the visitor's session,
+and is read-only here too. [Your own routes](/docs/sdk/nextjs/advanced/your-own-routes)
+covers it.
+
+## Typing your components
+
+The generated config exports the types the client returns, so components can
+take them as props:
+
+```ts
+import type { OrgAccess, User } from '@/go-auth.config';
+```

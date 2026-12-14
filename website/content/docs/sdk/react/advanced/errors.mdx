@@ -1,0 +1,76 @@
+---
+title: Handling errors
+description: Show any failure as a sentence, or branch on exactly what went wrong.
+---
+
+## The three kinds of error
+
+Every failure rejects with an error you can recognise:
+
+| Error | When | Carries |
+| --- | --- | --- |
+| `GoAuthError` | go-auth answered with an error. | `code`, `status`, `method`, `path`, and `retryAfter` when rate-limited |
+| `GoAuthNetworkError` | No answer at all. | `timedOut: true` when the client's `timeout` (15 seconds) ran out |
+| `GoAuthFeatureDisabledError` | A method of a feature your backend has off. | Sent no request. |
+
+An aborted request rejects with the signal's reason. The SDK never retries a
+request on its own.
+
+## Showing an error to the user
+
+`errorMessage(err)` turns any of them into a sentence for a toast or an inline
+error. Server errors keep go-auth's own message; the SDK words the cases the
+server cannot (no response, rate limits with their wait, a disabled feature,
+a lost session, a stale revision).
+
+```ts
+import { errorMessage } from '@go-auth/react';
+
+try {
+  await goAuth.signIn.email({ email, password });
+} catch (err) {
+  showError(errorMessage(err, { credentials_invalid: 'Wrong email or password.' }));
+}
+```
+
+The second argument overrides the wording for any code, plus `network` and
+`timeout` for the no-response cases.
+
+Set your overrides once with the provider's `messages`, and every
+`useAction` uses them in its `errorMessage`.
+
+## Reacting to a specific error
+
+```ts
+import { isRateLimited, isReauthenticationRequired } from '@go-auth/react';
+
+try {
+  await goAuth.account.changeName({ name });
+} catch (err) {
+  if (isRateLimited(err)) showRetryIn(err.retryAfter);
+  else if (isReauthenticationRequired(err)) promptPassword();
+  else throw err;
+}
+```
+
+| Helper | True for |
+| --- | --- |
+| `isGoAuthError` | Any error go-auth answered with. `isGoAuthError(err, 'org_slug_exists')` checks one code and narrows it. |
+| `isNetworkError` | No answer, including timeouts. |
+| `isSessionLost` | The session ended: expired, revoked, banned. |
+| `isRateLimited` | Too many requests, or the rate limiter is unavailable. `retryAfter` says how long to wait. |
+| `isRevisionMismatch` | Someone changed the data since you read it. |
+| `isReauthenticationRequired` | The action needs a fresh sign-in that completes two-factor (`two_factor_required`). |
+| `isFeatureDisabled` | The feature is off in your backend. |
+| `isNotInitialized` | App or organization permissions are on but not initialized yet. |
+
+Every error code go-auth can return is listed in the backend's [error
+handling](/docs/error-handling) page.
+
+## Telling a slow server from an offline one
+
+A network error with `timedOut: true` got no answer in time, but the server
+may only be slow, for example a Go route compiling on its first request in
+development. Word it as "taking too long" rather than "offline";
+`errorMessage` does.
+

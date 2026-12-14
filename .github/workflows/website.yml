@@ -1,0 +1,46 @@
+name: Website
+
+# Checks that the docs website (website/) still builds. It never deploys:
+# publishing is the separate, manually started Website deploy workflow.
+on:
+  push:
+    branches: ["**"]
+    paths: &paths
+      - "website/**"
+      # The API reference pages are generated from this document.
+      - "openapi/openapi.json"
+      - ".github/workflows/website.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: website
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: website/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: website/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm types:check
+      - name: Build
+        run: pnpm build

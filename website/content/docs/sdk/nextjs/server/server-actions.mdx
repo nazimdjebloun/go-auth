@@ -1,0 +1,89 @@
+---
+title: Server actions
+description: Write to go-auth from server actions and route handlers, with the cookies sent back to the browser.
+---
+
+`goAuthServer.client()` is the full client: reads and writes. It sends the
+visitor's cookies to go-auth, and every cookie go-auth answers with, such as
+a refreshed session, is stored through Next.js's `cookies()`, so the browser
+receives it.
+
+## Writing from a server action
+
+```ts title="app/actions.ts"
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { errorMessage } from '@go-auth/nextjs/server';
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export async function createTeam(_: unknown, form: FormData) {
+  try {
+    const goAuth = await goAuthServer.client();
+    await goAuth.orgs.create({ name: String(form.get('name')) });
+  } catch (err) {
+    return { error: errorMessage(err) };
+  }
+
+  revalidatePath('/teams');
+  return { error: null };
+}
+```
+
+Return the message instead of throwing it, so the form can show it next to
+the field with `useActionState`.
+
+## Answering from a route handler
+
+```ts title="app/teams/route.ts"
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export async function GET() {
+  const goAuth = await goAuthServer.client();
+  const { orgs } = await goAuth.orgs.list();
+  return Response.json(orgs);
+}
+```
+
+## Checking permissions
+
+The action runs as the visitor. go-auth checks who is asking, and what their
+role allows, on every request. So do your own Go handlers behind
+`goAuth.request(...)`. An action needs no permission check of its own to be
+safe. Add one only to fail early with a friendlier message.
+
+## Not from server components
+
+Called while a page renders, `client()` rejects before sending anything, with
+an error that points you to `readOnlyClient()`. Any request to go-auth may
+refresh the session and replace its cookie, and a server component cannot
+send the new cookie to the browser.
+
+## Rate limits per visitor
+
+Requests from your server reach go-auth from the server's address. Left
+alone, go-auth would count every visitor against the same rate limit, and
+one busy minute could lock everybody out of signing in.
+
+Tell the helper how to read the visitor's IP. It is sent on as
+`X-Forwarded-For`:
+
+```ts title="lib/go-auth-server.ts"
+export const goAuthServer = createGoAuthServer({
+  baseUrl: '/api',
+  config: goAuthConfig,
+  clientIp: (headers) => headers.get('x-real-ip') ?? undefined,
+});
+```
+
+Two rules make it safe:
+
+- **Trust this server in go-auth.** go-auth reads `X-Forwarded-For` only
+  from a proxy it trusts:
+  `goauth.WithProxy(goauth.ProxyConfig{TrustedIPs: []string{"10.0.0.0/8"}, IPAddressHeader: "X-Forwarded-For"})`,
+  with the addresses your Next.js server connects from.
+- **Read a header your host sets**, never one the visitor can send. Which
+  header that is depends on where you deploy.
+
+The visitor's `User-Agent` is forwarded for you; go-auth shows it in the
+session list.

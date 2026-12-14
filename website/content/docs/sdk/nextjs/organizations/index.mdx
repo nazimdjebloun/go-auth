@@ -1,0 +1,109 @@
+---
+title: Overview
+description: Create, list and switch between the teams a user belongs to.
+---
+
+Organizations are go-auth's teams: each one has members with a role, and your
+app scopes its own data to them. Everything here needs the `organizations`
+feature.
+
+## Creating an organization
+
+```ts
+const org = await goAuth.orgs.create({ name: 'Acme Inc.' });
+// org.slug === "acme-inc"
+```
+
+The slug is made from the name. If go-auth reports it taken or reserved, the
+client tries once more with a short random suffix, so most users never see a
+slug error. Pass `slug` to choose it yourself; its errors are then yours to
+show. A blank `slug`, such as an empty optional form field, counts as none.
+
+`orgSlug(name)` applies the same rule, to preview the slug as the user types:
+
+```ts
+import { orgSlug } from '@go-auth/nextjs';
+
+orgSlug('Équipe Ünü'); // "equipe-unu"
+```
+
+### From a server action
+
+```ts title="app/teams/actions.ts"
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { errorMessage } from '@go-auth/nextjs/server';
+import { goAuthServer } from '@/lib/go-auth-server';
+
+export async function createTeam(_: unknown, form: FormData) {
+  try {
+    const goAuth = await goAuthServer.client();
+    await goAuth.orgs.create({ name: String(form.get('name')) });
+  } catch (err) {
+    return { error: errorMessage(err) };
+  }
+  revalidatePath('/teams');
+  return { error: null };
+}
+```
+
+## Listing the user's organizations
+
+```tsx
+import { useOrganization, useOrganizations } from '@go-auth/nextjs';
+
+const { data: orgs, total } = useOrganizations();
+const { data: org } = useOrganization(orgId);
+```
+
+`useOrganizations()` loads 100 organizations, go-auth's largest page, unless
+you pass a `limit`. Both reload after any write that changes them.
+In a server component:
+
+```tsx
+const goAuth = await goAuthServer.readOnlyClient();
+const { orgs } = await goAuth.orgs.list();
+```
+
+An `Organization` has `id`, `name`, `slug`, `memberCount`, `ownerCount`,
+`createdAt` and `updatedAt`.
+
+## Renaming, leaving and deleting
+
+```ts
+await goAuth.orgs.update({ orgId, name: 'Acme Corporation' });
+await goAuth.orgs.leave({ orgId });
+await goAuth.orgs.delete({ orgId }); // owners only
+```
+
+| Role | Can |
+| --- | --- |
+| `owner` | Everything, including deleting the organization and making other owners. |
+| `admin` | Manage members and invites, and rename the organization. |
+| `member` | Read it, and leave. |
+
+The last owner cannot leave or be demoted (`org_last_owner`). They hand
+ownership to someone first, or delete the organization.
+
+## Switching the active organization
+
+A session can point at one organization at a time. Your Go handlers read it
+to decide whose data a request sees.
+
+```ts
+await goAuth.orgs.setActive({ orgId });
+await goAuth.orgs.clearActive();
+```
+
+The session reloads after either call, so `session.activeOrgId` and
+`session.activeOrgRole` are current everywhere in the app. Switch from the
+browser client, so the auth state follows at once.
+
+## More on organizations
+
+<Cards>
+  <Card title="Members" href="/docs/sdk/nextjs/organizations/members" description="List members, change their roles, remove people." />
+  <Card title="Invites" href="/docs/sdk/nextjs/organizations/invites" description="Invite people by email and accept invitations." />
+  <Card title="Roles" href="/docs/sdk/nextjs/organizations/roles" description="Custom roles with their own permissions." />
+</Cards>

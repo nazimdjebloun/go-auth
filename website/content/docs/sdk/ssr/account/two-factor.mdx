@@ -1,0 +1,75 @@
+---
+title: Two-factor sign-in
+description: Let users turn emailed sign-in codes on and off.
+---
+
+go-auth's two-factor sign-in emails a code after the password. Users can turn
+it on or off for their own account, unless your backend makes it mandatory
+(then go-auth answers `two_factor_already_enforced`).
+
+## Turning it on and off
+
+The change has to be confirmed, either with the password or with an emailed
+code.
+
+<Tabs items={['With the password', 'With an emailed code']}>
+  <Tab value="With the password">
+    ```ts
+    await goAuth.twoFactor.enable({ password });
+    await goAuth.twoFactor.disable({ password });
+    ```
+  </Tab>
+  <Tab value="With an emailed code">
+    For accounts without a password, such as OAuth-only ones. The code is
+    bound to this session and to the action.
+
+    ```ts
+    const { challengeId } = await goAuth.twoFactor.requestChallenge({ action: 'enable' });
+    await goAuth.twoFactor.enable({ challengeId, code });
+    ```
+
+    Use `action: 'disable'` with `twoFactor.disable` the same way.
+  </Tab>
+</Tabs>
+
+## What happens to other sessions
+
+Turning two-factor on revokes every other session of the account, since it is
+often a response to "someone may have my password". Pass
+`keepOtherSessions: true` to leave them signed in:
+
+```ts
+await goAuth.twoFactor.enable({ password, keepOtherSessions: true });
+```
+
+Turning it off revokes nothing.
+
+## Showing it in settings
+
+`user.twoFactorEnabled` updates as soon as the call succeeds, so a settings
+switch bound to it follows without a reload.
+
+```tsx
+import { useAction } from '@go-auth/react';
+
+function TwoFactorSwitch({ password }: { password: string }) {
+  const user = goAuth.useUser();
+  const enable = useAction(goAuth.twoFactor.enable);
+  const disable = useAction(goAuth.twoFactor.disable);
+
+  return (
+    <Switch
+      checked={user.twoFactorEnabled}
+      disabled={enable.isPending || disable.isPending}
+      onCheckedChange={(on) => (on ? enable.run({ password }) : disable.run({ password }))}
+    />
+  );
+}
+```
+
+## Signing in once it is on
+
+The sign-in then stops at `twoFactorRequired` until the code is entered.
+
+That part lives on the [sign-in page](/docs/sdk/ssr/browser/sign-in-page), with
+[`pending.verify`](/docs/sdk/ssr/authentication/verification-codes).

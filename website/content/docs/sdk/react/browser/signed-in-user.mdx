@@ -1,0 +1,65 @@
+---
+title: The signed-in user
+description: Read the session with useAuth and re-render when it changes.
+---
+
+`goAuth.useAuth()` returns the client's [auth
+state](/docs/sdk/react/authentication/auth-state) and re-renders whenever it
+changes:
+
+```tsx
+function Greeting() {
+  const { user, isLoading, isAuthenticated } = goAuth.useAuth();
+
+  if (isLoading) return <Spinner />;
+  if (!isAuthenticated) return <a href="/login">Sign in</a>;
+
+  return <p>Hi {user.name}</p>;
+}
+```
+
+Checking `isAuthenticated`, or `status === "signedIn"`, narrows `user` and
+`session` to non-null, so no `?.` is needed after it.
+
+## What it returns
+
+<TypeTable
+  type={{
+    status: {
+      description: 'Where the session is.',
+      type: '"loading" | "signedOut" | "twoFactorRequired" | "verificationRequired" | "signedIn"',
+    },
+    user: { description: 'The signed-in user, typed by your config.', type: 'User | null' },
+    session: { description: 'The current session.', type: 'Session | null' },
+    isLoading: { description: 'The session is not loaded yet.', type: 'boolean' },
+    isAuthenticated: { description: 'Signed in. Narrows user and session.', type: 'boolean' },
+    twoFactor: { description: 'The waiting sign-in code step, while status is twoFactorRequired.', type: 'object | undefined' },
+    verification: { description: 'The waiting email verification, while status is verificationRequired.', type: 'object | undefined' },
+    notice: { description: 'Set after a verification that started no session.', type: '{ type: "emailVerified"; email: string } | null' },
+    error: { description: 'The last network failure while loading the session.', type: 'Error | null' },
+  }}
+/>
+
+`user` has your app's exact user type: its role fields follow the features
+your backend has on.
+
+## When you know someone is signed in
+
+Inside an [`<AuthGate>`](/docs/sdk/react/browser/protecting-pages), `goAuth.useUser()`
+returns the user with no `null` check.
+
+It throws when nobody is signed in, so use it only where that cannot happen:
+
+```tsx
+function AccountMenu() {
+  const user = goAuth.useUser();
+  return <span title={user.email}>{user.name}</span>;
+}
+```
+
+## Telling offline from signed out
+
+When go-auth cannot be reached, the state settles as `signedOut` with
+`error` set. Show "can't reach the server" rather than a sign-in form when
+`error` is not `null`.
+

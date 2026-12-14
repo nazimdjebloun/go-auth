@@ -1,0 +1,126 @@
+---
+title: "Org roles and permissions"
+description: "Code declarations, typed checks, synchronized catalogs and explicit role grants."
+---
+
+Organization definitions are shared across organizations; roles, memberships, grants and invitations remain tenant-scoped.
+
+## Declare and enable
+
+```go
+import "github.com/nazimdjebloun/go-auth/permission"
+
+var ReadProjects = permission.Org("org.projects.read", "Read projects", "View project records").DefaultFor(permission.OrgMember)
+
+// Include in your NewConfig options:
+goauth.WithOrganizations(goauth.OrganizationConfig{Enabled: true}),
+goauth.WithOrgPermissions(goauth.OrgPermissionsConfig{
+    Enabled: true, EnabledManagementHTTP: true,
+    Permissions: []permission.OrgPermission{ReadProjects},
+}),
+```
+
+The optional default applies only to the existing built-in role named above. It is not a role template. Application declarations cannot use `goauth.app.*` or `goauth.org.*`. Scope comes from the existing org configuration and its distinct `permission.OrgPermission` type. Wrong-scope placement is a compile error; there is no writable scope field. Keys are lowercase dot-separated identifiers up to 160 bytes, each segment starting with a letter and containing letters, digits or underscores. Names are required, at most 120 Unicode characters; descriptions are at most 4096 bytes. Defaults take `permission.OrgAdmin` or `permission.OrgMember`; passing the app role `permission.AppUser` is a compile error. Duplicate identities, reserved keys, invalid metadata and unknown default roles written as strings fail configuration before database access.
+
+For a catalog grouped across multiple features and the distinction between a
+default account role and permission defaults, see the [larger catalog example](./app-permissions.mdx#a-larger-catalog-the-with-pattern-and-defaults).
+
+## Bootstrap
+
+Apply migration revision 6 with the standalone migration runner before `New`. Startup synchronizes definitions but does not initialize privileged identities.
+
+New organizations create `owner`, `admin`, and `member` roles in their creation transaction. Existing organizations still require owner-authorized `InitializeOrgPermissions(ctx, api.InitializeOrgPermissionsInput{Actor: actor})`. Membership classification, ownership counters, last-owner guards and invite role revisions remain enforced. A missing explicit role assignment resolves through the membership's built-in role.
+
+## Catalog lifecycle and defaults
+
+Permissions are declared by the application and synchronized by `New`. There is no definition create, update, delete, install, or remove API. Both built-in catalogs are always installed. Code owns names and descriptions; SQL retains IDs, enabled state and grants.
+
+A missing declaration denies access in that binary, including protected administrator/owner checks, and emits an error-level diagnostic. Retained SQL rows remain visible with `isDeclared:false`. Existing grants remain intact; they may be retained or removed, but undeclared keys cannot be added to a grant set. Reintroducing the same scope/key restores its identity and surviving grants. Keys are immutable: a rename is a new permission and leaves the old row inert. No automatic pruning or aliasing is provided.
+
+`DefaultFor` is read from the current binary when a new organization creates its built-in roles (and at first app-role initialization). Adding it to an installed key affects new organizations only; removing it stops grants to future organizations. Existing roles receive defaults only when the permission row is first inserted. Later syncs never reconcile those roles or undo revocations. First-insertion receipt tables support a boot warning when a declaration adds defaults that cannot reach existing roles. Receipts never supply new-org defaults. Default application never bumps role revisions; explicit role-grant edits do.
+
+Startup sync first compares a persisted catalog fingerprint covering the library release version and the merged built-in/developer catalog, including scope, key, name, description and `DefaultFor`. An unchanged catalog takes no mutation locks and writes nothing. A changed catalog runs in one transaction, in sorted scope/key order, under the existing users-first guard and a dedicated catalog lock, then rechecks the fingerprint so concurrent identical boots apply it once. It works before authorization initialization. It never deletes rows, marks orphans, or changes `is_enabled`. Mixed-version processes may update metadata but cannot remove another version's definitions or grants. Each process checks its own registry.
+
+Startup sync shares the startup deadline (the context passed to `New`, or ten seconds when it has none) with database/schema/service setup. Existing-org defaults use set-based SQL inserts, with cost proportional to matching roles. Timeout rolls the whole sync back and fails startup; audit workers and owned stores are stopped. For a large installation, run the application's own provisioner with `goauth.SyncPermissions(ctx, cfg)` and a longer context before `New(ctx, cfg)`. The stock CLI cannot discover application declarations.
+
+## Built-in role policy
+
+
+`owner` retains SystemKey-based full access to declared, enabled definitions. Its metadata and grants cannot be edited or deleted. `admin` and `member` keep protected identity/metadata but have editable grant sets. Migration 6 materializes their former presets without changing role revisions. New orgs receive the same built-in defaults through the catalog. Owner revocations persist across startup and sync.
+
+A built-in `member` may receive developer business permissions and exactly two library read keys: `goauth.org.organization.read` and `goauth.org.members.read`. Every other `goauth.*` key is forbidden, including future library additions. The check is enforced on grant replacement; these keys cannot be used as member defaults. `goauth.org.organization.delete` is never grantable to admin, member, or custom roles; its checks remain owner-only. Ownership transfer has no delegable key: assigning/inviting an owner, changing/removing another owner and initialization require protected owner identity. An admin cannot edit its own shared admin role even if given `roles.update`. An owner or a different eligible delegated manager may expand admin grants, subject to that manager's held-permission ceiling. App administrator identity does not bypass membership or grant organization access.
+
+## Check access
+
+```go
+err := auth.Services().OrgPermissions.RequirePermission(ctx, api.CheckOrgPermissionInput{
+    Actor: actor, // trusted authenticated backend identity/session and organization
+    Permission: ReadProjects,
+})
+```
+
+`CheckPermission` returns a decision and an error; `RequirePermission` converts denial to `org_forbidden`. Infrastructure/assurance errors remain errors. Pass the declaration as `CheckOrgPermissionInput.Permission`. The HTTP guards take `permission.OrgPermission`:
+
+```go
+auth.HandleOrg(mux, "GET /orgs/{orgID}/projects",
+    func(w http.ResponseWriter, r *http.Request, scope goauth.OrgScope) {
+        // Restrict every project query to scope.OrgID.
+    },
+    goauth.OrgPermission(ReadProjects))
+```
+
+`goauth.OrgPermission`, `goauth.ActiveOrgPermission` and `AuthorizeOrg` use the same typed identity. Missing membership remains `org_member_not_found`; unknown declarations fail closed.
+
+In browser mode, `Handle`, `HandleOrg`, `Protect`, `ProtectOrg` and `Require`
+panic while the route is set up for guard keys absent from this `Auth`
+instance's org catalog, or when org permissions are disabled.
+Reuse the configured declaration. This checks only scope/key without SQL and
+does not require an initialized tenant, a grant or an enabled/installed row.
+`AuthorizeOrg` and direct service calls retain their call-time denial/errors.
+See [permission guard setup](./application-routes.mdx#permission-guard-setup).
+
+Checks reload roles/grants from SQL. Redis caches session snapshots only after a live version lookup; it does not cache permission decisions. Resource ownership and tenant filtering remain application responsibilities. A check does not make a later business write atomic or cancel work already authorized.
+
+## Management
+
+List definitions and edit role grants through the retained [route reference](../routes/org-authorization.mdx). Lists include stale SQL rows for review. Role grant replacement sends `If-Match: "<revision>"`; assignments keep their role and assignment revisions in JSON. Protected identities and delegation bounds are checked again in the service transaction. Client access responses are informational and preserve `isFullAccess`, `permissionKeys`, `assignmentRevision` and `revision`; they never authorize backend work.
+
+## Revision semantics
+
+Explicit grant edits advance the role revision and invalidate pending invitations
+that captured the earlier revision. Migration, catalog sync and insertion-time
+defaults never bump role revisions. The access response's top-level `revision`
+tracks guarded authorization management; membership/account changes, catalog
+sync and direct operational SQL do not all advance it. It is not a complete
+access-cache cursor. Refetch access after edits and enforce every action on the
+server using current state.
+
+For initial provisioning that needs longer than the startup deadline, use the package function `goauth.SyncPermissions(ctx, cfg)` with a longer context **before** `New(ctx, cfg)`. It validates the same declarations, checks the already-migrated schema, opens/closes only owned SQL resources, and starts no workers or HTTP. `auth.SyncPermissions(ctx)` remains available on an existing instance. Access-response management revisions do not cover catalog sync or direct operational SQL changes and must not be used as a complete cache cursor.
+
+Startup always warns with the keys of declared, installed definitions whose operational `is_enabled` is false, including on the fingerprint fast path. Permission lists expose the state, and checks deny and warn if such a row is encountered. Sync never enables it automatically.
+
+Declaring a key already present in SQL intentionally adopts that definition:
+code owns its name/description; IDs, grants and operational enabled state remain.
+Business definitions correctly retain `is_system=false`. An adopted disabled row
+warns and denies access, including administrator checks. Adding `DefaultFor` to
+an existing row warns and does not seed existing roles retroactively.
+
+## Manual SQL deletion and explicit repair
+
+An unchanged fingerprint deliberately does not repair a manually deleted definition
+at boot. Every boot warns with missing declared keys and checks deny them. Run your
+compiled application's `goauth.SyncPermissions(ctx, cfg)` or `auth.SyncPermissions(ctx)`
+to reconcile explicitly: both always take the guarded reconciliation path, even
+when the fingerprint matches. Do not clear the fingerprint or change code to force
+repair. Existing definitions keep IDs, enabled state and grants, and existing
+defaults are never reapplied. Missing definitions are inserted as new rows with
+new IDs and their insertion-time defaults; sync cannot reconstruct deleted grants
+or destroyed insertion receipts. Keep a backup when preserving that history matters.
+
+Foreign keys use `ON DELETE RESTRICT` for referenced definitions. Direct SQL
+deletion is not a supported grant-management operation: edit role grants instead.
+Keys intentionally removed from code remain inert with grants intact. Re-declaring
+the same key intentionally makes surviving grants effective again, subject to
+current baseline allow-lists, owner-only restrictions and operational enabled state.
+To prevent that restoration, explicitly revoke stale grants while the key is absent,
+or use a new key when introducing a different capability. There is no rename alias.

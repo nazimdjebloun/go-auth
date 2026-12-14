@@ -1,0 +1,56 @@
+---
+title: Pagination
+description: Page through long lists, with a total count for the page numbers.
+---
+
+## Showing one page at a time
+
+The list hooks take go-auth's list parameters (filters, `offset`, `limit`,
+`orderBy`, `orderDirection`) and return one page as `data`, plus `total`:
+how many rows match the filters across every page.
+
+```tsx
+import { useAdminUsers } from '@go-auth/react';
+
+function Users({ search }: { search: string }) {
+  const [offset, setOffset] = useState(0);
+  const users = useAdminUsers({ search, offset, limit: 20 });
+
+  const pages = Math.ceil((users.total ?? 0) / 20);
+
+  return (
+    <>
+      <UserTable rows={users.data ?? []} />
+      <Pagination page={offset / 20} pages={pages} onChange={(p) => setOffset(p * 20)} />
+    </>
+  );
+}
+```
+On the server, call `list` and `count` with the same parameters. To start a
+hook with a page loaded on the server, `prefetch` loads the page and its
+count together; see [passing data to the
+browser](/docs/sdk/ssr/server/passing-to-the-browser).
+
+## Why the count is a separate request
+
+go-auth counts with a separate `/count` route, because a count costs more than
+a page.
+
+The hook sends both, and caches the count by the filters alone: turning
+pages or re-sorting reuses it, and only a new filter or a write counts again.
+`isLoading` stays true until both have arrived.
+
+Every page is cached under its parameters, so going back to an earlier page
+shows it at once.
+
+## Default and largest page sizes
+
+| Hooks | Without a `limit` |
+| --- | --- |
+| `useOrganizations`, `useOrgMembers`, `useOrgInvites` | 100, go-auth's largest page |
+| `useOrgRoles`, `useOrgPermissions` | up to 100 |
+| Admin list hooks | go-auth's default page: 20, or 50 for audit logs |
+| `useAppRoles`, `useAppPermissions`, `useAdminUserSessions` | up to 100 |
+
+A `limit` must be between 1 and 100 (audit logs: 1 to 200). go-auth rejects
+anything else with `invalid_input` rather than clamping it.

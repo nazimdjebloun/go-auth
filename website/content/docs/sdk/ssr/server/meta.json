@@ -1,0 +1,16 @@
+{
+  "title": "On the server",
+  "icon": "Server",
+  "defaultOpen": true,
+  "pages": [
+    "choosing-a-function",
+    "reading-the-session",
+    "reading-data",
+    "writing",
+    "refreshing-sessions",
+    "passing-to-the-browser",
+    "visitor-ip",
+    "cookie-names",
+    "admin-session"
+  ]
+}

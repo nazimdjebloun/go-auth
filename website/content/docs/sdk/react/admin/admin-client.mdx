@@ -1,0 +1,35 @@
+---
+title: Separate admin session
+description: An admin panel with its own sign-in and its own session.
+---
+
+## Why a separate session
+
+Some teams keep the admin panel apart from the product: a separate sign-in, a
+separate session, maybe a separate app. The admin client does that. It sends
+`X-GoAuth-Session: admin`, so its cookies and session are independent of the
+app's, and a person can be signed in to both at once.
+
+## Creating the admin client
+
+Import `createGoAuthAdminClient` from `@go-auth/react`. Its administration
+methods live under `.admin` like the app client's, so the [admin
+hooks](/docs/sdk/react/admin/admin-hooks), `useAction` and `<AuthGate>` work with it, and
+it has `useAuth`, `useUser` and `useUserAppAccess` attached.
+
+```tsx
+import { createGoAuthAdminClient, GoAuthProvider } from '@go-auth/react';
+
+export const panel = createGoAuthAdminClient({ baseUrl: '/api', config: goAuthConfig });
+
+<GoAuthProvider client={panel}>
+  <AdminApp />
+</GoAuthProvider>;
+```
+
+Sign in with `panel.signIn.email(...)`, as with the app client. The app
+permission hooks and `<Can>` need the app client.
+
+It takes the same generated `config` as the app client, for its features and
+app permission keys.
+

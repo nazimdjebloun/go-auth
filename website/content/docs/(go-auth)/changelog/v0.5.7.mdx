@@ -1,0 +1,727 @@
+---
+title: "v0.5.7"
+description: "Configuration checked at startup, one error-code grammar, secret rotation, route constants, SeedAdmin, goauthtest, and security fixes."
+date: "2026-12-05"
+---
+
+Changes since v0.5.6. This release includes breaking Go, configuration, HTTP
+and error-code changes; each section shows the before and after. The schema
+does not change: it stays at revision 6, so no migration is needed.
+
+## Configuration
+
+- The frontend at `AppConfig.BaseURL` is an allowed browser origin
+  automatically, so `Browser.AllowedOrigins` is no longer required and lists
+  only additional frontends. Before, every browser configuration had to repeat
+  `BaseURL`'s origin in `AllowedOrigins`, and the two could drift apart. The
+  origin is added only when it is `https://`, or `http://` in
+  `EnvironmentDev`; an `http://` `BaseURL` outside development still needs an
+  `https://` origin listed, and that issue now says why. Listing `BaseURL`'s
+  origin as well is harmless. CORS, the Origin check and `Describe()` use the
+  combined list, and a configuration without `BaseURL` reports only the
+  missing `App.BaseURL`.
+
+  | Before | After |
+  |---|---|
+  | `goauth.WithBrowser(goauth.BrowserConfig{AllowedOrigins: []string{"https://app.example.com"}})` with `BaseURL: "https://app.example.com"` | nothing; omit `WithBrowser` or `AllowedOrigins` |
+  | `AllowedOrigins: []string{"https://app.example.com", "https://admin.example.com"}` | `AllowedOrigins: []string{"https://admin.example.com"}` |
+- `WithStartupTimeout` is removed. The context passed to `goauth.New(ctx, cfg)`
+  already bounds startup, so the option was a second clock for the same work.
+  A context with a deadline now sets the startup deadline alone; one without a
+  deadline gets the ten-second default as before. The `SyncPermissions`
+  pre-provisioning hint appears only when that default expires.
+  `Describe()` no longer reports `startupTimeout`.
+
+  | Before | After |
+  |---|---|
+  | `goauth.WithStartupTimeout(30 * time.Second)` and `goauth.New(ctx, cfg)` | `ctx, cancel := context.WithTimeout(ctx, 30*time.Second)`, then `goauth.New(ctx, cfg)` |
+- `WithSecret` takes a `goauth.Secret` and can rotate the application secret
+  without breaking work in progress. `Secret.Previous` is the secret that
+  `Current` replaced: CSRF tokens, two-factor challenges, emailed codes and
+  stored OAuth provider tokens made with it are still accepted, while
+  everything new is made with `Current`. Before, changing the secret
+  invalidated every CSRF token and pending code at once, so a planned
+  rotation signed out sign-ins in progress across the fleet. Leave `Previous`
+  unset to rotate away from a leaked secret: then nothing made with the old
+  secret is accepted. `SecurityConfig.SecretRotatedAt` moves to
+  `Secret.RotatedAt`. It now applies only to a code that no configured secret
+  verifies, so a correct code issued just before `RotatedAt` is accepted
+  instead of refused as expired. Email verification codes from a retired
+  secret return `code_invalid`, as they always did in practice. `Previous` must be at least 32 bytes and differ
+  from `Current`. See [Secret rotation](../security.mdx#secret-rotation).
+
+  | Before | After |
+  |---|---|
+  | `goauth.WithSecret(os.Getenv("AUTH_SECRET"))` | `goauth.WithSecret(goauth.Secret{Current: os.Getenv("AUTH_SECRET")})` |
+  | `goauth.WithSecurity(goauth.SecurityConfig{SecretRotatedAt: rotatedAt})` | `goauth.WithSecret(goauth.Secret{Current: newSecret, RotatedAt: rotatedAt})` |
+  | not possible | `goauth.WithSecret(goauth.Secret{Current: newSecret, Previous: oldSecret})` |
+- `NewConfig` rejects connection limits (`MaxOpenConns`, `MaxIdleConns`,
+  `ConnMaxLifetime`, `ConnMaxIdleTime`) set alongside a borrowed `DB` or
+  `Pool`. They apply only to a database go-auth opens from `URL`, so before
+  they were silently ignored and a deployment could believe it ran with a
+  limit it never had. The error names where to set the limit instead. A
+  `Pool` no longer needs `Driver`: it can only be PostgreSQL, so `Driver`
+  defaults to `DriverPostgres`. An explicit `DriverPostgres` still works.
+
+  | Before | After |
+  |---|---|
+  | `DatabaseConfig{Driver: goauth.DriverPostgres, DB: db, MaxOpenConns: 50}` accepted, limit ignored | rejected; call `db.SetMaxOpenConns(50)` and pass `DatabaseConfig{Driver: goauth.DriverPostgres, DB: db}` |
+  | `DatabaseConfig{Driver: goauth.DriverPostgres, Pool: pool}` | `DatabaseConfig{Pool: pool}` |
+- `DatabaseConfig.MaxIdleConns` is an `int` instead of a `*int`. Zero still
+  selects the default, `min(2, MaxOpenConns)`; the new `goauth.NoIdleConns`
+  keeps no idle connections, which before needed a pointer to a zero
+  variable.
+
+  | Before | After |
+  |---|---|
+  | `idle := 5` and `MaxIdleConns: &idle` | `MaxIdleConns: 5` |
+  | `zero := 0` and `MaxIdleConns: &zero` | `MaxIdleConns: goauth.NoIdleConns` |
+- `CookieConfig.Path` is removed. `"/"` was the only value it accepted,
+  because the built-in `/auth` and `/admin` routes need every cookie, so the
+  field could only be set to the default or fail validation. Every cookie
+  uses Path `/`. The `__Host-` prefix issue now reads "requires Secure
+  cookies and no Domain", and an invalid `Domain` is reported on
+  `Browser.Cookies.Domain` instead of `Browser.Cookies`.
+
+  | Before | After |
+  |---|---|
+  | `CookieConfig{Domain: "", Path: "/"}` | `CookieConfig{Domain: ""}` |
+- The CSRF cookies can be renamed with `CookieConfig.CSRFName` (default
+  `_csrf`) and `CookieConfig.AdminCSRFName` (default `_goauth_admin_csrf`),
+  like the other six cookie names. Before, they were fixed, so an
+  application could prefix every go-auth cookie except these two, and one
+  whose own framework already used `_csrf` had no way around the clash.
+  Clients need no change: they echo the bootstrap JSON token, never the
+  cookie. The names are validated like the others; the browser binding
+  names stay reserved.
+
+  | Before | After |
+  |---|---|
+  | not possible | `CookieConfig{CSRFName: "shop_csrf", AdminCSRFName: "shop_admin_csrf"}` |
+- `CookieConfig.Secure *bool`, `goauth.SecureAlways()` and
+  `goauth.SecureNever()` are replaced by `CookieConfig.Insecure bool`. The
+  zero value is the safe one: cookies are Secure, except for an `http://`
+  `APIURL` in `EnvironmentDev`, as `nil` derived before. `Insecure: true`
+  drops Secure and is still allowed only in `EnvironmentDev`; the issue is
+  reported on `Browser.Cookies.Insecure`. `SecureAlways()` is gone because
+  an `https://` API is already Secure; the only case it changed was Secure
+  cookies over `http://` in development. A `SameSite=None` issue now names
+  the fix: an `https://` `APIURL`, or removing `Insecure`.
+
+  | Before | After |
+  |---|---|
+  | `CookieConfig{Secure: goauth.SecureAlways()}` with an `https://` API | `CookieConfig{}` |
+  | `CookieConfig{Secure: goauth.SecureNever()}` | `CookieConfig{Insecure: true}` |
+  | `CookieConfig{Secure: nil}` | `CookieConfig{}` |
+- `NewConfig` rejects a frontend origin on a different site from
+  `Browser.APIURL` while `Cookies.SameSite` is Lax or Strict. Browsers
+  neither store nor send those cookies on cross-site requests, so before,
+  such a deployment started cleanly and then failed every sign-in with a
+  CSRF rejection, typically only once deployed, since `localhost` is one
+  site. The issue names the origin and the fixes: `SameSite=None`, one site
+  for frontend and API, or, behind a same-origin proxy, `APIURL` set to the
+  frontend origin. Sites compare the registrable domain, so sibling
+  subdomains such as `app.example.com` and `api.example.com` still pass;
+  `localhost` and `127.0.0.1` are different sites, so a development
+  configuration must use one hostname.
+
+  | Before | After |
+  |---|---|
+  | `BaseURL: "https://myshop.vercel.app"`, `APIURL: "https://api.myshop.com"`, Lax: starts, every sign-in returns 403 | rejected at startup; set `SameSite: http.SameSiteNoneMode` |
+  | `BaseURL: "http://localhost:3001"` and `AllowedOrigins: []string{"http://127.0.0.1:3001"}` behind a proxy | rejected; use one hostname, `BaseURL: "http://127.0.0.1:3001"` |
+- Feature switches are spelled `Enabled` and `Disabled`, never the verbs
+  `Enable` and `Disable`, matching `AuditConfig.Enabled` and
+  `TwoFactorConfig.DefaultEnabled`. Only the word changes; defaults and
+  behavior are the same. Configuration issues name the new fields, such as
+  `OrgPermissions.Enabled: requires Organizations.Enabled`.
+
+  | Before | After |
+  |---|---|
+  | `OrganizationConfig{Enable: true}` | `OrganizationConfig{Enabled: true}` |
+  | `AppPermissionsConfig{Enable: true, EnableManagementHTTP: true}` | `AppPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}` |
+  | `OrgPermissionsConfig{Enable: true, EnableManagementHTTP: true}` | `OrgPermissionsConfig{Enabled: true, EnabledManagementHTTP: true}` |
+  | `MaintenanceConfig{Disable: true}` | `MaintenanceConfig{Disabled: true}` |
+- `NewConfig` rejects an `http://` `App.BaseURL` outside `EnvironmentDev`
+  when email is configured. Every link in go-auth's emails is `BaseURL` plus
+  a path, so before, such a deployment started cleanly and then dropped
+  every password-reset and invite email at send time while `ForgotPassword`
+  still returned success; only a per-email render error in the logs showed
+  it. The check applies to a custom
+  `TemplateProvider` too, since the link it is handed carries the same
+  token. `SecurityConfig.AllowHTTPURLs *bool`,
+  `goauth.AllowPlaintextEmailLinks()` and `goauth.RequireHTTPSEmailLinks()`
+  are replaced by `SecurityConfig.InsecureEmailLinks bool`, which accepts an
+  `http://` `BaseURL` in staging or production; `New` then logs a warning on
+  every start. `EnvironmentDev` accepts `http://` links without it, as `nil`
+  derived before. `RequireHTTPSEmailLinks()` is gone because an `https://`
+  `BaseURL` already makes every link `https://`.
+
+  | Before | After |
+  |---|---|
+  | `SecurityConfig{AllowHTTPURLs: goauth.AllowPlaintextEmailLinks()}` in `EnvironmentDev` | `SecurityConfig{}` |
+  | `BaseURL: "http://shop.example.com"` in `EnvironmentProd`: starts, every reset and invite email silently dropped | rejected at startup; use an `https://` `BaseURL` |
+  | `SecurityConfig{AllowHTTPURLs: goauth.AllowPlaintextEmailLinks()}` outside `EnvironmentDev` | `SecurityConfig{InsecureEmailLinks: true}`, with a warning at every start |
+  | `SecurityConfig{AllowHTTPURLs: goauth.RequireHTTPSEmailLinks()}` | `SecurityConfig{}` with an `https://` `BaseURL` |
+- Rate limiting is configured by one option, `WithRateLimit(goauth.RateLimitConfig{...})`,
+  and the proxy that decides the client IP by a new `WithProxy(goauth.ProxyConfig{...})`.
+  `WithRateLimitEnabled`, `WithRateLimitDefault`, `WithRateLimitRoute`,
+  `WithRateLimitStore`, `WithTrustedIPs`, `WithIPAddressHeader`,
+  `WithIPv6Subnet`, `ratelimit.Config` and `ratelimit.DefaultRateLimitConfig`
+  are removed. Every zero field of `RateLimitConfig` keeps its default, and
+  `Routes` is merged over the built-in table instead of replacing it. Before,
+  `WithRateLimit` dropped all 69 built-in limits (login fell from 5 a minute
+  to whatever `Default` was), turned rate limiting off unless `Enabled` was
+  set, and silently replaced proxy settings given earlier, so the result
+  depended on option order. Rate limiting is turned off with `Disabled: true`.
+  `TrustedIPs` and `IPAddressHeader` also decide the address on sessions and
+  audit events and feed the CSRF origin check, so they are now validated
+  whenever HTTP is served; before, they went unchecked while rate limiting
+  was off. Issues name `Proxy.TrustedIPs[N]` and `Proxy.IPAddressHeader`, and
+  `Describe()` reports them in a new `proxy` section instead of `rateLimit`.
+
+  | Before | After |
+  |---|---|
+  | `WithTrustedIPs(ips)`, `WithIPAddressHeader(h)` | `WithProxy(goauth.ProxyConfig{TrustedIPs: ips, IPAddressHeader: h})` |
+  | `WithRateLimitRoute("POST /auth/login", r)` | `WithRateLimit(goauth.RateLimitConfig{Routes: map[string]ratelimit.Rate{"POST /auth/login": r}})` |
+  | `WithRateLimitEnabled(false)` | `WithRateLimit(goauth.RateLimitConfig{Disabled: true})` |
+  | `WithRateLimitDefault(r)` | `WithRateLimit(goauth.RateLimitConfig{Default: r})` |
+  | `WithRateLimitStore(s)` | `WithRateLimit(goauth.RateLimitConfig{Store: s})` |
+  | `WithIPv6Subnet(48)` | `WithRateLimit(goauth.RateLimitConfig{IPv6Subnet: 48})` |
+  | `WithRateLimit(ratelimit.Config{Enabled: true, Default: r, IPv6Subnet: 64})`: drops every built-in route limit | `WithRateLimit(goauth.RateLimitConfig{Default: r})`: keeps them |
+- `WithAuditSink` is removed; list sinks in `AuditConfig.Sinks`. Sinks with
+  `Enabled: false` now fail `NewConfig` with `Audit.Sinks: requires
+  Audit.Enabled`; before, they were silently never called.
+
+  | Before | After |
+  |---|---|
+  | `WithAudit(goauth.AuditConfig{Enabled: true})`, `WithAuditSink(s)` | `WithAudit(goauth.AuditConfig{Enabled: true, Sinks: []audit.EventSink{s}})` |
+- `WithMailer` and `WithEmail` together fail `NewConfig` with a
+  `ConfigConflict` on `Email`. Before, the mailer won and the SMTP settings
+  were silently ignored. The `EnvironmentDev` log mailer is used only when
+  neither option is set, so it never triggers the conflict.
+- `goauth.Option` is opaque, so options apply only inside `NewConfig`. Before,
+  it was a plain `func(*Config)`, and calling one on a `*Config` that
+  `NewConfig` had already validated compiled: the config changed after its
+  check, and an error surfaced only at `New`. Doing that while another
+  goroutine called `New` or `Describe` was a data race. Building
+  `[]goauth.Option` and passing it to `NewConfig` works as before, and the zero
+  `Option{}` configures nothing. `New` still validates its own copy and never
+  changes the caller's config.
+
+  | Before | After |
+  |---|---|
+  | `cfg, _ := goauth.NewConfig(opts...)`, then `goauth.WithRedis(r)(cfg)` | `opts = append(opts, goauth.WithRedis(r))`, then `goauth.NewConfig(opts...)` |
+  | a hand-written `func(c *goauth.Config) { goauth.WithApp(a)(c) }` passed as an option | `goauth.WithApp(a)`, or a `[]goauth.Option` for a reusable bundle |
+
+## Routes
+
+- New package `github.com/nazimdjebloun/go-auth/routes` names every route
+  go-auth mounts, one constant per route, so a route can be named without
+  typing its pattern. A constant is the route's pattern as an untyped string:
+  `routes.Login` is `"POST /auth/login"`, and either works wherever go-auth
+  takes a pattern, such as `RateLimitConfig.Routes`, `DisabledRoutes` and
+  `Auth.Handler`. A misspelled constant fails to compile, where a misspelled
+  pattern fails `NewConfig` only when it is close to a go-auth route and
+  otherwise matches nothing. Every route under `/admin/` is named `Admin...`.
+  Apart from the routes below, no method or path changed.
+
+  | Before | After |
+  |---|---|
+  | `Routes: map[string]ratelimit.Rate{"POST /auth/orgs/{orgID}/invites": r}` | `Routes: map[string]ratelimit.Rate{routes.CreateOrgInvite: r}` |
+  | `auth.Handler("POST /auth/login")` | `auth.Handler(routes.Login)` |
+- The route reference shows each route's constant. Its admin, session and
+  invite pages named path parameters `{id}` and `{sessionId}`; they now use the
+  names the routes register, such as `{userID}`, `{sessionID}` and
+  `{inviteID}`, which a custom router must set with `PathValue`.
+- The invite lookup is `POST /auth/invite/lookup` with the code in the body,
+  `{"code": "..."}`, the field `POST /auth/invite/register` already uses.
+  Before, it was `GET /auth/invite/info?token=...`, which wrote a code that
+  creates an account into access logs, proxy logs and browser history. As a
+  POST it needs the usual `Origin` and `X-CSRF-Token`, like the registration
+  that follows it. The old route is gone, so it answers `404`.
+
+  | Before | After |
+  |---|---|
+  | `GET /auth/invite/info?token=CODE` | `POST /auth/invite/lookup` with `{"code":"CODE"}` |
+  | `Routes` key `"GET /auth/invite/info"` | `routes.LookupInvite` |
+- Updating an organization is `PATCH /auth/orgs/{orgID}`. It always changed
+  only the fields sent, which PUT does not promise; the role, member and app
+  user updates already used PATCH. `PUT` now answers `405`.
+
+  | Before | After |
+  |---|---|
+  | `PUT /auth/orgs/{orgID}` | `PATCH /auth/orgs/{orgID}` |
+  | `Routes` key `"PUT /auth/orgs/{orgID}"` | `routes.UpdateOrg` |
+
+- An OAuth provider name must work as the `{provider}` path segment, or
+  `NewConfig` fails on `Providers[N].Name`. A name containing `/`, a `.` or
+  `..` name, and `providers` are rejected. Before, they were accepted and the
+  provider's sign-in never routed: `GET /auth/oauth/providers` lists the
+  providers, so a provider of that name could never start a login.
+- Admin actions are POSTs, like their bulk forms. Banning and unbanning a user
+  were `PATCH` with no body; revoking an invite was `DELETE /admin/invites/{id}`,
+  which kept the row, and deleting it was `DELETE /admin/invites/{id}/hard`.
+  The old routes are gone rather than reused: a client still sending `DELETE`
+  to revoke gets `404` instead of a permanent delete.
+
+  | Before | After |
+  |---|---|
+  | `PATCH /admin/users/{userID}/ban` | `POST /admin/users/{userID}/ban` |
+  | `PATCH /admin/users/{userID}/unban` | `POST /admin/users/{userID}/unban` |
+  | `DELETE /admin/invites/{inviteID}` (revoke) | `POST /admin/invites/{inviteID}/revoke` |
+  | `DELETE /admin/invites/{inviteID}/hard` | `POST /admin/invites/{inviteID}/delete` (`routes.AdminDeleteInvite`) |
+- `GET /auth/sessions/all` and `Account(actor).Session.ListAll` are removed.
+  They returned every session in one response, and a user's session count has
+  no bound; the route also had no rate limiter. Page through
+  `GET /auth/sessions` or `Account(actor).Session.List` instead.
+  `Trusted().Session.ListAll` remains for backend code.
+- Every list follows one paging rule, over HTTP and from Go: `offset` is zero
+  or more, and `limit` is 1–100 with a default of 20 (audit logs 1–200,
+  default 50). Anything else is `400 invalid_input`, and every list answers
+  with the `limit` and `offset` it used. Before, the lists disagreed:
+  - a negative `offset` reached SQL on most lists, so PostgreSQL and MySQL
+    answered `500`; SQLite ignored it
+  - most lists clamped `limit` and ignored a value that was not a number,
+    so a caller could get a different page than it asked for without being
+    told
+  - the organization lists read `limit=0` as "every row", an unbounded
+    response; the other lists read it as 20
+  - the role and permission lists already answered `400`, and echoed no page
+  - `GET /admin/users` left `offset` out at 0, and `GET /admin/invites`,
+    `GET /admin/users/{userID}/sessions` and the role and permission lists
+    did not report `limit` or `offset`
+
+  A `/count` route still counts every match and ignores `offset` and `limit`.
+
+  | Before | After |
+  |---|---|
+  | `GET /auth/orgs?limit=0` (every org) | `400 invalid_input`; page with `limit` up to 100 |
+  | `GET /admin/users?limit=500` (100 rows) | `400 invalid_input` |
+  | `GET /admin/users?offset=-1` (`500` on PostgreSQL) | `400 invalid_input` |
+  | `api.ListMembersInput{Limit: &zero}` (every member) | `Limit: 0` is the default page of 20; `Limit` is an `int` on every list input |
+- `GET /auth/orgs`, `GET /auth/orgs/count`, `GET /auth/orgs/{orgID}/members/count`,
+  `GET /auth/sessions` and `GET /auth/oauth/providers` are rate-limited, on
+  `RateLimitConfig.Default` unless `Routes` names them. A count runs its list's
+  full query, yet these had no limiter at all.
+
+## Errors
+
+- Error codes follow one grammar, and one meaning has one code. A code is
+  `<subject>_<state>` (`session_expired`, `role_in_use`), `invalid_<field>`
+  for a malformed request value (`invalid_json`), or `last_<thing>` for a
+  change that would remove the last one (`last_admin`); organization codes
+  start with `org_`. Before, the same failure had a different spelling in
+  each flow, word order flipped (`invalid_state` beside `code_invalid`), and
+  some codes named no subject (`already_set`, `not_banned`). A test now
+  rejects a code outside the grammar, a code with no HTTP status and a status
+  entry nothing returns. See [How codes are named](../error-handling.mdx#how-codes-are-named).
+- Every one-time code (email verification, password reset, set password,
+  account deletion, two-factor) fails with `code_required`, `code_invalid`,
+  `code_expired` or `code_used`, and Go callers match `domain.ErrCodeInvalid`,
+  `ErrCodeExpired`, `ErrCodeUsed` and `ErrCodeRequired`. The client already
+  knows which flow it called. Expired and used are `410` in every flow: a
+  used set-password code was `400`, an expired organization invite was `400`,
+  and an expired set-password code reported `reset_token_expired`.
+
+  | Before | After |
+  |---|---|
+  | `code_invalid`, `reset_token_invalid`, `delete_code_invalid`, `two_factor_code_invalid`, `invalid_code` | `code_invalid` |
+  | `code_expired`, `reset_token_expired`, `delete_code_expired`, `two_factor_code_expired` | `code_expired` |
+  | `code_already_used`, `reset_token_already_used`, `delete_code_already_used`, `two_factor_code_already_used`, `code_used` (400) | `code_used` (410) |
+  | `missing_token` (invite lookup), `invalid_code` (org invite accept, empty code) | `code_required` |
+  | `org_invite_expired` (400) | `org_invite_expired` (410) |
+- Other codes are renamed:
+
+  | Before | After |
+  |---|---|
+  | `invalid_credentials` | `credentials_invalid` |
+  | `wrong_password` | `password_invalid` |
+  | `weak_password` | `password_weak` |
+  | `no_password` | `password_not_set` |
+  | `already_set` | `password_already_set` |
+  | `password_account`, `two_factor_password_required` | `password_required` |
+  | `email_already_exists`, `account_already_exists` | `email_exists` |
+  | `already_verified` | `email_already_verified` |
+  | `invite_already_used` | `invite_used` |
+  | `invite_already_exists` | `invite_exists` |
+  | `provider_already_linked` (linked to another account) | `provider_in_use` |
+  | `already_linked` (linked to your account) | `provider_already_linked` |
+  | `cannot_unlink_last_provider` | `last_sign_in_method` |
+  | `invalid_state`, `state_expired`, `state_used` | `oauth_state_invalid`, `oauth_state_expired`, `oauth_state_used` |
+  | `invalid_refresh` | `refresh_token_required` |
+  | `invalid_refresh_token`, `refresh_expired`, `token_already_rotated` | `refresh_token_invalid`, `refresh_token_expired`, `refresh_token_used` |
+  | `max_lifetime_exceeded` | `session_lifetime_exceeded` |
+  | `already_banned`, `not_banned` | `user_already_banned`, `user_not_banned` |
+  | `cannot_remove_last_owner` | `org_last_owner` |
+  | `protected_role`, `protected_org_role` | `role_protected`, `org_role_protected` |
+  | `invalid_role` (organization role) | `invalid_org_role` |
+  | `no_active_org` | `active_org_required` |
+  | `validation_error` (empty name) | `name_required` |
+  | `method_disabled` | `sign_in_method_disabled` |
+  | `csrf_headers_missing`, `csrf_token_missing` | `csrf_origin_required`, `csrf_token_required` |
+  | `not_found` (`Protect`, `auth.JSONErrors`) | `route_not_found` |
+
+  `provider_already_linked` now means the provider is linked to *your*
+  account; the other-account case is `provider_in_use`. A client that showed
+  "belongs to another account" for `provider_already_linked` must switch to
+  `provider_in_use`. OAuth callback redirects carry the new codes in their
+  `error` query parameter.
+- The `domain` sentinels follow their codes. `ErrResetToken*`,
+  `ErrDeleteCode*`, `ErrVerificationCode*`, `ErrTwoFactorCode*`,
+  `ErrInvalidSetPasswordCode` and `ErrSetPasswordCodeUsed` become the four
+  `ErrCode*` values. `ErrInvalidCredentials` is `ErrCredentialsInvalid`,
+  `ErrWeakPassword` is `ErrPasswordWeak`, `ErrEmailAlreadyExists` is
+  `ErrEmailExists`, `ErrInviteAlreadyUsed`/`ErrInviteAlreadyExists` are
+  `ErrInviteUsed`/`ErrInviteExists`, `ErrInvalidRefreshToken`,
+  `ErrRefreshExpired` and `ErrTokenAlreadyRotated` are `ErrRefreshToken{Invalid,Expired,Used}`,
+  `ErrMaxLifetimeExceeded` is `ErrSessionLifetimeExceeded`,
+  `ErrProviderAccountExists` is `ErrProviderInUse`, `ErrProviderAccountNotFound`
+  is `ErrProviderNotLinked`, `ErrCannotUnlinkLastProvider` is
+  `ErrLastSignInMethod`, `ErrCannotRemoveLastOwner` is `ErrOrgLastOwner`,
+  `ErrCannotDeleteLastAdmin` is `ErrLastAdmin`, `ErrNoActiveOrg` is
+  `ErrActiveOrgRequired`, `ErrProtectedAppRole`/`ErrProtectedOrgRole` are
+  `ErrAppRoleProtected`/`ErrOrgRoleProtected`, and `ErrMethodDisabled` is
+  `ErrSignInMethodDisabled`. `ErrInviteEmailFailed` is `ErrEmailFailed`, the
+  error it already matched. `ErrAccountAlreadyExists`,
+  `ErrTwoFactorPasswordRequired` and `ErrVerificationEmailSent` are removed.
+  New sentinels cover codes that had none: `ErrProviderAlreadyLinked`,
+  `ErrOAuthStateInvalid`, `ErrOAuthStateExpired`, `ErrRefreshTokenRequired`,
+  `ErrUserAlreadyBanned`, `ErrUserNotBanned`, `ErrEmailAlreadyVerified`,
+  `ErrPasswordInvalid`, `ErrPasswordNotSet` and `ErrChallengeInvalid`.
+- No success status carries an error. `POST /auth/2fa/resend` with an
+  unknown, finished or unbound challenge answered `200` with
+  `{"error":"challenge_not_found"}`, so a client checking the status saw
+  success and one checking for `error` saw failure; it now answers
+  `400 challenge_invalid`, telling the user to sign in again. The binding
+  cookie is checked first, so without it every ID gets the same answer.
+  `SendVerificationByEmail` on `Services().Verify` and `Trusted().Verify`
+  returned the
+  `email_not_found` sentinel as its success value; it now returns only an
+  `error`, `nil` once the request is queued.
+
+  | Before | After |
+  |---|---|
+  | `_, err := v.SendVerificationByEmail(ctx, email); errors.Is(err, domain.ErrVerificationEmailSent)` | `err := v.SendVerificationByEmail(ctx, email); err == nil` |
+- A signed-in user who mistypes their password to change two-factor settings
+  or request an email change gets `400 password_invalid`, as change password
+  and account deletion already did. Before, it was `401 invalid_credentials`,
+  which tells a client the session ended. Two-factor settings on an account
+  with no password return `password_not_set` instead of
+  `two_factor_password_required`, and `DELETE /auth/account` with a password
+  on an account that has none returns `password_not_set` instead of
+  `password_required`.
+- An OAuth callback whose state belongs to another provider returns
+  `oauth_state_invalid` instead of `invalid_credentials`.
+- `PasswordPolicy.Validate` returns the `ValidateConfig` error for an
+  impossible policy instead of a `weak_password` error, so the server
+  misconfiguration surfaces as `500 internal_error`, not as the user's fault.
+- `POST /auth/email/change/resend` with a `destination` other than `current`
+  or `new` returns `invalid_input` instead of `email_change_invalid`.
+- `auth.WriteError(w, err)` answers an error the way go-auth's own routes do,
+  and `goauth.HTTPStatus(err)` returns the status alone. Before, the status of
+  each code lived in an internal package, so an application handler calling
+  `auth.Account(actor)` or `auth.AuthorizeOrg` mapped codes to statuses by
+  hand, and an unmapped code became whatever the application chose. A
+  non-go-auth error is logged and answered as `500 internal_error`. See
+  [Answering an error from your own handler](../error-handling.mdx#answering-an-error-from-your-own-handler).
+
+  | Before | After |
+  |---|---|
+  | `var ae *domain.AuthError; if errors.As(err, &ae) { switch ae.Code { case "org_forbidden": writeJSON(w, 403, ...) ... } }` | `auth.WriteError(w, err)` |
+- Every error code has exactly one `domain` sentinel, so the `domain` godoc
+  lists every code. New are `ErrUnauthorized`, `ErrInvalidInput`,
+  `ErrInvalidJSON`, `ErrInvalidName`, `ErrInvalidSlug`, `ErrInvalidRole`,
+  `ErrPasswordMismatch`, `ErrProviderError`, `ErrRouteNotFound`,
+  `ErrMethodNotAllowed`, `ErrRateLimitUnavailable` and the five `ErrCSRF*` values.
+  `AuthError.WithMessage` returns an error with the same code and a more
+  specific message, and `errors.Is` still matches the sentinel. Before, about
+  90 places built errors from code strings, and a test scanning the source
+  was all that kept them consistent; now go-auth cannot write a code that is
+  not a sentinel. `ErrInviteIDsRequired` is removed: it was a second sentinel
+  for `invalid_input`; use `errors.Is(err, domain.ErrInvalidInput)`.
+- A request that reaches a built-in handler without a signed-in user is
+  `401 unauthorized` with the message `Authentication required` everywhere.
+  `POST /auth/verify-email/resend` answered it with `403 forbidden`, and other
+  handlers said `Not authenticated`.
+- Internal failures no longer put their detail in the response: a session
+  rotation hash collision and organization invites without an expiry answered
+  `500 internal_error` with messages such as `Token hash collision: refresh
+  hash equals access token hash`. They now answer the generic message, and the
+  detail is logged.
+- `POST /auth/oauth/{provider}/unlink` for a configured provider the account
+  never linked returns `404 provider_not_linked`, as documented. It answered
+  `200`, changed nothing, and recorded an `oauth unlinked` audit event.
+- When the rate-limit store fails, for example when Redis is down, the
+  response is `503 rate_limit_unavailable` with `Retry-After: 60`. It was
+  `429 rate_limit_error`, the status of a client sending too fast, so
+  monitoring that counts 5xx responses missed the outage and frontends told
+  users they had tried too often. The request is still refused; nothing is
+  let through unlimited. A client that retries only on `429` should also
+  honor `Retry-After` on this `503`; the documented `apiRequest` wrappers now
+  attach `retryAfter` whenever the header is present, not only on `429`.
+
+  | Before | After |
+  |---|---|
+  | `429 rate_limit_error` | `503 rate_limit_unavailable` |
+- `org_metadata_too_large` and `domain.ErrOrgMetadataTooLarge` are removed. No
+  operation can set organization metadata, so the 16 KB limit could never be
+  reached.
+- A stale revision is `412 revision_mismatch`, for application and
+  organization roles alike. Before, it was `authorization_conflict` or
+  `org_authorization_conflict`, answered `412` on the `If-Match` routes and
+  `409` on role assignment, where the two revisions travel in the body; one
+  code had two statuses, so its status depended on the route. A revision the
+  caller sends is a precondition wherever it travels. The `authorization_conflict`
+  codes remain, always `409`, for concurrent changes to an operation that took
+  no revision, such as accepting an organization invitation. Go callers match
+  `domain.ErrRevisionMismatch`.
+
+  | Before | After |
+  |---|---|
+  | `PATCH .../roles/{roleID}` with a stale `If-Match`: `412 authorization_conflict` | `412 revision_mismatch` |
+  | `PUT .../members/{userID}/role` with a stale `expectedAssignmentRevision`: `409 org_authorization_conflict` | `412 revision_mismatch` |
+
+## Logging
+
+- Enabling audit no longer copies every audit event into the `WithLogger`
+  logger. Each event was logged twice, once as an `audit_event` line and once
+  by the service (`user registered`, `session created`), and the
+  `audit_event` line was written inside the transaction, before commit, so an
+  event that then rolled back was still logged with `success=true`. It also
+  wrote the `metadata.email` of every failed login at INFO. Each operation
+  now logs one line, after commit, whether audit is on or off; audit events
+  stay in `audit_log` and your configured sinks, as the audit guide already
+  said.
+
+  | Before (audit on, one login) | After |
+  |---|---|
+  | `audit_event event_type=session.created`, `session created`, `audit_event event_type=login.success`, `user logged in` | `session created`, `user logged in` |
+- A refused login is logged once, at INFO, with or without audit:
+  `login failed reason=<error code> ip=<ip>`, and `admin login failed` for
+  the admin context. The submitted email is not logged; it may not belong to
+  any account, and the audit record keeps it. A non-administrator who signs in
+  to the admin context with a correct password is logged with
+  `reason=not_admin` and their `user_id`, while the client still sees
+  `credentials_invalid`. Before, a failed login was only logged as an
+  `audit_event` line when audit was on, with the email, and not at all when
+  audit was off.
+- Log lines no longer contain email addresses. Twenty-one service lines
+  logged `email=` (`user registered`, `invite created`, `email verified`,
+  `failed to create user`, …), so every deployment that ships INFO logs to a
+  log vendor sent its users' addresses there. Each line keeps or gains an ID
+  (`user_id`, `invite_id`, `admin_id`) instead. The asynchronous mailer's
+  queue-full and dead-letter lines log `to_domain` instead of `to`. A test
+  now fails if any library log call passes an email. See
+  [What go-auth logs](../security.mdx#what-go-auth-logs).
+
+  | Before | After |
+  |---|---|
+  | `user registered user_id=… email=a@example.com` | `user registered user_id=…` |
+  | `invite created invite_id=… email=b@example.com admin_id=…` | `invite created invite_id=… admin_id=…` |
+  | `async mailer dead letter to=a@example.com …` | `async mailer dead letter to_domain=example.com …` |
+- `audit.NewLoggerSink` is now an ordinary delivery sink: put it in
+  `AuditConfig.Sinks` to log audit events. It runs after commit through the
+  outbox, like the webhook sink, so it needs the `audit_outbox` table and
+  delivers at least once. Before, startup rejected it because it declared no
+  delivery bound. See [Built-in logger sink](../guides/audit-logs.mdx#built-in-logger-sink).
+
+  | Before | After |
+  |---|---|
+  | `audit_event` lines whenever audit is on | `goauth.WithAudit(goauth.AuditConfig{Enabled: true, Sinks: []audit.EventSink{audit.NewLoggerSink(logger)}})` |
+- `audit.Service.AddInlineSink` is removed. The built-in logger was its only
+  user, and an inline sink runs before the transaction commits. Register a
+  sink in `AuditConfig.Sinks`.
+
+## Email
+
+- `port.Mailer.Send` takes one `port.Message` instead of four positional
+  strings. The message carries the rendered `Subject`, `HTML` and `Text`, the
+  recipient in `To`, and `Data`, the template value the email was rendered
+  from (`port.VerificationData`, `port.PasswordResetData`, …); `msg.Kind()`
+  names the email. Before, go-auth dropped that value after rendering, so a
+  test or development mailbox had to find codes in the text with a regular
+  expression, and a mailer could not send through a provider's hosted
+  template or tell which email it was sending except by its subject. go-auth
+  sets `Data` on every message. It holds the same codes and links as the body; never log a `Message` whole. See
+  [Writing a mailer](../configuration.mdx#writing-a-mailer).
+
+  | Before | After |
+  |---|---|
+  | `func (m myMailer) Send(ctx context.Context, to, subject, html, text string) error` | `func (m myMailer) Send(ctx context.Context, msg port.Message) error`, reading `msg.To`, `msg.Subject`, `msg.HTML`, `msg.Text` |
+  | ``regexp.MustCompile(`\b[A-Z0-9]{8}\b`).FindString(text)`` in a test | `msg.Data.(port.VerificationData).Code` |
+- The development log mailer and the asynchronous mailer's queue-full and
+  dead-letter lines name the email with `kind=`.
+
+## Administrators
+
+- `auth.Trusted().Auth.SeedAdmin(ctx, api.SeedAdminInput{Email, Password})`
+  creates an administrator from your own binary, with your configuration.
+  Before, the only way was the standalone `goauth seed-admin` command, which
+  cannot load your configuration: it took the database and SMTP settings again
+  as flags, checked the password against the default policy instead of yours,
+  and stored it unpeppered with bcrypt cost 12. `SeedAdmin` uses your password
+  policy, hasher, pepper and app permissions. Without `Force` it returns the
+  new `domain.ErrAdminExists` (`admin_exists`, 409) when an administrator
+  exists, so a release step can run it every time. It sends no email. See
+  [Creating the first admin](../guides/admin.mdx#creating-the-first-admin).
+- **Breaking:** the `goauth seed-admin` command is removed; use `SeedAdmin`
+  from your application. The command could not read your configuration, and
+  that caused four bugs no flag could fix. It stored `ADMIN_EMAIL` as typed
+  while sign-in lowercases and trims the address, so on Postgres and SQLite an
+  admin seeded as `Admin@Example.com` could never sign in. Without
+  `--app-permissions` it wrote no audit event and checked for an existing
+  admin outside the admin lock. It left the name empty, and it ignored Ctrl-C.
+  Its email check was also the only message sent without template `Data`. The
+  `migrate`, `generate` and `permissions catalog` commands stay, since they need
+  only a database address.
+
+  | Before | After |
+  |---|---|
+  | `go tool goauth seed-admin --driver postgres --dsn "$DATABASE_URL" --env prod --smtp-host … --smtp-from …` | `auth.Trusted().Auth.SeedAdmin(ctx, api.SeedAdminInput{Email: email, Password: password})` in your binary |
+  | `--force` to add a second administrator | `SeedAdminInput{…, Force: true}`; without it, `errors.Is(err, domain.ErrAdminExists)` |
+  | `--app-permissions` | nothing: `SeedAdmin` initializes app permissions when `WithAppPermissions` is on |
+  | `--smtp-*`, `--skip-mailer-check`, `--non-interactive` | nothing: your mailer is in your configuration, and your binary reads the email and password however it likes |
+
+- `goauth permissions catalog` says that it prints only go-auth's built-in
+  permissions. Its group was described as managing permission definitions,
+  though it only prints them.
+
+## Migrations
+
+- On SQLite, the `COMMIT` that ends a migration now runs under
+  `MigrationOptions.StatementTimeout` (default 5 minutes), like every
+  migration statement. It had a fixed 5 seconds. SQLite runs the whole
+  migration in one transaction, so the commit is where it reaches the disk; on
+  a slow disk, such as a network volume or a busy CI runner, the commit was
+  interrupted, the migration rolled back, and `Migrate` failed with
+  `phase release/commit … context deadline exceeded`. Postgres and MySQL are
+  unaffected: only SQLite commits when the migration lock is released.
+
+## Security
+
+- An email address must be a bare `name@domain`. Before, go-auth checked the
+  address with Go's `net/mail` parser but stored the text as typed, and that
+  parser accepts display names, comments, angle brackets and quoted local
+  parts. `attacker@evil.com (ceo@corp.com)` was delivered to
+  `attacker@evil.com`, so its owner could verify an account whose stored
+  address named `ceo@corp.com`; `Ann <ann@example.com>` was a second account
+  for a mailbox that already had one, because uniqueness compares the stored
+  text; and CR/LF inside a comment reached custom mailers. Such an address,
+  or one with whitespace, a control character or an invisible formatting
+  character, now returns `invalid_email` from registration, admin user
+  creation, invites, email change, `SeedAdmin` and `goauthtest.CreateUser`,
+  and `provider_error` when an OAuth sign-in would create an account with it.
+  Organization invites now validate the address at all; before, any string
+  was accepted. Accounts already stored this way keep working and are not
+  rewritten. See [Email addresses](../security.mdx#email-addresses).
+
+  | Before | After |
+  |---|---|
+  | `Register` with `Ann <ann@example.com>` creates a second account for `ann@example.com` | `invalid_email` |
+  | `CreateOrgInvite` with `""` or `not an address` is accepted | `invalid_email` |
+- Two-factor sign-in no longer fails with `internal_error` when a new code
+  happens to match one already stored. Six-digit codes were stored as
+  HMAC(pepper, code) in the unique `verification_tokens.token_hash` column,
+  and expired rows stay until maintenance removes them a day later, so with
+  N such rows a new challenge or resend collided about N in a million times:
+  at 10,000 two-factor sign-ins a day, about one in a hundred failed. The
+  code is now hashed with its row ID, for 2FA sign-in, 2FA settings and
+  OAuth invite verification. Codes mailed before the upgrade still verify
+  until they expire. During a rolling deploy, a code issued by an upgraded
+  node and checked by an older one is refused once; the user resends.
+- `POST /auth/change-password` is limited to 5 requests a minute and
+  `DELETE /auth/account` to 3 an hour per client. Both check the current
+  password, but had no entry in the rate table and fell back to `Default`
+  (60 a minute), so anyone holding a stolen session cookie could guess the
+  password, and run a full password hash, 60 times a minute from each
+  address. The new limits match `POST /auth/2fa/disable` and
+  `POST /auth/account/delete/confirm`. Override them in
+  `RateLimitConfig.Routes` as for any other route.
+- Organization names and slugs are validated. A slug is trimmed and
+  lowercased, then must be 1 to 63 letters, digits or hyphens that start and
+  end with a letter or digit, as a DNS label; before, any string up to 255
+  bytes was accepted, and `UpdateOrg` checked only the reserved words. A name
+  is trimmed and must be 1 to 100 characters with no control or invisible
+  formatting characters; before, any non-empty string was accepted, and
+  `UpdateOrg` accepted an empty one. The name appears in invite emails sent
+  to any address the inviter chooses, so a long or bidi-reordered name could
+  make an invite read as something else. A reserved slug is now matched
+  after lowercasing, so `Admin` is refused as `admin` was. `UpdateOrg` checks
+  only a value that changes, so existing orgs that predate these rules can
+  still be updated by a client that sends every field back.
+
+  | Before | After |
+  |---|---|
+  | `CreateOrg` with slug `Acme Corp` or `acme_corp` | `invalid_slug` |
+  | `CreateOrg` with slug `Acme-Corp` | stored as `acme-corp` |
+  | `UpdateOrg` with name `""` | `invalid_name` |
+- Search terms are matched literally. The admin user, invite, session and
+  audit-log searches, organization and member searches, and the `email`
+  filter of `GET /admin/users` passed the term into `LIKE` unescaped, so `%` and
+  `_` were wildcards: searching `%` listed every user, and `a_b` also found
+  `axb`. They now match only themselves.
+- Signing out other sessions (`DELETE /auth/sessions`,
+  `Account(actor).Session.RevokeOthers`) records `session.revoked_all`,
+  with the kept session in `metadata.exceptSessionId`, in the same
+  transaction as the revocation. Before, it was the one session revocation
+  that left no audit record, although it is what a user does after a
+  suspected compromise.
+- Stored OAuth provider access and refresh tokens are bound to their row.
+  The provider, provider user ID and token kind are GCM additional data, so
+  a ciphertext copied into another account's row, or from the refresh to
+  the access column, no longer decrypts there. Before, anyone able to write
+  `provider_accounts` could move one account's encrypted token to another.
+  Tokens stored before the upgrade are unbound and still read.
+- Webhook deliveries can be checked for freshness. The `X-Signature` HMAC
+  covers only the body and is the same on every delivery of an event, so a
+  recorded request replayed later still verified. With `Secret` set, each
+  request now also carries `X-Signature-Timestamp` and `X-Signature-V2`, an
+  HMAC of the timestamp and the body, signed again for every attempt, and
+  `audit.VerifyWebhookSignature` checks both against a tolerance.
+  `X-Signature` is unchanged, so existing receivers keep working. See
+  [Built-in webhook sink](../guides/audit-logs.mdx#built-in-webhook-sink).
+
+  | Before | After |
+  |---|---|
+  | `hmac.Equal(mac(secret, body), sig)` on `X-Signature` | `audit.VerifyWebhookSignature(secret, r.Header, body, 5*time.Minute, time.Now())` |
+
+## Dependencies
+
+- `golang.org/x/crypto` is now the tagged release `v0.59.0`. go-auth had
+  required an untagged commit (`v0.58.1-0.20261009181718-2f1f834330b2`), the
+  only way to drop the unmaintained `openpgp` package (GO-2026-5932) before a
+  release without it existed. `v0.59.0` has no `openpgp` either. The
+  packages go-auth uses (`argon2`, `bcrypt` and `hkdf`) are unchanged.
+  Applications that import go-auth now need at least `x/sync v0.25.0`,
+  `x/sys v0.50.0` and `x/text v0.44.0`.
+
+## Testing
+
+- New package `goauthtest` for testing an application built on go-auth. Before,
+  each application rebuilt the same scaffolding: a CLI script to migrate and
+  seed an administrator, a cookie-jar client that fetched the CSRF token, sent
+  `Origin` and picked up the rotated token after sign-in, users inserted with
+  hand-hashed passwords in SQL, and a database prepared by hand. See
+  [Testing your application](../guides/testing.mdx).
+  - `goauthtest.Postgres(t, serverURL)`, `MySQL(t, serverURL)` and `SQLite(t)`
+    give each test a new database with the go-auth schema applied, dropped when
+    the test ends. The package imports no SQL driver, so it adds none to your
+    module.
+  - `goauthtest.CreateUser(t, auth, goauthtest.User{Email: …, Admin: true})`
+    stores a verified (or `Unverified`) user without registration, admin
+    routes or SQL. With app permissions, the first administrator initializes
+    them. It and `SignIn` refuse an instance configured for production
+    (including an unset `Environment`), so a test pointed at a real database
+    by mistake writes nothing.
+  - `goauthtest.NewBrowser(t, auth, handler).SignIn(user)` drives your handler
+    with cookies, `Origin` and CSRF handled. The session counts as a completed
+    sign-in, second factor included.
+  - `goauthtest.Mailbox` keeps every message with its template data.
+  - `goauthtest.New(t, db, options...)` builds a development instance when a
+    test does not need your own configuration.
+
+  | Before | After |
+  |---|---|
+  | `bootstrap.sh` running `goauth migrate` and `goauth seed-admin` | `db := goauthtest.Postgres(t, url)`; `goauthtest.CreateUser(t, auth, goauthtest.User{Email: …, Admin: true})` |
+  | A cookie-jar client that fetches `/auth/csrf-token` and signs in with a password | `goauthtest.NewBrowser(t, auth, handler).SignIn(user)` |
+  | `bcrypt.GenerateFromPassword` and `UPDATE users SET password_hash …` | `goauthtest.CreateUser` hashes with the instance's hasher |

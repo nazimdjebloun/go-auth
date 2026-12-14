@@ -1,0 +1,229 @@
+---
+title: "Testing your application"
+description: "Fresh databases, users, signed-in browsers and captured mail for tests of an application built on go-auth."
+icon: "FlaskConical"
+---
+
+# Testing your application
+
+The `goauthtest` package sets up what a test of your application needs from
+go-auth: a database for each test, users, a browser that is signed in and
+handles CSRF, and the mail go-auth sent.
+
+```go
+import "github.com/nazimdjebloun/go-auth/goauthtest"
+```
+
+Everything except `goauthtest.New` works on any `*goauth.Auth`, including the
+one your application builds from its own configuration.
+
+Requests go through go-auth's real middleware. To unit-test a handler that
+reads `middleware.User` or `middleware.OrgID` without a database, build the
+request context with `middleware/middlewaretest` instead.
+
+## A database for each test
+
+Each function creates a new database, applies the go-auth schema and removes the
+database when the test ends, so tests never share data and can run in
+parallel. Create your own tables in that new database through `db.DB`.
+
+The application under test must use the new database too: build it on
+`db.Config()`, or give it `db.URL` in place of your usual `DATABASE_URL`. A
+test that builds your application from `DATABASE_URL` as it is writes its
+users into your development database, where they stay; the next run then fails
+with an existing email.
+
+| Function | Server | Driver your tests import |
+|---|---|---|
+| `goauthtest.SQLite(t)` | none: a file in the test's temporary directory | `_ "modernc.org/sqlite"` or `_ "github.com/mattn/go-sqlite3"` |
+| `goauthtest.Postgres(t, serverURL)` | any database on the server, in URL or `key=value` form | none: go-auth registers `pgx` |
+| `goauthtest.MySQL(t, serverURL)` | a `go-sql-driver/mysql` DSN such as `root:pw@tcp(127.0.0.1:3306)/` | `_ "github.com/go-sql-driver/mysql"` |
+
+`goauthtest` imports no SQL driver itself, so a Postgres-only application does
+not download the SQLite and MySQL drivers. Without the driver, the test fails
+with the import line to add.
+
+`serverURL` can be your application's own database URL. It is used only to
+reach the server: the test database is created beside yours, and yours is
+never read or written. For Postgres and MySQL, the account in `serverURL` needs
+permission to create databases. Postgres drops the database with `DROP DATABASE … WITH (FORCE)`,
+which needs PostgreSQL 13 or later. MySQL adds `parseTime=true` and replaces the
+database name in the DSN.
+
+An empty `serverURL` fails the test. To run these tests only where a server is
+configured, skip first:
+
+```go
+func testDatabase(t *testing.T) goauthtest.Database {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	db := goauthtest.Postgres(t, url)
+	if err := myapp.Migrate(db.DB); err != nil { // your own tables
+		t.Fatal(err)
+	}
+	return db
+}
+```
+
+## Build go-auth
+
+Build it from your own configuration, so the test checks what your application
+runs. Use `db.Config()` as the database:
+
+```go
+cfg, err := goauth.NewConfig(
+	goauth.WithApp(goauth.AppConfig{Name: "Acme", BaseURL: "http://localhost:3000",
+		Environment: goauth.EnvironmentDev, Database: db.Config()}),
+	goauth.WithSecret(goauth.Secret{Current: "test-secret-with-at-least-32-characters"}),
+	goauth.WithPasswordHashing(goauth.PasswordHashingConfig{BcryptCost: 4}), // fast hashing
+	goauth.WithMailer(mail), // a goauthtest.Mailbox
+)
+```
+
+When the test only needs go-auth itself, `goauthtest.New(t, db, options...)`
+builds a development instance and closes it when the test ends. It sets
+`goauthtest.BaseURL` (`http://localhost:3000`), a random secret, the cheapest
+bcrypt cost, a `Mailbox` as the mailer (`app.Mail`) and a logger that discards
+output. Your options apply after these, so `goauth.WithLogger` shows the log and
+`goauth.WithMailer` replaces the mailbox. If you pass `goauth.WithApp`, include
+`Database: db.Config()`.
+
+```go
+app := goauthtest.New(t, goauthtest.SQLite(t),
+	goauth.WithRegistration(goauth.RegistrationConfig{EmailPassword: true}))
+```
+
+## Users
+
+`goauthtest.CreateUser(t, auth, goauthtest.User{...})` stores a user directly
+and returns the `*domain.User`. Only `Email` is required.
+
+| Field | Default |
+|---|---|
+| `Name` | the part of `Email` before the `@` |
+| `Password` | `goauthtest.Password` |
+| `Unverified` | `false`: the email address is confirmed |
+| `Admin` | `false` |
+
+It skips the registration, password and verification policies and sends no
+mail, so it works whatever your configuration allows. Because nothing checks
+what it creates, it refuses an instance configured for production: `App.Environment`
+set to `EnvironmentProd`, or not set at all, which means production. Run the
+application under test with `EnvironmentDev` or `EnvironmentStaging`. A test
+pointed at a real database by mistake then stops before writing anything,
+instead of leaving an administrator behind. `SignIn` refuses production the
+same way. The password is hashed
+with the instance's own hasher, so `POST /auth/login` with it works. A second
+user with the same email fails the test.
+
+With [app permissions](./app-permissions.mdx), the user gets the role
+registration would give: the default role once app permissions are initialized,
+none before. The first `Admin` user initializes app permissions; later ones get
+the admin role.
+
+If your application refuses to start until app permissions are initialized,
+create the first administrator through a short-lived instance on the same
+database, then start your application:
+
+```go
+setup := goauthtest.New(t, db, goauth.WithAppPermissions(goauth.AppPermissionsConfig{Enabled: true}))
+admin := goauthtest.CreateUser(t, setup.Auth, goauthtest.User{Email: "admin@example.test", Admin: true})
+if err := setup.Auth.Close(); err != nil {
+	t.Fatal(err)
+}
+app := startMyApp(t, db) // the users it creates later get the default role
+```
+
+## A browser
+
+`goauthtest.NewBrowser(t, auth, handler)` calls your `http.Handler` the way your
+web app calls the API, in process. `handler` can serve go-auth's routes, your
+routes or both. The browser:
+
+- keeps the cookies responses set;
+- sends the `Origin` of `App.BaseURL`, and addresses requests to the API URL
+  when you set one;
+- fetches a CSRF token before its first write, sends it in `X-CSRF-Token` on
+  every write, and adopts the replacement a response carries, for example
+  after sign-in;
+- has its own client IP, so browsers do not share rate limits.
+
+`SignIn(user)` gives the browser the session a completed sign-in would, second
+factor included, so routes behind `goauth.Admin()` accept an admin. It asks for
+no password or code; send `POST /auth/login` through the browser to test the
+real sign-in.
+
+```go
+handler := myapp.Routes(auth)
+ana := goauthtest.CreateUser(t, auth, goauthtest.User{Email: "ana@example.com"})
+browser := goauthtest.NewBrowser(t, auth, handler).SignIn(ana)
+
+res := browser.Expect("POST", "/notes", map[string]string{"text": "hi"}, http.StatusCreated)
+var note Note
+res.JSON(&note)
+
+goauthtest.NewBrowser(t, auth, handler).Expect("GET", "/notes", nil, http.StatusUnauthorized)
+```
+
+| Method | Does |
+|---|---|
+| `Do(method, path, body)` | sends a request and returns the `*goauthtest.Response` (`Status`, `Header`, `Body`, `JSON(&v)`) |
+| `Expect(method, path, body, status)` | `Do`, and fails the test with the response body unless the status matches |
+| `NewRequest(method, path, body)` | the request `Do` would send, to change before `Send` |
+| `Send(r)` | sends a request from `NewRequest` |
+| `Session()` | the `*api.SessionResult` from `SignIn`, or nil |
+
+A `string` or `[]byte` body is sent as is; any other non-nil body is sent as
+JSON with `Content-Type: application/json`.
+
+To test a broken request, change it before sending. A write without the CSRF
+token, and one from another origin, must be refused:
+
+```go
+r := browser.NewRequest("POST", "/notes", map[string]string{"text": "hi"})
+r.Header.Del(middleware.CSRFHeaderName)
+if res := browser.Send(r); res.Status != http.StatusForbidden {
+	t.Fatalf("write without CSRF token: %d", res.Status)
+}
+
+r = browser.NewRequest("POST", "/notes", map[string]string{"text": "hi"})
+r.Header.Set("Origin", "https://evil.example")
+if res := browser.Send(r); res.Status != http.StatusForbidden {
+	t.Fatalf("write from another origin: %d", res.Status)
+}
+```
+
+Guarded role writes take the expected revision in `If-Match` the same way:
+
+```go
+r := owner.NewRequest("PUT", "/auth/orgs/"+orgID+"/authorization/roles/"+role.ID+"/permissions", body)
+r.Header.Set("If-Match", fmt.Sprintf("%q", fmt.Sprint(role.Revision)))
+res := owner.Send(r)
+```
+
+Over an `https` `BaseURL` the cookies are `Secure`, and the browser still sends
+them; nothing goes over the network. `NewBrowser` fails the test for an
+instance built with `TransportServices`, which serves no browsers.
+
+## Mail
+
+`goauthtest.NewMailbox()` is a `port.Mailer` that keeps every message. Each
+message carries the template data it was rendered from, so a test reads codes
+and links from fields instead of parsing HTML:
+
+```go
+browser.Expect("POST", "/auth/forgot-password", map[string]string{"email": "ana@example.com"}, http.StatusOK)
+reset := mail.Last(t, "ana@example.com").Data.(port.PasswordResetData)
+// reset.ResetURL is BaseURL + "/reset-password?token=…"
+```
+
+| Method | Returns |
+|---|---|
+| `Last(t, address)` | the newest message to `address`; waits up to `goauthtest.MailWait` (5s) when none has arrived, since some mail is sent in the background |
+| `To(address)` | every message to `address`, oldest first |
+| `Messages()` | every message, oldest first |
+| `Reset()` | forgets every message |
+
+Addresses compare without regard to case.

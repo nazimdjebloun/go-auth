@@ -1,0 +1,85 @@
+---
+title: The provider
+description: Load the session once and give every hook the client.
+---
+
+`<GoAuthProvider>` sits at the top of your app. It loads the session once,
+keeps it current, and gives every hook and component below it the client.
+
+```tsx title="src/main.tsx"
+import { GoAuthProvider, errorMessage } from '@go-auth/react';
+import { toast } from 'sonner';
+import { goAuth } from '@/lib/go-auth';
+
+createRoot(document.getElementById('root')!).render(
+  <GoAuthProvider client={goAuth} onError={(err) => toast.error(errorMessage(err))}>
+    <App />
+  </GoAuthProvider>,
+);
+```
+
+<TypeTable
+  type={{
+    client: {
+      description: 'The client from createGoAuthClient.',
+      type: 'GoAuthReactClient',
+      required: true,
+    },
+    onError: {
+      description: 'Receives every useAction failure that has no onError of its own. One place for error toasts.',
+      type: '(error: unknown) => void',
+    },
+    messages: {
+      description: "Your wording for error codes, used by useAction's errorMessage. Handy for translations.",
+      type: 'ErrorMessages',
+    },
+    initialState: {
+      description: 'A session loaded before the app started, so the first render is already signed in.',
+      type: 'InitialAuthState',
+    },
+  }}
+/>
+
+## Showing one error toast for every action
+
+`onError` receives every failed [`useAction`](/docs/sdk/react/data/use-action) call that
+has no `onError` of its own. Put your error toast here once, instead of in
+every form.
+
+## Rewording error messages
+
+`messages` replaces go-auth's wording for the error codes you list. Every
+`errorMessage` that `useAction` returns uses it, which makes it the place for
+translations:
+
+```tsx
+<GoAuthProvider
+  client={goAuth}
+  messages={{ credentials_invalid: 'Wrong email or password.', rate_limit_exceeded: 'Slow down a little.' }}
+>
+```
+
+## Reacting to sign-in and sign-out
+
+Toasts and redirects that follow the session belong in the client's `on`
+option rather than in a component. They then run once, wherever the change
+came from:
+
+```ts title="src/lib/go-auth.ts"
+import { createGoAuthClient, signOutMessage } from '@go-auth/react';
+import { toast } from 'sonner';
+
+export const goAuth = createGoAuthClient({
+  baseUrl: '/api',
+  config: goAuthConfig,
+  on: {
+    signedOut: ({ reason }) => {
+      const message = signOutMessage(reason); // null when the user chose to sign out
+      if (message) toast(message);
+    },
+  },
+});
+```
+
+[Signing out](/docs/sdk/react/authentication/sign-out) lists the reasons and how to reword
+them.

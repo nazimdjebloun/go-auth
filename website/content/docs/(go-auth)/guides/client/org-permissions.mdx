@@ -1,0 +1,41 @@
+---
+title: "Org permission client"
+description: "Read the catalog, inspect access and manage role grants."
+---
+
+Definitions come from Go declarations in `OrgPermissionsConfig.Permissions` (`[]permission.OrgPermission`), configured through the existing `WithOrgPermissions` option; the browser has no definition-writing or installation operation. Enable management HTTP as described in the [backend guide](../org-permissions.mdx). Use the application's existing authenticated same-origin fetch/CSRF wrapper. Session and actor IDs never come from JSON.
+
+<include>../../../../shared/sdk-note.mdx</include>
+
+Enabled browser `Auth` permission guards reject undeclared keys during backend
+route setup. Successful setup does not establish tenant initialization or user
+access; membership, enabled definitions and grants remain live checks.
+See [permission guard setup](../application-routes.mdx#permission-guard-setup).
+
+```ts
+export interface Permission {
+  id: string; key: string; name: string; description: string;
+  isEnabled: boolean; isSystem: boolean; isDeclared: boolean;
+  revision: number; createdAt: string; updatedAt: string;
+}
+export interface Role {
+  id: string; slug: string; name: string; description: string;
+  systemKey?: string; isEnabled: boolean; permissionKeys: string[];
+  revision: number;
+}
+
+// request(method, path, body?, headers?) is your existing cookie/CSRF client.
+const root = `/auth/orgs/${orgId}/authorization`;
+const listPermissions = () => request("GET", `${root}/permissions?limit=100`);
+const listRoles = () => request("GET", `${root}/roles?limit=100`);
+const setGrants = (role: Role, permissionKeys: string[]) => request(
+  "PUT", `${root}/roles/${role.id}/permissions`, { permissionKeys },
+  { "If-Match": `"${role.revision}"` },
+);
+```
+
+Permission lists contain retained undeclared rows with `isDeclared:false`. Show those grants as inactive and removable; do not offer them for new grants. Disabled definitions deny checks, including full-access roles. Definition metadata is read-only in the UI. Explicit role edits use current revisions; a stale tag returns `412 revision_mismatch`, and malformed/missing tags return 400. Do not send `expectedRevision` in a metadata/grant body.
+
+Built-in owner grant sets are read-only. Admin/member grant sets are editable, while their names, slugs, identity and deletion remain protected. Member may receive developer business permissions plus exactly `goauth.org.organization.read` and `goauth.org.members.read`; every other `goauth.*` key is forbidden. Organization deletion is owner-only and cannot be granted to admin, member or custom roles. Ownership transfer has no delegable permission key. Admins cannot edit their own shared admin role or grant permissions they do not hold. Custom role creation/update/delete and account/member role assignment remain available with their normal delegation checks.
+
+`GET /auth/orgs/{orgID}/access` returns `role`, `isFullAccess`, effective `permissionKeys`, `assignmentRevision`, and `revision`. Render controls from these current values and refresh after grant/assignment edits. Never infer full access from a role name or authorize a request from frontend flags. Complete required MFA before retrying `two_factor_required`. See the [complete routes](../../routes/org-authorization.mdx) for role creation, metadata, deletion and assignment contracts.

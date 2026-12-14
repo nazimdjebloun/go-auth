@@ -1,0 +1,14 @@
+{
+  "title": "Routes",
+  "pages": [
+    "index",
+    "openapi",
+    "auth",
+    "oauth",
+    "sessions",
+    "orgs",
+    "admin",
+    "authorization",
+    "org-authorization"
+  ]
+}

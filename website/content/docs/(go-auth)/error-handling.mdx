@@ -1,0 +1,416 @@
+---
+title: "Error Handling"
+description: "Every error the HTTP API returns, grouped by area, with its code, HTTP status, and message."
+icon: "TriangleAlert"
+---
+
+# Error Handling
+
+The built-in HTTP handlers and middleware return errors as JSON with the same shape:
+
+```json
+{
+  "error": "credentials_invalid",
+  "message": "Invalid email or password"
+}
+```
+
+`error` is the stable machine-readable code. Match on it, not `message`; the message is for people and can change. The HTTP status provides the usual API signal (`404` not found, `409` conflict, `429` rate limited, and so on).
+
+This page covers **runtime** errors from mounted HTTP handlers. Static settings
+validation returns `*goauth.ConfigError` with structured issues, public field
+paths and stable codes, including through startup/description wrapping. These
+issues have no HTTP status mapping. See [Configuration errors](./configuration.mdx#configuration-errors).
+
+`invalid_session_context` (400) means `X-GoAuth-Session` has an unsupported or repeated value, or explicitly selects `app` on the dedicated admin login route. Omit the header for ordinary app requests; use `admin` consistently for panel requests.
+
+## How codes are named
+
+Every code follows one pattern, so a code you have not seen yet still reads
+plainly:
+
+- **`<subject>_<state>`**: what failed, then what is wrong with it.
+  `session_expired`, `code_used`, `role_in_use`, `email_exists`,
+  `user_already_banned`, `password_not_set`. The states are a short list:
+  `not_found`, `exists`, `invalid`, `expired`, `used`, `revoked`, `required`,
+  `disabled`, `conflict`, `in_use`, `protected`, `mismatch` and a few more,
+  sometimes after `not_` or `already_`.
+- **`invalid_<field>`**: a malformed request value you can fix and resend:
+  `invalid_input`, `invalid_json`, `invalid_email`, `invalid_slug`.
+- **`last_<thing>`**: the change would remove the last one:
+  `last_admin`, `org_last_owner`, `last_sign_in_method`.
+- **`org_`** starts every code about one organization, so `org_forbidden` and
+  `org_role_not_found` are distinct from the application-wide `forbidden` and
+  `role_not_found`.
+
+One meaning has one code. In particular, every one-time code (email
+verification, password reset, set password, account deletion, two-factor)
+fails with the same four codes; your client already knows which flow it called:
+
+| Code | Status | Message | Meaning |
+|---|---|---|---|
+| `code_required` | 400 | A code is required (or which code, such as `Invite code is required`) | The request sent no code. |
+| `code_invalid` | 400 | The code is invalid | Wrong or unknown code. Ask the user to check it. |
+| `code_expired` | 410 | The code has expired; request a new one | Request a new code. |
+| `code_used` | 410 | The code has already been used | The code was spent; request a new one or sign in. |
+
+Expired and used are final, so both are `410` in every flow, as they are for
+invites.
+
+## Transport availability
+
+`http_disabled` (503) means a browser HTTP helper was used on an instance built
+with `TransportServices`. Such middleware does not run the application handler.
+`Mount` and cookie helpers return `goauth.ErrHTTPDisabled` to Go callers;
+`Handler` lookup returns `nil, false`. See [transport availability](./guides/service-only.mdx#http-capability-availability).
+
+## Disabled features
+
+A feature that is turned off answers the same way everywhere: `503` with a
+`*_disabled` code and a matching `domain.Err*Disabled` value for Go callers.
+The codes are `http_disabled`, `organizations_disabled`,
+`app_permissions_disabled`, `org_permissions_disabled`,
+`email_change_disabled`, `oauth_disabled` (no OAuth provider configured), and
+`sign_in_method_disabled` for a sign-in method turned off in configuration (password
+sign-in, email/password registration, invite signup or OAuth sign-in). `Mount` registers no routes for a disabled feature, such
+as organizations or email changes, so its paths get ServeMux's 404 (or
+`route_not_found` with [`auth.JSONErrors`](./guides/application-routes.mdx)). The
+`503` comes from Go calls on a disabled
+capability (`Services()`, `Account(actor)` and `Trusted()` fields are never nil;
+a disabled one returns its feature's error from every method) and `AuthorizeOrg`,
+and from sign-in routes that stay mounted while their method
+is off, such as `POST /auth/login` with password sign-in disabled.
+
+## App authorization
+
+| Code | HTTP status | Meaning |
+|---|---|---|
+| `app_permissions_disabled` | 503 | Permission middleware/capability is unavailable. |
+| `app_permissions_not_initialized` | 503 | Trusted initialization has not created app state. |
+| `app_permissions_already_initialized` | 409 | Initialization cannot be repeated. |
+| `invalid_permission_key` | 400 | Noncanonical or overlong key. |
+| `permission_not_found` | 404 | Installed definition is absent or unavailable for granting. |
+| `role_not_found` | 404 | Target/configured role is missing or unavailable. |
+| `role_exists` | 409 | Role slug already exists. |
+| `role_in_use` | 409 | Role is assigned or is the configured default. |
+| `revision_mismatch` | 412 | A revision you sent is stale: the `If-Match` tag of a role write, or `expectedRoleRevision`/`expectedAssignmentRevision` of an assignment. Someone changed it since you read it; reload and retry. Also for organization roles and assignments. |
+| `authorization_conflict` | 409 | Authorization state changed while an operation that took no revision ran; retry. |
+| `role_protected` | 403 | Attempt to customize a built-in role. |
+
+Permission denials and delegation violations use `forbidden` (403). Privileged
+calls without required session assurance use `two_factor_required` (403).
+Malformed batches/pagination/metadata use `invalid_input` (400); invalid JSON or
+unknown fields use `invalid_json` (400). Last usable admin reduction
+uses `last_admin` (400). Refresh data after a revision conflict; do not blindly
+overwrite concurrent changes. Missing or disabled business keys deny through
+`RequirePermission`, including for admin.
+
+## Handling errors programmatically
+
+Import `github.com/nazimdjebloun/go-auth/api` for the operation input types in Go examples.
+
+Direct service calls such as `auth.Register(...)`, `auth.Services().Auth.Login(...)`, and `auth.Services().Admin.BanUser(...)` return a normal Go `error`, not the JSON envelope. Auth failures are `*domain.AuthError` values with `Code` and `Message`; they intentionally do not contain an HTTP status. The built-in handlers derive a status from `Code`.
+
+```go
+result, err := auth.Services().Auth.Login(ctx, api.LoginInput{Email: email, Password: password})
+if err != nil {
+    if errors.Is(err, domain.ErrCredentialsInvalid) {
+        // matches the exported sentinel for this fixed error
+    }
+
+    var authErr *domain.AuthError
+    if errors.As(err, &authErr) {
+        // Same pair as the JSON envelope's "error" and "message" fields.
+        // The tables on this page map each code to an HTTP status.
+    }
+}
+```
+
+Every code has exactly one sentinel in the `domain` package, so its godoc is
+the full list of codes. Some errors carry a more specific message than their
+sentinel, such as which field was invalid; `errors.Is` still matches them,
+because it compares codes, and `AuthError.WithMessage` builds one in your own code:
+`domain.ErrInvalidInput.WithMessage("quantity must be positive")`.
+
+Use `errors.Is` for one specific outcome, such as `domain.ErrCredentialsInvalid`. `errors.Is` compares codes, so `domain.ErrCodeInvalid` matches a wrong code from any flow. Use `errors.As` when you need the code and message generically. This is also how the handlers map an error to a response; an error that is not a `*domain.AuthError` becomes `internal_error` (500). Prefer `errors.As` to a direct type assertion because it also finds an `*AuthError` inside a wrapped error.
+
+Login, session validation, and initial credential-token lookups distinguish an absent row from a backend failure. These backend read failures are wrapped with context while preserving the cause, so direct callers can use `errors.Is(err, context.Canceled)` or `errors.Is(err, context.DeadlineExceeded)`. Login lookup failures do not become `credentials_invalid`, and `Authenticate` backend failures do not become `session_expired`. Mounted handlers return the generic `internal_error` response for backend failures. Do not assume every service error is a `*domain.AuthError`, or expose a raw backend error to clients.
+
+### Answering an error from your own handler
+
+`auth.WriteError(w, err)` writes an error exactly as the built-in routes do:
+the envelope above, with the status this page lists for its code, the same
+`Content-Type` and `X-Content-Type-Options` headers, and the code found
+through wrapping. Any error that is not a `*domain.AuthError` is logged with
+the configured logger and answered as `500 internal_error` without its detail.
+`goauth.HTTPStatus(err)` returns only the status, for a handler that builds
+its own body.
+
+```go
+if err := auth.Account(actor).Password.ChangePassword(r.Context(), input); err != nil {
+    auth.WriteError(w, err) // password_invalid is 400, password_weak is 400, ...
+    return
+}
+```
+
+## HTTP contract and redirect exception
+
+Authentication, authorization, organization, rate-limit, and CSRF middleware use the same two-field JSON envelope as the handlers, with `Content-Type: application/json`. Clients can decode failures the same way regardless of which layer rejected the request.
+
+A `2xx` response never carries an `error` field: a body with `error` is always a failure, and its status says so.
+
+**OAuth callback failures remain browser redirects**, carrying `error` and `provider` query parameters on `{BaseURL}/auth/callback`. Read the query string on that page instead of expecting a JSON body. Direct OAuth service calls still return Go errors.
+
+Errors produced by your own handlers or router, such as an unmatched route or method, are outside this contract. CORS preflight and successful responses keep their existing response formats.
+
+Organization membership middleware returns `org_member_not_found` (404) for a non-member and `org_forbidden` (403) for an insufficient role.
+
+## General
+
+| Code | Status | Message |
+|---|---|---|
+| `internal_error` | 500 | Internal server error |
+| `password_work_busy` | 503 | Password processing is busy; try again later |
+| `invalid_json` | 400 | The body is not one JSON object with only the route's fields: malformed, empty, too large (64 KiB, or 4 KiB on email-change routes), followed by more data, or with an unknown or wrongly typed field. Email-change routes also reject duplicate fields. The message names the problem, e.g. `Unknown field "username"`. |
+| `invalid_input` | 400 | Generic input validation failure (exact message varies, e.g. `sessionIds must not be empty`) |
+| `route_not_found` | 404 | No route matches this request. Sent by `Protect` for a request its router misrouted, and by `auth.JSONErrors(mux)` for an unknown path under `/auth/` or `/admin/`; without the wrapper ServeMux answers those in plain text. |
+| `method_not_allowed` | 405 | The path exists but not for this method; see the `Allow` header. Sent by `auth.JSONErrors(mux)` under `/auth/` and `/admin/`. |
+| `forbidden` | 403 | You do not have permission |
+| `rate_limit_exceeded` | 429 | Too many requests, please try again later |
+| `rate_limit_unavailable` | 503 | Service temporarily unavailable |
+| `sign_in_method_disabled` | 503 | This authentication method is not available |
+
+`internal_error` always means: something failed that the caller cannot fix by changing their request (a database error, a failed hash, etc.). It is logged server-side with detail; the client only ever sees the generic message. This includes auth-middleware failures: when session validation, transparent refresh, or the post-rotation user lookup fails because the database is unavailable (or the request context is canceled), the middleware responds `500 internal_error` — never a misleading `401`. A refresh that has already rotated the session's tokens still delivers the new `Set-Cookie` headers before that 500, so a client retry uses the current credentials instead of the pre-rotation ones. A `PasswordPolicy` whose lengths are impossible is also an `internal_error`, not `password_weak`: no password the user could choose would pass.
+
+`password_work_busy` means the shared password-work concurrency limit is full;
+the KDF was not started. It applies to password hashing and verification across
+HTTP and direct service calls. Use `errors.Is(err, domain.ErrPasswordWorkBusy)`
+in Go and retry later with backoff. Login dummy checks propagate the same error;
+optional rehashing after successful verification may be skipped instead.
+
+## Authentication (register, login, session cookie)
+
+| Code | Status | Message | Hint |
+|---|---|---|---|
+| `email_exists` | 409 | An account with this email already exists | Also returned to the loser of a race between two concurrent registrations for the same email. The database unique constraint is the real backstop, and the loser gets this code, not a 500. |
+| `credentials_invalid` | 401 | Invalid email or password | Deliberately the same message whether the email does not exist or the password is wrong. No account enumeration. |
+| `user_banned` | 403 | This account has been banned | Returned on login and on every authenticated request once a session resolves to a banned user. |
+| `email_not_verified` | 403 | Please verify your email first | Only when `RequireEmailVerification` is on. |
+| `password_weak` | 400 | Password must be at least 8 characters (or the specific policy rule that failed) | From your configured `PasswordPolicy`. |
+| `invalid_email` | 400 | Invalid email format | The address must be a bare `name@domain` of at most 254 bytes. A display name (`Ann <ann@example.com>`), a comment, angle brackets, a quoted local part, whitespace, control characters and invisible formatting characters are refused, not stripped. See [Email addresses](./security.mdx#email-addresses). |
+| `name_required` | 400 | Name is required | |
+| `unauthorized` | 401 | Sign in required / Invalid session / User not found | From the auth middleware, not a specific service call. `Sign in required` means the request carried no session cookie: the visitor never signed in or signed out. `Invalid session` means the session token is unknown (already rotated, or revoked by sign-out or session management); `User not found` means the session resolved to a deleted user. If the database itself fails, you get `internal_error` 500 instead — see [General](#general). |
+| `session_expired` | 401 | Session has expired | Also from the auth middleware, only when a session cookie was presented: its session expired or timed out from inactivity, and no refresh cookie renewed it. A request with no session cookie gets `unauthorized` instead. See [Sessions](#sessions) below for the token-level version. |
+
+`credentials_invalid` (401) is for signing in. A signed-in user who mistypes
+their password to confirm a change (change password, delete account, two-factor
+settings, email change) gets `password_invalid` (400) instead, so a client does
+not mistake the typo for an ended session.
+
+## Two-factor authentication
+
+| Code | Status | Message | Hint |
+|---|---|---|---|
+| `code_invalid` | 400 | The code is invalid | Also returned for a wrong binding cookie and for a code submitted after the lineage's 5-guess cap is hit. The client cannot distinguish "wrong code" from "capped" or "wrong browser," on purpose. |
+| `code_expired` | 410 | The code has expired; request a new one | Also what `POST /auth/2fa/resend` returns once a lineage is used up (5 wrong guesses or 3 resends). Starting over with a fresh `Login`/`Register` call works. |
+| `code_used` | 410 | The code has already been used | |
+| `challenge_invalid` | 400 | This sign-in challenge is invalid or has ended; sign in again | From `POST /auth/2fa/resend` when the `challengeId` is unknown, already gone, or not bound to this browser. Send the user back to sign in. |
+| `two_factor_already_enforced` | 409 | Two-factor authentication is required and cannot be changed | Returned by `POST /auth/2fa/enable` and `POST /auth/2fa/disable` when `TwoFactorConfig.RequireEmail2FA` is on. Mandatory 2FA cannot be toggled per-user. |
+| `password_required` | 400 | Password is required to change two-factor settings | From `POST /auth/2fa/enable`/`disable` without a `password`. |
+| `password_not_set` | 400 | Set a password before changing two-factor settings | The account has no password, so it cannot confirm the change. |
+| `password_invalid` | 400 | Password is incorrect | |
+| `email_not_configured` | 500 | Email sender is not configured | 2FA requires a mailer the same way email verification does. See [Configuration](./configuration.mdx). |
+
+## Sessions
+
+| Code | Status | Message | Hint |
+|---|---|---|---|
+| `session_not_found` | 404 | Session not found | Returned by revoke-by-ID when the session does not exist *or* belongs to someone else. The two cases are indistinguishable on purpose, so one user cannot probe another's session IDs. |
+| `session_expired` | 401 | Session has expired | |
+| `session_revoked` | 401 | Session has been revoked | |
+| `session_lifetime_exceeded` | 401 | Session lifetime exceeded, please re-authenticate | Only reachable when `SessionConfig.MaxLifetime` is set. |
+| `refresh_token_required` | 401 | No refresh token provided | `POST /auth/refresh` without a refresh cookie. |
+| `refresh_token_invalid` | 401 | Refresh token is invalid | |
+| `refresh_token_expired` | 401 | Refresh token has expired | |
+| `refresh_token_used` | 409 | This refresh token has already been rotated — use the new one | Returned only to programmatic `Services().Session.RefreshSession` callers that lose a concurrent refresh inside `SessionConfig.GraceWindow`. `POST /auth/refresh` and the auth middleware resolve that race themselves and answer with the rotated session. |
+| `invalid_input` | 400 | `sessionIds must not be empty` / `cannot revoke more than 100 sessions at once` | From bulk session revoke. |
+| `invalid_input` | 400 | `limit must be between 1 and 100` / `offset must be zero or more` / `limit must be a whole number` | From any list outside the [paging rule](./routes/index.mdx#paging); audit logs allow a `limit` of up to 200. |
+
+## Password
+
+Reset and set-password codes fail with the shared [one-time code errors](#how-codes-are-named).
+
+| Code | Status | Message | Hint |
+|---|---|---|---|
+| `code_invalid` | 400 | The code is invalid | Also returned if the account behind a previously issued reset code no longer has a password. |
+| `code_expired` / `code_used` | 410 | The code has expired; request a new one / The code has already been used | |
+| `password_invalid` | 400 | Password is incorrect / Current password is incorrect | The confirming password is wrong: delete-account, change-password, two-factor settings and email change. |
+| `password_update_conflict` | 409 | Password changed concurrently; retry the operation | Change-password or reset-password read a credential that another request replaced before the guarded write. The winning hash/version remains stored. Reset's transaction rolls back its token claim; neither losing path revokes sessions. |
+| `password_not_set` | 400 | No password set. Use set-password instead. | For OAuth-only accounts calling change-password instead of set-password. |
+| `password_already_set` | 400 | User already has a password | The reverse case: calling set-password when one already exists. |
+| `email_not_configured` | 500 | Email sender is not configured | Also returned by forgot-password for every submitted address when no mailer is configured. |
+| `email_failed` | 500 | Failed to send email | Used by other email flows. Forgot-password logs delivery failures and returns its generic response. |
+
+## Account (name, deletion, email verification)
+
+Deletion and verification codes fail with the shared [one-time code errors](#how-codes-are-named).
+
+| Code | Status | Message | Hint |
+|---|---|---|---|
+| `password_not_set` | 400 | This account has no password; delete it with an emailed code | `DELETE /auth/account` with a password on an account that has none. |
+| `password_required` | 400 | This account has a password; delete it with DELETE /auth/account and the password | An account with a password tried the code-confirmation delete flow; that flow is for passwordless accounts. |
+| `password_invalid` | 400 | Password is incorrect | |
+| `code_invalid` | 400 | The code is invalid | Wrong deletion or verification code. |
+| `code_expired` / `code_used` | 410 | The code has expired; request a new one / The code has already been used | |
+| `name_required` | 400 | Name is required | Also for an empty name on `PUT /auth/name`. |
+| `email_already_verified` | 400 | Email is already verified | |
+
+Public verification resend (`POST /auth/verify-email/resend` with an `email`)
+answers `200` with `{"message": "If an account exists, a verification email will be sent"}`
+for every address, known or not. A queue failure returns `internal_error`
+(500); delivery failures retry in the background.
+
+## Invites (self-service, invite-only signup)
+
+| Code | Status | Message |
+|---|---|---|
+| `code_required` | 400 | Invite code is required |
+| `invite_not_found` | 404 | Invite not found |
+| `invite_expired` | 410 | This invite has expired |
+| `invite_used` | 410 | This invite has already been used |
+| `invite_revoked` | 403 | This invite has been revoked |
+| `invite_exists` | 409 | A pending invite for this email already exists |
+| `password_mismatch` | 400 | Passwords do not match |
+| `name_required` | 400 | Name is required |
+
+## OAuth
+
+| Code | Status | Message | Hint |
+|---|---|---|---|
+| `provider_not_found` | 404 | Unrecognized provider | The `{provider}` path segment does not match any registered `WithProvider`. |
+| `provider_in_use` | 409 | This provider is already linked to another account | The provider account belongs to a different user. |
+| `provider_already_linked` | 409 | This provider is already linked to your account | Linking the same provider account twice. |
+| `provider_not_linked` | 404 | This provider is not linked to your account | Unlinking a provider the account never linked. |
+| `last_sign_in_method` | 400 | Cannot disconnect your last usable sign-in method | Prevents locking yourself out of an OAuth-only account. |
+| `oauth_state_invalid` | 400 | Invalid or expired OAuth state | The anti-CSRF state token on the callback didn't match, or belongs to another provider. |
+| `oauth_state_used` | 400 | OAuth state token already used | State tokens are single-use. |
+| `oauth_state_expired` | 400 | OAuth state token has expired | |
+| `provider_error` | 502 | Failed to authenticate with provider | The provider's own API rejected the exchange. Not something the caller can fix. |
+| `unauthorized` | 401 | Authentication required | Link/unlink require an existing session. |
+| `email_exists` | 409 | An account with this email already exists | Logging in via OAuth when a password account already exists for that email. go-auth never auto-links the two; the user has to log in with the password and use [link](./guides/oauth.mdx#linking-a-provider) explicitly. See [OAuth guide](./guides/oauth.mdx#logging-in-with-an-email-that-already-has-a-password-account). |
+
+Callback errors do not arrive as JSON. See [HTTP contract and redirect exception](#http-contract-and-redirect-exception) above.
+
+## Organizations
+
+### Granular org authorization
+
+| Code | Status | Meaning |
+|---|---|---|
+| `org_permissions_disabled` | 503 | The capability is disabled. |
+| `org_permissions_not_initialized` | 503 | The organization owner must initialize authorization. |
+| `org_permissions_already_initialized` | 409 | Initialization already completed. |
+| `org_permission_not_found` | 404 | An installed org permission was not found. |
+| `org_role_not_found` | 404 | The same-org role is absent or unavailable for assignment. |
+| `org_role_exists` | 409 | The org already has this role slug. |
+| `org_role_in_use` | 409 | A member or invitation references the role. |
+| `org_role_protected` | 403 | Built-in org roles cannot be edited or deleted. |
+| `revision_mismatch` | 412 | A revision you sent is stale; reload the role or assignment and retry. Same code as for application roles. |
+| `org_authorization_conflict` | 409 | Organization authorization state changed while an operation that took no revision ran, such as accepting an invitation; retry. |
+| `org_invite_role_changed` | 409 | The invitation's saved role changed or is disabled; an authorized inviter must delete and recreate it. Retrying or resending cannot refresh its saved revision. |
+
+Fixed-role and membership errors also apply:
+
+| Code | Status | Message | Hint |
+|---|---|---|---|
+| `organizations_disabled` | 503 | Organizations are disabled | Organization middleware or an organization handler was reached while organizations are disabled. |
+| `org_not_found` | 404 | Organization not found | |
+| `org_slug_exists` | 409 | Organization slug already in use | |
+| `org_slug_reserved` | 400 | Organization slug is reserved | |
+| `org_member_not_found` | 404 | User is not a member of this organization | Also returned by `RequireOrgMember` when the membership lookup comes back empty, but only for *missing* membership. A lookup that fails outright (e.g. the database is down) returns `internal_error` 500 instead, so a server problem never masquerades as a not-a-member 404. |
+| `org_member_exists` | 409 | User is already a member of this organization | |
+| `org_member_conflict` | 409 | Organization membership changed concurrently; retry the operation | Two requests raced the same membership (remove vs remove, remove vs role change, or two role changes). The loser's guarded write matched nothing, so its counter updates rolled back. Refetch and retry. |
+| `org_last_owner` | 400 | Cannot remove or demote the last owner of an organization | |
+| `org_limit_reached` | 400 | Maximum organization limit reached for user | `OrganizationConfig.MaxOrgsPerUser`. |
+| `org_member_limit_reached` | 400 | Organization member limit reached | |
+| `org_forbidden` | 403 | Insufficient organization permissions | Returned by role-gated actions (e.g. a member trying to change another member's role). |
+| `active_org_required` | 400 | Select an active organization first | `goauth.ActiveOrgRole` and `goauth.ActiveOrgPermission` require a selected organization in the session. |
+| `code_required` | 400 | Invite code is required | `POST /auth/orgs/invites/accept` without a `code`. |
+| `org_invite_expired` | 410 | Organization invite link has expired | |
+| `org_invite_email_mismatch` | 400 | Authenticated email does not match invite recipient | The invite was sent to a specific address; whoever accepts it must be logged in as that address. |
+| `invalid_slug` | 400 | Slug must be 1 to 63 lowercase letters, digits or hyphens, not starting or ending with a hyphen | The slug is trimmed and lowercased first, so `Acme-Corp` is stored as `acme-corp`. |
+| `invalid_name` | 400 | Organization name must be 1 to 100 characters, without control characters | The name is trimmed first. Invisible formatting characters such as a bidi override are refused too. |
+| `invalid_org_role` | 400 | Invalid organization role | |
+| `invite_not_found` | 404 | Invite not found | Same code as the self-service invite system above. Org invites reuse it. |
+
+The org-membership middleware (`RequireOrgMember`, `RequireOrgRole`) uses the normal envelope too. See [HTTP contract and redirect exception](#http-contract-and-redirect-exception) above: a non-member gets the same `org_member_not_found` 404 a direct `OrgService` call returns, and an under-privileged member gets `org_forbidden` 403.
+
+## Admin
+
+| Code | Status | Message | Hint |
+|---|---|---|---|
+| `user_already_banned` | 400 | User is already banned | |
+| `user_not_banned` | 400 | User is not banned | |
+| `last_admin` | 400 | Cannot ban / demote / delete the last admin | The library refuses to leave zero admins standing. |
+| `admin_exists` | 409 | An administrator already exists | Returned only by `SeedAdmin` without `Force`. No route returns it. |
+| `invalid_role` | 400 | Role must be 'user' or 'admin' | |
+| `name_required` | 400 | Name is required | |
+| `session_not_found` | 404 | Session not found | Admin revoking a specific user session that does not exist. |
+| `user_not_found` | 404 | User not found | No user with that `{userID}`. Returned by detail, ban/unban, role change, delete, and the per-user session and audit-log routes. A failed database read while checking the target is `internal_error` 500, not this code. |
+| `forbidden` | 403 | You do not have permission | A non-admin hit an admin-only route. |
+| `two_factor_required` | 403 | Sign in again and complete two-factor authentication | The admin session lacks required second-factor assurance. |
+| `audit_log_not_found` | 404 | Audit log entry not found | Go only: `Trusted().AuditLog.Get` with an ID that has no entry. No HTTP route returns it. |
+
+## CSRF and rate limiting
+
+These failures use the normal JSON envelope. CSRF checks still reject the same requests; only their error representation has changed from plain text to JSON.
+
+| Code | Status | Cause |
+|---|---|---|
+| `csrf_origin_required` | 403 | Neither an allowed Origin nor a Referer was sent; both cannot be missing. |
+| `csrf_origin_denied` | 403 | The request's Origin or Referer is not allowed. |
+| `csrf_token_required` | 403 | The double-submit cookie or header is missing. Fetch a token from `GET /auth/csrf-token`. |
+| `csrf_token_invalid` | 403 | The signature or browser/session binding is invalid, for example after the session ended. Fetch a new token from `GET /auth/csrf-token`. |
+| `csrf_token_mismatch` | 403 | The header does not match the signed cookie, usually because the client kept a token from before a rotation. Use the `X-CSRF-Token` value from the latest response, or fetch a new token. |
+| `internal_error` | 500 | CSRF identity lookup, signing configuration, or token generation failed. |
+| `rate_limit_exceeded` | 429 | The rate limit was exceeded. |
+| `rate_limit_unavailable` | 503 | The rate-limit store failed; the middleware fails closed. |
+
+Both rate-limit errors include `Retry-After`. Clients should respect that delay and match the JSON `error` code, rather than parsing human-readable messages. `rate_limit_exceeded` means the caller sent too many requests; `rate_limit_unavailable` means the server could not check the limit, so tell the user the service is briefly unavailable, not that they tried too often.
+
+## Verification required on an existing session
+
+`403 email_not_verified` means the session is still present but the current
+email-verification policy forbids protected access. Keep the session and route
+the user to verification. `GET /auth/me` returns a minimal status with
+`step: "verify_email"`, and verification, resend and logout remain
+available. Refreshing or retrying the protected operation cannot bypass this
+requirement. Fetch the full profile after successful verification.
+
+`sign_in_method_disabled` also applies when an outstanding password reset/setup token,
+OAuth callback or signup invitation is completed after its method/path was
+disabled. Optional 2FA email confirmations use `code_invalid` for an
+invalid, expired, wrong-session or wrong-action proof.
+
+## Email-change errors
+
+- `email_change_disabled` (503): the optional capability is disabled.
+- `email_change_unavailable` (409): unchanged or unavailable target address;
+  occupancy is checked only after both mailbox proofs.
+- `email_change_invalid` (400): incorrect codes, consumed/cancelled/replaced
+  request, wrong initiating session/context, or exhausted guesses. The two
+  codes are checked together, so this code covers the whole request rather
+  than the shared `code_*` errors.
+- `email_change_expired` (410): expiry or a request predating OTP pepper rotation.
+- `invalid_input` (400): a resend `destination` other than `current` or `new`.
+
+Existing authentication, verification and MFA failures remain applicable.
+A wrong password returns `password_invalid` (400); limits return
+`rate_limit_exceeded` (429); proof-email delivery failures return `email_failed`
+(500). Infrastructure failures retain the generic `internal_error` envelope.
+Completion-notice failures are retried outside the successful transaction.
+
+
+## Redis infrastructure failures
+
+Redis snapshot failures fall back to authoritative SQL. Rate-limit backend failures return 503 `rate_limit_unavailable` and `Retry-After: 60`; exhausted budgets return `rate_limit_exceeded`. Notification counter failures never change login authorization. Canceled HTTP requests stop before downstream execution. Redis does not add a credential error code.

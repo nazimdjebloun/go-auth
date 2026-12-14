@@ -1,0 +1,80 @@
+---
+title: Testing
+description: A fake go-auth backend for your own tests, with no server to run.
+icon: FlaskConical
+---
+
+The `/testing` entry point is a fake go-auth backend. Give its `fetch` to the
+client, answer the routes a test needs, and check the requests it received.
+It works with Vitest, Jest or the Node test runner, and needs none of them.
+
+Import it from your package's `/testing` entry point:
+
+```ts
+import { json, mockFetch, signedIn } from '@go-auth/client/testing';
+```
+
+## Testing code that uses the client
+
+```ts
+import { createGoAuthClient } from '@go-auth/client';
+import { json, mockFetch, testOrganization } from '@go-auth/client/testing';
+
+test('loads the teams', async () => {
+  const backend = mockFetch({
+    routes: {
+      'GET /auth/orgs': json(200, { orgs: [testOrganization({ name: 'Acme' })], limit: 100, offset: 0 }),
+    },
+  });
+  const goAuth = createGoAuthClient({ baseUrl: '', fetch: backend.fetch, crossTab: false });
+
+  const { orgs } = await goAuth.orgs.list();
+  expect(orgs[0]?.name).toBe('Acme');
+});
+```
+
+Create a client per test, or per file: its cache and auth state belong to it.
+
+## Answering routes
+
+```ts
+const backend = mockFetch({
+  baseUrl: '/api',
+  routes: {
+    'POST /auth/orgs': apiError(409, 'org_slug_exists'),
+    'GET /auth/sessions': [json(200, first), json(200, second)], // in order, then repeats the last
+    'PUT /auth/name': (request) => json(200, { message: `Renamed to ${request.body.name}` }),
+  },
+});
+
+backend.on('POST /auth/orgs', json(201, testOrganization())); // change a route mid-test
+```
+
+- Routes are `"METHOD /path"` under `baseUrl`.
+- A reply is a `Response`, a function of the request
+  (`{ method, path, search, headers, body }`), or an array answered in order.
+- `GET /auth/csrf-token` is answered for you, so writes work as they do
+  against go-auth.
+
+## Checking what was sent
+
+```ts
+expect(backend.calls().map((r) => `${r.method} ${r.path}`)).toContain('POST /auth/orgs');
+expect(backend.unmatched()).toEqual([]);
+```
+
+A request with no route gets a `GoAuthError` with code `mock_unhandled` that
+names it, and is listed in `backend.unmatched()`. Pass
+`unmatched: "throw"` to make `fetch` reject instead.
+
+## Building test data
+
+| Helper | Builds |
+| --- | --- |
+| `signedIn(user?)`, `signedOut()` | An `initialState`, so a test starts settled without `GET /auth/me`. |
+| `testUser(overrides)` | A realistic user. |
+| `testSession(overrides)` | A session. |
+| `testOrganization(overrides)` | An organization. |
+| `meResponse(user?, session?)` | The body of `GET /auth/me`. |
+| `json(status, body)`, `apiError(status, code, message?)` | Responses. |
+

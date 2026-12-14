@@ -1,0 +1,82 @@
+---
+title: Setup
+description: Create the client, load the session, and follow it as it changes.
+---
+
+## Creating the client
+
+Create it once, in a module of its own, and import it wherever you need it:
+
+```ts title="src/go-auth.ts"
+import { createGoAuthClient } from '@go-auth/client';
+import { goAuthConfig } from './go-auth.config';
+
+export const goAuth = createGoAuthClient({
+  baseUrl: '/api',
+  config: goAuthConfig,
+});
+```
+
+`goAuthConfig` is the [generated config](/docs/sdk/client/generated-config).
+
+## Choosing `baseUrl`
+
+`baseUrl` is where go-auth answers, as the browser sees it.
+
+**A path, such as `/api`.** The server that hosts your app forwards that path
+to go-auth. The cookies are then first-party, which is the simplest setup
+and works in every browser.
+
+**A full URL, such as `https://auth.example.com`.** go-auth runs on its own
+domain. Add the app's origin to `AllowedOrigins` in go-auth's browser config
+so it accepts the app's requests.
+
+## Loading the session
+
+The client does not load anything until you ask. Call `store.init()` once
+when the app starts:
+
+```ts title="src/main.ts"
+import { goAuth } from './go-auth';
+
+await goAuth.store.init();
+```
+
+`init()` never rejects. If go-auth cannot be reached, it settles as signed
+out with `error` set, and calling it again retries.
+
+## Following the session
+
+`store.subscribe` calls you on every change, and `store.getSnapshot()`
+returns the current state at any time:
+
+```ts
+const unsubscribe = goAuth.store.subscribe((state) => {
+  renderHeader(state.isAuthenticated ? state.user.name : null);
+});
+
+goAuth.store.getSnapshot();
+```
+
+[Auth state](/docs/sdk/client/authentication/auth-state) lists every status and field.
+
+## Reacting to sign-in and sign-out
+
+Register listeners when you create the client, with `on`:
+
+```ts
+import { createGoAuthClient, signOutMessage } from '@go-auth/client';
+
+export const goAuth = createGoAuthClient({
+  baseUrl: '/api',
+  config: goAuthConfig,
+  on: {
+    signedOut: ({ reason }) => {
+      const message = signOutMessage(reason); // null when the user chose to sign out
+      if (message) showToast(message);
+    },
+  },
+});
+```
+
+[Events](/docs/sdk/client/advanced/events) lists everything else you can listen to.

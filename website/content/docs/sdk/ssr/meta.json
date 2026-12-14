@@ -1,0 +1,26 @@
+{
+  "title": "SSR apps",
+  "icon": "Server",
+  "root": true,
+  "pages": [
+    "---Get started---",
+    "index",
+    "installation",
+    "setup",
+    "quickstart",
+    "generated-config",
+    "packages",
+    "---Your app---",
+    "browser",
+    "server",
+    "---Guides---",
+    "authentication",
+    "account",
+    "organizations",
+    "permissions",
+    "data",
+    "admin",
+    "---Going further---",
+    "advanced"
+  ]
+}

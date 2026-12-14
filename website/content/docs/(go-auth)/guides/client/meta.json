@@ -1,0 +1,18 @@
+{
+  "title": "Client",
+  "pages": [
+    "index",
+    "security-basics",
+    "authentication",
+    "user-management",
+    "sessions",
+    "organizations",
+    "security",
+    "oauth",
+    "admin",
+    "app-permissions",
+    "org-permissions",
+    "auth-provider",
+    "middleware"
+  ]
+}

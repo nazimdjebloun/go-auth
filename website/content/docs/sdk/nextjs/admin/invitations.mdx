@@ -1,0 +1,41 @@
+---
+title: Sign-up invitations
+description: Run invite-only sign-up, one invitation at a time or in bulk.
+---
+
+With invite-only sign-up, accounts start from an invitation. Admins send
+them here; invited people accept them as described in
+[invitation sign-up](/docs/sdk/nextjs/authentication/invitations). Needs the `invites`
+feature.
+
+## Sending invitations
+
+```ts
+await goAuth.admin.invites.create({ email: 'ada@example.com' });
+
+const { succeeded, failed } = await goAuth.admin.invites.bulkSend({
+  emails: ['ada@example.com', 'grace@example.com'],
+});
+```
+
+Bulk calls report per item: show both lists, since a partial success is
+normal (an address already invited, for example).
+
+## Listing invitations
+
+```tsx
+import { useAdminInvites } from '@go-auth/nextjs';
+
+const invites = useAdminInvites({ status: 'pending', search, offset, limit: 20 });
+```
+
+An invitation's `status` is `pending`, `accepted`, `revoked` or `expired`.
+
+## Resending and revoking
+
+| Call | Does |
+| --- | --- |
+| `resend({ inviteId })` | Emails a fresh code. |
+| `revoke({ inviteId })` | Withdraws it; the code stops working. |
+| `delete({ inviteId })` | Removes it from the list. |
+| `bulkResend`, `bulkRevoke`, `bulkDelete` | The same for `{ inviteIds }`. |

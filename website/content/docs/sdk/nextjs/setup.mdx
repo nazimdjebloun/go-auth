@@ -1,0 +1,88 @@
+---
+title: Setup
+description: Two small modules, one for client components and one for server code.
+---
+
+`@go-auth/nextjs` has two entry points. Next.js keeps them apart, so server
+code never ends up in the browser bundle.
+
+| Import | Use it in |
+| --- | --- |
+| `@go-auth/nextjs` | Client components. |
+| `@go-auth/nextjs/server` | Server components, server actions, route handlers and `proxy.ts`. |
+
+Each side gets a module of its own that you create once and import
+everywhere.
+
+<Files>
+  <Folder name="lib" defaultOpen>
+    <File name="go-auth.ts" />
+    <File name="go-auth-server.ts" />
+  </Folder>
+  <File name="go-auth.config.ts" />
+  <File name="proxy.ts" />
+</Files>
+
+`go-auth.config.ts` is the [generated config](/docs/sdk/nextjs/generated-config).
+
+## The browser client
+
+```ts title="lib/go-auth.ts"
+import { createGoAuthClient } from '@go-auth/nextjs';
+import { goAuthConfig } from '@/go-auth.config';
+
+export const goAuth = createGoAuthClient({ baseUrl: '/api', config: goAuthConfig });
+```
+
+Client components call it directly (`goAuth.signIn.email(...)`) and read
+from its hooks (`goAuth.useAuth()`).
+
+## The server helper
+
+```ts title="lib/go-auth-server.ts"
+import { createGoAuthServer } from '@go-auth/nextjs/server';
+import { goAuthConfig } from '@/go-auth.config';
+
+export const goAuthServer = createGoAuthServer({ baseUrl: '/api', config: goAuthConfig });
+```
+
+One `goAuthServer` serves every request. Its methods read the request being
+handled through Next.js's `headers()` and `cookies()`, so it never holds
+anything about one visitor.
+
+## Choosing `baseUrl`
+
+`baseUrl` is where go-auth answers, as the browser sees it. Give both
+modules the same value.
+
+**A path, such as `/api`.** go-auth is reached through this site: a rewrite
+in `next.config.ts` to your Go server, or a [Go route
+handler](/docs/sdk/nextjs/server/go-route-handler) inside the app. Cookies are then
+first-party and nothing crosses origins. On the server, the helper reaches
+the path at `http://localhost:$PORT`. Set `serverOrigin` if that is not
+right for your host. It never uses the request's `Host` header, because a
+visitor controls it.
+
+**A full URL, such as `https://auth.example.com`.** go-auth runs on its own
+domain, and both sides use the URL as it is. Add the app's origin to
+`AllowedOrigins` in go-auth's browser config.
+
+## Server options
+
+`createGoAuthServer` takes the client's options (`config`, `features`,
+`fetch`, `timeout` and so on) and a few of its own:
+
+<TypeTable
+  type={{
+    signInPath: { description: 'Where signed-out visitors are sent.', type: 'string', default: '"/login"' },
+    serverOrigin: { description: 'The origin this server reaches its own routes at, for a path baseUrl.', type: 'string', default: 'http://localhost:$PORT' },
+    clientIp: {
+      description: "Reads the visitor's IP from a header your host sets, so go-auth rate-limits each visitor on their own.",
+      type: '(headers) => string | undefined',
+    },
+    cookieNames: { description: 'Only without a generated config, when the backend renamed its cookies.', type: '{ session?: string; refresh?: string }' },
+  }}
+/>
+
+`clientIp` matters as soon as you deploy. [Rate limits per
+visitor](/docs/sdk/nextjs/server/server-actions#rate-limits-per-visitor) explains it.

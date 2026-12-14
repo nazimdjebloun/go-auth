@@ -1,0 +1,14 @@
+{
+  "title": "Administration",
+  "icon": "UserCog",
+  "pages": [
+    "index",
+    "users",
+    "roles",
+    "invitations",
+    "organizations",
+    "audit-logs",
+    "stats",
+    "admin-client"
+  ]
+}

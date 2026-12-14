@@ -1,0 +1,62 @@
+---
+title: Revisioned writes
+description: How the client catches edits made by someone else in the meantime.
+---
+
+## Why writes carry a revision
+
+Two admins open the same role, both change it, both save. Without a guard,
+the second save silently erases the first. go-auth guards these writes with
+revisions (`If-Match`), and the client makes that painless: you pass the
+object you read, and it sends the revision for you.
+
+## Passing the object you read
+
+```ts
+const { roles } = await goAuth.orgs.roles.list({ orgId });
+const role = roles[0]!;
+
+await goAuth.orgs.roles.update({ role, name: 'Editors' });
+await goAuth.orgs.roles.setPermissions({ role, permissionKeys: ['projects.manage'] });
+```
+
+## Role assignments carry their own revision
+
+A member row carries the revision of its role assignment. Pass the row and
+the role, and the client sends both:
+
+```ts
+const { members } = await goAuth.orgs.members.list({ orgId });
+
+await goAuth.orgs.members.setRole({ member: members[0]!, role });
+await goAuth.orgs.members.setRole({ member: members[0]!, role: 'admin' }); // a fixed role needs no revision
+```
+
+App roles work the same way, with the user's access standing in for the
+member row:
+
+```ts
+const access = await goAuth.admin.users.getAccess({ userId });
+await goAuth.admin.users.setRole({ userId, role, access });
+```
+
+## Handling a change made in the meantime
+
+A stale revision rejects with `revision_mismatch`. Someone changed the data
+since you read it. Read it again, show the user what changed, and let them
+retry:
+
+```ts
+import { isRevisionMismatch } from '@go-auth/react';
+
+try {
+  await goAuth.orgs.roles.update({ role, name });
+} catch (err) {
+  if (isRevisionMismatch(err)) {
+    toast('This role changed while you were editing. Reloaded the latest version.');
+  } else throw err;
+}
+```
+
+The hooks showing that data reload on their own after the failure, so the
+list already holds the fresh version.

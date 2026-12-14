@@ -1,0 +1,37 @@
+---
+title: Compatibility
+description: Which go-auth release the SDK speaks, and where it runs.
+---
+
+## Which go-auth release it speaks
+
+The SDK is generated from one go-auth release's routes and types.
+`GO_AUTH_VERSION` names it:
+
+```ts
+import { GO_AUTH_VERSION } from '@go-auth/react';
+
+console.log(GO_AUTH_VERSION); // "v0.5.9"
+```
+
+Keep your backend on that release or a later one. The
+[generated config](/docs/sdk/react/generated-config) catches the other direction:
+run `go-auth generate --check` in CI and it fails when your backend's
+features, providers or permissions no longer match the file.
+
+## Keeping the packages in step
+
+Every `@go-auth/*` package is released under the same version number.
+Upgrade the ones you installed together. [Packages](/docs/sdk/react/packages) lists them.
+
+## Where it runs
+
+| Runtime | Supported |
+| --- | --- |
+| Browsers | Any with `fetch`. |
+| Node | 22.12 and later. |
+| Bun, Deno, edge runtimes | Yes, with web-standard `Request` and `Headers`. |
+| React | 18 and later (`@go-auth/react`). |
+| Next.js | 16 and later, with React 19 (`@go-auth/nextjs`). |
+
+The packages are ES modules. Node 22.12 and later can also `require()` them.

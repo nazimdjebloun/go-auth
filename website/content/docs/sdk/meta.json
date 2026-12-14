@@ -1,0 +1,9 @@
+{
+  "title": "TypeScript SDK",
+  "pages": [
+    "nextjs",
+    "react",
+    "ssr",
+    "client"
+  ]
+}

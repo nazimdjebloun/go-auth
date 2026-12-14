@@ -1,0 +1,62 @@
+---
+title: Profile
+description: Read the signed-in user's details and let them change their name.
+---
+
+## Reading the signed-in user
+
+In components, read the user from the auth state:
+
+```tsx
+const { user } = goAuth.useAuth();
+```
+
+To fetch it fresh from go-auth (`GET /auth/me`), call
+`goAuth.getSession()`. The store updates itself with the answer.
+
+## What the user holds
+
+The user carries `id`, `name`, `email`, `isVerified`, `twoFactorEnabled`,
+`hasPassword`, `createdAt` and, depending on the features your backend has
+on, its role fields. With a generated config, `User` is exported from the
+config module with exactly those fields:
+
+```ts
+import type { User } from '@/go-auth.config';
+```
+
+## Changing the name
+
+```ts
+await goAuth.account.changeName({ name: 'Ada Lovelace' });
+```
+
+The client reloads the session afterwards, so everything showing the name
+updates on its own. A blank name is rejected with `name_required`.
+
+## A form for the name
+
+```tsx
+import { useAction } from '@go-auth/react';
+
+function NameForm() {
+  const user = goAuth.useUser();
+  const rename = useAction(goAuth.account.changeName, {
+    onSuccess: () => toast.success('Name updated'),
+  });
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        rename.run({ name: String(new FormData(event.currentTarget).get('name')) });
+      }}
+    >
+      <Input name="name" defaultValue={user.name} />
+      {rename.errorMessage && <p>{rename.errorMessage}</p>}
+      <Button disabled={rename.isPending}>Save</Button>
+    </form>
+  );
+}
+```
+

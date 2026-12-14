@@ -1,0 +1,39 @@
+---
+title: Stats
+description: Account totals, and sign-ups and sign-ins per day, ready for a chart.
+---
+
+Reading stats needs `goauth.app.stats.read`.
+
+## Account and session totals
+
+```ts
+const stats = await goAuth.admin.stats.get();
+// { totalUsers, verifiedUsers, bannedUsers, twoFactorEnabledUsers, neverLoggedInUsers, activeSessions }
+```
+
+In components, `useAdminStats()`.
+
+## Sign-ups and sign-ins per day
+
+```ts
+const range = { from: '2026-11-01T00:00:00Z', to: '2026-11-30T00:00:00Z' };
+
+const { registrations } = await goAuth.admin.stats.registrations(range);
+const { logins } = await goAuth.admin.stats.logins(range); // add userId for one account
+```
+
+Each entry is `{ date, count }`. Both return **one entry for every UTC day**
+of the range, with a count of 0 where go-auth recorded none, so a chart
+needs no gap filling.
+
+In components:
+
+```tsx
+import { useAdminLogins, useAdminRegistrations } from '@go-auth/nextjs';
+
+const signUps = useAdminRegistrations(range);
+const signIns = useAdminLogins(range);
+```
+
+Pass `null` as the range to skip loading.

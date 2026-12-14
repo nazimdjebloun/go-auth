@@ -1,0 +1,39 @@
+---
+title: Installation
+description: Install the SDK package for your app, with the package manager you use.
+---
+
+A server-rendered app runs code in two places: on the server, where pages are
+rendered and forms are handled, and in the browser, where the page becomes
+interactive. Each side has its own package.
+
+```npm
+npm install @go-auth/ssr @go-auth/react
+```
+
+`@go-auth/ssr` is the server side. It reads the visitor's session from the
+incoming request, calls go-auth on their behalf, and makes sure the cookies
+go-auth sends back reach the browser. It works with any framework that gives
+your server code a web-standard `Request` or its headers.
+
+`@go-auth/react` is the browser side: the client, the provider and the hooks.
+If your app's components are not written in React, install
+`@go-auth/client` instead and follow the **Plain SDK** docs for the browser
+part.
+
+## The `go-auth` command
+
+The package also installs a small command, `go-auth`. Its one job is to write
+the [generated config](/docs/sdk/ssr/generated-config), a TypeScript module that describes
+your Go setup so the client can be typed from it. You run it once during
+setup and again whenever your Go configuration changes.
+
+## What you need on the Go side
+
+A go-auth backend on v0.5.9 or later, reachable from your app. The SDK is
+generated from that release's routes. [Compatibility](/docs/sdk/ssr/advanced/compatibility)
+explains how the two stay in step.
+
+## Next step
+
+[Set up the client](/docs/sdk/ssr/setup) and connect it to your backend.

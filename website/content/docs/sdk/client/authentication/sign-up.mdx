@@ -1,0 +1,52 @@
+---
+title: Signing up
+description: Create an account with a name, an email and a password.
+---
+
+```ts
+const result = await goAuth.signUp.email({ name, email, password });
+```
+
+It needs the `registration` feature. Check
+`goAuth.config.authentication.publicRegistration` before showing a sign-up
+link. When it is off, accounts come from [invitations](/docs/sdk/client/authentication/invitations)
+or from an admin.
+
+## Checking the password as the user types
+
+The generated config carries your password policy. `validatePassword`
+returns the message go-auth would reject the password with, or `null`:
+
+```ts
+const problem = goAuth.validatePassword(password);
+if (problem) return setError(problem);
+```
+
+Use it for feedback while the user types. go-auth checks the password again
+on the request either way.
+
+## What happens after signing up
+
+Most backends ask new users to verify their address. The auth state then
+moves to `verificationRequired`, and the [code
+form](/docs/sdk/client/authentication/verification-codes) on your sign-in page takes it
+from there:
+
+```ts
+await goAuth.signUp.email({ name, email, password });
+// status: "verificationRequired" → show the code form
+await goAuth.pending.verify(code);
+```
+
+If verifying starts no session, the state becomes `signedOut` with
+`notice: { type: "emailVerified", email }`. Show a "you're verified, sign
+in" message and prefill the address.
+
+## Errors worth handling
+
+| Code | Means |
+| --- | --- |
+| `email_exists` | An account already uses this address. Offer to sign in instead. |
+| `password_weak` | The password breaks your policy. The message says how. |
+| `invalid_email` | The address is not a valid email address. |
+| `name_required` | The name is blank. |

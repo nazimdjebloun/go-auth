@@ -1,0 +1,65 @@
+---
+title: Packages
+description: The four SDK packages, what each one is for, and how their versions work.
+---
+
+The SDK is split into four packages so each app installs only what it uses.
+They build on each other: every package includes the ones beneath it and
+re-exports them, so an app imports everything from the package it installed.
+
+| Package | For | Includes |
+| --- | --- | --- |
+| `@go-auth/client` | Any JavaScript or TypeScript code | Nothing else. No runtime dependencies. |
+| `@go-auth/react` | React components | `@go-auth/client` |
+| `@go-auth/ssr` | The server side of server-rendered apps | `@go-auth/client` |
+| `@go-auth/nextjs` | Next.js, both sides | `@go-auth/react` and `@go-auth/ssr` |
+
+## One version for everything
+
+Every `@go-auth/*` package is released together, under the same version
+number. Because an app installs one package, or two that are always upgraded
+together, you never have to work out which versions are compatible with each
+other.
+
+## Entry points
+
+Some packages have more than one entry point, for code that should not be
+bundled with the rest.
+
+### `@go-auth/client`
+
+| Import | Holds |
+| --- | --- |
+| `@go-auth/client` | `createGoAuthClient`, the errors and their helpers, the permission helpers, `signOutMessage`, `safeRedirect`, `orgSlug`, and every type. |
+| `@go-auth/client/admin` | `createGoAuthAdminClient`, for an admin panel with its own session. |
+| `@go-auth/client/cookies` | Parsing for `Cookie` and `Set-Cookie` headers, for server adapters. |
+| `@go-auth/client/resources` | The data layer the framework packages share. |
+| `@go-auth/client/testing` | A fake backend and test data for your own tests. |
+
+### `@go-auth/react`
+
+| Import | Holds |
+| --- | --- |
+| `@go-auth/react` | The client with hooks attached, the provider, `GoAuthData`, `AuthGate`, `Can`, `useAction`, and every data and admin hook. |
+| `@go-auth/react/testing` | The testing helpers. |
+
+### `@go-auth/ssr`
+
+| Import | Holds |
+| --- | --- |
+| `@go-auth/ssr` | `getSession`, `createReadOnlyClient`, `createServerClient`, `refreshSession`, their admin versions, `initialStateOf`, `prefetch` and `goAuthQueries`. |
+| `@go-auth/ssr/testing` | The testing helpers. |
+
+### `@go-auth/nextjs`
+
+| Import | Holds |
+| --- | --- |
+| `@go-auth/nextjs` | Everything from `@go-auth/react`, with a provider made for Next.js, plus `RequireAuth`, `GuestOnly` and `signInHref`. For client components. |
+| `@go-auth/nextjs/server` | Everything from `@go-auth/ssr`, plus `createGoAuthServer`. For server components, server actions, route handlers and `proxy.ts`. |
+| `@go-auth/nextjs/testing` | The testing helpers. |
+
+## The `go-auth` command
+
+Each package ships the same `go-auth` command, so `npx go-auth` works
+whichever one you installed. It writes the [generated
+config](/docs/sdk/ssr/generated-config).

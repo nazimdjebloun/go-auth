@@ -1,0 +1,12 @@
+{
+  "title": "Account",
+  "icon": "UserRound",
+  "pages": [
+    "profile",
+    "password",
+    "email",
+    "two-factor",
+    "sessions",
+    "deleting-the-account"
+  ]
+}

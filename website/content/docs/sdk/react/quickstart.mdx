@@ -1,0 +1,177 @@
+---
+title: Quickstart
+description: From a running go-auth backend to a React app with a sign-in page and a protected dashboard.
+---
+
+This guide starts from a go-auth backend that already runs, for example on
+`http://localhost:8080`, and a React app built with Vite. It ends with a
+sign-in page and a dashboard only signed-in users can see.
+
+<Steps>
+<Step>
+
+### Install the package
+
+```npm
+npm install @go-auth/react
+```
+
+</Step>
+<Step>
+
+### Send `/api` to go-auth
+
+The app reaches go-auth under `/api`, on its own origin, so the session
+cookies are first-party. With Vite, the dev server forwards it:
+
+```ts title="vite.config.ts"
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      '/api': { target: 'http://localhost:8080', rewrite: (path) => path.replace(/^\/api/, '') },
+    },
+  },
+});
+```
+
+In production, the server that hosts the built app forwards `/api` the same
+way.
+
+</Step>
+<Step>
+
+### Generate the config
+
+Print your Go setup from a small command that builds the same
+`*goauth.Config` your server uses:
+
+```go title="cmd/describe/main.go"
+description, err := cfg.Describe()
+if err != nil {
+	log.Fatal(err)
+}
+json.NewEncoder(os.Stdout).Encode(description)
+```
+
+Then turn it into a TypeScript module:
+
+```npm
+go run ./cmd/describe | npx go-auth generate --out src/go-auth.config.ts
+```
+
+</Step>
+<Step>
+
+### Create the client
+
+```ts title="src/lib/go-auth.ts"
+import { createGoAuthClient } from '@go-auth/react';
+import { goAuthConfig } from '@/go-auth.config';
+
+export const goAuth = createGoAuthClient({ baseUrl: '/api', config: goAuthConfig });
+```
+
+</Step>
+<Step>
+
+### Wrap the app in the provider
+
+```tsx title="src/main.tsx"
+import { createRoot } from 'react-dom/client';
+import { GoAuthProvider } from '@go-auth/react';
+import { goAuth } from '@/lib/go-auth';
+import { App } from './app';
+
+createRoot(document.getElementById('root')!).render(
+  <GoAuthProvider client={goAuth}>
+    <App />
+  </GoAuthProvider>,
+);
+```
+
+</Step>
+<Step>
+
+### Build the sign-in form
+
+`useAction` runs a call and tracks it: `isPending` while it runs,
+`errorMessage` when it fails.
+
+```tsx title="src/sign-in.tsx"
+import { useAction } from '@go-auth/react';
+import { goAuth } from '@/lib/go-auth';
+
+export function SignIn() {
+  const signIn = useAction(goAuth.signIn.email);
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        signIn.run({ email: String(form.get('email')), password: String(form.get('password')) });
+      }}
+    >
+      <input name="email" type="email" />
+      <input name="password" type="password" />
+      <button disabled={signIn.isPending}>Sign in</button>
+      {signIn.errorMessage && <p>{signIn.errorMessage}</p>}
+    </form>
+  );
+}
+```
+
+Nothing happens after a successful sign-in on purpose: the auth state
+changes, and the next step switches the page.
+
+</Step>
+<Step>
+
+### Show the dashboard to signed-in users
+
+`<AuthGate>` renders its children for a signed-in user, and `signedOut` for
+everyone else. Inside it, `goAuth.useUser()` returns the user, never `null`.
+
+```tsx title="src/app.tsx"
+import { AuthGate } from '@go-auth/react';
+import { goAuth } from '@/lib/go-auth';
+import { SignIn } from './sign-in';
+
+export function App() {
+  return (
+    <AuthGate loading={<p>Loading…</p>} signedOut={<SignIn />}>
+      <Dashboard />
+    </AuthGate>
+  );
+}
+
+function Dashboard() {
+  const user = goAuth.useUser();
+
+  return (
+    <>
+      <h1>Welcome back, {user.name}</h1>
+      <button onClick={() => goAuth.signOut()}>Sign out</button>
+    </>
+  );
+}
+```
+
+Sign in, and the dashboard appears. Sign out, or sign out in another tab,
+and the form comes back.
+
+</Step>
+</Steps>
+
+## Where to go next
+
+<Cards>
+  <Card title="The sign-in page" href="/docs/sdk/react/browser/sign-in-page" description="Add the emailed-code step and email verification." />
+  <Card title="Protecting pages" href="/docs/sdk/react/browser/protecting-pages" description="Loading, offline and signed-out states, with your router." />
+  <Card title="Checking permissions" href="/docs/sdk/react/permissions/checking-access" description="Show only what a user's role allows." />
+  <Card title="Handling errors" href="/docs/sdk/react/advanced/errors" description="Turn any failure into a message, or branch on its code." />
+</Cards>

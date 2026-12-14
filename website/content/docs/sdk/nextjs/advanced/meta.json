@@ -1,0 +1,14 @@
+{
+  "title": "Going further",
+  "icon": "Wrench",
+  "pages": [
+    "errors",
+    "events",
+    "your-own-routes",
+    "fetch",
+    "client-options",
+    "nextjs-notes",
+    "testing",
+    "compatibility"
+  ]
+}

@@ -1,0 +1,48 @@
+---
+title: Checking a method
+description: Ask whether the user may call a method, without naming its permission.
+---
+
+## Checking by method instead of by key
+
+Every client method knows which permission its go-auth route checks. It is read
+from go-auth's route table when the SDK is built. `canCall` checks that
+permission, so you never repeat a key:
+
+```ts
+const access = await goAuth.access.get();
+
+access.canCall(goAuth.admin.users.ban); // checks goauth.app.users.ban
+access.canCall(goAuth.admin.orgs.list); // an admin-only route: checks isFullAccess
+
+const orgAccess = await goAuth.orgs.getAccess({ orgId });
+orgAccess.canCall(goAuth.orgs.update); // checks goauth.org.organization.update
+```
+
+A check written against the method stays right when go-auth's route table
+changes: regenerate nothing, just update the SDK.
+
+## How the check is decided
+
+- A method whose route checks no permission is allowed.
+- An organization route needs organization access, an app route needs app
+  access. Passing the wrong one throws.
+- A permission with `key: null` marks app routes only the full-access admin
+  may call, and organization routes any member may call.
+- It is the route's own check. A handler can check more: a custom role can
+  only grant keys it holds itself, for example, and cannot edit its own
+  grants. go-auth checks every request regardless.
+
+## Looking up what a method needs
+
+`endpointOf(method)` returns what the SDK knows about a method's route:
+
+```ts
+import { endpointOf } from '@go-auth/react';
+
+endpointOf(goAuth.admin.users.ban)?.permission;
+// { scope: "app", key: "goauth.app.users.ban" }
+```
+
+In components, pass the method to [`useCan` or `<Can>`](/docs/sdk/ssr/permissions/hooks-and-can)
+instead of a key.
