@@ -1,5 +1,13 @@
 # @go-auth/ssr
 
+## 0.1.1
+
+### Patch Changes
+
+- Published from GitHub Actions with npm provenance. No code changes.
+- Updated dependencies
+  - @go-auth/client@0.1.1
+
 ## 0.1.0
 
 ### Minor Changes

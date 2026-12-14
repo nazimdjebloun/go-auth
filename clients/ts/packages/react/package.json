@@ -1,6 +1,6 @@
 {
   "name": "@go-auth/react",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "React bindings for go-auth: the client with typed hooks attached, a provider, <AuthGate>, permission checks, and hooks for organizations, sessions and administration that refresh after writes. Includes @go-auth/client.",
   "license": "MIT",
   "homepage": "https://github.com/nazimdjebloun/go-auth/tree/main/clients/ts/packages/react#readme",
