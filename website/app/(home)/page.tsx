@@ -182,11 +182,17 @@ export default function HomePage() {
             One typed option per feature, checked when your app starts.
             {' '}<Link href="/docs/guides/onboarding" className="underline underline-offset-4">Build your first app</Link> in a few minutes.
           </p>
-          <div className="mb-6">
-            <DynamicCodeBlock lang="bash" code={`go get github.com/nazimdjebloun/go-auth
-
-# The goauth CLI, for migrations
-go get -tool github.com/nazimdjebloun/go-auth/cmd/goauth`} />
+          <div className="mb-6 flex flex-col gap-4">
+            <DynamicCodeBlock
+              lang="bash"
+              code="go get github.com/nazimdjebloun/go-auth"
+              codeblock={{ title: 'The library' }}
+            />
+            <DynamicCodeBlock
+              lang="bash"
+              code="go get -tool github.com/nazimdjebloun/go-auth/cmd/goauth"
+              codeblock={{ title: 'The goauth CLI, for migrations' }}
+            />
           </div>
           <Tabs items={['App', 'Authentication', 'Provider', 'Session', 'Browser', 'Database', 'Security', 'Organizations']}>
             <Tab>
