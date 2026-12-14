@@ -112,7 +112,7 @@ jobs:
           fi
           # Validate release intent before tagging: all catalogs must match the
           # newest changelog entry in the commit being tested.
-          release="$(python3 -c 'import json; print(next(page for page in json.load(open("docs/changelog/meta.json"))["pages"] if page.startswith("v")))')"
+          release="$(python3 -c 'import json; print(next(page for page in json.load(open("website/content/docs/(go-auth)/changelog/meta.json"))["pages"] if page.startswith("v")))')"
           go run ./tools/migrations check --published --base-ref "$base" --release "$release"
       - name: Install checksum-verified pinned Atlas
         run: |

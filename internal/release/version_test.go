@@ -23,7 +23,7 @@ func TestVersionMatchesReleaseMetadata(t *testing.T) {
 			t.Fatalf("update library Version with %s release metadata", dialect)
 		}
 	}
-	data, err := os.ReadFile("../../docs/changelog/meta.json")
+	data, err := os.ReadFile("../../website/content/docs/(go-auth)/changelog/meta.json")
 	if err != nil {
 		t.Fatal(err)
 	}
