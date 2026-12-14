@@ -203,18 +203,18 @@ turned-off feature rejects with `GoAuthFeatureDisabledError`.
 
 Changesets, with every `@go-auth/*` package on one version (`fixed` in
 `.changeset/config.json`). Add a changeset with `pnpm changeset` in the
-change that needs it. On main, `.github/workflows/sdk-release.yml` opens a
-"version packages" pull request; merging it publishes to npm through npm
-trusted publishing (OIDC, no stored token) with provenance, from the `npm`
-environment. Locally, `pnpm version-packages` applies changesets and
-`pnpm release` builds, checks and publishes.
+change that needs it. To release, run `pnpm version-packages` (it applies
+the changesets, bumps the packages and writes the changelogs), commit and
+push to main. `.github/workflows/sdk-release.yml` then sees versions npm
+does not have yet and publishes them through npm trusted publishing (OIDC,
+no stored token) with provenance, from the `npm` environment. Changesets
+pushed without `pnpm version-packages` fail that workflow and publish
+nothing; no version pull request is opened. Locally, `pnpm release` builds,
+checks and publishes.
 
-The packages sit at `0.0.0` until the first release:
-`.changeset/initial-release.md` (a `minor` bump of all four) makes that
-release `0.1.0` and writes its changelog entry. npm sets up trusted
-publishing only for a package that exists, so the first publish runs
-locally (`pnpm version-packages`, then `pnpm release`, signed in to npm);
-every later one goes through the workflow.
+The first release, `0.1.0`, was published locally with `pnpm release`:
+npm sets up trusted publishing only for a package that already exists.
+Every later release goes through the workflow.
 
 CI is `.github/workflows/sdk.yml`: the Go tooling (vet, golangci-lint,
 generator golden tests, generated files up to date), then lint, build,

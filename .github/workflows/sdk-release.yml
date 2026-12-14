@@ -1,11 +1,13 @@
 name: SDK release
 
-# Versions and publishes the @go-auth/* packages with changesets.
+# Publishes the @go-auth/* packages to npm with changesets.
 #
-# On main, with pending changesets, it opens (or updates) a "version
-# packages" pull request. When that pull request is merged, the versions in
-# package.json are new and unpublished, and it publishes them to npm.
-# Nothing is published without a merged version bump.
+# Versioning happens locally: `pnpm changeset` describes a change, then
+# `pnpm version-packages` bumps the packages and writes the changelogs.
+# Pushing that commit to main gives package.json versions npm does not have
+# yet, and this workflow publishes them. Pushing changesets that were never
+# applied fails the "unapplied" job instead: nothing is published, and no
+# version pull request is opened.
 #
 # Publishing uses npm trusted publishing (OIDC): no npm token is stored in
 # the repository, and every package gets a provenance statement naming this
@@ -53,29 +55,18 @@ jobs:
         with:
           cwd: clients/ts
 
-  version:
+  # Changesets on main that `pnpm version-packages` has not applied.
+  unapplied:
     needs: mode
     if: needs.mode.outputs.mode == 'version'
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      pull-requests: write
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: clients/ts/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: pnpm install --frozen-lockfile
-      - uses: changesets/action/version@v2
-        with:
-          cwd: clients/ts
-          script: pnpm version-packages
-          pr-title: "chore(sdk): version packages"
-          commit-message: "chore(sdk): version packages"
+      # No checkout, so not the default clients/ts.
+      - working-directory: .
+        run: |
+          echo "::error::Pending changesets on main. Run pnpm version-packages in clients/ts, commit and push to publish."
+          exit 1
 
   publish:
     needs: mode
