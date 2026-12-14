@@ -1,17 +1,26 @@
 name: CI
 
 on:
-  # A push or pull request that only touches the TypeScript SDK skips this
-  # workflow: clients/ts is its own Go module, so nothing here builds or tests
-  # it. sdk.yml covers it, and also runs when the Go code below it changes.
+  # A push or pull request that only touches the TypeScript SDK, the website,
+  # the docs or Markdown files skips this workflow. clients/ts is its own Go
+  # module (sdk.yml covers it, and also runs when the Go code changes), and
+  # website.yml builds the website. The changelog is the exception: the
+  # release check below reads its newest entry, so changing it runs CI.
   push:
     branches: ["**"]
-    paths-ignore: &sdk-only
-      - "clients/**"
-      - ".github/workflows/sdk.yml"
-      - ".github/workflows/sdk-release.yml"
+    paths: &go-auth
+      - "**"
+      - "!clients/**"
+      - "!website/**"
+      - "!docs/**"
+      - "!**/*.md"
+      - "!.github/workflows/sdk.yml"
+      - "!.github/workflows/sdk-release.yml"
+      - "!.github/workflows/website.yml"
+      - "!.github/workflows/website-deploy.yml"
+      - "website/content/docs/(go-auth)/changelog/**"
   pull_request:
-    paths-ignore: *sdk-only
+    paths: *go-auth
   workflow_dispatch:
     inputs:
       fuzz_time:
