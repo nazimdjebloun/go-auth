@@ -1,6 +1,6 @@
 {
   "name": "@go-auth/nextjs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "go-auth for Next.js: the React bindings with Next.js redirects for client components, and a server entry for server components, server actions, route handlers and proxy.ts. Includes @go-auth/react and @go-auth/ssr.",
   "license": "MIT",
   "homepage": "https://github.com/nazimdjebloun/go-auth/tree/main/clients/ts/packages/nextjs#readme",

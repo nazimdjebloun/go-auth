@@ -1,6 +1,6 @@
 {
   "name": "@go-auth/ssr",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "go-auth from a JS server: read the session and data in server-rendered pages, refresh sessions in middleware, and call go-auth from route handlers and server actions with cookies relayed. App and admin sessions. Includes @go-auth/client.",
   "license": "MIT",
   "homepage": "https://github.com/nazimdjebloun/go-auth/tree/main/clients/ts/packages/ssr#readme",
