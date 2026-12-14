@@ -22,7 +22,8 @@ type Result struct {
 
 // Store holds rate-limit counters. The default implementation is in-process
 // (NewMemoryStore); implement this against Redis or similar to share limits
-// across instances — see docs/guides/rate-limiting.mdx.
+// across instances — see
+// https://go-auth.nimirixlabs.com/docs/guides/rate-limiting.
 //
 // Allow must be safe for concurrent use and must count the current request:
 // it returns the decision *including* this call.

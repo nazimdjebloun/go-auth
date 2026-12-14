@@ -27,7 +27,7 @@ or checkout-relative dependency replacement.
 ## Architecture
 
 go-auth follows a ports-and-adapters (hexagonal) layout. Read
-[`docs/architecture.mdx`](docs/architecture.mdx) for the full picture —
+[Architecture](https://go-auth.nimirixlabs.com/docs/architecture) for the full picture —
 this section is the short version so you know where a change actually
 belongs before you start writing it.
 
@@ -96,14 +96,15 @@ configuration hooks.
   plus reviewed numbered migrations and full verification fixtures under
   `internal/migrations`. Canonical bootstrap definitions retain `IF NOT EXISTS`;
   the standalone runner uses history and checksums for repeated execution.
-  Follow the [maintainer authoring workflow](docs/migration-authoring.mdx) to
+  Follow the [maintainer authoring workflow](https://go-auth.nimirixlabs.com/docs/migration-authoring) to
   draft, review, seal and verify new release steps.
 
 Core operations can be called programmatically or through optional HTTP
 routes. For example, `auth.Services().Auth.Register(...)` and the registration
 route mounted by `auth.Mount(mux)` share the same service logic. The HTTP
 handler adds transport behavior such as JSON encoding and cookie delivery.
-See the "Two ways to drive it" section of `docs/architecture.mdx`.
+See the "Two ways to drive it" section of
+[Architecture](https://go-auth.nimirixlabs.com/docs/architecture#two-ways-to-drive-it).
 
 ## Testing
 
@@ -144,7 +145,7 @@ Types in use: feat, fix, refactor, test, docs, security, chore, style.
 ## Review
 
 CI must pass. Changes touching auth, sessions, tokens, CSRF, or OAuth get
-closer scrutiny — see `docs/security.mdx` for the guarantees this library
+closer scrutiny — see [Security](https://go-auth.nimirixlabs.com/docs/security) for the guarantees this library
 states publicly.
 
 ## License

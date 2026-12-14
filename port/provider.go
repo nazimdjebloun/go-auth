@@ -31,7 +31,8 @@ type OAuthProfile struct {
 // OAuthProvider is what WithProvider registers. go-auth ships GitHub and
 // Google implementations (provider/github, provider/google) — implement
 // this against any other OAuth2 provider's authorization and token
-// endpoints to add one. See docs/providers/custom.mdx for a worked example.
+// endpoints to add one. provider/github is a worked example; see also
+// https://go-auth.nimirixlabs.com/docs/providers.
 //
 // PKCE (RFC 7636, S256) is mandatory for every provider registered this way
 // — go-auth generates and stores the code verifier itself and passes it to

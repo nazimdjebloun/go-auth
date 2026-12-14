@@ -67,7 +67,7 @@ func (c *Config) validateCoherence() []error {
 
 	// A mailer is required only if some configured feature actually sends
 	// email — see mailerReasons. AdminLogin's two-factor challenge is on by
-	// default (see docs/security.mdx), so it's the common reason; set
+	// default (see https://go-auth.nimirixlabs.com/docs/security), so it's the common reason; set
 	// DisableAdminTwoFactor to drop it for an API-only deployment with every
 	// other email feature also off.
 	if c.mailer == nil && c.email == nil {

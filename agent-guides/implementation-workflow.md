@@ -29,7 +29,7 @@ Follow this sequence for feature work.
    `CreateOrgInvite`). `TestRouteConstantsMatchMountedRoutes` and
    `TestRouteConstantNamesMarkAdministratorRoutes` enforce both, and the
    constant is public API, so add it to `testdata/public_api.golden` and show
-   it beside the route in `docs/routes/`. Credentials such as invite codes go
+   it beside the route in `website/content/docs/(go-auth)/routes/`. Credentials such as invite codes go
    in the body, never the query string, and a partial update is `PATCH`.
    A rate-limit config entry alone does not protect a route.
 8. **Update persistence.** Change all three embedded schemas when the data model
@@ -80,7 +80,7 @@ Follow this sequence for feature work.
 
 - Use `tools/migrations` for reviewed authoring/checking and `internal/migrations`
   for runtime execution/recovery. Keep canonical SQL, dialect snapshots, checksums
-  and catalog metadata consistent. Read [migration instructions](../docs/migrations.mdx).
+  and catalog metadata consistent. Read [migration instructions](<../website/content/docs/(go-auth)/migrations.mdx>).
 - Separate persistent `checks` from one-time `completionChecks`. Completion-only
   policies run before execution/verified repair completes, not ordinary startup
   verification or repeated apply; otherwise a later legitimate revocation can

@@ -11,19 +11,27 @@ failure behavior, and opt-in/opt-out status are not interchangeable.
 
 ## Documentation map
 
+The documentation site lives in `website/`. go-auth's pages are under
+`website/content/docs/(go-auth)/` (the bracketed folder is left out of the URL); each
+TypeScript SDK option has its own copy of its pages under
+`website/content/docs/sdk/<option>/`.
+The old `docs/` folder is kept for now but is no longer the source: edit
+the website copy, not `docs/`.
+
 | Change | Update |
 |---|---|
-| Public setup or first-use experience | `README.md`, `docs/installation.mdx` |
-| `With*` option, default, validation, or descriptions | `docs/configuration.mdx` and relevant config examples/tests |
-| Service/actor capability boundaries | `docs/guides/service-capabilities.mdx`, `docs/guides/service-only.mdx`, `docs/guides/integration.mdx` |
+| Public setup or first-use experience | `README.md`, `website/content/docs/(go-auth)/installation.mdx` |
+| `With*` option, default, validation, or descriptions | `website/content/docs/(go-auth)/configuration.mdx` and relevant config examples/tests |
+| Service/actor capability boundaries | `website/content/docs/(go-auth)/guides/service-capabilities.mdx`, `website/content/docs/(go-auth)/guides/service-only.mdx`, `website/content/docs/(go-auth)/guides/integration.mdx` |
 | Permission declarations, defaults, or grants | Both app/org permission guides and both client permission guides |
-| Route, method, authentication level, body, or cookie | `docs/routes/` and the relevant guide |
-| Public error code | `docs/error-handling.mdx` |
-| Table, column, index, or driver difference | `docs/schemas.mdx` |
-| Schema rollout, preconditions, repair, or sync | `docs/migrations.mdx` and the relevant release changelog |
-| Security guarantee or operator responsibility | `docs/security.mdx` |
-| Package/layer/transaction design | `docs/architecture.mdx` |
-| User workflow | the relevant file under `docs/guides/` |
+| Route, method, authentication level, body, or cookie | `website/content/docs/(go-auth)/routes/` and the relevant guide |
+| Public error code | `website/content/docs/(go-auth)/error-handling.mdx` |
+| Table, column, index, or driver difference | `website/content/docs/(go-auth)/schemas.mdx` |
+| Schema rollout, preconditions, repair, or sync | `website/content/docs/(go-auth)/migrations.mdx` and the relevant release changelog |
+| Security guarantee or operator responsibility | `website/content/docs/(go-auth)/security.mdx` |
+| Package/layer/transaction design | `website/content/docs/(go-auth)/architecture.mdx` |
+| User workflow | the relevant file under `website/content/docs/(go-auth)/guides/` |
+| TypeScript SDK behavior | `clients/ts/packages/*/docs/guide.md` and the matching pages in every option under `website/content/docs/sdk/` |
 | Test runner, fixtures, or backend requirements | `TESTING.md` and `agent-guides/testing.md` |
 
 ## Permission and migration accuracy
@@ -44,7 +52,7 @@ failure behavior, and opt-in/opt-out status are not interchangeable.
   service tests. Do not describe all system roles as immutable grant sets or
   claim administrator access bypasses undeclared/disabled definitions.
 - Verify release labels against `internal/release/version.go`, all three
-  migration catalog headers, and `docs/changelog/`. Migration revision numbers
+  migration catalog headers, and `website/content/docs/(go-auth)/changelog/`. Migration revision numbers
   and historical release filenames are not the current library version. Never
   rename published migrations to make historical labels look consistent.
 - Explain automatic migration preconditions and MySQL dirty-state recovery from

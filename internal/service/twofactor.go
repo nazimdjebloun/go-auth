@@ -50,7 +50,8 @@ const (
 // a new login, a new challenge id, and a fresh counter. Its job is bounding
 // honest-mistake loops and making each fresh guess budget cost a full login
 // round-trip. It is NOT the brute-force control — per-IP rate limiting is, with
-// the residual distributed case accepted and documented in docs/security.mdx.
+// the residual distributed case accepted and documented in
+// https://go-auth.nimirixlabs.com/docs/security.
 type TwoFactorService struct {
 	settingsSessions storage.SessionIdentityReader
 	users            storage.UserRepository

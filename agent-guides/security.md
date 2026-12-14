@@ -1,6 +1,6 @@
 # Security-Sensitive Changes
 
-Read the implementation, tests, and [`docs/security.mdx`](../docs/security.mdx)
+Read the implementation, tests, and [the security documentation](<../website/content/docs/(go-auth)/security.mdx>)
 before changing passwords, codes, tokens, sessions, OAuth credentials, CSRF,
 rate limits, or account-enumeration behavior.
 

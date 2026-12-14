@@ -1699,7 +1699,7 @@ func TestTwoFactor_AttemptCap_ResendFails_FreshLoginIssuesNewCode(t *testing.T) 
 // lineages and every Login still returns a fresh challenge rather than an
 // account-level lockout. The per-lineage cap bounds one browser's guesses;
 // it is explicitly not an account-wide brute-force control (see
-// docs/security.mdx and the comment on TwoFactorService.Challenge).
+// https://go-auth.nimirixlabs.com/docs/security and the comment on TwoFactorService.Challenge).
 func TestTwoFactor_NoAccountLevelRefusal_AcrossManyLineages(t *testing.T) {
 	db, closeDB := newTestDB(t)
 	defer closeDB()

@@ -25,16 +25,16 @@ operations through Go service APIs.
 - Session and refresh-token rotation, idle expiry, and absolute lifetime limits
 - Password recovery for accounts with an existing password, password changes,
   and OAuth-only account password setup after sign-in
-- Optional [email-address changes](docs/guides/email-changes.mdx) with dual-mailbox
+- Optional [email-address changes](https://go-auth.nimirixlabs.com/docs/guides/email-changes) with dual-mailbox
   confirmation, enabled through `WithSecurity(SecurityConfig{AllowEmailChange: true})`
 - Optional email 2FA and mandatory admin-account 2FA by default
 - Multi-tenant organizations, roles, invitations, and active-organization sessions
 - Administrative user, session, organization, invitation, and audit-log APIs
-- An [OpenAPI 3.1 document](docs/routes/openapi.mdx) of the routes your
+- An [OpenAPI 3.1 document](https://go-auth.nimirixlabs.com/docs/routes/openapi) of the routes your
   configuration mounts, for generated clients and API references
-- Opt-in [application roles and granular permissions](docs/guides/app-permissions.mdx),
+- Opt-in [application roles and granular permissions](https://go-auth.nimirixlabs.com/docs/guides/app-permissions),
   with one role per account and selective delegation of library actions
-- Opt-in [organization roles and granular permissions](docs/guides/org-permissions.mdx),
+- Opt-in [organization roles and granular permissions](https://go-auth.nimirixlabs.com/docs/guides/org-permissions),
   with custom roles, custom business permissions and one role per membership
 - CSRF protection, route-specific rate limiting, and enumeration-resistant
   credential flows
@@ -42,7 +42,7 @@ operations through Go service APIs.
 - Durable audit logs with a transactional outbox, retries, and dead-letter delivery
 - Replaceable mailer, templates, OAuth providers, password hasher, rate-limit
   store, and audit sinks
-- Optional [Redis integration](docs/guides/redis.mdx) for encrypted,
+- Optional [Redis integration](https://go-auth.nimirixlabs.com/docs/guides/redis) for encrypted,
   version-validated session/token snapshots and distributed rate-limit and
   2FA notification counters; SQL remains the transaction authority
 
@@ -57,7 +57,7 @@ go get github.com/nazimdjebloun/go-auth
 
 PostgreSQL's driver is registered by the library. For SQLite or MySQL, blank-import
 `modernc.org/sqlite` or `github.com/go-sql-driver/mysql` in your program. See
-[Installation](docs/installation.mdx) for drivers and the CLI.
+[Installation](https://go-auth.nimirixlabs.com/docs/installation) for drivers and the CLI.
 
 ## Quick start
 
@@ -174,10 +174,10 @@ are:
 `DatabaseConfig` requires exactly one connection source (`URL`, `DB`, or `Pool`)
 and a `Driver`; `Pool` requires `DriverPostgres`. Validation returns a
 `*ConfigError` listing every issue with stable codes and public field paths
-([configuration errors](docs/configuration.mdx#configuration-errors)).
+([configuration errors](https://go-auth.nimirixlabs.com/docs/configuration#configuration-errors)).
 `cfg.Describe()` and `auth.Describe()` return a redacted report of the effective
-settings ([inspection](docs/configuration.mdx#inspect-effective-configuration)).
-See [Configuration](docs/configuration.mdx) for every option and default.
+settings ([inspection](https://go-auth.nimirixlabs.com/docs/configuration#inspect-effective-configuration)).
+See [Configuration](https://go-auth.nimirixlabs.com/docs/configuration) for every option and default.
 
 ### Protect application routes
 
@@ -187,23 +187,23 @@ routers. `Protect` combines CORS, route-aware rate limiting, browser CSRF and or
 checks, session authentication with transparent refresh, and email-verification
 enforcement. It establishes identity only: add ownership or permission checks
 inside it before accessing application data. `RequireAuth` is the
-authentication layer alone. See [application routes](docs/guides/application-routes.mdx).
+authentication layer alone. See [application routes](https://go-auth.nimirixlabs.com/docs/guides/application-routes).
 
 Pass `api.Actor` into application services instead of full user/session objects.
 Read it with `middleware.Actor` after HTTP authentication, or
 `Auth.Authenticate(ctx, raw).Actor` for a raw session credential. See
-[actors and tenant scopes](docs/guides/integration.mdx#actors-and-tenant-scopes).
+[actors and tenant scopes](https://go-auth.nimirixlabs.com/docs/guides/integration#actors-and-tenant-scopes).
 
 For a custom router, `handler, ok := auth.Handler(routes.Login)` returns a
 built-in route with its middleware. Package `routes` names every route go-auth
 mounts; `auth.Handler("POST /auth/login")` works the same. Your router must populate `PathValue` for
 parameterized routes, under the names in the pattern: `{userID}`, `{sessionID}`,
 `{orgID}`, `{inviteID}`, `{roleID}`, `{requestID}` or `{provider}`. See the
-[integration contract](docs/guides/integration.mdx).
+[integration contract](https://go-auth.nimirixlabs.com/docs/guides/integration).
 
 An app and admin panel can call the same backend with independent logins. The
 panel sends `X-GoAuth-Session: admin` on every request. Configure both frontend
-origins and the public API origin in `WithBrowser`. See [deployment](docs/guides/deployment.mdx).
+origins and the public API origin in `WithBrowser`. See [deployment](https://go-auth.nimirixlabs.com/docs/guides/deployment).
 
 ### Permissions
 
@@ -252,13 +252,13 @@ auth.HandleOrg(mux, "GET /orgs/{orgID}/invoices/export",
   is not declared in that instance's catalog, so a typo fails at startup instead
   of denying every request. A guard whose feature is off, such as
   `goauth.OrgRole` without `WithOrganizations`, panics there too. Access is still checked live on every request
-  ([guard setup](docs/guides/application-routes.mdx#permission-guard-setup)).
-- App permissions need a one-time trusted [bootstrap](docs/guides/app-permissions.mdx#bootstrap),
+  ([guard setup](https://go-auth.nimirixlabs.com/docs/guides/application-routes#permission-guard-setup)).
+- App permissions need a one-time trusted [bootstrap](https://go-auth.nimirixlabs.com/docs/guides/app-permissions#bootstrap),
   for example `auth.Trusted().Auth.SeedAdmin` from your application.
 - `goauth.ActiveOrgPermission` uses the session's active organization instead of
   the path. `Auth.AuthorizeOrg` performs the same check from Go code.
 
-See the [app](docs/guides/app-permissions.mdx) and [org](docs/guides/org-permissions.mdx)
+See the [app](https://go-auth.nimirixlabs.com/docs/guides/app-permissions) and [org](https://go-auth.nimirixlabs.com/docs/guides/org-permissions)
 permission guides for roles, defaults, and larger catalogs.
 
 ### OpenAPI
@@ -277,14 +277,14 @@ mux.Handle("GET /openapi.json", openAPI)
 
 `goauth openapi` prints the reference document with every feature on, also
 committed as [`openapi/openapi.json`](openapi/openapi.json). See
-[OpenAPI](docs/routes/openapi.mdx).
+[OpenAPI](https://go-auth.nimirixlabs.com/docs/routes/openapi).
 
 ## Using the library without HTTP
 
 Select `WithTransport(TransportServices)` to construct Go services without
 browser origins, cookies, HTTP routes or HTTP rate-limit resources. Browser mode
 is the default. Both modes retain the same credential and service authorization
-policy. See [service-only backends](docs/guides/service-only.mdx).
+policy. See [service-only backends](https://go-auth.nimirixlabs.com/docs/guides/service-only).
 
 Core operations have facade methods; import their inputs from
 `github.com/nazimdjebloun/go-auth/api`:
@@ -305,7 +305,7 @@ result, err := auth.Login(ctx, api.LoginInput{
 - `auth.Trusted()`: low-level privileged primitives, such as session creation
   by user ID.
 
-See the [capability inventory](docs/guides/service-capabilities.mdx). Custom
+See the [capability inventory](https://go-auth.nimirixlabs.com/docs/guides/service-capabilities). Custom
 transports still supply credential delivery, rate limits, and applicable
 browser protections.
 
@@ -330,13 +330,13 @@ browser protections.
   letter and a digit; the selected algorithm's input limit also applies.
 - Password hashing and verification share a default cap of four active operations
   per `Auth`; excess work returns `503 password_work_busy`. See
-  [password work limits](docs/configuration.mdx#password-work-limits).
+  [password work limits](https://go-auth.nimirixlabs.com/docs/configuration#password-work-limits).
 - Password changes invalidate outstanding reset links. Reset completion also
   invalidates any other outstanding reset links for that account.
 - Rotate the application secret without breaking sign-ins in progress by
   keeping the old one as `Secret.Previous`; after a leak, rotate without it and
   set `Secret.RotatedAt`. Password-pepper rotation uses independent versioned
-  keys. See [secret rotation](docs/security.mdx#secret-rotation).
+  keys. See [secret rotation](https://go-auth.nimirixlabs.com/docs/security#secret-rotation).
 - Password-confirmed account deletion rechecks the verified credential inside
   its transaction before removing account data.
 - Password setup rechecks the exact code's purpose, ownership, hash, expiry and
@@ -345,51 +345,51 @@ browser protections.
 - Fixed-role invitations recheck the issuer's current authority at acceptance
   and renewal, including account bans. Only an Owner can renew an Owner invitation.
 
-See [security](docs/security.mdx) for the guarantees and deployment requirements.
+See [security](https://go-auth.nimirixlabs.com/docs/security) for the guarantees and deployment requirements.
 
 ## Upgrading
 
-Read the [changelog](docs/changelog/index.mdx) for each release's upgrade steps.
+Read the [changelog](https://go-auth.nimirixlabs.com/docs/changelog) for each release's upgrade steps.
 Notable recent changes:
 
 - The current schema is revision 7 (token lookup indexes). Apply it before
-  starting the new release; see [migration instructions](docs/migrations.mdx#revision-7-token-lookup-indexes).
+  starting the new release; see [migration instructions](https://go-auth.nimirixlabs.com/docs/migrations#revision-7-token-lookup-indexes).
   Upgrading from revision 5 also applies revision 6 (permissions as code); see
-  [its instructions](docs/migrations.mdx#revision-6-permissions-as-code) for
+  [its instructions](https://go-auth.nimirixlabs.com/docs/migrations#revision-6-permissions-as-code) for
   enabled-state conflicts.
 - Permission guards and scope helpers take typed `permission.AppPermission` /
   `permission.OrgPermission` values instead of string keys. Definition HTTP
   writers and the CLI `permissions seed/update` commands were removed.
 - Permission/role HTTP updates, grant replacement and deletion require
   `If-Match: "<revision>"`; the former `expectedRevision` body/query transports
-  are rejected and stale tags return `412 revision_mismatch`. See the [app](docs/routes/authorization.mdx)
-  and [org](docs/routes/org-authorization.mdx) route references.
+  are rejected and stale tags return `412 revision_mismatch`. See the [app](https://go-auth.nimirixlabs.com/docs/routes/authorization)
+  and [org](https://go-auth.nimirixlabs.com/docs/routes/org-authorization) route references.
 - `DatabaseConfig` no longer accepts both a URL and a borrowed handle; remove the
   unused source.
 - `PepperRotatedAt` was renamed to `SecretRotatedAt`; `WithPepperRotatedAt` was removed.
 - The public API is narrower: `middleware` only reads the authenticated request,
   `port` only holds the extension points (`Mailer`, `OAuthProvider`,
   `TemplateProvider`, `Hasher`), and the repository interfaces and `token`
-  package are internal. See the [v0.5.6 changelog](docs/changelog/v0.5.6.mdx).
+  package are internal. See the [v0.5.6 changelog](https://go-auth.nimirixlabs.com/docs/changelog/v0.5.6).
 
 ## Documentation
 
-- [Installation](docs/installation.mdx) — prerequisites, drivers, CLI, and setup
-- [Configuration](docs/configuration.mdx) — every option, default, and validation
+- [Installation](https://go-auth.nimirixlabs.com/docs/installation) — prerequisites, drivers, CLI, and setup
+- [Configuration](https://go-auth.nimirixlabs.com/docs/configuration) — every option, default, and validation
   rule
-- [Security](docs/security.mdx) — password hashing, peppers, tokens, CSRF, 2FA,
+- [Security](https://go-auth.nimirixlabs.com/docs/security) — password hashing, peppers, tokens, CSRF, 2FA,
   and enumeration protection
-- [Routes](docs/routes/) — HTTP methods, paths, authentication, and bodies
-- [OpenAPI](docs/routes/openapi.mdx) — the OpenAPI 3.1 document, serving it,
+- [Routes](https://go-auth.nimirixlabs.com/docs/routes) — HTTP methods, paths, authentication, and bodies
+- [OpenAPI](https://go-auth.nimirixlabs.com/docs/routes/openapi) — the OpenAPI 3.1 document, serving it,
   and generating clients
-- [Schemas](docs/schemas.mdx) — tables, indexes, and driver differences
-- [Migrations](docs/migrations.mdx) — separate auth history, adoption, exports, and recovery
-- [Guides](docs/guides/) — authentication, sessions, organizations, OAuth,
+- [Schemas](https://go-auth.nimirixlabs.com/docs/schemas) — tables, indexes, and driver differences
+- [Migrations](https://go-auth.nimirixlabs.com/docs/migrations) — separate auth history, adoption, exports, and recovery
+- [Guides](https://go-auth.nimirixlabs.com/docs/guides/onboarding) — authentication, sessions, organizations, OAuth,
   administration, rate limiting, and audit logs
-- [Architecture](docs/architecture.mdx) — package boundaries, middleware, and
+- [Architecture](https://go-auth.nimirixlabs.com/docs/architecture) — package boundaries, middleware, and
   transaction behavior
-- [Error handling](docs/error-handling.mdx) — public error codes and statuses
-- [Changelog](docs/changelog/index.mdx) — release history and upgrade instructions
+- [Error handling](https://go-auth.nimirixlabs.com/docs/error-handling) — public error codes and statuses
+- [Changelog](https://go-auth.nimirixlabs.com/docs/changelog) — release history and upgrade instructions
 
 The documentation is also published at
 [go-auth.nimirixlabs.com](https://go-auth.nimirixlabs.com).
