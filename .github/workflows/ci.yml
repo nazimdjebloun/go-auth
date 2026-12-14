@@ -1,9 +1,17 @@
 name: CI
 
 on:
+  # A push or pull request that only touches the TypeScript SDK skips this
+  # workflow: clients/ts is its own Go module, so nothing here builds or tests
+  # it. sdk.yml covers it, and also runs when the Go code below it changes.
   push:
     branches: ["**"]
+    paths-ignore: &sdk-only
+      - "clients/**"
+      - ".github/workflows/sdk.yml"
+      - ".github/workflows/sdk-release.yml"
   pull_request:
+    paths-ignore: *sdk-only
   workflow_dispatch:
     inputs:
       fuzz_time:
