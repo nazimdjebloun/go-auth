@@ -1,70 +1,43 @@
 name: Website deploy
 
-# Publishes the docs website (website/) to Vercel. It only ever runs when
-# started by hand from the Actions tab: pushes, go-auth releases and SDK
-# releases never deploy, and website/vercel.json turns off Vercel's own
+# Publishes the docs website (website/) to production on Vercel. It only ever
+# runs when started by hand from the Actions tab: pushes, go-auth releases and
+# SDK releases never deploy, and website/vercel.json turns off Vercel's own
 # deploy-on-push.
+#
+# It calls a Vercel Deploy Hook, so Vercel pulls main from GitHub and builds it
+# on its own servers. Nothing is built or uploaded here: uploading a prebuilt
+# site sends every output file through the API, and the site is close to the
+# free plan's limit of 5,000 uploaded files a day.
 #
 # One-time setup:
 #   - Vercel project: Root Directory "website", and "Include files outside
 #     the Root Directory in the Build Step" on (the build copies
 #     ../openapi/openapi.json in).
-#   - Repository secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
-#     (the last two are in the project's .vercel/project.json after
-#     `vercel link`, or under the project's settings).
+#   - Deploy Hook for the main branch (project Settings, Git, Deploy Hooks),
+#     its URL stored as the VERCEL_DEPLOY_HOOK repository secret. Anyone with
+#     the URL can start a deploy, so keep it secret.
 on:
   workflow_dispatch:
-    inputs:
-      target:
-        description: Where to deploy
-        type: choice
-        options: [production, preview]
-        default: production
 
 concurrency:
   group: website-deploy
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   deploy:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      TARGET: ${{ inputs.target }}
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: website/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: website/pnpm-lock.yaml
-      - name: Install the Vercel CLI
-        run: npm install --global vercel@latest
-      # Run from the repository root: the project's Root Directory setting
-      # points the build at website/.
-      - name: Pull the project settings
-        run: vercel pull --yes --environment="$TARGET" --token="$VERCEL_TOKEN"
-      - name: Build
+      - name: Start the Vercel build
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
         run: |
-          if [ "$TARGET" = production ]; then
-            vercel build --prod --token="$VERCEL_TOKEN"
-          else
-            vercel build --token="$VERCEL_TOKEN"
+          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
+            echo "::error::The VERCEL_DEPLOY_HOOK secret is not set."
+            exit 1
           fi
-      - name: Deploy
-        run: |
-          if [ "$TARGET" = production ]; then
-            url="$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")"
-          else
-            url="$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")"
-          fi
-          echo "Deployed to $url" >> "$GITHUB_STEP_SUMMARY"
+          curl --fail --silent --show-error --request POST "$VERCEL_DEPLOY_HOOK"
+          echo "Vercel is building main. Follow it in the project's Deployments tab." >> "$GITHUB_STEP_SUMMARY"
